@@ -177,13 +177,13 @@ The release owner edits this table. Everyone else reads it.
 | [A payoff the visitor can reach](queue/Q86-payoff-in-reach.md) (BACKLOG 157) · **shipped** | 332 | I465 | 1350–1359 |
 | [The show's controls](queue/Q87-show-controls.md) (BACKLOG 93) · **shipped** | 333 | I466 | 1360–1369 |
 | [The booker and the paper remember](queue/Q88-booker-remembers.md) (BACKLOG 59, 52 and 57) · **shipped** | 334 | I467 | 1370–1379 |
-| [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (BACKLOG 29 and 78) | 335 | I468 | 1380–1389 |
-| [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (BACKLOG 69 and 58) | 336 | I469 | 1390–1399 |
+| [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (BACKLOG 29 and 78) · **shipped** | 335 | I468 | 1380–1389 |
+| [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (BACKLOG 69 and 58) · **shipped** | 336 | I469 | 1390–1399 |
 | [A career's last edition](queue/Q91-last-edition.md) (BACKLOG 98 and 59) | 337 | I470 | 1400–1409 |
-| [The town's card](queue/Q92-town-card-grades.md) (BACKLOG 65) | 338 | I471 | 1410–1419 |
-| [Two more picture cards](queue/Q93-two-more-cards.md) (BACKLOG 63) | 339 | I472 | 1420–1429 |
-| [Three small leftovers](queue/Q94-three-leftovers.md) (BACKLOG 52, 60 and 94) | 340 | I473 | 1430–1439 |
-| [The Circuit Report](queue/Q95-circuit-report.md) (BACKLOG 117, Review 24) | 341 | I474 | 1440–1449 |
+| [The town's card](queue/Q92-town-card-grades.md) (BACKLOG 65) · **shipped** | 338 | I471 | 1410–1419 |
+| [Two more picture cards](queue/Q93-two-more-cards.md) (BACKLOG 63) · **shipped** | 339 | I472 | 1420–1429 |
+| [Three small leftovers](queue/Q94-three-leftovers.md) (BACKLOG 52, 60 and 94) · **shipped** | 340 | I473 | 1430–1439 |
+| [The Circuit Report](queue/Q95-circuit-report.md) (BACKLOG 117, Review 24), with room in the page (BACKLOG 199) · **shipped** | 341 | I474, I505 | 1440–1449, 1740 |
 | [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (BACKLOG 117, Review 19) | 342 | I475 | 1450–1459 |
 | [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) | 343 | I476 | 1460–1469 |
 | [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) | 344 | I477 | 1470–1479 |
@@ -197,21 +197,24 @@ The release owner edits this table. Everyone else reads it.
 | [The opener can steal the show](queue/Q112-the-opener-can-steal-it.md) (BACKLOG 144, closed by D242, won't be built) | 352 | I485 | 1550–1559 |
 | [A stub from Millbrook](queue/Q113-a-stub-from-millbrook.md) (BACKLOG 111) · **shipped** | 353 | I486 | 1560–1569 |
 | [The office music](queue/Q114-the-office-music.md) (BACKLOG 143) · **shipped** | 354 | I487 | 1570–1579 |
-| [One answer on every page](queue/Q115-one-answer.md) (BACKLOG 168) | 355 | I488 | 1580–1589 |
+| [One answer on every page](queue/Q115-one-answer.md) (BACKLOG 168) · **shipped** | 355 | I488 | 1580–1589 |
 | [A payoff at every December Classic](queue/Q117-a-payoff-in-december.md) (BACKLOG 161) · **shipped** | 356 | I489 | 1590–1599 |
 | Your main event stays, and the paper pictures its headline (from [Q116](queue/reports/Q116.md)) · **shipped** | 357 | I490 | 1600–1609 |
-| [Reasons you can act on](queue/Q118-reasons-you-can-act-on.md) (BACKLOG 169) | 358 | I491 | 1610–1619 |
+| [Reasons you can act on](queue/Q118-reasons-you-can-act-on.md) (BACKLOG 169) · **shipped** | 358 | I491 | 1610–1619 |
 | Heat as a number in the list of matches (BACKLOG 171) · **shipped** | 359 | I492 | 1620–1629 |
 | Faces that match their bodies (BACKLOG 172) · **shipped** | 360 | I493 | 1630–1639 |
 | Results that open on the headline (BACKLOG 173) · **shipped** | 361 | I494 | 1640–1649 |
 | Advice that follows the match you tap (BACKLOG 174) · **shipped** | 362 | I495 | 1650–1659 |
 | A card for every wrestler (BACKLOG 129) · **shipped** | 363 | I496 | 1660–1669 |
 | The music plays on (BACKLOG 187) · **shipped** | 364 | I497 | 1573 changed |
-| The office follows the December plan (BACKLOG 190) | 365 | I498 | 1670–1679 |
-| The station has more to say (BACKLOG 191) | 366 | I499 | 1680–1689 |
-| The booking page on one screen (BACKLOG 180, 181, 185) | 367 | I500 | 1690–1699 |
-| Tell the truth, and don't trap the player (BACKLOG 193–197: the refusal loop, a stale best start, false cash warnings, the crowd estimate and match types, buried news), before 366 and 367 | 368 | I501 | 1700–1709 |
-| Next free | 369 | I502 | 1710 onward |
+| The office follows the December plan (BACKLOG 190) · **shipped** | 365 | I498 | 1670–1679 |
+| The station has more to say (BACKLOG 191) · **shipped** | 366 | I499 | 1680–1689 |
+| The booking page on one screen (BACKLOG 180, 181, 185) · **shipped** | 367 | I500 | 1690–1699 |
+| Tell the truth, and don't trap the player (BACKLOG 193–197: the refusal loop, a stale best start, false cash warnings, the crowd estimate and match types, buried news), before 366 and 367 · **shipped** | 368 | I501 | 1700–1709 |
+| Smaller fixes from the owner's testing (BACKLOG 198: contract memos, undone feuds, the hero cast as the cheat, one match in both lists, the Points column) · **shipped** | 369 | I502 | 1710–1719 |
+| Export or delete several saves at once (BACKLOG 179) · **shipped** | 370 | I503 | 1720–1729 |
+| The halls' signs are painted on (BACKLOG 184) · **shipped** | 371 | I504 | 1730–1739 |
+| Next free | 372 | I506 | 1750 onward |
 
 ## Shared files
 

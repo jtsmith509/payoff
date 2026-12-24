@@ -16,7 +16,7 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 **Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Settings also keeps text size and table spacing on this device (I437, Version 304). Colours follow the system.
 
-**Queued:** [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (Q89).
+**Built for Version 335** on `build/theme-back-335`, from [Q89's brief](queue/Q89-theme-back-and-keys.md); it ships after Version 358, with the owner's go-ahead.
 
 **Open:** Add a saved theme choice. Check Back, confirm and view shortcuts for consistent focus and accidental approval. Item 61 covers short windows.
 
@@ -26,7 +26,9 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 **Status:** open — checked 2026-12-15: the Vacant Belt's price lesson is built (the price ladder beside the choice: "$1.75 needs a sellout · $2.00 needs 3,500 paid"); the others are not, and `credibleNewcomer` still picks before checking for a free opponent · I245
 
-**Shipped in Version 334 (I467):** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [Three small leftovers](queue/Q94-three-leftovers.md) (Q94).
+**Shipped in Version 334 (I467):** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88).
+
+**Built for Version 340** on `build/leftovers-340`, from [Q94's brief](queue/Q94-three-leftovers.md); it ships after Version 335, with the owner's go-ahead.
 
 The review's findings are fixed in I245. These are its suggestions that change how styled runs play, or that are new features, so each needs its own decision:
 
@@ -43,7 +45,7 @@ The review's findings are fixed in I245. These are its suggestions that change h
 
 **Status:** partly built — items 1–2 are built (I256, with the station's letters in I257); items 3–5 remain · D184
 
-**Queued:** [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (Q90).
+**Built for Version 336** on `build/classic-gross-336`, from [Q90's brief](queue/Q90-what-the-classic-must-gross.md); it ships after Version 340, with the owner's go-ahead. Item 3's one TV effect went with the old desk: Version 306's offers each say what they do to tickets.
 
 A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisions; let the letters, Stan and the box-office slips carry the period voice.
 
@@ -72,7 +74,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** partly built — the first pass is built (I265), and the visiting star's guest card came with Three Saturdays (I269); the Classic's two-shot and a new portrait after a change of billing remain · D194, `docs/PICTURE-CARDS-PLAN.md`
 
-**Queued:** [Two more picture cards](queue/Q93-two-more-cards.md) (Q93).
+**Built for Version 339** on `build/two-cards-339`, from [Q93's brief](queue/Q93-two-more-cards.md); it ships after Version 338, with the owner's go-ahead. With it this item is finished.
 
 - **First pass (built, I265):** the opening series of six and the champion's card; the Show File's Picture cards, the wrestler's printings and the printer's checklist (`docs/PICTURE-CARDS-PLAN.md`).
 - **Later:** the Classic's two-shot of the marquee rivals, a new portrait after a change of billing, and the visiting star's guest card (Three Saturdays, D192).
@@ -81,9 +83,9 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** partly built — venue sheets count seats and paid houses (I222), and Smart varies by difficulty (I239, engine 0.36.0). Normal roster comparisons use letters beside quantities (I380, Version 247). Item 8 already treats capacity and travel as quantities under D195. Checked 2026-12-22 on Version 278.
 
-**Queued:** [The town's card](queue/Q92-town-card-grades.md) (Q92).
+**Built for Version 338** on `build/town-card-338`, from [Q92's brief](queue/Q92-town-card-grades.md); it ships after Version 336, with the owner's go-ahead. No Atmosphere letter: no saved fact describes the room.
 
-**Open:** Add Atmosphere and Local appetite to the sheet (8), letter ranges on Easy and dated era, division and medium benchmarks on reports. Settle all-time Star Power and show dated and constant dollars with a base year before comparing eras.
+**Open:** Dated era, division and medium benchmarks on reports. Settle all-time Star Power and show dated and constant dollars with a base year before comparing eras.
 
 - **First, the venue sheet:** "600 seats · Atmosphere A · Local appetite B+", with the records showing how many paid.
 - **A benchmark for the letter bands:** grades relative to the era and division (for TV Presence, the medium), kept with each scouting report; difficulty widens or narrows the range, never moves the meaning.
@@ -96,7 +98,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** open — checked 2026-12-15: the money plan's Classic figure and the last-call advice are not built; of the browser cases, check 128 moves a Three Saturdays date by hand through the Office, and the rest were not found · I297
 
-**Queued:** [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (Q90).
+**Built for Version 336** on `build/classic-gross-336`, from [Q90's brief](queue/Q90-what-the-classic-must-gross.md); it ships after Version 340, with the owner's go-ahead. With it this item is finished: the house split and the outside offer are kept in 51, and the keyboard pass shipped (61).
 
 - **The money plan's projection:** the money plan's checkpoint projects the deal's money and the guaranteed weeks; say on the page what the Classic must gross on top, and whether the new market's Saturday helps or risks it.
 - **Booking the new market below target at the last call:** the row says how short the house falls; whether the Office should advise booking it anyway (a smaller second ending, the money it brings) is a design question for the user.
@@ -106,7 +108,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** I419 ties the badge, introduction, reason and ideas to the same call or plan on every difficulty. A draw has no winner badge. Partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. "The first three minutes" shipped (D214, I318, 2026-12-13): every ordinary week opens on the player's call of the main event, the Office as one line, and the Courier leads with the call. Management at 360 px shipped (D227, I344, 2026-12-15): the Roster, Underpaid, Free agents and Feuds as rows on a phone, the table kept as Compare, a Sort control, a ⋯ menu for a wrestler's actions and a feud's plan as a full-width sheet. Next: fit, the booker's one voice and the next test, each designed with the owner, one at a time, before the universe (71)
 
-**Queued:** [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (Q89).
+**Built for Version 335** on `build/theme-back-335`, from [Q89's brief](queue/Q89-theme-back-and-keys.md); it ships after Version 358, with the owner's go-ahead.
 
 The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) found the short session good but the player's own decision hard to find and its effect unsaid. Its release plan, after the fixes above:
 
@@ -507,7 +509,7 @@ People assume an AI-made game was made in a weekend and left. Payoff has had mor
 
 ### 168. Five places where two pages disagree (raised 2026-12-24, from Q109 and the Version 331 playtest)
 
-**Status:** queued as [Q115](queue/Q115-one-answer.md) (Version 355).
+**Status:** **built for Version 355** on `build/one-answer-355`, from [Q115's brief](queue/Q115-one-answer.md); it ships after Version 371, with the owner's go-ahead.
 
 [Q109](queue/reports/Q109.md) compared 6,663 pairs of readings of the same fact on Version 331 and found four disagreements. [The playtest of the same version](queue/reports/play-331.md) met one of them in another career and added another. A fifth turned up on 2026-12-24 while joining the new paper.
 
@@ -521,7 +523,7 @@ Two more from the playtest are already fixed on the next release: what happened 
 
 ### 169. Five smaller things from the test of the next release (raised 2026-12-24, from Q116)
 
-**Status:** queued as [Q118](queue/Q118-reasons-you-can-act-on.md) (Version 358).
+**Status:** **built for Version 358** on `build/reasons-358`, from [Q118's brief](queue/Q118-reasons-you-can-act-on.md); it ships after Version 355, with the owner's go-ahead.
 
 [Q116](queue/reports/Q116.md) played the next release for three 12-week careers. It found seven problems. The two serious ones are fixed in Version 357: taking over the card wiped the main event just chosen, and the paper could picture the wrong match under a new champion's headline. The rest:
 
@@ -634,7 +636,7 @@ Today it has five controls: difficulty, what you feature, how you build the rost
 
 ### 179. Export or delete several saves at once (raised 2026-12-24)
 
-**Status:** the owner asked for it: "We need checkboxes for bulk export and deletion." Ready to build.
+**Status:** the owner asked for it: "We need checkboxes for bulk export and deletion." **Built for Version 370** on `build/save-list-370`; it ships after Version 367, with the owner's go-ahead.
 
 Load Game exports and deletes one save at a time, each from its own poster. The owner's list runs off the bottom of the screen, eight promotions and more, so clearing it takes a pick, a *Delete…* and a *Delete it* for every one.
 
@@ -646,7 +648,7 @@ Load Game exports and deletes one save at a time, each from its own poster. The 
 
 ### 180. See what your picks do without scrolling (raised 2026-12-24)
 
-**Status:** the owner asked for it, looking at the page where you book one bout: "This layout isn't good. You should be able to see the results without scrolling." Their picture was the old page. Version 346 replaced it the same day and fixes only part of this. Next to build here, after 161.
+**Status:** the owner asked for it, looking at the page where you book one bout: "This layout isn't good. You should be able to see the results without scrolling." Their picture was the old page. Version 346 replaced it the same day and fixes only part of this. **Built for Version 367** on `build/booking-page-367`; it ships after Version 366, with the owner's go-ahead.
 
 Measured on the new page in a window the size of the owner's (1373 × 771):
 
@@ -666,7 +668,7 @@ Measured on the new page in a window the size of the owner's (1373 × 771):
 
 ### 181. Match length needs a real choice (raised 2026-12-24)
 
-**Status:** the owner: "The UI/UX for match length is not helpful at all." The first half is ready to build with 180, on the same page. The second half needs a design and the owner's yes.
+**Status:** the owner: "The UI/UX for match length is not helpful at all." **The first half is built for Version 367**, with 180. The second half needs a design and the owner's yes.
 
 In the owner's picture 20, 23, 26 and 30 minutes all read 3–3.75★. Only 59 reads differently. The page is telling the truth: those lengths really are worth the same, so there's nothing to choose.
 
@@ -710,7 +712,7 @@ Managers and valets as speakers stay in 75.
 
 ### 184. The halls' signs look stuck on (raised 2026-12-24)
 
-**Status:** ready to build here. The owner, on the Millbrook Armory's sheet: "The way the word "Armory" is pasted on looks cheap. And the problem is persistent across the other venues."
+**Status:** **built for Version 371** on `build/hall-signs-371`; it ships after Version 370, with the owner's go-ahead. The owner, on the Millbrook Armory's sheet: "The way the word "Armory" is pasted on looks cheap. And the problem is persistent across the other venues."
 
 All five halls have it. Each picture was painted with a blank sign, and the page sets the word on top in its own headline typeface: flat, dead level, one colour, with clean edges on a soft painting. The Armory's wall runs away at an angle and its letters don't. All five signs also share one typeface, so a stone lintel, a wartime hut and a farmers' hall look lettered by the same hand.
 
@@ -725,7 +727,7 @@ Four of the five words never change: *Armory*, *Sports Arena*, *Legion Hall* and
 
 ### 185. What you expected, beside what you got (raised 2026-12-24)
 
-**Status:** ready to build here. The owner, on the results: "This page should show projected and actual, so you know if your bouts lived up to your plans or not. Otherwise, this page is much better now."
+**Status:** **built for Version 367**, with 180. The owner, on the results: "This page should show projected and actual, so you know if your bouts lived up to your plans or not. Otherwise, this page is much better now."
 
 Each match card on the results says what the critic gave it, and the heat before and after. It doesn't say what the booking page promised, so a good call and a lucky one read alike.
 
@@ -758,7 +760,7 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 190. The office works against the December main event you pinned (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** a bug, reproduced and understood. Being fixed as Version 365 (I498).
+**Status:** **Built for Version 365 and joined to the next release** (I498). All four replayed careers now reach the Classic with the pinned main event and no stops. Waits for the owner's go-ahead.
 
 The tester: "During my final season, I repeatedly had to resolve conflicts between my planned December main event and the office's proposed bookings."
 
@@ -781,7 +783,7 @@ The tester: "During my final season, I repeatedly had to resolve conflicts betwe
 
 ### 191. The station says the same thing every time (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** ready to build. The words need the owner's eye.
+**Status:** **Built as Version 366** (I499): 180 remarks in place of 20, and a career hears every one it has for a result before any comes back. Waits for the owner to read [the words](writing/STATION-LINES.md).
 
 The tester: "Channel 6 blaming disappointing ratings on a rival puppet show was hilarious the first time. By the third consecutive appearance, the illusion was wearing thin."
 
@@ -803,7 +805,7 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 ### 193. The office's refusal loop on a pinned plan (raised 2026-12-24, from the owner's testing)
 
-**Status:** a bug. **Fix first.** Next after Version 365, with 194, 195, 196 and 197. Not reproduced yet.
+**Status:** **Built for Version 368 and joined to the next release** (I501). A change in mid-story is taken as it went, and a plan that needs the win stops at the refusal, where it can still be settled. Waits for the owner's go-ahead.
 
 A wrestler refuses a finish. The office settles it by changing the finish, and that breaks the plan you pinned, so Play ahead stops. *Book it as scripted* puts the refused finish back, he refuses again, and it goes round. Only *Run anyway* got the tester out. Version 365 doesn't cover this: it keeps the office's own bookings on the plan, and a refusal comes after them.
 
@@ -813,7 +815,7 @@ A wrestler refuses a finish. The office settles it by changing the finish, and t
 
 ### 194. The December list recommends a start it calls stale (raised 2026-12-24, from the owner's testing)
 
-**Status:** a bug, seen in our own check. **Fix first.**
+**Status:** **Built for Version 368 and joined to the next release** (I501). All 1,724 possible pairings in 24 seasons had been called stale from the start the page itself recommended; none was past its peak. Waits for the owner's go-ahead.
 
 The list says "best start Week 41 · last start Week 47. Stale by December." for one pair. The best start is the week that builds the most, and nothing weighs that against the feud going stale by the Classic.
 
@@ -823,7 +825,7 @@ The list says "best start Week 41 · last start Week 47. Stale by December." for
 
 ### 195. Low-cash warnings that aren't true (raised 2026-12-24, from the owner's testing)
 
-**Status:** a bug, cause found. **Fix first.**
+**Status:** **Built for Version 368 and joined to the next release** (I501). The old rule fired 102 times in 36 healthy careers and never in the last half year of 23 that went broke. The new one: none, and all 23. Waits for the owner's go-ahead.
 
 Play ahead paused again and again over low cash, once with $141,113 in the bank. The warning divides cash by the last four weeks' costs and ignores what those weeks brought in, so a promotion making money every week is told that it's running short. Costs of about $17,700 a week are enough to set it off at that balance. It also comes back each time cash crosses the line.
 
@@ -833,7 +835,7 @@ Play ahead paused again and again over low cash, once with $141,113 in the bank.
 
 ### 196. The crowd estimate doesn't move with the match type (raised 2026-12-24, from the owner's testing)
 
-**Status:** a bug to reproduce. **Fix first.** Close to 168 and to 185.
+**Status:** **Built for Version 368 and joined to the next release** (I501). The estimate now moves with the match type, and the option says what it adds to the whole house instead of to that one match. Waits for the owner's go-ahead.
 
 *Loser leaves town* promises 30% more, and the crowd estimate stayed at 2,182–3,372. The night sold 4,000. The engine does count the match type when tickets sell, so the estimate and the night are using different facts, or the page isn't asking again.
 
@@ -843,7 +845,7 @@ Play ahead paused again and again over low cash, once with $141,113 in the bank.
 
 ### 197. Big news is buried (raised 2026-12-24, from the owner's testing)
 
-**Status:** ready to build. **Fix first.**
+**Status:** **Built for Version 368 and joined to the next release** (I501). Over 21 four-year careers all 299 exits are in that week's lines on the paper, on Home and in Play ahead's summary. Waits for the owner's go-ahead.
 
 Tully's retirement was only in his file. A cancellation was only in the Inbox. Both change what you can book.
 
@@ -853,13 +855,19 @@ Tully's retirement was only in his file. A cancellation was only in the Inbox. B
 
 ### 198. Five smaller things from the owner's testing (raised 2026-12-24)
 
-**Status:** ready to build, after 193–197.
+**Status:** 1 to 4 are **built as Version 369** (I502) and wait for the owner's go-ahead. 5 waits for the owner's choice.
 
 1. **Contract memos with no text.** A *Contract up this week* memo is made with an empty body. It should say who, what he asks and by when.
 2. **Undoing a feud keeps its old premise.** Start one, undo it, and *Cut Him Down to Size* is still there the next time. The premise also made the tester's hero the cheat: check who it casts.
 3. **One match under both *What worked* and *What didn't*.** Good for one reason and bad for another. Say it once, in the list that matters more, with the other reason beside it.
 4. **The free agents' Points column is cut off at about 1,000 pixels wide.**
 5. **The site's security policy blocks Cloudflare's visit counter,** so visits may not be counted. The page allows no outside scripts and talks only to its own address. Letting the counter in is the owner's choice, because the page would then load a script from Cloudflare on every visit. The other way is to turn the counter off in Cloudflare and count visits there from its own traffic figures, with no script.
+
+### 199. Room in the page (raised 2026-12-24)
+
+**Status:** short term. After Version 339 the page was 20,013 bytes under the 3 MiB it may weigh, and the four pages still queued from 117 (Q95–Q98) may take up to 46 KB.
+
+**Being built with Version 341** (I505): four long lists of words and figures travel squeezed beside the script, which frees 66,956 bytes. The page opens as fast, and an older browser opens it too. More files can follow, one line each: the blocked names, the office's cards, the booker's and the station's lines come to about 34 KB more.
 
 ## Long term
 
@@ -1625,7 +1633,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Partly shipped at [Version 267](https://github.com/jtsmith509/payoff/tree/1780670d12b2ff435e0a7822f1e158d9be3dcbdf). Keep all 42 decisions numbered 00–40 and 35A. [Reviews 00–07](#117-booking-review-the-reviews-that-shipped) shipped in Versions 250–257 (I383–I390). Version 256 (I389) closed A–D with save recovery, booking controls, archived names and campaign verdicts. The opening and Goals handoffs are closed too. All 14 phone findings are covered in 259, 261 and 263 (I392, I395, I396). See the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) for checks and branch evidence.
 
-**Queued:** [The Circuit Report](queue/Q95-circuit-report.md) (Review 24), [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (19), [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
+**Queued:** [The Circuit Report](queue/Q95-circuit-report.md) (Review 24, being built here as Version 341), [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (19), [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
 
 **Open:** The [remaining work from these assignments](BOOKING-REVIEW-STATUS.md) covers physical-device and player trials (35), transfers (35A), broader recovery (36), the optional campaign review and attempt comparisons (31) and the rest of the design work (40). E (historical records) and F (Millbrook and the five towns) remain unassigned. Follow the [integration gates](INTEGRATION-PLAN.md#gates-between-the-tracks) and [reservations](INTEGRATION-PLAN.md#reservations). Apply 35 and 40 to visible changes. Public discovery under 39 remains a separate decision.
 
@@ -2754,7 +2762,7 @@ Facts in the interface, judgment in the characters' voices, mechanics on demand 
 
 **Shipped:** partly built — Saturday's price apart from the road's is built (D199, I289, item 67); the prospect's plan, booking Saturday from the shortlist and the champion's rise remain · D186
 
-**What was left** moved on 2026-12-24: the prospect's plan to 59, the crowning shortlist to [Q94](queue/Q94-three-leftovers.md), and the champion's rise to [Q98](queue/Q98-career-record.md).
+**What was left** moved on 2026-12-24: the prospect's plan to 59, the crowning shortlist to [Q94](queue/Q94-three-leftovers.md) (already there; Version 340 checks it), and the champion's rise to [Q98](queue/Q98-career-record.md).
 
 - **A prospect's plan from Stan, with a checkpoint:** who he works with, who talks, where, for how long, and what to look for; afterwards what changed, and the player's call to move him up. One tool with backlog 59's development assignment. Run the authored prospect route over several starts before changing the 500 target.
 - **Price Saturday apart from the road:** one ticket price covers the week, so a Saturday priced for 4,000 seats prices the road's small halls out (Lone Pine 189 of 600 at $2). An engine change: the owner's decision, the forecast, the ledger and the AI owner's pricing.
@@ -2939,7 +2947,7 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 
 **Shipped:** pass 1 shipped (D229, D230; I349, I350), and Home on a laptop (D231, I351, from the owner's screenshot); pass 2 shipped (D232, I352: replies on the letters, the Office report, empty Feuds, every greyed control says why). Pass 3 shipped: release 1 (D233, I353: Your decision and Other business, the printed running order, promos from the open row, the segment slip, the booker's main event; Version 220) and release 2 (D234, I355: Talent's views, the picked wrestler's panel and phone sheet, no row actions; Version 222), with the audit bugs (BACKLOG 95) between them as Version 221. Next: pass 4, signature moments. The four follow-ups from I353's final review are fixed (I357, Version 224). Follow-ups from I352: Stan's price memo has one browser test that runs only when a delegated week changes the price (the Go back path is pinned by unit tests); a native option in a picker can't carry a link, so the card editor's finish options and the pairing pickers say why in the option text and in a line beside them. Follow-up: a challenge rating per campaign (spec call: length only for now). Follow-up from I351: remember a dismissed takeover across a reload (a browser flag keyed by the run; no save-format change). The owner approved Load Game with a mockup ("Yes, build it"). From the owner's audit of every screen outside the match show. The guiding question for every screen: *what would the promoter actually be looking at or doing in this moment?*
 
-**What was left** moved on 2026-12-24: signature moments (pass 4) to 93, and the dismissed takeover to [Q94](queue/Q94-three-leftovers.md).
+**What was left** moved on 2026-12-24: signature moments (pass 4) to 93, and the dismissed takeover to [Q94](queue/Q94-three-leftovers.md), built for Version 340 on `build/leftovers-340`.
 
 **The screens, by priority:**
 - **Critical:** Load Game, Inbox, the Office when closed, Talent, Championship creation.
