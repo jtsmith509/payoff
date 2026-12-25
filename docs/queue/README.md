@@ -15,7 +15,6 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q91 · A career's last edition](Q91-last-edition.md) | Build | `queue/q91-last-edition` | 337 · I470 · 1400–1409 |
-| [Q97 · Compare two periods](Q97-compare-two-periods.md), **being built by the release owner: leave it** | Build | `build/two-periods-343` | 343 · I476 · 1460–1469 |
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
 | [Q119 · Heads that belong to their bodies](Q119-necks-and-strain.md) | Art | `queue/q119-necks-and-strain` | None |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |

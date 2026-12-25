@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payoff: the Books and the Inbox, drawn</title>
+<meta name="claude:search" content="A clickable sketch of two redesigned pages for Payoff, a 1950s wrestling-promotion game: the Books, with today's tables kept and a cloth-bound ledger, a checkbook, torn ticket stubs and adding-machine slips around them; and the Inbox as the promoter's desk, with envelopes, a pinned memo, a contract, a telegram and a phone slip that you open and answer on the paper.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="steps" aria-label="The two pages">
+  <button data-v="books">1 The Books</button><button data-v="inbox">2 The Inbox</button>
+</nav>
+<main>
+  <section class="view" id="v-books" aria-label="The Books"></section>
+  <section class="view" id="v-inbox" aria-label="The Inbox"></section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="data.js"></script>
+<script src="books.js"></script>
+<script src="inbox.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

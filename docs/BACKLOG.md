@@ -737,7 +737,7 @@ Today the browser tab shows an orange square with a P, the picture sent with a l
 
 ### 218. A book, a checkbook and ticket stubs in the Books (raised 2026-12-25)
 
-**Status:** to sketch, then the owner's yes before anything is built. The owner, with a screenshot of the Books: "I don't want it to the be predominant UI/visual because its not practical, but I'd like some artifacts here that give me a sense of the time and place. Part of it that actually looks like a book, but also a checkbook, canceled ticket stubs, etc. We call it "the Books", and its modern, which we need, but we need some nostalgia."
+**Status:** drawn on 25 December, page 1 of [`design/books-and-inbox/`](../design/books-and-inbox/); waits for the owner's yes, and nothing is built before it. The owner, with a screenshot of the Books: "I don't want it to the be predominant UI/visual because its not practical, but I'd like some artifacts here that give me a sense of the time and place. Part of it that actually looks like a book, but also a checkbook, canceled ticket stubs, etc. We call it "the Books", and its modern, which we need, but we need some nostalgia."
 
 The tables, bars and figures stay as they are: modern, and quick to read. The period pieces sit around them, and each one says something true, so none of it is wallpaper.
 
@@ -755,7 +755,7 @@ The tables, bars and figures stay as they are: modern, and quick to read. The pe
 
 ### 219. The Inbox as the promoter's desk (raised 2026-12-25)
 
-**Status:** to sketch, then the owner's yes before anything is built. The owner, with a screenshot of the Inbox: "This feels like a modern inbox, almost like an email inbox. Unlikle the Books, where useable books are important, the formatting and presentation of the inbox can be more whimsical or interesting."
+**Status:** drawn on 25 December, page 2 of [`design/books-and-inbox/`](../design/books-and-inbox/); waits for the owner's yes, and nothing is built before it. The owner, with a screenshot of the Inbox: "This feels like a modern inbox, almost like an email inbox. Unlikle the Books, where useable books are important, the formatting and presentation of the inbox can be more whimsical or interesting."
 
 **What's wrong today:**
 
