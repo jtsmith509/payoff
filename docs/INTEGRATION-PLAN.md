@@ -228,7 +228,9 @@ The release owner edits this table. Everyone else reads it.
 | Buttons, numbers and one booker (BACKLOG 214) · **shipped** | 383 | I517 | 1860–1869 |
 | Pictures that agree (BACKLOG 215) · **shipped** | 384 | I518 | 1870–1879 |
 | The Office, in pictures (BACKLOG 211) | 385 | I519 | 1880–1899 |
-| Next free | 386 | I520 | 1900 onward |
+| The Books as a ledger (BACKLOG 218) | 386 | I520 | 1900–1919 |
+| The Inbox as a desk (BACKLOG 219) | 387 | I521 | 1920–1939 |
+| Next free | 388 | I522 | 1940 onward |
 
 ## Shared files
 

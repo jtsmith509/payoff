@@ -508,6 +508,8 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D251. The Books and the Inbox are built as drawn** (the owner, 2026-12-25). Shown [the clickable sketch](../design/books-and-inbox/README.md), the owner said: "Build both pages." That settles 218 and 219. The Books come first, as Version 386: today's tables and figures inside a cloth-bound ledger, with a torn ticket for each show, an adding-machine slip for any night, and the week's biggest checks in a checkbook. The Inbox follows as Version 387: the promoter's desk, where the mail looks like what it is and is answered on the paper itself.
+
 **D250. The Office is built as drawn** (the owner, 2026-12-25). Shown [the clickable sketch](../design/office-pictures/README.md), the owner said: "build the Office page the way it's drawn in the sketch." That settles 211: one ticket shows where each dollar went, the halls fill beside the price, and two files replace the small Talent button. "Keep him" stops the booker asking about the same man for a month unless something changes. The parts the sketch didn't draw (a commission, a visiting star, Television Bids, December's budget) are fitted in the same style as they're built.
 
 **D249. The owner's answers of 24 December 2026.** Asked "What else are you waiting on me for? Let's resolve them.", the owner settled these:
