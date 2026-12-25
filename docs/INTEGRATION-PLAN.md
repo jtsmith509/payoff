@@ -236,7 +236,7 @@ The release owner edits this table. Everyone else reads it.
 | Your own cap on points (BACKLOG 224) · **shipped** | 391 | I525 | 1990–1999 |
 | The ticket logo in the game (BACKLOG 217) | 392 | I526 | 2000–2009 |
 | The circuit's map and the company's file (BACKLOG 203 and 216) | 393 | I527 | 2010–2029 |
-| The full card, in pictures (BACKLOG 200) | 394 | I528 | 2030–2039 |
+| The full card, in pictures (BACKLOG 200) · **shipped** | 394 | I528 | 2030–2039 |
 | Start a feud, in pictures (BACKLOG 201) | 395 | I529 | 2040–2049 |
 | The Roster (BACKLOG 202) | 396 | I530 | 2050–2059 |
 | The television studio (BACKLOG 204) | 397 | I531 | 2060–2069 |
@@ -244,7 +244,9 @@ The release owner edits this table. Everyone else reads it.
 | The Classic decides the money ending in Television Bids (BACKLOG 226) | 399 | I533 | 2080–2089 |
 | What the Safari playtest found (BACKLOG 228) · **shipped** | 400 | I534 | 2090–2099 |
 | More tunes, and the radio and Channel 6 on the air (BACKLOG 231 and 233) · **shipped** | 401 | I535 | 2100–2109 |
-| Next free | 402 | I536 | 2110 onward |
+| Straining faces, joined necks and a referee who matches (BACKLOG 182 and 235) | 402 | I536 | 2110–2119 |
+| The show opens on the hall its matches are drawn in (BACKLOG 234) | 403 | I537 | 2120–2129 |
+| Next free | 404 | I538 | 2130 onward |
 
 ## Shared files
 
