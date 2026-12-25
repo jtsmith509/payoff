@@ -36,6 +36,8 @@ interface Slot {
   forecast(minutes: number, bout?: BoutPlan): BoutForecast | null;
   power(winner: string, change: WinTransferInput): { winner: number; loser: number };
   still(winner: string, finish: FinishType): HTMLElement;
+  /** The other winner's endings, made as the pointer reaches the face (I513). */
+  warm(winner: string): void;
   ideas: HTMLElement | null;
   /** A pairing that's fresh or worn, for the strip; the booker's words for a forecast, all Champion shows. */
   fresh: string | null;
@@ -174,6 +176,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
         risk ? h('span', { class: 'note so-risk' }, `${name(loser)} may refuse to lose`) : null, alike ? null : mark));
     button.prepend(h('span', { class: `winner-photo${down ? ' down' : ''}`, 'aria-hidden': 'true' }, page.bustOf(w)));
     if (on) button.append(h('span', { class: 'wins', 'aria-hidden': 'true' }, 'Wins'));
+    else button.addEventListener('pointerenter', () => slot.warm(w), { once: true });
     return h('div', { class: 'fo-side pick-side' }, button, file);
   });
   // The Finish table's Star Power numbers are the booker's winner's until the owner picks one (spec 2026-12-13).

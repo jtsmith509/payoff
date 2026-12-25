@@ -15,7 +15,7 @@ import { matchups } from './screens/matchups';
 import { coverShot, illustratedPaper } from './screens/paper';
 import type { PaperPick } from './recap-notes';
 import { HOW_MADE } from './how-made';
-import { ringStill, type RingShot, type StillNight } from './ring-still';
+import { ringStill, warmStill, type RingShot, type StillNight } from './ring-still';
 import { boutSteps as renderBoutSteps } from './screens/bout-steps';
 import { connectBoards, type BoardPage } from './screens/board-page';
 import { slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, domId, airName, score2, saturdayWords, cents2, cardLabel, cardNames, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
@@ -187,7 +187,7 @@ import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, type RingMoment } from './moment';
 import { trunksOf } from './trunks';
 import { parlorFor, parlorSvg } from './parlor';
-import { arenaInsideSvg, buildingSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneGround, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, paintedBust, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneGround, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { showGoals } from './ui/Panel';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
@@ -898,6 +898,24 @@ function openingCall(main: MatchBooking): BoutPlan {
 }
 /** Why a pick on the call was dropped (the Office changed the main event), shown over the call until the next change. */
 let callNote = '';
+/** The call's pictures, made while the page before it is still up (I513): four endings, the faces on the card, the week's streets. */
+let warmed = '';
+function warmCall(): void {
+  const cards = cardsNow(), card = cards?.big ?? cards?.loop, main = card?.matches.at(-1);
+  if (!game || !card || !main || location.protocol === 'file:' || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  const at = `${game.run?.id}:${game.world.week}:${main.wrestlers}:${main.plannedWinner}`;
+  if (warmed === at) return;
+  warmed = at;
+  const idle = (then: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(then, { timeout: 1500 }) : setTimeout(then, 200));
+  idle(() => {
+    if (warmed !== at || !game) return;
+    for (const m of card.matches) for (const id of m.wrestlers) paintedBust(id);
+    prefetch(Object.values(streets).map((x) => x.file), 'streets/');
+    const pair = paintedPair(main.wrestlers), top = main.plannedWinner ?? main.wrestlers[0];
+    for (const shot of ENDINGS) warmStill(pair, top, shot, () => ({ finishes: finishIndex(), flashes: flashIndex() }));
+  });
+}
+const ENDINGS = ['clean', 'dirty', 'dq', 'draw'] as const;
 /**
  * The week opens on the call of its main event (BACKLOG 78): the builder in its compact mode on the booker's main event,
  * Saturday's on a big week. Only while nothing is called this week, no build is open and his cards are untouched.
@@ -6524,6 +6542,7 @@ function homeProps(): HomeProps {
   const feud = m.tiles.find((t): t is Extract<Tile, { kind: 'feud' }> => t.kind === 'feud');
   const star = m.tiles.find((t): t is Extract<Tile, { kind: 'star' }> => t.kind === 'star');
   const photo = last && !guideReview ? courierPhoto(last) : null;
+  if (d && m.big.state === 'call') warmCall();
   const finished = ['locked', 'mine', 'booker'].includes(m.big.state) ? finishedCard(d, m.big) : null;
   const nodes: HomeNodes = {
     finished,
@@ -13387,6 +13406,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       } }) as HTMLInputElement;
       const { steps, strip } = renderBoutSteps({
         still: (top, shot) => ringStill(fighters, top, shot, id => face(id, 72), () => ({ finishes: finishIndex(), flashes: flashIndex() })),
+        warm: (top) => { for (const shot of ENDINGS) warmStill(fighters, top, shot, () => ({ finishes: finishIndex(), flashes: flashIndex() })); },
         ideas: ideasBlock(),
         d, base, b, which, s, live, set, pairHeat, shortName, lockWhy,
         previousFinish: (pair) => { const file = pairFile(pair, s); return file && h('div', { class: 'last-time' }, previousFinish(pair, file.link) ?? h('p', { class: 'note last-meeting' }, file.link), file.card); },

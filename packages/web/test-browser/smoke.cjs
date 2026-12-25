@@ -1168,7 +1168,11 @@ const paperStill = () => {
     down: [...faces].filter((x) => x.classList.contains('down')).length, size: [Math.round(q.width), Math.round(q.height)].join(),
     moving: document.querySelector('#fp-photo').getAnimations({ subtree: true }).length };
 };
-const paperPainted = (page, timeout = 15000) => page.raw.waitForSelector('#fp-photo .ring-still img[data-art]', { timeout });
+/** The drawing on the front page, once its fade-in is over (I513). */
+const paperPainted = async (page, timeout = 15000) => {
+  await page.raw.waitForSelector('#fp-photo .ring-still img[data-art]', { timeout });
+  await page.waitForFunction(() => !document.querySelector('#fp-photo')?.getAnimations({ subtree: true }).some((a) => a.playState === 'running'), null, { timeout: 5000 });
+};
 /** Loads a promotion save as given, in place of the run on the page, and continues it: boot moves it from the story's key. */
 async function promotionRun(page, save) {
   await page.evaluate(([k, text]) => {
@@ -37136,6 +37140,76 @@ async function webkitOffice(browser) {
     }
     check(said.length === 6 && said.every(([, near, own]) => near > 2500 && own >= 98), 'The arm in front is one wrestler’s colour, light on dark and dark on light ' + JSON.stringify(said));
   });
+
+  // 1820. A ringside picture, once drawn, stays through every press (I513). The booking page redraws itself on a press, and
+  // the four endings used to fall back to two portraits for a moment each time. Until a picture has been drawn, its frame is plain.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => {
+      window.__stills = { frames: 0, portraits: 0, bare: 0, on: false };
+      const step = () => {
+        const s = window.__stills;
+        if (s.on) {
+          const seen = [...document.querySelectorAll('.ring-still')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight; });
+          s.frames += 1;
+          if (seen.some((e) => !e.querySelector('img[data-art]'))) s.bare += 1;
+          if (seen.some((e) => [...e.children].some((c) => c.tagName === 'SPAN' && Number(window.getComputedStyle(c).opacity) > 0))) s.portraits += 1;
+        }
+        window.requestAnimationFrame(step);
+      };
+      window.requestAnimationFrame(step);
+    });
+    const raw = ctx.pages()[0];
+    const watch = () => page.evaluate(() => { Object.assign(window.__stills, { frames: 0, portraits: 0, bare: 0, on: true }); });
+    const seen = () => page.evaluate(() => { window.__stills.on = false; const { frames, portraits, bare } = window.__stills; return { frames, portraits, bare }; });
+    const drawn = () => raw.waitForFunction(() => { const all = [...document.querySelectorAll('#step-finish .ring-still')]; return all.length === 4 && all.every((e) => e.querySelector('img[data-art]')); });
+    await scratchRun(page, { seed: 3 });
+    await page.click('#confirm-owner');
+    await watch();
+    await toWeek(page);
+    await page.click('#week-call');
+    await drawn();
+    const first = await seen();
+    await page.locator('#step-finish').scrollIntoViewIfNeeded();
+    await raw.waitForTimeout(300);
+    await watch();
+    for (const id of ['#finish-dirty', '#finish-dq', '#finish-clean']) { await page.click(id); await raw.waitForTimeout(250); }
+    const again = await seen();
+    const other = await page.evaluate(() => [...document.querySelectorAll('#step-winner [id^="winner-"]')].find((e) => e.getAttribute('aria-pressed') !== 'true').id);
+    await watch();
+    await page.click('#' + other);
+    await drawn();
+    const swapped = await seen();
+    check(first.frames > 3 && first.portraits === 0, 'The endings never open on two portraits while their drawings are made ' + JSON.stringify(first));
+    check(again.frames > 10 && again.portraits === 0 && again.bare === 0, 'Three presses leave all four drawings where they are ' + JSON.stringify(again));
+    check(swapped.portraits === 0 && !errors.length, 'A change of winner never shows two portraits first ' + JSON.stringify(swapped) + errors.join(' | '));
+    await takeCall(page);
+    await watch();
+    await page.click('#approve-run');
+    await paperPainted(page);
+    const paper = await seen();
+    check(paper.portraits === 0, 'The paper’s front page waits for its picture ' + JSON.stringify(paper));
+    await ctx.close();
+  }
+
+  // 1821. When the drawings can't be had, the two portraits take their place, and they stay (I513).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    globalThis.__finishBlock = 'block'; globalThis.__flashBlock = 'block';
+    try {
+      await scratchRun(page, { seed: 3 });
+      await page.click('#confirm-owner');
+      await toWeek(page);
+      await page.click('#week-call');
+      const raw = ctx.pages()[0];
+      const shown = () => page.evaluate(() => [...document.querySelectorAll('#step-finish .ring-still > span')].filter((e) => Number(window.getComputedStyle(e).opacity) === 1).length);
+      await raw.waitForFunction(() => { const all = [...document.querySelectorAll('#step-finish .ring-still > span')]; return all.length === 8 && all.every((e) => window.getComputedStyle(e).opacity === '1'); }, null, { timeout: 15000 });
+      await page.click('#finish-dirty');
+      await raw.waitForTimeout(50);
+      const kept = await shown();
+      check(kept === 8 && !errors.length, 'Without the drawings the portraits stand in, and a press leaves them there ' + JSON.stringify({ kept, errors }));
+    } finally { globalThis.__finishBlock = undefined; globalThis.__flashBlock = undefined; }
+    await ctx.close();
+  }
 
   await browser.close();
   server.close();

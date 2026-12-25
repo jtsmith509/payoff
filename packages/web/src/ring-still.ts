@@ -5,6 +5,7 @@ import { drawPainting } from './finish-draw';
 import { finishBase, loadDrawing, loadImages } from './finish-load';
 import { cageLayer, planFinish, type Fighter, type FinishIndex, type PaintingPlan } from './finish-plan';
 import { flashBase, type FlashIndex } from './flash-index';
+import { pictureIn } from './image-load';
 import { planFlash } from './flash-plan';
 
 /** A finish, the two locking up before one, or a new champion raising the belt. */
@@ -49,10 +50,12 @@ async function layersFor(p: Still) {
   return new Map([...layers, ...heads]);
 }
 
-// Keep the compressed stills rather than dozens of full-size canvas backing stores.
+// Keep the compressed stills rather than dozens of full-size canvas backing stores, and the images already on show.
 // The load cache coalesces file requests. Only composition has to wait its turn.
-interface Picture { blob: Promise<Blob>; boxes: Set<HTMLElement> }
+interface Picture { blob: Promise<Blob>; boxes: Set<HTMLElement>; images: Map<HTMLImageElement, HTMLElement> }
 const pictures = new Map<string, Picture>();
+/** Drawings that couldn't be had this visit: the portraits stand in for them from the first frame. */
+const missing = new Set<string>();
 let drawing = Promise.resolve();
 // One picture's files at a time, and none for a page the player has left: on a slow line, four endings asked for
 // together would hold back the one on the next page. A file that hangs gives up its place, not the page's.
@@ -86,39 +89,86 @@ async function paint(p: Still): Promise<Blob> {
   return result;
 }
 
-/** The portraits are immediately usable, including offline in the single file. No art work during a press. */
+/** The picture for this view, asked for once. Null without its art. */
+function pictureOf(pair: Pair, top: string, shot: RingShot, art: () => Art, night: StillNight | undefined, box: HTMLElement): Picture | null {
+  const key = stillKey(pair, top, shot, night);
+  let picture = pictures.get(key);
+  if (!picture) {
+    const p = planStill(art(), pair, top, shot, night);
+    if (!p) return null;
+    const boxes = new Set<HTMLElement>();
+    const forget = () => { if (pictures.get(key) === asked) pictures.delete(key); };
+    const asked: Picture = { boxes, images: new Map(), blob: inTurn(boxes, () => paint(p), forget) };
+    asked.blob.then(() => boxes.clear(), forget);
+    picture = asked;
+  }
+  picture.boxes.add(box);
+  pictures.delete(key);
+  pictures.set(key, picture);
+  if (pictures.size > 64) pictures.delete(pictures.keys().next().value!);
+  return picture;
+}
+
+/** Make a picture ahead of the page that shows it (I513). */
+export function warmStill(pair: Pair, top: string, shot: RingShot, art: () => Art): void {
+  if (location.protocol === 'file:' || pair.some(f => !f.head)) return;
+  pictureOf(pair, top, shot, art, undefined, document.body)?.blob.catch(() => { /* The page that needs it asks again. */ });
+}
+
+async function put(box: HTMLElement, picture: Picture): Promise<void> {
+  const blob = await picture.blob;
+  picture.boxes.delete(box);
+  if (!box.isConnected) return;
+  const image = new Image();
+  image.alt = '';
+  image.dataset.art = box.dataset.shot;
+  image.src = URL.createObjectURL(blob);
+  try {
+    await image.decode();
+    if (!box.isConnected) return;
+    for (const [old, frame] of picture.images) if (!frame.isConnected) picture.images.delete(old);
+    picture.images.set(image, box);
+    box.replaceChildren(image);
+    if (box.classList.contains('waiting')) pictureIn(image);
+    box.classList.remove('waiting');
+  } finally { URL.revokeObjectURL(image.src); }
+}
+
+/** Images that changed frames in this redraw: a second frame for the same view makes its own. */
+const moved = new Set<HTMLImageElement>();
+/** A press builds the page again. The image on show moves to the new frame, so it never leaves the screen. */
+function takeDrawn(picture: Picture | undefined, box: HTMLElement): boolean {
+  for (const [image, from] of picture?.images ?? []) {
+    if (moved.has(image)) continue;
+    if (!moved.size) void nextFrame().then(() => moved.clear());
+    moved.add(image);
+    picture!.images.set(image, box);
+    box.replaceChildren(image);
+    // A frame that stays on the page, beside the new one, gets another copy.
+    void nextFrame().then(() => (from.isConnected && !from.firstChild ? put(from, picture!) : undefined)).catch(() => {});
+    return true;
+  }
+  return false;
+}
+
+/** How long a plain frame waits for its drawing before the two portraits stand in. */
+const STAND_IN_MS = 4000;
+/** The drawing, or two portraits where it can't be had, including offline in the single file. No art work during a press. */
 export function ringStill(pair: Pair, top: string, shot: RingShot, portrait: (id: string) => Node, art: () => Art, night?: StillNight): HTMLElement {
   const box = h('span', { class: 'ring-still', 'aria-hidden': 'true', 'data-top': top, 'data-shot': shot },
     pair.map(f => h('span', { class: f.id === top || shot === 'draw' || shot === 'lockup' ? '' : 'down' }, portrait(f.id))));
   if (location.protocol === 'file:' || pair.some(f => !f.head)) return box;
+  const key = stillKey(pair, top, shot, night);
+  if (takeDrawn(pictures.get(key), box)) return box;
+  if (!missing.has(key)) box.classList.add('waiting');
+  const standIn = () => box.classList.remove('waiting');
+  setTimeout(standIn, STAND_IN_MS);
   void nextFrame().then(async () => {
     if (!box.isConnected) return;
-    const key = stillKey(pair, top, shot, night);
-    let picture = pictures.get(key);
-    if (!picture) {
-      const p = planStill(art(), pair, top, shot, night);
-      if (!p) return;
-      const boxes = new Set<HTMLElement>();
-      const forget = () => { if (pictures.get(key) === asked) pictures.delete(key); };
-      const asked: Picture = { boxes, blob: inTurn(boxes, () => paint(p), forget) };
-      asked.blob.then(() => boxes.clear(), forget);
-      picture = asked;
-    }
-    picture.boxes.add(box);
-    pictures.delete(key);
-    pictures.set(key, picture);
-    if (pictures.size > 64) pictures.delete(pictures.keys().next().value!);
-    const blob = await picture.blob;
-    picture.boxes.delete(box);
-    if (!box.isConnected) return;
-    const image = new Image();
-    image.alt = '';
-    image.dataset.art = shot;
-    image.src = URL.createObjectURL(blob);
-    try {
-      await image.decode();
-      if (box.isConnected) box.replaceChildren(image);
-    } finally { URL.revokeObjectURL(image.src); }
-  }).catch(() => { /* An unreadable file leaves the portraits in place. */ });
+    const picture = pictureOf(pair, top, shot, art, night, box);
+    if (!picture) { standIn(); return; }
+    await put(box, picture);
+    missing.delete(key);
+  }).catch(() => { if (box.isConnected) missing.add(key); standIn(); });
   return box;
 }
