@@ -6648,7 +6648,7 @@ A station review with no counting shows is an early look. In the deciding week t
 - **Channel 6 says one line a broadcast,** and a different moment each time: at the desk, going on the air, then with the result, where the switchboard lights up only for a figure that met the station's bar and wasn't down on the last one. The music steps back while the station speaks. It's under the Sound switch, and only for the station the recordings name: another station, or a network in *Television Bids*, stays silent.
 - **The words are on the screen for as long as they're said,** over an open panel, clear of its buttons and the phone's bar, and never in the way of a press.
 - **A small speaker's sound.** The takes came in clean. The game's copies are narrowed and given a little hiss for the radio and hum for the television, at one loudness.
-- **Settings says what each switch covers.** The Credits line now says *announcers*, since there are three.
+- **Settings' names say what each switch covers:** *Sound: shows, the desk and Channel 6*, and *Music and the radio*. The Credits line now says *announcers*, since there are three.
 - **For now.** They're recorded again with the ring announcer (backlog 229) in January, in voices that will still be there.
 - **Checks:** 2100 and 2101; `airwaves.test.ts`, `office-music.test.ts`.
 

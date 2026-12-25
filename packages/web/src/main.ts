@@ -4045,14 +4045,14 @@ function settingsScreen(): HTMLElement[] {
     h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': note ? `${id}-note` : null, onclick: () => { flip(); focusAfter = id; render(); } },
       h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
   const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
-    sw('sound-toggle', SOUND_SETTING_TEXT, sound.on(), 'The match show, the desk and Channel 6.', () => {
+    sw('sound-toggle', SOUND_SETTING_TEXT, sound.on(), null, () => {
       const on = !sound.on();
       sound.set(on);
       showAudio?.mixer.mute(!on);
       if (musicBack) holdMusic(false);
     }),
     ...(music ? [
-      sw('music-toggle', 'Music', music.on(), 'The office’s tunes, with the radio between them.', () => music.set(!music.on())),
+      sw('music-toggle', 'Music and the radio', music.on(), null, () => music.set(!music.on())),
       h('label', { class: 'set-row' }, h('span', { class: 'set-name' }, 'Music volume'),
         h('input', { id: 'music-volume', type: 'range', min: 0, max: 10, step: 1, value: music.volume(), style: 'height:44px;width:min(36vw,160px)',
           oninput: (e: Event) => music.adjust((e.target as HTMLInputElement).valueAsNumber) })),

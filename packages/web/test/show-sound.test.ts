@@ -268,8 +268,8 @@ describe('playDesk', () => {
 });
 
 describe('the Sound setting (copy release 2)', () => {
-  it('labels the one switch for the match show and the desk without listing cues', () => {
-    expect(SOUND_SETTING_TEXT).toBe('Sound on show night');
+  it('names the places the one switch covers, not the cues', () => {
+    expect(SOUND_SETTING_TEXT).toBe('Sound: shows, the desk and Channel 6');
   });
 });
 

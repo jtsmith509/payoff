@@ -36965,7 +36965,7 @@ async function webkitOffice(browser) {
     const s = await fresh(browser);
     await titleInfo(s.page);
     const says = await s.page.evaluate(() => document.querySelector('#sound-toggle-name')?.textContent ?? '');
-    check(says === 'Sound on show night' && !(await s.page.$('#sound-toggle-note')), `the Sound setting's name says what it covers, with no second line: ${says.slice(0, 80)}`);
+    check(says === 'Sound: shows, the desk and Channel 6' && !(await s.page.$('#sound-toggle-note')), `the Sound setting's name says what it covers, with no second line: ${says.slice(0, 80)}`);
     await s.ctx.close();
   }
   // 1752. A new champion gets the band's piece once, it carries on over the results, and the office's music waits for it.
