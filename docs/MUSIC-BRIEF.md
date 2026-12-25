@@ -141,6 +141,64 @@ The slowest. A tenor saxophone, which none of the nine has.
 Instrumental, last-call ballad, 60 BPM, B flat major, early 1950s. Tenor saxophone, low and breathy, with a few piano chords, upright bass and brushes. The chairs are going up on the tables. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no showing off.
 ```
 
+## The radio and Channel 6
+
+Three recordings, ElevenLabs v3 through MegaScenes (backlog 233). Every line holds in any career, whoever is on the roster. Placeholders until January 2027.
+
+### 1. The radio, selling the show
+
+Voice: **Bill**. In a big-show week the Saturday lines play, the road line in the other weeks, the Classic line in December.
+
+```text
+[warm, unhurried, a small-town radio man] Wrestling, this Saturday night, at Memorial Hall in Port Quinlan. Doors open at seven thirty. Bring a cushion.
+
+Tickets for Saturday's wrestling are on sale at the box office. The good ones face the ring.
+
+[dry] The wrestlers are out on the road again this week. If one of them stops you for directions, he wants Route Nine.
+
+[quietly proud] The Lamplight Classic. Memorial Hall, one night only. Dress warm, and get there early.
+```
+
+### 2. The radio, late at night
+
+Voice: **Bill**. Heard now and then between two tunes while you're at the desk.
+
+```text
+[relaxed, late at night, close to the microphone] That was the house band. They'll play something else if you ask them. They'd rather you didn't.
+
+It's half past ten in Port Quinlan. If you're still at your desk... go home.
+
+[reading a notice] Small craft warning on the harbor tonight. Large craft, use your judgment.
+
+Found in the lobby at Memorial Hall: one brown hat, one black glove, and a set of teeth. Call the station.
+
+[amused] Fair skies tomorrow in Fairview. We'll never hear the end of it.
+
+[softly] This next one goes out to everybody working late.
+```
+
+### 3. Channel 6
+
+Voice: **Roger**. Before, during and after your broadcast.
+
+```text
+[bright, clear, live on the air] This is WHCV, Channel 6.
+
+Wrestling is next. Stand by.
+
+Good evening, everybody. It's half an hour of wrestling, and we'll do our best to keep them out of the front row.
+
+[quickly, off balance] We have thirty seconds left, and nobody has told THEM.
+
+And now, a word from our sponsor.
+
+[apologetic] We're having some trouble with the picture. Please don't hit the set.
+
+[pleased] Our switchboard is lit up like a tree. One at a time, please.
+
+That's our time. Good night, and go easy on the furniture.
+```
+
 ## License
 
 All the music was made with **Google's Lyria 3 Pro through [MegaScenes](https://megascenes.com/legal/terms)**, the first six tunes on free credits and the rest on bought ones (the owner, 2026-12-24). This comes from the published pages that day, read through search because this project's network can't open them. It isn't legal advice.

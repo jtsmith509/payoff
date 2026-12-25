@@ -814,6 +814,7 @@ The owner: *"The voiceovers "This match is scheduled for one fall" sound very ro
 - **Several takes of the line heard most,** and two or three of the calls for the main event, the winner and a draw. The show picks a different one each time.
 - **A man in a hall, not a reader.** Each prompt says where he's standing, how big the house is and what he's announcing. The owner's prompts have to stay under about 300 characters.
 - **First:** two or three voices reading the same line, for the owner to choose from by ear.
+- **With them:** the radio and Channel 6 (233), recorded in December as placeholders.
 
 ### 230. The promoter's desk, painted (raised 2026-12-25)
 
@@ -855,6 +856,19 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 - **Announcements:** the advertisement in the Courier, a title match called as one, a telegram from a visiting star, a *Change of bill* slip when somebody can't appear.
 - **Not the same as the Card tab.** That page (200, Version 394) is where you change the card. This is where you see what you've made before you run it.
 - **Keep:** *Approve & Run* as the one main button, *Change the card*, *Undo*, Saturday and the road apart, every figure from a forecast the game already makes, and nothing hidden from Champion showing on it. Reads at 320 px. It reuses the printed pieces the game has, so the page barely grows.
+
+### 233. Voices on the radio and on Channel 6 (raised 2026-12-25)
+
+**Status:** three recordings to make are with the owner ([the lines](MUSIC-BRIEF.md#the-radio-and-channel-6)). Next: the recordings, then a version, with the new tunes (231) if they come together.
+
+The owner: *"What about recording radio or TV voices to include as sounds? I know we have announcers, but we'll need to fix him. Let's put voices in now, knowing we'll likely replace them after the new year."*
+
+- **The radio is on in the office.** The tunes are already what's playing. Now and then a man talks between two of them: a plug for Saturday, a notice from the harbor, the time. It also breaks up the music (231).
+- **Never often.** One line after every third or fourth tune at the most, the least recently heard first, and only when it's true that week: the Saturday lines in a big-show week, the road line in the others, the Classic line in December.
+- **Channel 6 has a man in the booth:** the station's name, *stand by*, the sponsor, running out of time, good night. Only for a career that's on television.
+- **Through a small speaker.** The recordings come in clean and the game's copies get the narrow sound of a 1952 set.
+- **The words are on the screen too,** in one short line, for anybody playing with the sound off. The radio goes quiet with Music and Channel 6 with Sound.
+- **For now.** They're recorded again with the announcer (229) in January, in voices that will still be there.
 
 ## Long term
 
