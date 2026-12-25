@@ -527,7 +527,7 @@ Measured on 774 pairs from twelve territories, a plain main event in the middle 
 
 ### 182. The heads look pasted on (raised 2026-12-24)
 
-**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md), a trial first.
+**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md). Its trial, the lock-up's necks and sixteen straining faces, has the owner's yes (2026-12-25): "I'm happy with the sixteen trial faces." Codex paints the rest on the same branch; the release owner then puts them in the game.
 
 **What's wrong,** from the owner's picture and the bare drawing:
 
@@ -694,14 +694,6 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 
 It changes the engine, so new careers only, with a full calibration (Version 380, I514, checks 1830–1839).
 
-### 211. The Office, in pictures (raised 2026-12-25)
-
-**Status:** the owner: "This page needs a UI/UX/visuals refresh. Talent shouldn't be a tiny button, and the layout isn't effective. We don't need the portraits of each wrestler, but maybe the portrait and info on the one it recommends releasing, the one it recommends hiring, and does a better job at using artifacts or images to convey information." **Drawn** as a clickable sketch from four real weeks ([design/office-pictures](../design/office-pictures/README.md)). The owner on 2026-12-25: "build the Office page the way it's drawn in the sketch" (D250). **Built** as Version 385 (I519, checks 1880–1883) on `build/office-in-pictures-385`; it ships after the owner's go-ahead.
-
-**With it:** "Keep him" stops the booker asking about the same man for a month unless something changes, as the sketch has it. Today he has no memory of a no: he asked about one man 11, 18 and 9 weeks running in three careers.
-
-**Found while drawing:** counting the wrestlers' share and the money at the stands, the road price hardly matters between $1.00 and $2.00 (about 4% in week 13). That is a question for the rules, and it goes with Review 25.
-
 ### 212. Salary talks that hold up (raised 2026-12-25)
 
 **Status:** studied ([Q120's report](PAY-TRICKS-REPORT.md), 738 careers, and 80 fresh territories played for the review). [The proposal](SALARY-TALKS-PROPOSAL.md) waits for the owner's yes: he names his last price, and haggling costs goodwill. The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
@@ -734,24 +726,6 @@ This is what opens from the round badge beside the promotion's name: *Letterhead
 **Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Drawn in each place as page 8 of `design/next-pages/`; waiting for the owner's yes.
 
 Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
-
-### 218. A book, a checkbook and ticket stubs in the Books (raised 2026-12-25)
-
-**Status:** drawn on 25 December, page 1 of [`design/books-and-inbox/`](../design/books-and-inbox/); the owner said "Build both pages" (D251). Being built as Version 386 (I520, checks 1900–1919). The owner, with a screenshot of the Books: "I don't want it to the be predominant UI/visual because its not practical, but I'd like some artifacts here that give me a sense of the time and place. Part of it that actually looks like a book, but also a checkbook, canceled ticket stubs, etc. We call it "the Books", and its modern, which we need, but we need some nostalgia."
-
-The tables, bars and figures stay as they are: modern, and quick to read. The period pieces sit around them, and each one says something true, so none of it is wallpaper.
-
-**What there is to use:**
-
-- **Room for them.** At the owner's window the right third of *Circuit Returns* is empty, and *Cash* has half a row to itself.
-- **Paper already drawn:** the settlement check and the pay envelope in the game, the ticket on the Show File, and Millbrook's saved stubs.
-
-**To draw:**
-
-- **A ledger you'd open:** a cloth spine down the side with the year on it, ruled paper with a red margin line behind one part (the week's accounts, where the lines are already a ledger's), and the bookkeeper's name inside the cover. The other parts keep plain paper.
-- **The checkbook:** the week's biggest checks as stubs with the real payee, date and amount, in the bookkeeper's hand. A stub opens what it paid for.
-- **Canceled tickets:** one torn stub for each show of the week, with its town, date and price and the number sold, in the empty third beside the returns. A sold-out house gets its stamp.
-- **Nothing in the way:** no figure appears only on a period piece, nothing has to be opened to read a number, and on a phone they fold away before the tables do.
 
 ### 219. The Inbox as the promoter's desk (raised 2026-12-25)
 
@@ -3793,6 +3767,14 @@ Tully's retirement was only in his file. A cancellation was only in the Inbox. B
 
 **Shipped:** in Version 381 (I515), on 2026-12-25. The owner: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen." The tab opens on the full Office. Looking and leaving changes nothing: the card in progress stays as it was, with nothing to confirm.
 
+### 211. The Office, in pictures (raised 2026-12-25)
+
+**Shipped:** in Version 385 (I519), on 2026-12-25. The owner: "This page needs a UI/UX/visuals refresh. Talent shouldn't be a tiny button, and the layout isn't effective. We don't need the portraits of each wrestler, but maybe the portrait and info on the one it recommends releasing, the one it recommends hiring, and does a better job at using artifacts or images to convey information." **Drawn** as a clickable sketch from four real weeks ([design/office-pictures](../design/office-pictures/README.md)). The owner on 2026-12-25: "build the Office page the way it's drawn in the sketch" (D250).
+
+**With it:** "Keep him" stops the booker asking about the same man for a month unless something changes, as the sketch has it. Today he has no memory of a no: he asked about one man 11, 18 and 9 weeks running in three careers.
+
+**Found while drawing:** counting the wrestlers' share and the money at the stands, the road price hardly matters between $1.00 and $2.00 (about 4% in week 13). That is a question for the rules, and it goes with Review 25.
+
 ### 213. What the game says is what happened (raised 2026-12-25)
 
 **Shipped:** in Version 382 (I516), on 2026-12-25. First of three sets from the cold review.
@@ -3826,3 +3808,21 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 - **The falls slip** in the show prints names in nearly the paper's color in the dark theme.
 - **Not so:** the *Roster averages* heading measures 15.9 to 1. Look at it on screen before closing it.
 - **An art job later:** each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Winter streets for Fairview and Cedar Falls, and a bare one for Millbrook.
+
+### 218. A book, a checkbook and ticket stubs in the Books (raised 2026-12-25)
+
+**Shipped:** in Version 386 (I520), on 2026-12-25. Drawn on 25 December, page 1 of [`design/books-and-inbox/`](../design/books-and-inbox/); the owner said "Build both pages" (D251). The owner, with a screenshot of the Books: "I don't want it to the be predominant UI/visual because its not practical, but I'd like some artifacts here that give me a sense of the time and place. Part of it that actually looks like a book, but also a checkbook, canceled ticket stubs, etc. We call it "the Books", and its modern, which we need, but we need some nostalgia."
+
+The tables, bars and figures stay as they are: modern, and quick to read. The period pieces sit around them, and each one says something true, so none of it is wallpaper.
+
+**What there is to use:**
+
+- **Room for them.** At the owner's window the right third of *Circuit Returns* is empty, and *Cash* has half a row to itself.
+- **Paper already drawn:** the settlement check and the pay envelope in the game, the ticket on the Show File, and Millbrook's saved stubs.
+
+**To draw:**
+
+- **A ledger you'd open:** a cloth spine down the side with the year on it, ruled paper with a red margin line behind one part (the week's accounts, where the lines are already a ledger's), and the bookkeeper's name inside the cover. The other parts keep plain paper.
+- **The checkbook:** the week's biggest checks as stubs with the real payee, date and amount, in the bookkeeper's hand. A stub opens what it paid for.
+- **Canceled tickets:** one torn stub for each show of the week, with its town, date and price and the number sold, in the empty third beside the returns. A sold-out house gets its stamp.
+- **Nothing in the way:** no figure appears only on a period piece, nothing has to be opened to read a number, and on a phone they fold away before the tables do.

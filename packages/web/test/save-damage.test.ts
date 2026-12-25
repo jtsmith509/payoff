@@ -156,6 +156,14 @@ describe('records on the way into Load Game', () => {
     for (const bad of [-25, 1.5, '175', null, {}]) expect(checkSave({ ...raw, roadMine: bad }, id)).not.toHaveProperty('roadMine');
   });
 
+  it('keeps the player\'s no to the booker, and drops one it can\'t read (I519)', () => {
+    const raw = read(join(__dirname, 'fixtures/road-0.63.0.json')), week = raw.world.week + 1;
+    const no = { kind: 'release', week, cash: 2087900, rate: 0.62, active: 11 };
+    expect(checkSave({ ...raw, officeKept: { C0031: no } }, id)).toHaveProperty('officeKept', { C0031: no });
+    expect(checkSave({ ...raw, officeKept: { C0031: no, C0060: { ...no, kind: 'raise' }, C0072: { ...no, week: week + 1 }, C0009: { ...no, rate: null }, C0006: { ...no, active: 1.5 }, C0044: null } }, id)).toHaveProperty('officeKept', { C0031: no });
+    for (const bad of [null, [], 'no', { C0031: 1 }]) expect(checkSave({ ...raw, officeKept: bad }, id)).not.toHaveProperty('officeKept');
+  });
+
   it('keeps only editions with a known town, week and headline', () => {
     const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
     const issue = { town: raw.world.towns[1].name, form: 'story/5', repeat: false };

@@ -15,7 +15,6 @@ const { values } = parseArgs({ options: { budget: { type: 'string' } } });
 const limit = Number(values.budget ?? 4_718_592);
 if (!Number.isSafeInteger(limit) || limit <= 0) throw new Error('--budget needs a positive byte count');
 const rows = [];
-let externalPortraits = 0;
 
 function add(kind, name, bytes, format = '—', pixels = '—', raw = null) {
   rows.push({ kind, name, bytes, format, pixels, raw });
@@ -44,7 +43,6 @@ function dimensions(data) {
 function asset(kind, name, url) {
   // A separately hosted file costs only its path in the index.
   if (!url.startsWith('data:')) {
-    if (kind === 'Portrait') externalPortraits++;
     return 0;
   }
   const [, mime, payload] = /^data:([^;]+);base64,([\w+/=]+)$/.exec(url) ?? [];
@@ -59,15 +57,6 @@ function asset(kind, name, url) {
 function json(id, body) {
   const data = JSON.parse(body);
   let bytes = Buffer.byteLength(body);
-  if (id === 'portrait-data') {
-    for (const group of ['named', 'pool', 'staff']) {
-      for (const person of data[group]) {
-        for (const view of ['head', 'bust']) {
-          bytes -= asset('Portrait', `${group}/${person.key}/${view}`, person[view]);
-        }
-      }
-    }
-  }
   if (id === 'scene-data') {
     for (const scene of data.scenes) {
       bytes -= asset('Scene', `${scene.id}/base`, scene.base);
@@ -152,7 +141,6 @@ function budget(name, bytes) {
 }
 budget('payoff.html', total);
 if (existsSync(hosted)) budget('site/index.html', statSync(hosted).size);
-if (externalPortraits) log(`${externalPortraits} external portraits · filenames counted in portrait-data`);
 log('\nBreakdown of payoff.html\n');
 log('| Kind | Item | Format | Pixels | File bytes | Page bytes | Share |');
 log('|---|---|---|---:|---:|---:|---:|');

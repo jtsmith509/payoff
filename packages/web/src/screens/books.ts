@@ -1,5 +1,5 @@
 import { signedDollars } from '../week-money';
-import { q4, dollars, price, countRange, starText, FINISH_WORDS, worded, Cap, countWord, listNames } from './formatters';
+import { q4, dollars, price, cents2, countRange, starText, FINISH_WORDS, worded, Cap, countWord, listNames } from './formatters';
 import { HOME_PROMOTION, isMaskedRingName, PREMISE_TITLE, type Weekday } from '@payoff/engine';
 import { h, type Child } from '../dom';
 import { stripLabel } from '../pictures';
@@ -9,8 +9,11 @@ import { type YearFacts } from '../year';
 import { titleOf } from '../title';
 import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, seasonOfWeek } from '../records';
 import { championPhotoSvg } from '../art';
+import { bookkeeper } from '../bookkeeper';
+import { bigNights, folioDate, fullHouses, nightSlip, stubPage, STUBS, ticketEdge, ticketFacts } from '../books-paper';
 import { cashSummary, closedWeek, countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from '../books-ledger';
 import { booksComparison, comparisonBlock } from '../then-now';
+import type { PayCheck } from '../paper';
 import { board as page } from './board-page';
 import { afterBell, roadWeek, tourLine, whyChanged } from './circuit-report';
 import { comparePeriods } from './compare-periods';
@@ -24,11 +27,12 @@ export const trendLabel = (week: number) => dateShort(page.openDate(week));
 export const svgText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /**
  * One measure by week as columns (D125 E5 trend charts): a single series, so no legend (the title names it). Columns at
- * most 24px with a 4px rounded data end, square at a zero baseline (net can go below it); the latest value labelled;
- * every column titled for hover. The Books table below is the table view.
+ * most 24px with a 4px rounded data end, square at a zero baseline (net can go below it); the latest value beside its date;
+ * every column titled for hover. The Books table below is the table view. In the ledger (I520) `few` names and values each
+ * of its weeks, and `many` is drawn for a whole page.
  */
-export function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: string; v: number }>, money: boolean, tone: 'money' | 'crowd' | 'net'): HTMLElement {
-  const W = 300, H = 92, top = 16, bottom = 16, side = 2;
+export function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: string; v: number }>, money: boolean, tone: 'money' | 'crowd' | 'net', sheet?: 'few' | 'many'): HTMLElement {
+  const each = sheet === 'few', W = each ? 190 : sheet ? 400 : 300, H = sheet ? 112 : 92, top = 16, bottom = 16, side = 2;
   const max = Math.max(0, ...rows.map((r) => r.v)), min = Math.min(0, ...rows.map((r) => r.v));
   const span = max - min || 1, plot = H - top - bottom;
   const y = (v: number) => top + ((max - v) / span) * plot, zero = y(0);
@@ -41,13 +45,12 @@ export function columnChart(id: string, title: string, rows: ReadonlyArray<{ lab
       : `M${x} ${zero}V${y1 - r}Q${x} ${y1} ${x + r} ${y1}H${x + bw - r}Q${x + bw} ${y1} ${x + bw} ${y1 - r}V${zero}Z`;
   };
   const last = rows.at(-1)!;
-  const lx = side + (rows.length - 1) * slot + slot / 2;
   const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${svgText(`${title}: ${rows.map((r) => `${r.label} ${compact(r.v, money)}`).join(', ')}`)}" focusable="false">`
-    + `<text x="0" y="10" class="tc-tick">${svgText(compact(max, money))}</text>`
+    + (each ? '' : `<text x="0" y="10" class="tc-tick">${svgText(compact(max, money))}</text>`)
     + `<line x1="0" x2="${W}" y1="${zero}" y2="${zero}" class="tc-base"/>`
     + rows.map((r, k) => `<path class="tc-bar${r.v < 0 ? ' neg' : ''}" d="${bar(side + k * slot + (slot - bw) / 2, r.v)}"><title>${svgText(`${r.label}: ${money ? (r.v < 0 ? '−' : '') + dollars(Math.abs(r.v)) : Math.round(r.v).toLocaleString('en-US')}`)}</title></path>`).join('')
-    + `<text x="${Math.min(W - 2, lx + bw / 2 + 2)}" y="${Math.max(10, y(Math.max(0, last.v)) - 4)}" text-anchor="end" class="tc-value">${svgText(compact(last.v, money))}</text>`
-    + `<text x="0" y="${H - 3}" class="tc-tick">${svgText(rows[0]!.label)}</text><text x="${W}" y="${H - 3}" text-anchor="end" class="tc-tick">${svgText(last.label)}</text>`
+    + (each ? rows.map((r, k) => ((x) => `<text x="${x}" y="${y(Math.max(0, r.v)) - 4}" text-anchor="middle" class="tc-value">${svgText(compact(r.v, money))}</text><text x="${x}" y="${H - 3}" text-anchor="middle" class="tc-tick">${svgText(r.label)}</text>`)((side + k * slot + slot / 2).toFixed(1))).join('')
+      : `<text x="0" y="${H - 3}" class="tc-tick">${svgText(rows[0]!.label)}</text><text x="${W}" y="${H - 3}" text-anchor="end" class="tc-tick">${svgText(last.label)}: <tspan class="tc-value">${svgText(compact(last.v, money))}</tspan></text>`)
     + '</svg>';
   return h('figure', { class: `trend-chart tone-${tone}`, id }, h('figcaption', { class: 'label' }, title), page.raw(svg, 'tc-svg'));
 }
@@ -112,7 +115,7 @@ export function ledgerList<T extends ListRow>(id: string, rows: readonly T[], o:
 function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
   const towns: string[] = [];
   const cell = new Map<string, { att: number; cap: number; day: string }>();
-  const rowOf = (n: WeekReport['nights'][number]) => (n.kind === 'loop' ? n.town : n.kind === 'tentpole' ? `${n.town} · Classic` : `${n.town} · Saturday`);
+  const rowOf = (n: WeekReport['nights'][number]) => (n.kind === 'loop' ? n.town : n.kind === 'tentpole' ? `${n.town} · Classic` : `${n.town} · Sat.`);
   for (const r of reports) for (const n of r.nights) {
     if (n.capacity <= 0) continue;
     const row = rowOf(n);
@@ -207,9 +210,12 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   const mains = latest.map((v) => mainOf(v.n));
   const shared = latest.length > 1 && mains.every((m) => m && m === mains[0]);
   const slug = (t: string) => t.replace(/[^A-Za-z0-9]+/g, '-');
+  // The whole road is shown: the week's big show goes on a line of its own under the road's total (I520).
+  const whole = !memo && latest.every((x) => x.r === week) && latest.length === week.nights.filter((n) => n.kind === 'loop').length;
+  const bigs: TownVisit[] = whole ? bigNights(week).map((n) => ({ r: week, n })) : [];
   // Gate and net are printed to be added up, so all of a column is in whole dollars or none of it is.
-  const tour = !memo && latest.every((x) => x.r === week) && latest.length > 1 && latest.length === week.nights.filter((n) => n.kind === 'loop').length ? roadWeek(week) : null;
-  const money = sumDollars(...per.flatMap((x) => x.visits.flatMap(({ n }) => [n.gate, n.money?.net ?? 0])));
+  const tour = whole && latest.length > 1 ? roadWeek(week) : null;
+  const money = sumDollars(...[...per.flatMap((x) => x.visits), ...bigs].flatMap(({ n }) => [n.gate, n.money?.net ?? 0]));
   const signed = (c: number | null | undefined) => (c == null ? '—' : `${c < 0 ? '−' : '+'}${money(Math.abs(c))}`);
   const people = (d: number | null) => (d === null ? '—' : d === 0 ? 'Same' : `${d > 0 ? '+' : '−'}${Math.abs(d).toLocaleString('en-US')}`);
   const since = (v: TownVisit, visits: readonly TownVisit[]) => { const was = showBefore(visits, v); return was ? v.n.attendance - was.n.attendance : null; };
@@ -220,8 +226,8 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
     wide: [h('td', { class: 'r num fig' }, people(d)), h('td', { class: 'r num fig' }, ticket), h('td', { class: 'r num fig' }, money(gate)),
       h('td', { class: `r num fig${net != null && net < 0 ? ' bad' : ''}` }, signed(net))],
   });
-  const cells = (t: string, v0: TownVisit, visits: readonly TownVisit[]) => {
-    const { r, n } = v0, row = figures(since(v0, visits), price(page.visitPrice(r, n)), n.gate, n.money?.net);
+  const cells = (t: string, v0: TownVisit, d: number | null) => {
+    const { r, n } = v0, row = figures(d, price(page.visitPrice(r, n)), n.gate, n.money?.net);
     const f = forecasts && n.kind === 'loop' ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
     const m = n.matches.find((x) => x.slot === 'main');
     // On a phone (Version 228) the ticket goes under the house strip and the forecast under the night; the main event, when
@@ -253,22 +259,79 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
     return h('tr', { class: 'road-total' }, h('td', { class: 'town' }, 'The road'), h('td', { class: 'when' }, `${x.nights} nights`),
       h('td', { class: 'house' }, h('span', { class: 'num' }, `${x.paid.toLocaleString('en-US')} of ${x.seats.toLocaleString('en-US')}`), row.phone), ...row.wide, forecasts ? h('td', { class: 'wide-only' }) : null, shared ? null : h('td', { class: 'wide-only' }));
   };
+  /** A big show is set beside the last one in the same hall. */
+  const bigRow = (v: TownVisit) => {
+    const was = page.game!.reports.filter((r) => r.week < v.r.week).flatMap((r) => bigNights(r)).findLast((n) => n.town === v.n.town);
+    return [h('tr', { class: 'big-row' }, h('td', { class: 'town' }, v.n.town, h('div', { class: 'note' }, Cap(page.showWord(v.n.kind)))), ...cells(v.n.town, v, was ? v.n.attendance - was.attendance : null)), ...mainRow(v.n)];
+  };
   const nights = ['', 'one', 'both', 'all three', 'all four', 'all five', 'all six'][latest.length] ?? `all ${latest.length}`;
   return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { page.booksTowns = null; page.booksMemoNight = undefined; openTowns.clear(); page.focusAfter = 'books-visits-title'; page.render(); } }, 'Show all the circuit') : null,
     h('p', { class: 'ledger-said', id: 'books-visits-said' }, said),
     tour && !page.blind() ? ((x) => (x ? h('p', { id: 'books-tour' }, x) : null))(tourLine(week)) : null,
-    h('div', { class: 'scroll' }, h('table', { class: `visits-table ledger-table${forecasts && !shared ? ' busy' : ''}` },
+    h('div', { class: 'returns' }, h('div', { class: 'returns-sheet' }, h('div', { class: 'scroll' }, h('table', { class: `visits-table ledger-table${forecasts && !shared ? ' busy' : ''}` },
       h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), ...['Since last', 'Ticket', 'Gate', 'Net'].map((x) => h('th', { class: 'r fig' }, x)), forecasts ? h('th', { class: 'wide-only' }, 'Office forecast') : null, shared ? null : h('th', { class: 'wide-only' }, 'Main event')),
       per.flatMap(({ t, visits }) => {
         const open = openTowns.has(t), shown = visits.slice(0, 6), earlier = shown.length - 1;
         const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); page.focusAfter = `visits-town-${slug(t)}`; page.render(); } },
           t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : [t, h('div', { class: 'note' }, '1 visit on file. Compare after the next show here.')];
-        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!, visits)), ...mainRow(visits[0]!.n),
-          ...(open && earlier ? [...why(visits[0]!, visits), ...shown.slice(1).flatMap((v) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, v, visits)), ...mainRow(v.n)])] : [])];
-      }), tour ? roadTotal(tour) : null)),
-    h('p', { class: 'note' }, shared ? [h('span', { class: 'label' }, `Main event on ${nights} nights `), mains[0]!, '. '] : null,
+        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!, since(visits[0]!, visits))), ...mainRow(visits[0]!.n),
+          ...(open && earlier ? [...why(visits[0]!, visits), ...shown.slice(1).flatMap((v) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, v, since(v, visits))), ...mainRow(v.n)])] : [])];
+      }), tour ? roadTotal(tour) : null, bigs.flatMap(bigRow))),
+    h('p', { class: 'note', id: 'books-visits-note' }, shared ? [h('span', { class: 'label' }, `Main event on ${nights} nights `), mains[0]!, '. '] : null,
       `Open a night for its card${history ? page.blind() ? '; a town with earlier visits opens its history' : '; open a town for what changed there, and its history' : ''}.`,
-      tour?.net == null ? null : ` The road’s nights came to ${signed(tour.net)}, and the whole week to ${signedDollars(week.cashAfter - week.cashBefore)} with everything else in it.`));
+      ...(tour?.net == null ? [] : [' The road’s nights came to ', h('span', { class: 'unit' }, signed(tour.net)), ', and the whole week to ', h('span', { class: 'unit' }, signedDollars(week.cashAfter - week.cashBefore)), ' with everything else in it.']))), ...ticketPile([...latest, ...bigs])));
+}
+/** The night whose slip lies on the page, and whether it was pulled just now (I520). */
+let slipNight: string | null = null, slipPulled = false;
+/**
+ * The last ticket sold on each night shown (I520): the town's own stock, torn and punched, its number the tickets sold.
+ * Pressing one lays that night's adding-machine slip on the page, the big show's first. Every figure on a ticket stands
+ * in its row of the table, and every figure on the slip in the night's own report.
+ */
+function ticketPile(shows: readonly TownVisit[]): HTMLElement[] {
+  const key = (v: TownVisit) => `${v.r.week}-${v.n.day}`, settled = shows.filter((v) => v.n.money), paid = (v: TownVisit) => price(page.visitPrice(v.r, v.n));
+  const on = settled.find((v) => key(v) === slipNight) ?? settled.find((v) => v.n.kind !== 'loop') ?? settled[0];
+  const stub = (v: TownVisit, k: number) => {
+    const { hall, serial, full, stock } = ticketFacts(v.n), when = nightLabel(v.r.week, v.n.day as Weekday), id = `stub-${key(v)}`;
+    const words = `${v.n.town}, ${when}. ${serial} sold at ${paid(v)}${full ? ', a full house' : ''}.`;
+    return h(v.n.money ? 'button' : 'span', { class: 'stub', id, style: `--stock:${stock};--torn:${ticketEdge(v.r.week, k)}`, 'aria-label': v.n.money ? `${words} See how the night added up.` : undefined, 'aria-current': v === on ? 'true' : undefined,
+      onclick: v.n.money ? () => {
+        slipNight = key(v); slipPulled = true; page.focusAfter = id; page.render(); slipPulled = false;
+        const net = v.n.money!.net;
+        page.announce(`${v.n.town} ${net < 0 ? 'lost' : 'kept'} ${cents2(Math.abs(net))}.`);
+        document.getElementById('books-slip')?.scrollIntoView({ block: 'nearest' });
+      } : undefined },
+      h('span', { class: 'stub-paper' }, h('span', { class: 'stub-admit', 'aria-hidden': 'true' }, 'Admit one'),
+        h('span', { class: 'stub-what' }, h('small', {}, page.game!.world.promotion?.name ?? HOME_PROMOTION), h('b', {}, v.n.town), h('span', {}, when, h('i', {}, ` · ${hall}`))),
+        h('span', { class: 'stub-cost' }, h('b', {}, paid(v)), h('em', {}, `No. ${serial}`))),
+      full ? h('span', { class: 'stub-out', 'aria-hidden': 'true' }, 'Sold out') : null);
+  };
+  const pile = h('aside', { class: 'stubs', id: 'books-tickets', 'aria-labelledby': 'books-tickets-h' }, h('h4', { id: 'books-tickets-h' }, 'The last ticket sold'), h('div', { class: 'stub-pile' }, shows.map(stub)),
+    on ? h('p', { class: 'note' }, 'Press a ticket to see how its night added up.') : null);
+  const slip = on && nightSlip(on.n);
+  if (!on || !slip) return [pile];
+  const line = (label: string, cents: number, sign: string, cls?: string) => h('div', cls ? { class: cls } : {}, h('dt', {}, label), h('dd', { class: 'num' }, `${cents2(Math.abs(cents)).slice(1)} ${sign}`));
+  return [pile, h('div', { class: `adding-slip${slipPulled ? ' pulled' : ''}`, id: 'books-slip', 'data-night': key(on) }, h('p', {}, h('b', {}, on.n.town), ' ', h('span', {}, nightLabel(on.r.week, on.n.day as Weekday))),
+    h('dl', {}, slip.lines.map((x) => line(x.label, x.cents, x.cents < 0 ? '−' : '+')), line(slip.net < 0 ? 'Lost' : 'Kept', slip.net, slip.net < 0 ? '−' : '*', slip.net < 0 ? 'slip-total bad' : 'slip-total')))];
+}
+/** The check laid out in the checkbook, and whether every stub is shown (I520), for the session. */
+let openCheck: number | null = null, allStubs = false;
+/** The payroll (I520): the week's checks as a checkbook, the biggest four on the stubs, beside the year's table. */
+function payrollSection(week: number): HTMLElement | null {
+  const checks = page.game!.pay?.weeks.find((w) => w.week === week)?.checks ?? [], table = page.payrollTable();
+  if (!checks.length && !table) return null;
+  const on = checks.find((c) => c.no === openCheck) ?? stubPage(checks, false)[0], more = checks.length > STUBS;
+  const again = (id: string) => { page.focusAfter = id; page.render(); };
+  const stub = (c: PayCheck) => h('button', { class: 'check-stub', id: `check-stub-${c.no}`, 'aria-current': c === on ? 'true' : undefined, 'aria-controls': 'checkbook-page', onclick: () => {
+    openCheck = c.no; again(`check-stub-${c.no}`); document.getElementById('checkbook-page')?.scrollIntoView({ block: 'nearest' });
+  } }, h('small', { class: 'num' }, `No. ${c.no}`), h('span', { class: 'by-hand' }, page.game!.world.wrestlers[c.id]?.name ?? page.nameOf(c.id)), h('b', { class: 'num' }, cents2(c.total)));
+  return ledgerSection('books-payroll', 'Payroll', null,
+    checks.length ? h('p', { class: 'ledger-said', id: 'payroll-said' }, `${checks.length === 1 ? 'One check' : `${Cap(countWord(checks.length))} checks`} went out for the week, ${cents2(checks.reduce((a, c) => a + c.total, 0))} in all.${more && !allStubs ? ` The ${countWord(STUBS)} biggest are on the stubs.` : ''}`) : null,
+    h('div', { class: `payroll${on ? '' : ' alone'}` },
+      on ? h('div', { class: 'checkbook', id: 'checkbook' }, h('div', { class: `check-stubs${allStubs ? ' all' : ''}`, role: 'group', 'aria-label': 'Check stubs' }, stubPage(checks, allStubs).map(stub),
+        more ? h('button', { class: 'link', id: 'checks-all', 'aria-expanded': String(allStubs), onclick: () => { allStubs = !allStubs; again('checks-all'); } }, allStubs ? `The ${countWord(STUBS)} biggest` : `All ${checks.length} checks`) : null),
+        h('div', { class: 'check-page', id: 'checkbook-page' }, page.payCheck(on, 'book-'), page.paySlip(on, 'book-', `${page.nameOf(on.id)}: what it paid for`))) : null,
+      table));
 }
 type TownVisit = { r: WeekReport; n: WeekReport['nights'][number] };
 /**
@@ -324,6 +387,7 @@ export function booksFile(): HTMLElement {
   // One open ledger (I208): the promotion and the week at its head, the cash first, then the sections under rules.
   const head = h('header', { class: 'ledger-head' },
     h('div', {}, h('p', { class: 'ledger-promo' }, g.world.promotion?.name ?? HOME_PROMOTION), h('h2', { class: 'ledger-title' }, 'The Books')),
+    h('p', { class: 'ledger-kept by-hand', id: 'ledger-kept' }, `Kept by ${bookkeeper(g.scenario.seed).name}`),
     // The ledger is dated by the week its accounts close on, while the game's header shows the week being played (the review after I218).
     h('p', { class: 'ledger-week', id: 'ledger-week' }, closedWeek(last.week, !!page.calendarWeek(last.week).quietMonday, page.scorecard())));
   const figure = (id: string, label: string, value: Child, sub: Child, tone = '') =>
@@ -332,32 +396,47 @@ export function booksFile(): HTMLElement {
     figure('fig-cash', 'Cash', summary.balance, summary.movement, 'lead'),
     figure('fig-last', 'Week\'s net', signedDollars(lastNet), `Gate ${dollars(weekGate(last))} · ${weekCrowd(last).toLocaleString('en-US')} paid`, lastNet >= 0 ? 'up' : 'down'),
     figure('fig-gate', page.scorecard() ? `${yearName(thisYear)}'s gate` : 'Gate so far', dollars(yearReports.reduce((a, r) => a + weekGate(r), 0)), `${yearReports.length} week${yearReports.length === 1 ? '' : 's'}`));
+  // The latest ten, as the Books' other long lists open; Show all lays out the rest of the year (I520).
+  const everyWeek = ledgerView.get('books-table')?.all ?? false, rows = yearReports.slice().reverse(), sum = (f: (r: WeekReport) => number) => yearReports.reduce((a, r) => a + f(r), 0);
+  const netOf = (r: WeekReport) => r.cashAfter - r.cashBefore, yearNet = sum(netOf);
   const weeks = h('div', { class: 'scroll books-weeks' }, h('table', { id: 'books-table', class: 'ledger-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Paid'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
-    yearReports.slice().reverse().map((r) => {
-      const net = r.cashAfter - r.cashBefore;
+    (everyWeek ? rows : rows.slice(0, LEDGER_PAGE)).map((r) => {
+      const net = netOf(r), note = fullHouses(r.nights);
       return h('tr', {},
         h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { page.dialogFor = { kind: 'week', week: r.week, night: bookNights.get(r.week), back: `books-week-${r.week}` }; page.render(); } }, page.weekLabel(r.week, false)),
-          r.nights.some((n) => n.kind !== 'loop') ? h('button', { class: 'link books-bill', id: `books-bill-${r.week}`, 'aria-label': `Show File, ${page.weekLabel(r.week, false)}`, onclick: () => page.openShow(r.week, `books-bill-${r.week}`) }, page.ic('ticket', 12), 'Show File') : null),
+          r.nights.some((n) => n.kind !== 'loop') ? h('button', { class: 'link books-bill', id: `books-bill-${r.week}`, 'aria-label': `Show File, ${page.weekLabel(r.week, false)}`, onclick: () => page.openShow(r.week, `books-bill-${r.week}`) }, page.ic('ticket', 12), 'Show File') : null,
+          note ? h('span', { class: 'by-hand week-note' }, note) : null),
         h('td', { class: 'r num' }, weekCrowd(r).toLocaleString('en-US')),
         h('td', { class: 'r num' }, dollars(weekGate(r))), h('td', { class: `r num ${net >= 0 ? 'up' : 'down'}` }, signedDollars(net)));
-    })));
+    }),
+    rows.length > 1 ? h('tr', { class: 'weeks-total', id: 'books-weeks-total' }, h('td', {}, page.scorecard() ? `${yearName(thisYear)} so far` : 'Since takeover'), h('td', { class: 'r num' }, sum(weekCrowd).toLocaleString('en-US')), h('td', { class: 'r num' }, dollars(sum(weekGate))), h('td', { class: `r num ${yearNet >= 0 ? 'up' : 'down'}` }, signedDollars(yearNet))) : null));
+  const showAll = !everyWeek && rows.length > LEDGER_PAGE ? h('button', { class: 'link', id: 'books-table-more', onclick: () => {
+    ledgerView.set('books-table', { group: null, all: true }); page.focusAfter = `books-week-${rows[LEDGER_PAGE]!.week}`; page.render();
+    page.announce(countLine(rows.length, rows.length, 'weeks'));
+  } }, `Show all ${rows.length} weeks`) : null;
   const weeksNote = h('p', { class: 'note' }, page.scorecard()
     ? (yearReports.length ? `${yearName(thisYear)}'s weeks; open one for its night-by-night report.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}` : `${yearName(thisYear)}'s weeks fill in as they run.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}`)
     : 'Open a week for its night-by-night report.');
   const label = (r: WeekReport) => trendLabel(r.week);
-  const two = charted.length >= 2;
-  const lineage = lineageTable(), compared = comparePeriods();
+  const two = charted.length >= 2, few = charted.length <= 5;
+  const lineage = lineageTable(), compared = comparePeriods(), then = comparisonBlock('books-then', 'Weekly accounts then and now', booksComparison(g.reports, g.scenario.startWeek));
   const sections = [
     // The towns the Books were opened for, or else last week's whole circuit (I208).
     page.booksTowns?.length ? circuitReturns(page.booksTowns, !!page.booksMemoNight || last.nights.some((n) => n.kind === 'loop' && !page.booksTowns!.includes(n.town))) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
     ledgerSection('books-money', 'Weekly accounts', null,
-      comparisonBlock('books-then', 'Weekly accounts then and now', booksComparison(g.reports, g.scenario.startWeek)),
-      weeks, weeksNote,
-      budget ? h('p', { class: 'note', id: 'books-budget' }, `December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.`) : null,
-      two ? h('div', { class: 'trends', id: 'trends-money' },
-        columnChart('trend-gate', 'Gate by week', charted.map((r) => ({ label: label(r), v: weekGate(r) })), true, 'money'),
-        columnChart('trend-net', 'Net by week', charted.map((r) => ({ label: label(r), v: r.cashAfter - r.cashBefore })), true, 'net')) : null,
-      page.payrollTable()),
+      // An open ledger (I520): the weeks on one page, what they come to on the other.
+      h('div', { class: `spread${two ? '' : ' one'}`, id: 'books-spread' },
+        h('div', { class: 'spread-page left' }, h('p', { class: 'folio' }, h('span', { class: 'by-hand' }, folioDate(yearReports.map((r) => r.week))), h('span', {}, g.world.promotion?.name ?? HOME_PROMOTION)),
+          weeks, showAll, weeksNote,
+          budget ? h('p', { class: 'note', id: 'books-budget' }, `December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.`) : null,
+          two ? null : then),
+        two ? h('div', { class: 'spread-page right' },
+          rows.length > 1 ? h('p', { class: 'folio', id: 'books-averages' }, h('span', {}, 'Average gate ', h('b', { class: 'num' }, dollars(sum(weekGate) / rows.length))), h('span', {}, 'Average crowd ', h('b', { class: 'num' }, Math.round(sum(weekCrowd) / rows.length).toLocaleString('en-US')))) : null,
+          h('div', { class: `trends${few ? ' few' : ''}`, id: 'trends-money' },
+            columnChart('trend-gate', 'Gate by week', charted.map((r) => ({ label: label(r), v: weekGate(r) })), true, 'money', few ? 'few' : 'many'),
+            columnChart('trend-net', 'Net by week', charted.map((r) => ({ label: label(r), v: netOf(r) })), true, 'net', few ? 'few' : 'many')),
+          then) : null)),
+    payrollSection(last.week),
     compared ? ledgerSection('books-compare', 'Side by side', null, ...compared) : null,
     ledgerSection('books-crowds', 'Crowds', null,
       fullest ? h('p', { class: 'ledger-said', id: 'fig-fullest' }, h('span', { class: 'label' }, 'Fullest house last week '), `${fullest.town}, ${fullPct(fullest)}%`,
@@ -371,7 +450,9 @@ export function booksFile(): HTMLElement {
     lineage ? ledgerSection('books-title', titleOf(page.game?.world)!.name, null, lineage) : null,
     page.scorecard() && g.reviews?.length ? ledgerSection('books-years', 'Past years', null, yearsTable()) : null,
   ].filter((x): x is HTMLElement => !!x);
-  return h('div', { class: 'books ledger' }, h('div', { class: 'ledger-sheet' }, head, totals, booksJump(sections.map((x) => x.id)), ...sections));
+  // The cloth cover and its spine (I520): the page inside is the ledger.
+  return h('div', { class: 'books ledger' }, h('div', { class: 'book-spine', 'aria-hidden': 'true' }, h('span', {}, g.world.promotion?.name ?? HOME_PROMOTION), h('b', {}, yearName(page.calendarWeek(last.week).year)), h('span', {}, 'Accounts')),
+    h('div', { class: 'book-ribbon', 'aria-hidden': 'true' }), h('div', { class: 'ledger-sheet' }, head, totals, booksJump(sections.map((x) => x.id)), ...sections));
 }
 /**
  * The Books' jump row (Version 228): a name for each section on the page, in page order. A name lands its section under

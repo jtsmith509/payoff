@@ -36,6 +36,7 @@ import type { CallRecord } from './call-lead';
 import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './records';
 import { fitHeldPromos } from './held-cards';
 import { townBooksOf, type TownBooks } from './town-years';
+import { readKept, type KeptAsk } from './office-picture';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
 export interface Draft { key: string; week: number; value: unknown; finishEdit?: FinishEdit }
@@ -105,6 +106,8 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   officeAuto?: number;
   /** The road price the player set (I517), in cents: it stands until they change it or take the office's. */
   roadMine?: number;
+  /** The player's no to the booker, by wrestler (I519): he doesn't ask for the same thing again for a month, unless something changes. */
+  officeKept?: Record<string, KeptAsk>;
   /** The main event the player called this week (BACKLOG 78): its card and match. */
   called?: { week: number; which: 'loop' | 'big'; id: string };
   /** Each wrestler's Star Power peak per season (D162), sampled at the takeover and after each committed week. */
@@ -850,6 +853,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       ...(raw.officeOpen === thisWeek ? { officeOpen: thisWeek } : {}),
       ...(answersFit && raw.officeAuto === thisWeek ? { officeAuto: thisWeek } : {}),
       ...(isInt(raw.roadMine) && raw.roadMine > 0 ? { roadMine: raw.roadMine } : {}),
+      ...((kept) => (kept ? { officeKept: kept } : {}))(readKept(raw.officeKept, thisWeek)),
       ...(isObj(raw.called) && raw.called.week === thisWeek && (raw.called.which === 'loop' || raw.called.which === 'big') && isStr(raw.called.id) ? { called: { week: thisWeek, which: raw.called.which as 'loop' | 'big', id: raw.called.id } } : {}),
       ...(isInt(raw.resultsDue) && (reports as WeekReport[]).some((r) => r.week === raw.resultsDue) ? { resultsDue: raw.resultsDue } : {}),
       ...(reviews?.length ? { reviews } : {}),

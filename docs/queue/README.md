@@ -2,7 +2,7 @@
 
 **Queue: paused**
 
-The owner paused every lane on 2026-12-24, because Codex is low on usage. The jobs below keep their places. Until the owner starts it again, a quiet lane isn't a stalled one, and the release owner builds the most urgent fixes. **Q119 and Q120 are the exception:** on 2026-12-25 the owner had a little Codex usage left, so these two may be started by hand. A run whose prompt names one of them does that job and nothing else.
+The owner paused every lane on 2026-12-24, because Codex is low on usage. The jobs below keep their places. Until the owner starts it again, a quiet lane isn't a stalled one, and the release owner builds the most urgent fixes. **Q98 and Q119 are the exception:** the owner has some Codex usage left on 2026-12-25, so these two may be started by hand, and only these. A run whose prompt names one of them does that job as if the queue were open, then ends.
 
 Jobs that are designed, approved by the owner and ready to build. An agent takes the next one in its lane, finishes it, and takes the one after without waiting for an answer. The release owner keeps at least eight jobs here, reviews what comes back and merges it. Nobody else pushes to `main`.
 
