@@ -699,7 +699,7 @@ export function rulesProblem(world: unknown): string | null {
   if (w.nightRules !== undefined && w.nightRules !== 'night-v1') return RULES_UNKNOWN;
   if (w.townRules !== undefined && w.townRules !== 'tastes-v1') return RULES_UNKNOWN;
   if (w.tvRules !== undefined && w.tvRules !== 'offers-v1') return RULES_UNKNOWN;
-  if (w.decemberRules !== undefined && w.decemberRules !== 'feud-v1') return RULES_UNKNOWN;
+  if (w.decemberRules !== undefined && w.decemberRules !== 'feud-v1' && w.decemberRules !== 'feud-v2') return RULES_UNKNOWN;
   if (!(w.economy === undefined || (isObj(w.economy) && (ECONOMY_VERSIONS as readonly unknown[]).includes(w.economy.version)))) return ECONOMY_UNKNOWN;
   if (w.premises !== undefined && !(isObj(w.premises) && (w.premises.version === 1 || w.premises.version === 2))) return RULES_UNKNOWN;
   if (!['style', 'presence', 'townMemory', 'styleFit', 'moves', 'admission', 'feuds', 'promos', 'promoEnds'].every((k) => v1(w[k])) || !settledKnown(w.settledMemory)) return RULES_UNKNOWN;

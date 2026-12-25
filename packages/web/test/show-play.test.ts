@@ -4,7 +4,7 @@ import { COVER, FINISH_MS, FIRST_WAIT_MS, GAP_MS, HELD_MS, NOTE_MS, OPEN_MS, RES
 import type { MatchLine } from '../src/report';
 import { RESPONSE_MS, soundTakes } from '../src/show-cues';
 import type { Mixer } from '../src/show-sound';
-import { playShow, type PlayOpts } from '../src/show-play';
+import { CROWN_MS, playShow, SAY_MS, type PlayOpts } from '../src/show-play';
 
 interface Ev { key?: string; target?: El; preventDefault(): void }
 /** A minimal stand-in for the DOM the player builds: elements keep their children, attributes and listeners. */
@@ -71,7 +71,8 @@ const bout = (index: number, frames: number, o: Partial<ShowPlan['bouts'][0]> = 
 const plan: ShowPlan = { bouts: [bout(0, 2), bout(1, 2)] };
 
 const mixer = () => {
-  const m = { ready: vi.fn((_ids: readonly string[]) => Promise.resolve()), play: vi.fn(), bed: vi.fn(), mute: vi.fn(), stop: vi.fn() };
+  const m = { ready: vi.fn((_ids: readonly string[]) => Promise.resolve()), play: vi.fn(), bed: vi.fn(), mute: vi.fn(), stop: vi.fn(),
+    length: vi.fn((_ids: readonly string[]) => 0), say: vi.fn(), band: vi.fn(), bandLeft: vi.fn(() => 0) };
   return m as typeof m & Mixer;
 };
 const opts = (o: Partial<PlayOpts> = {}) => {
@@ -799,4 +800,101 @@ it('a minute between the two finish pictures changes neither the decision nor it
   const uninterrupted = await play(false);
   expect(uninterrupted.ends).toEqual([{ skipped: false, finishShown: true }]);
   expect(await play(true)).toEqual(uninterrupted);
+});
+
+describe('the announcer, the band and the hall', () => {
+  /** A mixer whose calls each run two seconds and whose music runs ten. */
+  const heard = (o: Partial<PlayOpts> = {}, missing: readonly string[] = []) => {
+    const r = opts(o), log: string[] = [], t0 = Date.now(), at = () => Date.now() - t0;
+    const has = (id: string) => !missing.includes(id);
+    r.m.length.mockImplementation(ids => ids.every(has) ? ids.reduce((n, id) => n + (id.startsWith('say-') ? 2000 : 10000), 0) : 0);
+    r.m.say.mockImplementation((id: string) => { log.push(`${at()} ${id}`); });
+    r.m.band.mockImplementation((id: string | null) => { log.push(`${at()} band ${id}`); });
+    r.m.play.mockImplementation((id: string) => { if (id.startsWith('bell')) log.push(`${at()} ${id}`); });
+    return { ...r, log };
+  };
+  const opening = { music: 'band', says: [{ id: 'say-millbrook', at: 1900 }], ms: 5650, title: 'Millbrook Armory' };
+  const called = (o: Partial<ShowPlan['bouts'][0]> = {}) => bout(0, 1, { calls: { before: ['say-one-fall'], after: ['say-winner'] }, ...o });
+
+  it('plays the band under the night\'s title, welcomes the town, then calls the match before its bell', async () => {
+    const { root, doc } = setup(), hall = new El('div', doc);
+    const { o, log } = heard({ plan: { bouts: [called()] }, opening: { ...opening, hall: () => hall as unknown as Element } });
+    playShow(root as unknown as HTMLElement, o);
+    expect(id(doc, 'ms-bout').textContent).toBe('Millbrook Armory');
+    expect(hall.removed).toBe(false);
+    await vi.advanceTimersByTimeAsync(5700);
+    expect(hall.removed).toBe(true);
+    await vi.runAllTimersAsync();
+    // The call ends at 7650 and the bell follows a breath later. The verdict comes a second after the last bell.
+    expect(log).toEqual(['0 band band', '1900 say-millbrook', '5650 say-one-fall', '5650 band null', '7770 bell-open', `${7770 + WIDE_MS} bell-finish`, `${8770 + WIDE_MS} say-winner`]);
+  });
+  it('keeps the old second of quiet with Sound off, at double speed, or when the files are late', async () => {
+    for (const change of [{ soundOn: false }, { speed: 2 as const }]) {
+      const { root, doc } = setup(), { o, m } = heard({ plan: { bouts: [called()] }, opening, ...change });
+      playShow(root as unknown as HTMLElement, o);
+      const first = OPEN_MS / (change.speed ?? 1);
+      await vi.advanceTimersByTimeAsync(first - 10);
+      expect(id(doc, 'ms-canvas').getAttribute('data-frame')).toBeNull();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(id(doc, 'ms-canvas').getAttribute('data-frame')).toBe('strike');
+      await vi.runAllTimersAsync();
+      expect(m.say).not.toHaveBeenCalled();
+      expect(m.band.mock.calls.every(c => c[0] === null)).toBe(true);
+    }
+    const { root, doc } = setup(), { o, m } = heard({ plan: { bouts: [called()] }, opening }, ['band']);
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(1650);
+    expect(id(doc, 'ms-canvas').getAttribute('data-frame')).toBe('strike');
+    expect(m.say.mock.calls.map(c => c[0])).toEqual(['say-one-fall']);
+    await vi.runAllTimersAsync();
+  });
+  it('waits for nobody when a call can\'t be heard', async () => {
+    const { root, doc } = setup();
+    const { o, ends } = heard({ plan: { bouts: [called()] } }, ['say-one-fall', 'say-winner']);
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS + WIDE_MS + 10);
+    expect(id(doc, 'ms-result').textContent).toBe('Result 0');
+    await vi.advanceTimersByTimeAsync(RESULT_MS);
+    expect(ends).toEqual([{ skipped: false, finishShown: false }]);
+  });
+  it('holds a result until the announcer is done, and a new champion until the band has had a moment', async () => {
+    for (const [after, crowned, hold] of [[['say-draw', 'say-still'], undefined, SAY_MS + 2 * 2120], [['say-winner', 'say-new'], true, SAY_MS + 2 * 2120 + CROWN_MS]] as const) {
+      const { root } = setup();
+      const { o, ends, log, m } = heard({ plan: { bouts: [called({ calls: { before: [], after: [...after], ...(crowned ? { crowned } : {}) } })] } });
+      playShow(root as unknown as HTMLElement, o);
+      await vi.advanceTimersByTimeAsync(OPEN_MS + WIDE_MS + hold - 20);
+      expect(ends).toEqual([]);
+      await vi.advanceTimersByTimeAsync(40);
+      expect(ends).toHaveLength(1);
+      expect(log.filter(x => x.endsWith('band champion'))).toHaveLength(crowned ? 1 : 0);
+      // The piece carries on over the results.
+      if (crowned) { expect(m.band).toHaveBeenLastCalledWith('champion'); expect(m.stop).not.toHaveBeenCalled(); }
+    }
+  });
+  it('lets Next bout cut the opening and a call short, and a skip silence the band', async () => {
+    const { root, doc } = setup();
+    const { o, m, log } = heard({ plan: { bouts: [called(), bout(1, 1, { calls: { before: ['say-main'], after: ['say-winner'] } })] }, opening });
+    const player = playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(500);
+    player.next();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(id(doc, 'ms-canvas').getAttribute('data-frame')).toBe('strike');
+    player.next();
+    await vi.advanceTimersByTimeAsync(RESULT_MS + GAP_MS + 10);
+    expect(log.filter(x => x.includes('say-')).map(x => x.split(' ')[1])).toEqual(['say-one-fall', 'say-main']);
+    player.skip();
+    expect(m.band).toHaveBeenLastCalledWith(null, 250);
+    await vi.runAllTimersAsync();
+    expect(m.say).toHaveBeenCalledTimes(2);
+  });
+  it('brings the bigger house up for the main event and loads only what the night needs', async () => {
+    const { root } = setup();
+    const { o, m } = heard({ plan: { bouts: [called(), bout(1, 1)] }, opening, bed: 'hall', mainBed: 'roar' });
+    playShow(root as unknown as HTMLElement, o);
+    const asked = m.ready.mock.calls.flatMap(c => [...c[0]]);
+    for (const want of ['hall', 'roar', 'band', 'say-millbrook', 'say-one-fall', 'say-winner']) expect(asked).toContain(want);
+    expect(asked).not.toContain('champion');
+    await vi.runAllTimersAsync();
+    expect(m.bed.mock.calls.map(c => c[0]).filter((x, i, all) => x !== all[i - 1])).toEqual(['hall', 'roar', null]);
+  });
 });

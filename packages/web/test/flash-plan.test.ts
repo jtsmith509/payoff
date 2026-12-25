@@ -91,6 +91,23 @@ describe('planFlash', () => {
     expect(i.some((x) => x.op === 'layer' && x.layer === cage)).toBe(false);
   });
 
+  it('lays the near arm of the lock-up over both bodies, in its own skin, and under the ropes', () => {
+    const f = flashes.frames.lockup;
+    for (const [a, b] of [[m1, m2], [m2, m1], [w1, w2]] as const) {
+      const r = ok(planFlash(f, a, b, heads, { ...o, cage })), s = r.plan.steps;
+      const near = f.figures!.b[b.build]!, far = f.figures!.a[a.build]!;
+      const at = (l: Layer | undefined) => s.findIndex((x) => x.op !== 'head' && x.layer === l);
+      expect(near.front && near.frontSkin).toBeTruthy();
+      expect(at(near.front)).toBeGreaterThan(Math.max(at(far.ink), at(far.skin), at(near.ink), at(near.skin)));
+      const skin = s.findIndex((x) => x.op === 'tint' && x.layer === near.frontSkin);
+      expect(s[skin]).toMatchObject({ colour: heads[b.head]!.skin, skin: true });
+      expect(skin).toBeGreaterThan(at(near.front));
+      expect(at(f.ropes)).toBeGreaterThan(skin);
+      expect(at(cage)).toBe(s.length - 1);
+      for (const l of [near.front, near.frontSkin]) expect(r.files).toContain(l!.file);
+    }
+  });
+
   it('omits the painted burst, lists each file once, and keeps heads out of files', () => {
     const f = flashes.frames.strike;
     const r = ok(planFlash(f, m1, m2, heads, o));

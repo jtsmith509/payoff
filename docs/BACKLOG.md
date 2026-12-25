@@ -153,7 +153,7 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 **Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
 
-**Status:** Step 1 of the writing plan is live (Version 320, I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first 55 stories](writing/STORIES.md) are written and edited. The owner picked Gemini in [the blind trial](writing/FEUD-TRIAL-RESULT.md) (D246), and [the brief for the next 84](writing/REST-BRIEF.md) went to the owner on 2026-12-24. Belt and television stories come after those. Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating. The first 28 of its 84 stories are [in and edited](writing/STORIES-2.md), and [the last brief](writing/BELTS-BRIEF.md), 35 stories on the belt and television, went to the owner on 2026-12-24.
+**Status:** Step 1 of the writing plan is live (Version 320, I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first 55 stories](writing/STORIES.md) are written and edited. The owner picked Gemini in [the blind trial](writing/FEUD-TRIAL-RESULT.md) (D246), and [the brief for the next 84](writing/REST-BRIEF.md) went to the owner on 2026-12-24. Its answers are being edited into [the next stories](writing/STORIES-2.md) as they come: 56 to 111, and the first eighteen about the belt, 140 to 157. Still to come: 112 to 139 and 158 to 174. Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating. The first 28 of its 84 stories are [in and edited](writing/STORIES-2.md), and [the last brief](writing/BELTS-BRIEF.md), 35 stories on the belt and television, went to the owner on 2026-12-24.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -406,12 +406,6 @@ One line for the week, one row above the tabs, a Card tab that opens on the matc
 
 **A tester, after eight seasons** (2026-12-24): "The interface can become overwhelming. Important features are buried beneath expandable menus". That was said of the whole game, not only the phone. Before the sketch, list every fold on Home, Card, Feuds and Talent, with what's in it and how often a career needs it.
 
-### 165. Say how the game is made (raised 2026-12-24, from the forum scan)
-
-**Status:** the owner approved the words on 2026-12-24 (D249). Being built as Version 374.
-
-Players' angriest complaint is finding AI pictures nobody told them about. Credits lists the typefaces and says every name is invented, but not that the pictures were made with AI. One plain line in Credits, and the same on the store page if there is one. Steam asks for it there. Music (143) belongs in the same line, and so do the code, the voices and the writing: it is the short version of the disclosure in 175, in the same words.
-
 ### 166. Look like nobody else (raised 2026-12-24, from the forum scan)
 
 **Status:** on the list at the owner’s request. It needs a sketch and the owner’s yes before anything is built.
@@ -431,25 +425,6 @@ It joins 163 on a phone. See [the scan](PHONE-REVIEW.md#what-players-complain-ab
 **Status:** on the list at the owner’s request. Ready to sketch.
 
 People assume an AI-made game was made in a weekend and left. Payoff has had more than 300 versions, but a new player can't see that anybody is minding it. One short page, reached from the title and Settings: dated entries in plain words, three or four lines each, about what changed for the player and why. Newest first, small fixes left out, no version numbers a player wouldn't use. It opens by itself for nobody. Entries come from the releases that shipped, and each release adds its own.
-
-### 170. The sound of show night (raised 2026-12-24)
-
-**Status:** approved by the owner on 2026-12-24 (D249), as proposed below. Being built as Version 372.
-
-The owner bought credits "to make more songs or sound effects. Ring announcing, etc." The office music (143) stops when a show starts, and the show has only a bell, a crowd and impacts.
-
-**In hand** ([originals and notes](../design/show-sounds/README.md)): a big band for before the bell, a short piece for a new champion, an opening for the December Classic, and nineteen calls by a ring announcer, with a welcome for each of the five towns. The crowd came on 2026-12-24: waiting, a cheer, a boo, a gasp, an uneasy murmur, a swell and a level roar (the owner: "That recording sounds great"). Today's crowd is built from cloth, footsteps and filtered instruments, because no free recording of a real crowd was found (89).
-
-**Proposed**
-- *Before the first bell:* the band plays under the night's title. The Classic has its own opening. The announcer welcomes the town.
-- *Each match:* "This contest is scheduled for one fall", or the call for its kind of match. The main event gets its own.
-- *At the finish:* the winner, a disqualification, a draw, and "still" or "new champion". The page prints the names, because every career makes up new ones.
-- *A new champion* gets the short piece, once, over the belt.
-- *Quiet in between.* Matches keep the crowd and the bell. Double speed stays silent.
-- *One switch.* The Sound switch covers all of it. The announcer needs his own only if he wears thin.
-- *Loaded when needed,* like the tunes, so the page doesn't grow.
-
-**Ties:** 89 (sound), 93 (the big nights), 143 (office music), 165 (an honest line in Credits, which has to cover the voice too).
 
 ### 175. How Payoff was made (raised 2026-12-24)
 
@@ -552,7 +527,7 @@ Measured on 774 pairs from twelve territories, a plain main event in the middle 
 
 ### 182. The heads look pasted on (raised 2026-12-24)
 
-**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step is approved (D249) and being built as Version 373: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, waits for the Art lane.
+**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md), a trial first.
 
 **What's wrong,** from the owner's picture and the bare drawing:
 
@@ -595,7 +570,7 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** the first of the designs to do with the owner, by their choice on 2026-12-24 (D249). A sketch comes next.
+**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). It waits for the owner's yes; nothing is built before it. It takes in 98 and Q91's part of 59.
 
 The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
 
@@ -604,6 +579,172 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 **The game already keeps** each year's best match, biggest crowd, Classic and closing cash, every title reign, every feud and how it ended, and who left and why. So a farewell can be about this career, not a set of figures. A goodbye that could belong to any other career hasn't done its job.
 
 **To settle:** what it's made of (the paper's last front page, the office wall coming down, the people who were there), how long it runs, and what a promotion that went broke gets.
+
+### 200. The full card, in pictures (raised 2026-12-24)
+
+**Status:** the owner, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+
+This is the Card tab once the bouts are booked, the last look before *Approve & Run*. It's the one booking screen still made of text.
+
+**What's wrong with it, from the owner's screen (1,000 px wide):**
+
+- **The card starts halfway down.** The road's name, its first date, the price, *Winning over*, the premises, the minutes, the undo button, the warnings and *Add a promo* all come before the main event.
+- **Nobody is pictured** except two tiny pairs in the premises. The main event is a line of type.
+- **Things sit far from what they're about.** Two warnings at the top are about the third bout and the fifth. Each premise is about one match, and one was for a pair who weren't booked against each other at all.
+- **The order misleads.** The promo row stands above the main event and says it comes after it.
+- **Small faults to fix with it:** a warning says "in the third bout" and then "(third)"; it has a bullet and a triangle; the main event's forecast begins with a stray dot; the undo button floats alone in the middle.
+
+**To draw:** the main event large with both faces, every other bout with its faces, each warning and premise on its own match, the promos where they happen in the night, and the minutes as one strip. Reads at 320 px.
+
+Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter first screens) asks for a Card tab that opens on the match.
+
+### 201. Start a feud, in pictures (raised 2026-12-24)
+
+**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+
+**What's wrong with it, from the owner's screen:**
+
+- **The order means nothing.** The list is sorted by heat, and in week one every pair stands at 1.00. So it falls back to the roster's order, and the first eleven rows are one man's opponents.
+- **66 rows, each saying the same thing.** The styles column is a dash in all but one of them. What does differ (whether anybody can cheer one and boo the other, and what the feud could be about) isn't on the page.
+- **Two faces against each other look like any other pair.** Only the color of a small ring says so, though the crowd holds back when there's nobody to boo.
+- **A feud is a story, and the page offers a spreadsheet.** No faces to speak of, nothing on where it could lead by December, and nothing about what you'd be selling.
+
+**To draw:** pick a wrestler from the wall of faces, and see his best opponents in order, each with a reason; the pair large, face to face; what the feud would be about; where the heat could be by the Classic. The booker's few ideas first, for anybody who'd rather not search. The full list stays for whoever wants it, sorted by something that tells the pairs apart. Running feuds get the same treatment above it.
+
+It should share its parts with *Pick wrestlers* and Matchups, which already work this way.
+
+### 202. A roster page as good as the best (raised 2026-12-24)
+
+**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+
+**What the best do:**
+
+- **Football Manager plans ahead.** Its [Squad Planner](https://community.sports-interactive.com/sigames-manual/football-manager-2023/your-squad-team-report-and-dynamics-r4727/) shows this season, the next and the one after, by who is still under contract, and later versions [mark where depth is short](https://www.footballmanager.com/features/recruitment-revamp). Its Experience Matrix sorts a squad into developing, emerging, peak and experienced, colored by how much each matters.
+- **Out of the Park Baseball colors its ratings** [from blue down to red](https://manuals.ootpdevelopments.com/index.php?man=ootp19&page=ratings_overview). One player said of its lists, against a rival's, that [views plus color make a massive difference](https://forums.ootpdevelopments.com/showthread.php?t=258912). Where the color isn't explained, players [complain](https://forums.ootpdevelopments.com/showthread.php?t=256861).
+- **Basketball GM compares and acts in bulk.** [Tick several players in any table](https://zengm.com/blog/2025/01/bulk-actions/) to compare them. It has a panel for what a roster is made of, and [brought the old table back](https://zengm.com/blog/2026/12/old-roster-composition/) beside the new one.
+- **The warning:** Football Manager 26 swapped its dense tables for tiles, and a [review](https://www.galaxus.de/en/page/football-manager-26-is-floundering-in-an-interface-labyrinth-40507) says it shows fewer figures at a glance and hides the rest behind icons. So the table stays.
+
+Most of this was read through search results, because the sites themselves are blocked from this workspace.
+
+**Worth borrowing, in this order:**
+
+1. **The shape of the roster, above the table.** Who can top a card, who fills the middle, who opens, with faces on one side and heels on the other, so a hole shows as an empty space: "Only one face can carry a main event."
+2. **Color behind the grades,** strong to weak, with the letter always there and a key.
+3. **What's coming.** Contracts by the month they end, who is still improving and who is past the best years, so a hole is seen before it opens.
+4. **Compare two or three wrestlers** side by side.
+5. **Use the empty panel.** *Select a wrestler* fills a quarter of the page with nothing. Show the first name on the list, or the shape of the roster.
+
+**And take away:** "Booked" on every row (mark who *isn't*), the pay trade under each name outside the Contracts view, and a Release button on every row (it belongs with the wrestler it's about).
+
+### 203. The circuit as a map you can walk (raised 2026-12-24)
+
+**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+
+**What's wrong today:** the Circuit tab is a list of five links on an empty page. Each hall's page goes back to the list and nowhere else, so looking at all five takes ten presses. On the list, every town says "no shows yet" in week one, and the hall paintings aren't there at all.
+
+**What there is to use:** the painted map from the air is finished ([`design/illustrated-route`](../design/illustrated-route/README.md)): the five halls, the road between them, places for each town's name, night and taste, and marks for *Tonight* and *Played*. It was made for the introduction (150), which can share it.
+
+**To draw:**
+
+- **The map is the page.** Press a hall to go in. Each label has the town, its night, what it loves, and how its houses have been: empty in week one, "Sold out" or "Half full" after that.
+- **Every hall has a way on.** *‹ Port Quinlan* and *Fairview ›* on each hall's page, in the order the road runs, with the arrow keys and a swipe doing the same. From Friday's hall it goes round to Monday's.
+- **A small strip of the five halls** at the top of each page, so any town is one press from any other.
+- Port Adair joins the map in Television Bids. The studio (204) has its own place on it.
+- On Champion the tastes stay hidden, as they are now.
+
+### 204. The television studio (raised 2026-12-24)
+
+**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes. It asks one question: whether the station films in the halls, with a studio you visit, or runs a studio with its own ring.
+
+**What's wrong today:** a broadcast is a choice at a desk and a letter from the station. The only picture is a couple at home watching a set. Nobody sees a camera, the lights, the man in the booth, or a wrestler finding out the red light is on.
+
+**To draw:**
+
+- **A place on the map:** the station's building, with its mast, joined to the road once a station carries you.
+- **The studio's own page,** like a hall's: the floor painted with the cameras, the lights and the interview corner; who works there; your record on the air; the next broadcast.
+- **Things to look at,** which fill up over a career: the run sheet for the last hour, the cue cards, the sponsor's product, a photograph of the first broadcast.
+- **The hour itself, seen from the booth:** what goes out on the two cameras, with the commentator's line, on the night of a broadcast. It should tell you something you can use: who the camera likes.
+- **Sound:** the floor manager's count, the hum of the lights, a station jingle.
+
+**To settle with the owner:** in the game now, the station sends its cameras to a hall and carries part of that night's card. In 1952 many stations put wrestling on from their own studio, with a ring and a few dozen people on folding chairs. Either works on the page. A studio with its own ring would also be a sixth night of work, and that changes the money.
+
+Shows went out live then, so the page's words stay live: no tape (`era-words.test.ts` holds this).
+
+### 208. What a loss does to Drawing Power (raised 2026-12-24)
+
+**Status:** studied, with a proposal; waits for the owner's yes. The owner: "Does it make sense that Drawing Power is always an inverse relationship between winner and loser? … In real life, it seems like most matches will increase the drawing power of the loser, even at least a little. … There are circumstances, like a monster heel getting beaten cleanly by a low ranked face, that should result in lower star power. But it needs to be dynamic across a range of variables."
+
+**What happens now** (24 careers, two years each, 52,605 losses):
+
+- 57% of losers go up that night: 38% after a clean loss, 80% after a dirty one, 96% after a disqualification. The usual move is tiny.
+- The page says otherwise. It shows a plus for only 22% of losers, and 11% after a clean loss, because it averages in a 1 or 2% chance that the crowd turns on him, which costs an eighth of his power.
+- The rules barely ask who beat him. A star beaten by somebody with less than 70% of his power still goes up 37% of the time. A small man who loses clean to somebody with twice his power goes up 53% of the time, against 38% for clean losses overall.
+
+**The proposal.** A good loss to a bigger name lifts him toward that name. A clean loss to a smaller name costs more, most of all at a big show. A crowd rarely turns on a man who lost a great match, and does so more easily on one who was shown up. Finish, crowd, heat and the match itself count as they do now.
+
+| | Now | Proposed |
+|---|---|---|
+| Losers who go up | 57% | 67% |
+| After a clean loss | 38% | 63% |
+| The page shows a plus | 22% | 59% |
+| Small man, beaten by somebody with twice his power | 53% go up, no gain on average | 67%, +1.8% |
+| Star, clean loss to somebody half his size | 15% go up, −0.2% | 1%, −0.7% |
+| Star who loses a match of 4★ or better | Not split out | 83% go up |
+| Average roster power after two years | 499 | 496 |
+
+It changes the engine, so new careers only, with a full calibration (Version 380, I514, checks 1830–1839).
+
+### 211. The Office, in pictures (raised 2026-12-25)
+
+**Status:** the owner: "This page needs a UI/UX/visuals refresh. Talent shouldn't be a tiny button, and the layout isn't effective. We don't need the portraits of each wrestler, but maybe the portrait and info on the one it recommends releasing, the one it recommends hiring, and does a better job at using artifacts or images to convey information." **Drawn** as a clickable sketch from four real weeks ([design/office-pictures](../design/office-pictures/README.md)); it waits for the owner's yes.
+
+**What to settle:** whether this is the page, and whether "Keep him" should stop the booker asking about the same man for a month unless something changes. Today he has no memory of a no: he asked about one man 11, 18 and 9 weeks running in three careers.
+
+**Found while drawing:** counting the wrestlers' share and the money at the stands, the road price hardly matters between $1.00 and $2.00 (about 4% in week 13). That is a question for the rules, and it goes with Review 25.
+
+### 212. Salary talks that hold up (raised 2026-12-25)
+
+**Status:** the study is [Q120](queue/Q120-break-the-negotiations.md); a proposal with numbers follows it, then the owner's yes. The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
+
+**Already visible in the rules, before any study:**
+
+- One offer, one answer. A refusal ends the talks and he leaves.
+- By the formula, an average man refuses a counter a dollar under his ask about 12 times in 100.
+- His ask is his Drawing Power, the town gates and his temper. It doesn't know about his place on the card, a title, a rival office or what the man beside him earns.
+
+### 213. What the game says is what happened (raised 2026-12-25)
+
+**Status:** built as Version 382 (I516, `build/what-happened-382`), passed every check here and on GitHub, waits for the go-ahead. First of three sets from the cold review.
+
+The owner had a reader who had never seen the game play eight weeks on Veteran and write down everything that felt off: fifteen points, and one line for a forum, "Payoff: nobody in this game knows what happened in this game." Every point was checked against the code before anything was changed. Fourteen hold up in whole or in part.
+
+- **Fixed here:** the poster that sells somebody on wins that never came; a belt letter in the third person with a date that moves; mail that says the same thing with the names swapped; the Courier's one-line account of the biggest nights; a week when every town came down reported as a triumph; a first sellout missed; "no better or worse for it"; two crowd lines for one match; the same verdict on 25 of 28 new wrestlers; a story about The Weasel told of somebody not called that.
+- **Not so:** *What Worked* and *What Didn't* aren't close to random. They're a fixed ranking of one cause at a time. Nothing on the page said so, which is fixed.
+- **Deliberate:** the belt letter stays under Invitations after it's answered (Ringside A04). Only its words and date changed.
+- **Not fixed here:** a two-out-of-three-falls match booked for 20 minutes can still run 10 on the night. The page now says it's the booking that has the minimum. A floor on the night is an engine change.
+- **The deeper answer** is the paper's memory in 129, which this makes room for.
+
+### 214. Buttons, numbers and one booker (raised 2026-12-25)
+
+**Status:** built as Version 383 (I517, checks 1860–1862, `build/one-booker-383`), passed every check here; GitHub's are running, then the go-ahead. Second set from the cold review.
+
+- **Buttons:** *Finish card* with an empty slot changes nothing you can see, and "the bar below" is at the end of the page. It should go to the button that fills the card, with that bar in view. (*Confirm office changes* and *Review cards* were fixed by 210.)
+- **The booker argues with himself:** the opening line names whoever has less Drawing Power as the one to gain, with no floor, and doesn't know his own pick in the builder. "If you go with" the booker sometimes shows the player's winner. Give him one opinion, own the repeat when he picks one, and say "Your winner, his finish" when that's what it is.
+- **Choices:** hide *The office's price* while it equals the road's. Keep a road price the player set, and make the office's change a suggestion with its reason; today the first week of a month can put it back unasked. On the winner buttons show both changes on each. When the finishes leave about the same heat, name the one that wins on Drawing Power or the crowd.
+- **Money:** "short" in the bookkeeper's memo means short of payoffs and rent, which the page should say. *Room to hire* leaves out every other cost: call it what it is, and once there are books show what the last four weeks really made.
+- **The first ten minutes:** say why somebody took less money for points, use a word other than *Prospect* for a veteran low on the card, and show what the booker's fourteen leave each week where the choice is made.
+- **Belongs elsewhere:** what a price does to the money is Review 25 in 117; the money page is 186; the introduction is 150.
+
+### 215. Pictures that agree (raised 2026-12-25)
+
+**Status:** built as Version 384 (I518, check 1870, `build/pictures-agree-384`), passed every check here; GitHub's are running, then the go-ahead. Third set from the cold review. The painted streets are what's left.
+
+- **The road** is snowy only in December. January and February are winter too.
+- **Two bouts running** can open on the same drawing in the show. The next bout should know what the last one showed.
+- **The referee** has black hair in the lock-ups and gray in six finishes. Darken the six.
+- **The falls slip** in the show prints names in nearly the paper's color in the dark theme.
+- **Not so:** the *Roster averages* heading measures 15.9 to 1. Look at it on screen before closing it.
+- **An art job later:** each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Winter streets for Fairview and Cedar Falls, and a bare one for Millbrook.
 
 ## Long term
 
@@ -1369,7 +1510,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Partly shipped at [Version 267](https://github.com/jtsmith509/payoff/tree/1780670d12b2ff435e0a7822f1e158d9be3dcbdf). Keep all 42 decisions numbered 00–40 and 35A. [Reviews 00–07](#117-booking-review-the-reviews-that-shipped) shipped in Versions 250–257 (I383–I390). Version 256 (I389) closed A–D with save recovery, booking controls, archived names and campaign verdicts. The opening and Goals handoffs are closed too. All 14 phone findings are covered in 259, 261 and 263 (I392, I395, I396). See the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) for checks and branch evidence.
 
-[The Circuit Report](queue/reports/Q95.md) (Review 24) shipped in Version 341 (I474). [When a pairing wears thin](queue/reports/Q96.md) (Review 19) is **built for Version 342** (I475) and waits for the owner's go-ahead. **Queued:** [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
+[The Circuit Report](queue/reports/Q95.md) (Review 24) shipped in Version 341 (I474). [When a pairing wears thin](queue/reports/Q96.md) (Review 19) shipped in Version 342 (I475) on 2026-12-25. **Queued:** [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
 
 **Open:** The [remaining work from these assignments](BOOKING-REVIEW-STATUS.md) covers physical-device and player trials (35), transfers (35A), broader recovery (36), the optional campaign review and attempt comparisons (31) and the rest of the design work (40). E (historical records) and F (Millbrook and the five towns) remain unassigned. Follow the [integration gates](INTEGRATION-PLAN.md#gates-between-the-tracks) and [reservations](INTEGRATION-PLAN.md#reservations). Apply 35 and 40 to visible changes. Public discovery under 39 remains a separate decision.
 
@@ -3319,7 +3460,7 @@ From [the first playtest of the new broadcast](queue/reports/play-306.md), where
 
 ### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
 
-**Shipped:** in Version 356 (I489, checks 1590 and 1591, [the report](queue/reports/Q117.md)). The owner said yes on 2026-12-24 (D241). With the booker making every choice, the season is won in 65% of territories, up from 46.5%, more than the 15 points the brief allowed. **Still for the owner:** should the story's goals be harder?
+**Shipped:** in Version 356 (I489, checks 1590 and 1591, [the report](queue/reports/Q117.md)). The owner said yes on 2026-12-24 (D241). With the booker making every choice, the season is won in 65% of territories, up from 46.5%, more than the 15 points the brief allowed. The owner then chose to raise the goals to about half (D249). **Built as Version 375** (I509, branch `build/december-goals-375`): the payoff has to rate 3.75★. It passes GitHub's checks and waits for the go-ahead.
 
 In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
 
@@ -3334,6 +3475,12 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 **Shipped:** in Version 350 (I483, [Q110's report](queue/reports/Q110.md)). The findings are in [the phone review](PHONE-REVIEW.md). The next two releases are 163 and 164.
 
 "Let's do an audit of the iPhone mobile layout. The buttons and text are still a little confusing, and haven't adapted perfectly." This is the first of three releases: the Card tab's overlapping boxes, the bell over HOME, the More sheet's cut row, the boxes that make Safari zoom, and buttons too small for a thumb.
+
+### 165. Say how the game is made (raised 2026-12-24, from the forum scan)
+
+**Shipped:** in Version 374 (I508) on 2026-12-25, in the words the owner approved (D249). The announcer and the crowd joined them with Version 372.
+
+Players' angriest complaint is finding AI pictures nobody told them about. Credits lists the typefaces and says every name is invented, but not that the pictures were made with AI. One plain line in Credits, and the same on the store page if there is one. Steam asks for it there. Music (143) belongs in the same line, and so do the code, the voices and the writing: it is the short version of the disclosure in 175, in the same words.
 
 ### 168. Five places where two pages disagree (raised 2026-12-24, from Q109 and the Version 331 playtest)
 
@@ -3360,6 +3507,25 @@ Two more from the playtest are already fixed on the next release: what happened 
 - Two opposite reasons open the same page about a hall, and neither names the match behind it.
 - A steel cage match gets a picture with open ropes.
 - One line calls a pairing fresh and says it's wearing thin. This goes into [Q96](queue/Q96-when-a-pairing-wears-thin.md).
+
+### 170. The sound of show night (raised 2026-12-24)
+
+**Shipped:** in Version 372 (I506) on 2026-12-25, as proposed below (D249).
+
+The owner bought credits "to make more songs or sound effects. Ring announcing, etc." The office music (143) stops when a show starts, and the show has only a bell, a crowd and impacts.
+
+**In hand** ([originals and notes](../design/show-sounds/README.md)): a big band for before the bell, a short piece for a new champion, an opening for the December Classic, and nineteen calls by a ring announcer, with a welcome for each of the five towns. The crowd came on 2026-12-24: waiting, a cheer, a boo, a gasp, an uneasy murmur, a swell and a level roar (the owner: "That recording sounds great"). Today's crowd is built from cloth, footsteps and filtered instruments, because no free recording of a real crowd was found (89).
+
+**Proposed**
+- *Before the first bell:* the band plays under the night's title. The Classic has its own opening. The announcer welcomes the town.
+- *Each match:* "This contest is scheduled for one fall", or the call for its kind of match. The main event gets its own.
+- *At the finish:* the winner, a disqualification, a draw, and "still" or "new champion". The page prints the names, because every career makes up new ones.
+- *A new champion* gets the short piece, once, over the belt.
+- *Quiet in between.* Matches keep the crowd and the bell. Double speed stays silent.
+- *One switch.* The Sound switch covers all of it. The announcer needs his own only if he wears thin.
+- *Loaded when needed,* like the tunes, so the page doesn't grow.
+
+**Ties:** 89 (sound), 93 (the big nights), 143 (office music), 165 (an honest line in Credits, which has to cover the voice too).
 
 ### 171. Heat as a number in the list of matches (raised 2026-12-24)
 
@@ -3559,3 +3725,37 @@ Tully's retirement was only in his file. A cancellation was only in the Inbox. B
 **Shipped:** in Version 341 (I505), on 2026-12-24: 66,956 bytes freed.
 
 **Being built with Version 341** (I505): four long lists of words and figures travel squeezed beside the script, which frees 66,956 bytes. The page opens as fast, and an older browser opens it too. More files can follow, one line each: the blocked names, the office's cards, the booker's and the station's lines come to about 34 KB more.
+
+### 205. Pages that fit the window (raised 2026-12-24)
+
+**Shipped:** in Version 376 (I510), on 2026-12-25. The owner, on Home in week four: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this."
+
+**What pushed pages past the bottom:** in a big show's week the top bar wrapped onto a second row; Home stacked three notices over its own panel; and every page ended in up to 88 px of empty paper.
+
+**Left for their own items:** the Card (200), the Roster (202), the Books' week (186) and the finished card on Home (164) hold more than one screen of real content.
+
+### 206. One press picks a wrestler and his opponent (raised 2026-12-24)
+
+**Shipped:** in Version 377 (I511), on 2026-12-25. The owner, on *Pick wrestlers*: "Once you select a wrestler here, it should preselect the recommended opponent."
+
+**What changes:** the first press picks the wrestler and puts the booker's opponent across the ring, with the pair's rating, heat and *Book this match* ready. Anyone else takes that place with one press. On Champion the box stays empty, because the booker keeps his opinions to himself there.
+
+### 207. One wrestler, one skin (raised 2026-12-24)
+
+**Shipped:** in Version 378 (I512), on 2026-12-25. The owner, on a lock-up drawing on Home: "Some shading still needs to be reviewed and audited."
+
+**What the audit found:** the lock-up's arms lay on one line with a pale copy of hands pasted over them; the paintings' own orange skin was left above boots, beside a belt and on fingertips; shine showed as white chalk on dark wrestlers; thirty of the show's bodies had specks of trunks colour on the skin; and the moving bodies had pale strips above the boots. All of it came from cutting the paintings up, so nothing needs repainting.
+
+**Left for 182:** the necks on the wide drawings, which do need repainting. The referee's bare arms are a stronger orange than any wrestler's, as they were painted.
+
+### 209. The wrong picture for an instant (raised 2026-12-24)
+
+**Shipped:** in Version 379 (I513), on 2026-12-25. The owner: "The game will occasionally hiccup and upload the wrong photo for an instant, or otherwise the screen just takes a second to refresh. Consider whether we want to add a short, even 1-2 second, loading screen in between each screen."
+
+**The cause.** Every ringside drawing showed two portraits first and then became the drawing. It did so again on each press of the booking page, even when the drawing was already made: up to 0.3 seconds here, and 0.4 to 0.7 on a processor four times slower.
+
+**No loading screen.** On that slow processor nearly every page opens in 0.1 to 0.4 seconds, so a fixed wait would make each one slower. A drawing that's made stays on the page, the next ones are made while Home is up, and a first picture waits as a plain frame.
+
+### 210. The Office opens as the Office (raised 2026-12-25)
+
+**Shipped:** in Version 381 (I515), on 2026-12-25. The owner: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen." The tab opens on the full Office. Looking and leaving changes nothing: the card in progress stays as it was, with nothing to confirm.

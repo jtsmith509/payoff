@@ -6614,6 +6614,126 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I515 (2026-12-25). The Office opens as the Office (Version 381, backlog 210).** Page only. The owner, on the stamped report the tab showed once the week's Office was settled: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen."
+
+- **The tab always opens the full Office,** set as it was answered. The Weekly Office Report and its *Reopen the office* are gone, with the panel version of them.
+- **Looking changes nothing.** Until something on the sheet differs, the week button, the tabs' counts, the save and *Delegate…* use the week as it stood behind it: a card half built, a call half picked or a card approved and ready to run. Leaving the tab puts that week back exactly. A reload in the middle of a look finds it too.
+- **A change is a change of the Office,** to confirm, and the card comes back after it as before (A1). Put back by hand, it's a look again.
+- **The buttons do what they say.** The Office's own button was *Review cards*, though it confirms the Office and goes Home; it's *Confirm office* now, or *Back to Home* when nothing has changed. The week button's *Confirm office changes* confirms them, where it used to open the same form in a panel titled "Office changes not confirmed". (The cold review of the live game, point 7.)
+- **Checks:** 1840 (a look from a call half picked, a reload in the middle of one, a price changed, put back and confirmed) and 255, rewritten. 207, 208, 257, 1670 and 228 no longer press *Reopen the office*.
+
+**I513 (2026-12-25). Pictures that stay put (Version 379, backlog 209).** Page only. The owner: "The game will occasionally hiccup and upload the wrong photo for an instant, or otherwise the screen just takes a second to refresh. Consider whether we want to add a short, even 1-2 second, loading screen in between each screen to allow it to buffer or cache or something."
+
+- **The cause:** every ringside drawing (`ringStill`) opened on two portraits and was swapped for the drawing a frame or more later. Each press redraws the page, so the four endings on the booking page did it again every time, though their drawings were already made: 10 to 314 ms here, 400 to 680 on a processor four times slower. The paper's front page did it once.
+- **A drawing stays.** The image on show moves into the redrawn page in the same press, so it never leaves the screen.
+- **A first drawing waits as a plain frame,** then fades in with Motion on. The two portraits stand in only when the drawing can't be had, after 4 seconds, or in the single offline file. A drawing that failed shows the portraits at once from then on.
+- **The next pictures are made early:** while Home says to call the main event, its four endings, the faces on the card and the five streets are fetched in idle time. The other winner's endings start when the pointer reaches the face. A browser asked to save data does none of this.
+- **No loading screen.** At a quarter of the speed nearly every press answers in 0.1 to 0.4 seconds. Only a new career takes longer (1.4). A fixed second or two would slow every one of them down and could still end before a slow picture arrived.
+- **Checks:** 1820 watches every frame: the call, three presses, a change of winner and the paper never show two portraits. 1821 blocks the drawings: the portraits appear, and a press leaves them there.
+
+**I512 (2026-12-25). One wrestler, one skin (Version 378, backlog 207).** Page only, art scripts and the drawing order. Nothing was repainted: the approved masters are untouched, and the shipped copies are cut from them more carefully. The engine, the save format and the words stay the same.
+
+- **Why.** The owner, on Home with a lock-up in the big picture: "Some shading still needs to be reviewed and audited." The near forearm changed colour half-way along. Looking for the same thing everywhere else found five separate faults, all of them made when the paintings were cut into ink, skin and trunks.
+- **The lock-up's arms.** The two bodies had been mirrored, so both pairs of arms lay on one line, and a pale copy of one man's hands had been pasted over the other's to hide it. The arms now bend apart at the elbows, and the near one is drawn over both bodies in its own wrestler's colour. A body can name such a part (`front`, `frontSkin`); it goes on after both figures and before the ropes.
+- **The painting's own flesh.** Every body was painted in one orange skin and then divided. Where the cut missed, that orange stayed in the ink: above the boots, beside a belt, on fingertips. It took no wrestler's colour, so it glowed on a dark man and looked sunburnt on a pale one. It joins the skin now.
+- **Chalk.** Shine had been cut half see-through, so on dark wrestlers it showed as white chalk. It's solid now, a lighter shade of the same skin.
+- **Specks of cloth.** Thirty of the show's bodies, mostly the women's, had dots and halos of trunks colour on arms and legs. Those go back to the skin, or to the outline when they sit on an edge. Real straps are named in the manifest and kept.
+- **The moving bodies** had the same pale strip above the boots and by the title plate, and loose pen marks in the air beside raised arms. Both are gone, and the laces, the boots and the gold stay as painted.
+- **Clean already:** the three close-ups (chop, mat, count) and the opening film. **Left alone:** the referee's bare arms, a stronger orange than any wrestler, which is how the referee was painted. The necks on wide drawings still want repainting (backlog 182).
+- **Size.** The show's art went from 5.33 to 5.59 MB and the finishes stay at 6.6 MB, under their limit of 9.5. Nothing is added to the page itself or to what a week loads before its show.
+- **Checks:** `body-layers.test.ts` reads every shipped body back and counts chalk, stray flesh, specks and loose marks. It fails on the old art for 71 finishes, 30 of the show's bodies, 20 moving strips and the lock-up. 1810 draws the lock-up in the browser, light on dark and dark on light, and asks that the arm in front be one colour from shoulder to fingers.
+
+**I511 (2026-12-25). One press picks a wrestler and his opponent (Version 377, backlog 206).** Page only. The engine, the save format and the booker's judgment stay the same.
+
+- **Why.** The owner, on *Pick wrestlers* with Vern Wade picked and an empty box beside him: "Once you select a wrestler here, it should preselect the recommended opponent." The booker already had an opponent in mind for whoever was picked. The page only marked him in the grid and left the player to find the mark.
+- **The first press picks.** A face used to need two presses, one to look and one on *Pick*. One press picks him now and shows his grades. A wrestler who's hurt, away or already on the card can still be looked at, and still can't be picked.
+- **The booker's opponent stands across the ring at once.** The pair's rating, heat, warnings and *Book this match* come with him, under a gold line that says whose pick he is. It's a suggestion: nothing is booked until *Book this match*.
+- **Anyone else takes his place with one press.** The gold line goes when it isn't the booker's pick any more. Pressing the picked wrestler's own face brings the booker's opponent back.
+- **On Champion the box stays empty.** The booker keeps his opinions to himself there, as he does in the grid.
+- **Nobody free, nobody shown.** With no legal opponent left, the box reads *Opponent*, as before.
+- **Checks:** 1800 presses a face on Veteran and Champion, swaps the opponent, brings the booker's back, books the pair and then asks for the next bout, where nobody already booked may be offered. It fails on the old build. The wall's own checks (940, 941, 943, 1210) now use one press.
+
+**I510 (2026-12-24). Pages fit the window (Version 376, backlog 205).** Page only. The engine, the save format and the words stay the same, apart from one shorter notice.
+
+- **Why.** The owner, on Home in a big show's week: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this." At their window (about 1656 × 930) Home ran 95 px past the bottom, and nothing under the line was worth the scroll.
+- **The top bar keeps one row from 1280 px.** The save state stood beside the date and could reach 270 px ("Week 4 saved · Calling Saturday's main event"), so a big show's longer date sent the week button to a second row. It stands under the date now. The bar went from 152 px to 85. Under 1440 px the stage drops out of the save state, since the week button beside it says the same. When the week's own review and Saturday's are in the bar, *Next big show* gives them its place. The bar can still wrap when it has to, for a long button or the largest text.
+- **Home's notices share a line.** The road's picture, what was just filed and the booker's report stood one under another, 222 px in all. The last two stand beside the picture now, 112 px. With the card called, the notice, its Undo and the report are one line of 44 px instead of three rows. "Results filed" leaves out the dates, which the bar shows.
+- **Dismiss gives the line back.** It used to leave a *Booker's reports* link in the same place. The Inbox keeps the reports, as before.
+- **Less empty paper.** From 761 px wide the page ends 20 px under its last line. It was 56, and a tab's own page added 32 more. The phone keeps its room for the dock.
+- **A short window** (800 px tall or less, from 1001 px wide) trims the pictures on Home: the two busts, the sky over the road and the Courier's photograph.
+- **Measured** in the fourth week of a career, how far the page runs past the bottom, before and after:
+
+| | 1656 × 930 | 1440 × 789 | 1280 × 719 |
+|---|---:|---:|---:|
+| Home | 95 → 0 | 236 → 0 | 306 → 0 |
+| Circuit | 0 → 0 | 75 → 0 | 145 → 0 |
+| Feuds | 0 → 0 | 25 → 0 | 147 → 0 |
+| Inbox | 9 → 0 | 150 → 0 | 220 → 52 |
+
+- **Still longer than a window:** the Card, the Roster and the Books, which hold more than one screen of real content (backlog 200, 202 and 186), Home once the card is finished (164), and a long letter in the Inbox on a small laptop. Between 761 and 1279 px the bar still takes two rows.
+- **Checks:** 1790 for the bar and every tab at four sizes, and that no button on Home lies under anything. 1791 for the bar and the notices once the card is called, and where Dismiss leaves the focus.
+
+**I509 (2026-12-24). Road to December asks for a 3.75★ payoff (Version 375, D249).** The page and the story's goals. New Road to December games only.
+
+- **Why.** Since I489 every season reaches the Classic with a feud to settle, and the booker won the story in about two territories of three when he made every choice. The owner chose to raise the goals until that's about half.
+- **One goal moves.** The feud payoff at the Classic now has to rate 3.75★ or better, up from 3.25★. The hall still has to sell out and the promotion still has to finish with more cash than it had in week 40.
+- **Measured** on territories 101–700, the booker making every choice (`sim road --december on`):
+
+| Payoff goal | Won, 101–300 | Won, 301–500 | Won, 501–700 | All 600 |
+|---|---:|---:|---:|---:|
+| 3.25★ (before) | 130 | 134 | 142 | 406 (68%) |
+| 3.5★ | 108 | 119 | 128 | 355 (59%) |
+| **3.75★** | **89** | **100** | **101** | **290 (48%)** |
+
+- **Why not 3.5★.** On the first 200 territories it looked nearer to half. The next 400 showed it wasn't.
+- **A season under way keeps its goals.** New games carry `decemberRules: 'feud-v2'`. The booker books the same under both versions, which a test proves week by week, so the engine's version stays 0.79.0. A season saved with `feud-v1` is still judged at 3.25★.
+- **Everywhere it's named.** New Game, Goals, the headliner shortlist, the bout page's advice, the finale and the study all read the same goal.
+- **Checks:** 1780; 15, 17, 42, 321, 383 and 1590 ask for the new goal, and 322 still reads the old one from an older season.
+
+**I506 (2026-12-24). The sound of show night (Version 372, backlog 170).** Page only. The owner approved the design on 2026-12-24: "Build it that way." The recordings are the owner's own, made with MegaScenes (D244, D245); `design/show-sounds/` keeps the originals.
+
+- **Before the first bell** the hall fills under the night's title while the band plays three bars and the announcer welcomes the town. The Classic has its own piece, and "This is the December Classic" ends just before its last chord. A town without a recorded welcome gets "Ladies and gentlemen".
+- **Before each match** the announcer calls it: one fall, two out of three falls, a steel cage, no disqualification, loser leaves town, a title match or the main event. The match's first picture is the timekeeper's hand over the bell, and it waits there until the announcer is done.
+- **At the finish** come the bell, then the crowd, then the verdict a second later: the winner, a disqualification or a draw, and "still" or "new champion". The page prints the names. He never says them.
+- **A new champion** gets the band's piece once. The belt stays up 3.6 seconds, the piece carries on over the results, and the office's music waits until it's over. Leaving the page ends it.
+- **The house:** strong and sold-out houses get the packed hall, with a roar under the main event. A thin house keeps the smaller crowd it had, because four thousand voices would lie about four hundred seats.
+- **Nothing waits for what can't be heard.** With Sound off, at double speed, or when a recording doesn't arrive within a second and a half, the show keeps its old pace. Next bout, Main event and Show results now cut a call short.
+- **One switch.** Sound covers all of it, and Settings says so. The recordings load when the big card is locked, never with the page: 27 files, 1.7 MB in all, and a night asks only for its own.
+- **Credits** now names the announcer and the crowd (D249).
+- **Known limit:** there's one take of each call. On a six-match card "This contest is scheduled for one fall" is heard up to five times.
+- **Checks:** 1750 a night in order at two widths, and double speed. 1751 with Sound off. 1752 a new champion and the music's return. `show-calls.test.ts` for every kind of match and finish, `show-play.test.ts` for each wait.
+
+**I508 (2026-12-24). How Payoff was made, in Credits (Version 374, backlog 165).** Page only. The owner approved the words (D249). They're kept in one place, `how-made.ts`, for every page that says it.
+
+- **First in Credits,** at reading size: "AI wrote Payoff's code, painted its pictures and made its music. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented."
+- **The announcer and the crowd** join the sentence with the version that plays them (372).
+- **Fixed on the way:** Settings is navy in either theme, but it borrowed the light theme's colour for a control under the mouse. With light colours, its tabs and choices turned cream on cream. It has its own colours now. No other screen had the fault.
+- **Checks:** 1770 for the words, at 320 px. 1771 for every Settings control under the mouse, in light and dark.
+
+**I507 (2026-12-24). Two portraits on the finished card (Version 373, backlog 182's quick step).** Page only. The owner, on the card's main event: "The heads are terrible on this page." Then: "The pasted on heads."
+
+- **The lock-up drawing is gone from this card.** The two wrestlers' portraits take its place, one to a corner, in the order they're billed, split by a gold line.
+- **They face each other.** Most portraits were painted looking a little to the right, so the second is mirrored.
+- **Both stay lit.** The matches below still show the winner in the light. The main event reads as a poster, and its result is in the line under it.
+- **The drawing stays** in the opening show and on big Saturdays until its necks and faces are repainted.
+- **Checks:** 1760, painted and drawn, at four widths. Check 1500 asks for the two corners in place of the lock-up.
+
+**I475 (2026-12-24). When a pairing wears thin (Version 342, backlog 117's Review 19).** Page only, except that two of the engine's forecasts now count a repeat they left out. No rule changed, the booker picks as he did, and nothing new is saved. The game had the warnings and kept the history to itself, and three of its own figures were wrong.
+
+- **Four costs, four names.** The same match two weeks running takes from its rating. The same finish twice in one town takes from the feud's heat. A settled feud takes from the box office. A feud past its ten weeks loses heat every week. They used to read as one complaint. Now each has a name (*Same match again*, *Same finish again*, *Settled feud*, *Tired feud*), its size, how long it lasts and what clears it, read from the rules the save plays by.
+- **One line over the bout,** the worst cost first, with the others named after it: "Settled feud: the crowd pays about 42% less. Also: tired feud, same match again." It replaces three separate lines.
+- **The finishes are marked before you pick one.** "Same again in 4 of 5 towns" stands on the dirty win and the DQ together, because a town takes them for the same escape. The marks follow the winner, the finish, the spot on the card and any interview.
+- **Their file is one press away,** from the bout and from both walls. It holds what wears them thin, what each town last saw, every night they've worked against each other in the career, and who won. The wall itself shows only the count: "20 nights: Burke 10, Wade 10."
+- **A pair that's only familiar gets no warning,** just the count.
+- **Fresh and worn no longer read as one claim.** "Fresh now" says it's about the feud's week, and the repeat says it's about the match.
+- **Three wrong figures, all live until now.** The repeat's cost was printed on the engine's private scale: three repeats read as 0.09 where the heat shown moves 0.036. The heat forecast beside the finishes left the cost out altogether. And the warning read the booker's interviews, not yours, so it warned about towns your interview had already cleared.
+- **An interview follows its pair.** Rebuilding a card could leave an interview "needing a place" because the bout it stood beside had gone, though its own two were still meeting. It now goes after their match. The interview editor's "without it" heat counts the repeat the interview clears.
+- **On a small phone with larger text,** "Disqualification" split across two lines. It stays whole.
+- **A screen turned at the wrong moment lost its week button,** live until now. The frame decides on its first drawing whether it is a phone's and began listening for a change a moment later, so a change in between left the button in a bottom bar that wasn't showing. It looks again when it starts listening. Check 289 had been stopping on it about one time in six on a busy computer.
+- **Champion** gets the names, the towns and the record, and no figures.
+- **Proof:** sixteen territories, 40 weeks each, half of them with a booker made to repeat every finish a town remembered: 3,270 pairs' weeks read before the bell and compared with what the engine then did, no faults. A second run that never ends a feud: 410 more, no faults. The page grew by 9,354 bytes, against a limit of 10 KB.
+- **Checks:** 1450, 1451, 1452; 123, 343, 344, 760 and 910 follow the new line. Unit tests in `pair-wear.test.ts`, `promos.test.ts`, `forecast.test.ts` and `promos-booker.test.ts`.
+
 **I474 (2026-12-24). The Circuit Report (Version 341, backlog 117's Review 24).** Page only. The same card goes to five towns in a week and draws five different houses. The game saved the reasons and only the paper's top findings used them. The Books' *Circuit returns* now says why, and it only reports: no attendance, booking or money rule changed, and nothing new is saved.
 
 - **The road adds up.** Each town's row gains the change since its last road show, the gate and the night's net, and a last row adds up the week's road. Figures printed to be added are in whole dollars or all to the cent, as before (0.54.0). A line underneath sets the road's net beside the whole week's. It appears only when the rows are one week's whole road.

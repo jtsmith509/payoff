@@ -2,7 +2,7 @@
   "decisive-1": {
     "ref": "pose-cast-decisive-1-ref.1a07a058.webp",
     "aheavy": {
-      "file": "pose-cast-decisive-1-a-heavy.4ec8acf2.webp",
+      "file": "pose-cast-decisive-1-a-heavy.1c569a7b.webp",
       "anchors": [
         [
           193,
@@ -25,7 +25,7 @@
       ]
     },
     "alight": {
-      "file": "pose-cast-decisive-1-a-light.9dae76ce.webp",
+      "file": "pose-cast-decisive-1-a-light.53683a12.webp",
       "anchors": [
         [
           193,
@@ -48,7 +48,7 @@
       ]
     },
     "astrong": {
-      "file": "pose-cast-decisive-1-a-strong.96fbf4ba.webp",
+      "file": "pose-cast-decisive-1-a-strong.fe915056.webp",
       "anchors": [
         [
           180,
@@ -71,7 +71,7 @@
       ]
     },
     "alean": {
-      "file": "pose-cast-decisive-1-a-lean.f8014b7c.webp",
+      "file": "pose-cast-decisive-1-a-lean.8a97a116.webp",
       "anchors": [
         [
           179,
@@ -94,7 +94,7 @@
       ]
     },
     "agiant": {
-      "file": "pose-cast-decisive-1-a-giant.2a35602f.webp",
+      "file": "pose-cast-decisive-1-a-giant.90558e1e.webp",
       "anchors": [
         [
           198,
@@ -117,7 +117,7 @@
       ]
     },
     "bheavy": {
-      "file": "pose-cast-decisive-1-b-heavy.96bf6f7a.webp",
+      "file": "pose-cast-decisive-1-b-heavy.45faedd7.webp",
       "anchors": [
         [
           539,
@@ -140,7 +140,7 @@
       ]
     },
     "blight": {
-      "file": "pose-cast-decisive-1-b-light.e6c18024.webp",
+      "file": "pose-cast-decisive-1-b-light.048064bb.webp",
       "anchors": [
         [
           541,
@@ -163,7 +163,7 @@
       ]
     },
     "bstrong": {
-      "file": "pose-cast-decisive-1-b-strong.06427d85.webp",
+      "file": "pose-cast-decisive-1-b-strong.70f9af8c.webp",
       "anchors": [
         [
           536,
@@ -186,7 +186,7 @@
       ]
     },
     "blean": {
-      "file": "pose-cast-decisive-1-b-lean.dd16bafa.webp",
+      "file": "pose-cast-decisive-1-b-lean.14f8c1c4.webp",
       "anchors": [
         [
           537,
@@ -209,7 +209,7 @@
       ]
     },
     "bgiant": {
-      "file": "pose-cast-decisive-1-b-giant.88c72581.webp",
+      "file": "pose-cast-decisive-1-b-giant.991386ae.webp",
       "anchors": [
         [
           530,
@@ -235,7 +235,7 @@
   "decisive-2": {
     "ref": "pose-cast-decisive-2-ref.667ef3fb.webp",
     "aheavy": {
-      "file": "pose-cast-decisive-2-a-heavy.452f9352.webp",
+      "file": "pose-cast-decisive-2-a-heavy.2da1cbd0.webp",
       "anchors": [
         [
           166,
@@ -258,7 +258,7 @@
       ]
     },
     "alight": {
-      "file": "pose-cast-decisive-2-a-light.1d4c9067.webp",
+      "file": "pose-cast-decisive-2-a-light.54eeb049.webp",
       "anchors": [
         [
           175,
@@ -281,7 +281,7 @@
       ]
     },
     "astrong": {
-      "file": "pose-cast-decisive-2-a-strong.523d9f38.webp",
+      "file": "pose-cast-decisive-2-a-strong.89c70f4f.webp",
       "anchors": [
         [
           168,
@@ -304,7 +304,7 @@
       ]
     },
     "alean": {
-      "file": "pose-cast-decisive-2-a-lean.3bdd4e9b.webp",
+      "file": "pose-cast-decisive-2-a-lean.ca195622.webp",
       "anchors": [
         [
           186,
@@ -327,7 +327,7 @@
       ]
     },
     "agiant": {
-      "file": "pose-cast-decisive-2-a-giant.babd6572.webp",
+      "file": "pose-cast-decisive-2-a-giant.05d82614.webp",
       "anchors": [
         [
           184,
@@ -350,7 +350,7 @@
       ]
     },
     "bheavy": {
-      "file": "pose-cast-decisive-2-b-heavy.bede78ad.webp",
+      "file": "pose-cast-decisive-2-b-heavy.2d5e8076.webp",
       "anchors": [
         [
           561,
@@ -373,7 +373,7 @@
       ]
     },
     "blight": {
-      "file": "pose-cast-decisive-2-b-light.a75cc3de.webp",
+      "file": "pose-cast-decisive-2-b-light.7f361509.webp",
       "anchors": [
         [
           563,
@@ -396,7 +396,7 @@
       ]
     },
     "bstrong": {
-      "file": "pose-cast-decisive-2-b-strong.a8b53225.webp",
+      "file": "pose-cast-decisive-2-b-strong.1992672a.webp",
       "anchors": [
         [
           555,
@@ -419,7 +419,7 @@
       ]
     },
     "blean": {
-      "file": "pose-cast-decisive-2-b-lean.d9e04dca.webp",
+      "file": "pose-cast-decisive-2-b-lean.e02dbc03.webp",
       "anchors": [
         [
           554,
@@ -442,7 +442,7 @@
       ]
     },
     "bgiant": {
-      "file": "pose-cast-decisive-2-b-giant.53131b91.webp",
+      "file": "pose-cast-decisive-2-b-giant.d61078e8.webp",
       "anchors": [
         [
           554,
@@ -468,7 +468,7 @@
   "belt-1": {
     "ref": "pose-cast-belt-1-ref.663e327c.webp",
     "aheavy": {
-      "file": "pose-cast-belt-1-a-heavy.2a878700.webp",
+      "file": "pose-cast-belt-1-a-heavy.51a068dc.webp",
       "anchors": [
         [
           150,
@@ -491,7 +491,7 @@
       ]
     },
     "alight": {
-      "file": "pose-cast-belt-1-a-light.942f3121.webp",
+      "file": "pose-cast-belt-1-a-light.4acf2138.webp",
       "anchors": [
         [
           146,
@@ -514,7 +514,7 @@
       ]
     },
     "astrong": {
-      "file": "pose-cast-belt-1-a-strong.43dcd943.webp",
+      "file": "pose-cast-belt-1-a-strong.8c968fe7.webp",
       "anchors": [
         [
           139,
@@ -537,7 +537,7 @@
       ]
     },
     "alean": {
-      "file": "pose-cast-belt-1-a-lean.0578a46d.webp",
+      "file": "pose-cast-belt-1-a-lean.022fa515.webp",
       "anchors": [
         [
           142,
@@ -560,7 +560,7 @@
       ]
     },
     "agiant": {
-      "file": "pose-cast-belt-1-a-giant.05ea33e4.webp",
+      "file": "pose-cast-belt-1-a-giant.1b77cb2b.webp",
       "anchors": [
         [
           147,
@@ -583,7 +583,7 @@
       ]
     },
     "bheavy": {
-      "file": "pose-cast-belt-1-b-heavy.96bf6f7a.webp",
+      "file": "pose-cast-belt-1-b-heavy.45faedd7.webp",
       "anchors": [
         [
           539,
@@ -606,7 +606,7 @@
       ]
     },
     "blight": {
-      "file": "pose-cast-belt-1-b-light.e6c18024.webp",
+      "file": "pose-cast-belt-1-b-light.048064bb.webp",
       "anchors": [
         [
           541,
@@ -629,7 +629,7 @@
       ]
     },
     "bstrong": {
-      "file": "pose-cast-decisive-1-b-strong.06427d85.webp",
+      "file": "pose-cast-decisive-1-b-strong.70f9af8c.webp",
       "anchors": [
         [
           536,
@@ -652,7 +652,7 @@
       ]
     },
     "blean": {
-      "file": "pose-cast-decisive-1-b-lean.dd16bafa.webp",
+      "file": "pose-cast-decisive-1-b-lean.14f8c1c4.webp",
       "anchors": [
         [
           537,
@@ -675,7 +675,7 @@
       ]
     },
     "bgiant": {
-      "file": "pose-cast-decisive-1-b-giant.88c72581.webp",
+      "file": "pose-cast-decisive-1-b-giant.991386ae.webp",
       "anchors": [
         [
           530,
@@ -701,7 +701,7 @@
   "belt-2": {
     "ref": "pose-cast-belt-2-ref.fef064f9.webp",
     "aheavy": {
-      "file": "pose-cast-belt-2-a-heavy.703fd074.webp",
+      "file": "pose-cast-belt-2-a-heavy.c23517c6.webp",
       "anchors": [
         [
           132,
@@ -724,7 +724,7 @@
       ]
     },
     "alight": {
-      "file": "pose-cast-belt-2-a-light.c9cf0489.webp",
+      "file": "pose-cast-belt-2-a-light.c593aaae.webp",
       "anchors": [
         [
           130,
@@ -747,7 +747,7 @@
       ]
     },
     "astrong": {
-      "file": "pose-cast-belt-2-a-strong.54e2a172.webp",
+      "file": "pose-cast-belt-2-a-strong.7065b5cf.webp",
       "anchors": [
         [
           134,
@@ -770,7 +770,7 @@
       ]
     },
     "alean": {
-      "file": "pose-cast-belt-2-a-lean.4bd01955.webp",
+      "file": "pose-cast-belt-2-a-lean.1ff6bdb5.webp",
       "anchors": [
         [
           137,
@@ -793,7 +793,7 @@
       ]
     },
     "agiant": {
-      "file": "pose-cast-belt-2-a-giant.d5493cb1.webp",
+      "file": "pose-cast-belt-2-a-giant.6f8f71a7.webp",
       "anchors": [
         [
           142,
@@ -816,7 +816,7 @@
       ]
     },
     "bheavy": {
-      "file": "pose-cast-belt-2-b-heavy.bede78ad.webp",
+      "file": "pose-cast-belt-2-b-heavy.2d5e8076.webp",
       "anchors": [
         [
           561,
@@ -839,7 +839,7 @@
       ]
     },
     "blight": {
-      "file": "pose-cast-belt-2-b-light.a75cc3de.webp",
+      "file": "pose-cast-belt-2-b-light.7f361509.webp",
       "anchors": [
         [
           563,
@@ -862,7 +862,7 @@
       ]
     },
     "bstrong": {
-      "file": "pose-cast-decisive-2-b-strong.a8b53225.webp",
+      "file": "pose-cast-decisive-2-b-strong.1992672a.webp",
       "anchors": [
         [
           555,
@@ -885,7 +885,7 @@
       ]
     },
     "blean": {
-      "file": "pose-cast-decisive-2-b-lean.d9e04dca.webp",
+      "file": "pose-cast-decisive-2-b-lean.e02dbc03.webp",
       "anchors": [
         [
           554,
@@ -908,7 +908,7 @@
       ]
     },
     "bgiant": {
-      "file": "pose-cast-decisive-2-b-giant.53131b91.webp",
+      "file": "pose-cast-decisive-2-b-giant.d61078e8.webp",
       "anchors": [
         [
           554,
@@ -934,7 +934,7 @@
   "called_off-1": {
     "ref": "pose-cast-called_off-1-ref.e134f1da.webp",
     "aheavy": {
-      "file": "pose-cast-called_off-1-a-heavy.8f9075b1.webp",
+      "file": "pose-cast-called_off-1-a-heavy.28d3c0b6.webp",
       "anchors": [
         [
           208,
@@ -957,7 +957,7 @@
       ]
     },
     "alight": {
-      "file": "pose-cast-called_off-1-a-light.d2f37248.webp",
+      "file": "pose-cast-called_off-1-a-light.bffc0006.webp",
       "anchors": [
         [
           195,
@@ -980,7 +980,7 @@
       ]
     },
     "astrong": {
-      "file": "pose-cast-called_off-1-a-strong.9fc97de4.webp",
+      "file": "pose-cast-called_off-1-a-strong.be0dee9c.webp",
       "anchors": [
         [
           186,
@@ -1003,7 +1003,7 @@
       ]
     },
     "alean": {
-      "file": "pose-cast-called_off-1-a-lean.1029c2ec.webp",
+      "file": "pose-cast-called_off-1-a-lean.49aa908c.webp",
       "anchors": [
         [
           187,
@@ -1026,7 +1026,7 @@
       ]
     },
     "agiant": {
-      "file": "pose-cast-called_off-1-a-giant.1f3a515c.webp",
+      "file": "pose-cast-called_off-1-a-giant.e85fc328.webp",
       "anchors": [
         [
           195,
@@ -1049,7 +1049,7 @@
       ]
     },
     "bheavy": {
-      "file": "pose-cast-called_off-1-b-heavy.f0ce4dee.webp",
+      "file": "pose-cast-called_off-1-b-heavy.29690747.webp",
       "anchors": [
         [
           519,
@@ -1072,7 +1072,7 @@
       ]
     },
     "blight": {
-      "file": "pose-cast-called_off-1-b-light.c395648b.webp",
+      "file": "pose-cast-called_off-1-b-light.b90edbd4.webp",
       "anchors": [
         [
           533,
@@ -1095,7 +1095,7 @@
       ]
     },
     "bstrong": {
-      "file": "pose-cast-called_off-1-b-strong.b78d27e1.webp",
+      "file": "pose-cast-called_off-1-b-strong.231a1708.webp",
       "anchors": [
         [
           513,
@@ -1118,7 +1118,7 @@
       ]
     },
     "blean": {
-      "file": "pose-cast-called_off-1-b-lean.3ca99682.webp",
+      "file": "pose-cast-called_off-1-b-lean.f16ad263.webp",
       "anchors": [
         [
           525,
@@ -1141,7 +1141,7 @@
       ]
     },
     "bgiant": {
-      "file": "pose-cast-called_off-1-b-giant.e1096393.webp",
+      "file": "pose-cast-called_off-1-b-giant.8eede6e9.webp",
       "anchors": [
         [
           518,
@@ -1167,7 +1167,7 @@
   "called_off-2": {
     "ref": "pose-cast-called_off-2-ref.7b605f1c.webp",
     "aheavy": {
-      "file": "pose-cast-called_off-2-a-heavy.18557267.webp",
+      "file": "pose-cast-called_off-2-a-heavy.0558a6ef.webp",
       "anchors": [
         [
           140,
@@ -1190,7 +1190,7 @@
       ]
     },
     "alight": {
-      "file": "pose-cast-called_off-2-a-light.0906e993.webp",
+      "file": "pose-cast-called_off-2-a-light.8ddde9a8.webp",
       "anchors": [
         [
           141,
@@ -1213,7 +1213,7 @@
       ]
     },
     "astrong": {
-      "file": "pose-cast-called_off-2-a-strong.aafb2ddd.webp",
+      "file": "pose-cast-called_off-2-a-strong.7b4cd77d.webp",
       "anchors": [
         [
           133,
@@ -1236,7 +1236,7 @@
       ]
     },
     "alean": {
-      "file": "pose-cast-called_off-2-a-lean.cd02cfad.webp",
+      "file": "pose-cast-called_off-2-a-lean.2de35f1f.webp",
       "anchors": [
         [
           134,
@@ -1259,7 +1259,7 @@
       ]
     },
     "agiant": {
-      "file": "pose-cast-called_off-2-a-giant.453bb0b1.webp",
+      "file": "pose-cast-called_off-2-a-giant.a6409207.webp",
       "anchors": [
         [
           134,
@@ -1282,7 +1282,7 @@
       ]
     },
     "bheavy": {
-      "file": "pose-cast-called_off-2-b-heavy.af7bede3.webp",
+      "file": "pose-cast-called_off-2-b-heavy.fdaf0090.webp",
       "anchors": [
         [
           577,
@@ -1305,7 +1305,7 @@
       ]
     },
     "blight": {
-      "file": "pose-cast-called_off-2-b-light.55392d02.webp",
+      "file": "pose-cast-called_off-2-b-light.c43f1f9b.webp",
       "anchors": [
         [
           583,
@@ -1328,7 +1328,7 @@
       ]
     },
     "bstrong": {
-      "file": "pose-cast-called_off-2-b-strong.713ee1d0.webp",
+      "file": "pose-cast-called_off-2-b-strong.c93aa1f7.webp",
       "anchors": [
         [
           573,
@@ -1351,7 +1351,7 @@
       ]
     },
     "blean": {
-      "file": "pose-cast-called_off-2-b-lean.fe8ac3bf.webp",
+      "file": "pose-cast-called_off-2-b-lean.ea9a8f39.webp",
       "anchors": [
         [
           573,
@@ -1374,7 +1374,7 @@
       ]
     },
     "bgiant": {
-      "file": "pose-cast-called_off-2-b-giant.99150122.webp",
+      "file": "pose-cast-called_off-2-b-giant.e54c7ee7.webp",
       "anchors": [
         [
           585,

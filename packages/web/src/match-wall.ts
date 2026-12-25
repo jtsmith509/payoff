@@ -40,6 +40,7 @@ interface Wall {
   head: (id: string) => Node; bust: (id: string) => Node;
   book: (a: string, b: string) => void; remember: (hide: boolean) => void;
   reason: (m: MatchOption) => string;
+  wear: (m: MatchOption) => string | null; file: (m: MatchOption) => { link: HTMLElement; card: HTMLElement } | null;
 }
 
 export function matchWall(w: Wall): HTMLElement {
@@ -61,7 +62,7 @@ export function matchWall(w: Wall): HTMLElement {
     const m = selected;
     if (!m) { delete ring.dataset.a; delete ring.dataset.b; ring.replaceChildren(); return; }
     ring.dataset.a = m.a; ring.dataset.b = m.b;
-    const words = heat(m), tags = choices.tags(m);
+    const words = heat(m), tags = choices.tags(m), wear = w.wear(m), file = w.file(m);
     ring.replaceChildren(corner(people.get(m.a), 'left', w.bust),
       h('div', { class: 'ww-versus' },
         tags.length > 0 && h('div', { class: 'mu-tags' }, tags.map(tag => h('span', { class: 'mu-tag' }, tag))),
@@ -70,7 +71,8 @@ export function matchWall(w: Wall): HTMLElement {
         words && h('div', { class: 'mu-heat' }, 'Heat ', h('b', {}, words.line,
           heatMark(words))),
         h('div', { class: 'mu-mins' }, `${m.minutes} minutes`),
-        h('div', { class: 'mu-reason' }, w.reason(m)),
+        h('div', { class: 'mu-reason' }, w.reason(m), wear && h('div', { class: 'mu-wear' }, wear)),
+        file && [file.link, file.card],
         m.warning && h('b', { class: 'mu-warning' }, m.warning),
         h('button', { id: 'mu-book', type: 'button', onclick: () => w.book(m.a, m.b) }, 'Book this match')),
       corner(people.get(m.b), 'right', w.bust));

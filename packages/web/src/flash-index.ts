@@ -45,7 +45,7 @@ export function flashFiles(f: FlashFrame): string[] {
   const add = (l: Layer | undefined) => { if (l) files.add(l.file); };
   for (const l of [f.base, f.thin, f.react, f.burst, f.ropes, f.ref]) add(l);
   for (const side of [f.figures?.a, f.figures?.b]) {
-    for (const fig of Object.values(side ?? {})) for (const l of [fig.ink, fig.skin, fig.trunks, fig.over, fig.overSkin, fig.overTrunks]) add(l);
+    for (const fig of Object.values(side ?? {})) for (const l of [fig.ink, fig.skin, fig.trunks, fig.over, fig.overSkin, fig.overTrunks, fig.front, fig.frontSkin]) add(l);
   }
   for (const p of [f.parts?.a, f.parts?.b]) {
     for (const part of [p, p?.w]) for (const l of [part?.ink, part?.skin, part?.trunks]) add(l);

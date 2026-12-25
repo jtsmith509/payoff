@@ -4,7 +4,7 @@ import { fallOrder, isFallsBout } from './fall-slip';
 import type { FlashId } from './flash-index';
 import { actionCaption, sceneFor } from './official';
 import { winnerIdOf } from './moment';
-import { endingFor, RESPONSE_MS, type Ending, type Sides } from './show-cues';
+import { callsFor, endingFor, RESPONSE_MS, type Calls, type Ending, type Sides } from './show-cues';
 import type { MatchLine, NightLine } from './report';
 
 export const OPEN_MS = 1000;
@@ -55,6 +55,10 @@ export interface ShowBout {
   index: number; ids: [string, string]; title: string; frames: ShowFrame[]; finish: boolean; result: string;
   /** The booker's line under the result, on a match that surprised (I411). */
   note?: string;
+  /** What the announcer says over it (backlog 170). */
+  calls?: Calls;
+  /** The main event, or the match a new champion came out of: the packed hall answers it. */
+  big?: true;
   /** A falls bout's slip: the takers in fall order (null when the report can't say) and whether it went to time. */
   slip: { order: string[] | null; time: boolean } | null;
 }
@@ -317,6 +321,7 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
       }
     }
     const foul = kept.some(f => f.frame === 'cheat');
+    const calls = callsFor(m, index === last);
     const note = noteLine?.(m);
     const plain = kept.map((f): ShowFrame => {
       // Counts start with the picture. A crowd insert alone never decides the house's response.
@@ -329,7 +334,7 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
       index, ids, ending,
       title: index === last ? 'Main event' : `Bout ${index + 1} of ${night.matches.length}`,
       frames: coverPass(plain, { m, ids, W, tier, crowdOk, finish, input, sounds }),
-      finish, result: resultLine(m), ...(note ? { note } : {}), caption: actionCaption(m), captionAtBell: m.scene === 'decision-1',
+      finish, result: resultLine(m), ...(note ? { note } : {}), calls, ...(index === last || calls.crowned ? { big: true as const } : {}), caption: actionCaption(m), captionAtBell: m.scene === 'decision-1',
       slip: isFallsBout(m) && !m.broken ? { order: fallOrder(m), time: m.falls === '1-1' } : null,
     });
   });

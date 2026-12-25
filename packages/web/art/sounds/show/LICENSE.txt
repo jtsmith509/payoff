@@ -1,0 +1,8 @@
+Show-night sounds (backlog 170). Cut from the originals in design/show-sounds/ by art/derive-show-sounds.ts.
+
+band, classic, champion: Google Lyria 3 Pro through MegaScenes, 2026-12-24.
+say-*: ElevenLabs v3 through MegaScenes, voice Brian, 2026-12-24.
+cheer, boo, gasp, hall, roar: ElevenLabs Sound Effects through MegaScenes, 2026-12-24.
+
+Written prompts only. The owner confirmed that the game can use them (docs/DECISIONS.md, D244 and D245).
+The music carries Google's inaudible SynthID mark.

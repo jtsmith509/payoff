@@ -44,7 +44,7 @@ import { estimateGrades, estimateHeatBase } from '../ai/view';
  * off at the tentpole (week 51). The territory runs on the real AI until then.
  *
  * Goals, judged once the tentpole has run:
- * - the tentpole has a planned blowoff that rates BLOWOFF_STARS or better (the official rating, revealed at the end);
+ * - the tentpole has a planned blowoff that rates `blowoffStars` or better (the official rating, revealed at the end);
  * - the tentpole draws at least HOUSE_SHARE of its building;
  * - the promotion ends week 51 with more cash than it had at the start of week 40.
  */
@@ -66,6 +66,9 @@ export const ROAD_TO_DECEMBER = {
   /** A new game's bars under the feud rules (D209): the office wins 13 of 100 at 4★ and a sellout against 36 without them
    * (a quarter of its runs reach the Classic with no feud built long enough to blow off); at 3.25★, 35. */
   withFeuds: { blowoffStars: 3.25 },
+  /** A new game's payoff since the December rules made sure of one (D249, I509): the office wins 406 of 600 at 3.25★, 355 at
+   * 3.5★ and 290 (48%) at 3.75★. */
+  withDecember: { blowoffStars: 3.75 },
 } as const;
 
 /** How the Classic's house bar reads: "draws 90% of the house", or "sells out". */
@@ -77,7 +80,7 @@ export const houseWords = (share: number): string => (share >= 1 ? 'sells out' :
  * A run under the hall rules too (D198) then takes its `withHalls` bars, set the same way against the move rules' bars,
  * and one under the admission rules as well (D199) its `withAdmission` bars.
  */
-export function barsOf<T extends { readonly withMoves?: object; readonly withHalls?: object; readonly withAdmission?: object; readonly withoutMoves?: object; readonly withFinishes?: object; readonly withFeuds?: object; readonly withPromos?: object; readonly withPromoEnds?: object }>(x: T, world: { readonly moves?: unknown; readonly halls?: unknown; readonly admission?: unknown; readonly finishes?: unknown; readonly feuds?: unknown; readonly promos?: unknown; readonly promoEnds?: unknown }): T {
+export function barsOf<T extends { readonly withMoves?: object; readonly withHalls?: object; readonly withAdmission?: object; readonly withoutMoves?: object; readonly withFinishes?: object; readonly withFeuds?: object; readonly withPromos?: object; readonly withPromoEnds?: object; readonly withDecember?: object }>(x: T, world: { readonly moves?: unknown; readonly halls?: unknown; readonly admission?: unknown; readonly finishes?: unknown; readonly feuds?: unknown; readonly promos?: unknown; readonly promoEnds?: unknown; readonly decemberRules?: unknown }): T {
   // A new game since 0.60.0 (D203, I302): the hall and admission rules without the move rules. Its bars start from the
   // ones a run with all three takes, and its scenario's `withoutMoves` layer moves those the retune found had moved.
   if (!world.moves && world.halls && world.admission) {
@@ -94,7 +97,9 @@ export function barsOf<T extends { readonly withMoves?: object; readonly withHal
     const promoted = world.promos && x.withPromos ? ({ ...feuded, ...x.withPromos } as T) : feuded;
     // A new game since 0.66.0 (D218) has the promo ends too: its scenario's `withPromoEnds` layer, set the same way
     // (`--promo-ends on|off`), moves the bars the retune found had moved.
-    return world.promos && world.promoEnds && x.withPromoEnds ? ({ ...promoted, ...x.withPromoEnds } as T) : promoted;
+    const ended = world.promos && world.promoEnds && x.withPromoEnds ? ({ ...promoted, ...x.withPromoEnds } as T) : promoted;
+    // Road to December's goals went up once the booker always had a payoff for it (D249, I509): its `withDecember` layer.
+    return world.feuds && world.decemberRules === 'feud-v2' && x.withDecember ? ({ ...ended, ...x.withDecember } as T) : ended;
   }
   const moved = world.moves && x.withMoves ? ({ ...x, ...x.withMoves } as T) : x;
   const halled = world.moves && world.halls && x.withHalls ? ({ ...moved, ...x.withHalls } as T) : moved;

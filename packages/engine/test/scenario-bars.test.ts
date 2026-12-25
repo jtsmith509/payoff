@@ -45,6 +45,22 @@ describe('a new game under the feud rules (D209)', () => {
   });
 });
 
+describe('Road to December since its goals went up (D249, I509)', () => {
+  const rules = { ...NEW_GAME, finishes: { version: 1 }, feuds: { version: 1 }, promos: { version: 1 }, promoEnds: { version: 1 } } as const;
+  it('asks a new game for a 3.75★ payoff, and lets a season under way keep the goals it started with', () => {
+    expect(barsOf(ROAD_TO_DECEMBER, { ...rules, decemberRules: 'feud-v2' })).toMatchObject({ blowoffStars: 3.75, houseShare: 1 });
+    for (const world of [{ ...rules, decemberRules: 'feud-v1' as const }, rules]) {
+      expect(barsOf(ROAD_TO_DECEMBER, world), JSON.stringify(world)).toMatchObject({ blowoffStars: 3.25, houseShare: 1 });
+    }
+    // Without the feud rules there's nothing to raise.
+    expect(barsOf(ROAD_TO_DECEMBER, { decemberRules: 'feud-v2' }).blowoffStars).toBe(4);
+  });
+  it('leaves every other story\'s goals alone', () => {
+    for (const x of [FIRST_CHAMPION, CHANNEL_SIX, VACANT_BELT, THREE_SATURDAYS, TV_BIDS] as readonly { readonly id: string; readonly withFeuds?: object }[]) {
+      expect(barsOf(x, { ...rules, decemberRules: 'feud-v2' }), x.id).toEqual(barsOf(x, rules));
+    }
+  });
+});
 
 describe('a new game under the promo rules (D211)', () => {
   it('every start takes the rules when asked, and none otherwise; the draft world too', async () => {

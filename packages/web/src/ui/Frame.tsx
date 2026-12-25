@@ -50,6 +50,8 @@ function usePhone(): boolean {
     if (typeof matchMedia !== 'function') return;
     const m = matchMedia(PHONE), on = () => setPhone(m.matches);
     m.addEventListener('change', on);
+    // The width can change between the first drawing and here, and nobody would say so (I475).
+    on();
     return () => m.removeEventListener('change', on);
   }, []);
   return phone;

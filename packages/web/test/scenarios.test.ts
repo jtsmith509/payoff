@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { weeklyReactions, barsOf, ROAD_TO_DECEMBER, CHANNEL_SIX, TV_BIDS, THREE_SATURDAYS, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, hallFee, rent, seedSaturdayHouses, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { PROMOTION, BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, NEW_GAME, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { PROMOTION, BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, NEW_GAME, ROAD_RULES, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, hallRateOf, rulesProblem, saveInfo, saveText, settledTuneOf, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -24,11 +24,13 @@ describe('the scenario registry and the calendar dates', () => {
   });
   it('keeps a feud for the Classic in a new Road to December, and nowhere else (I489)', () => {
     expect(ROAD.start(2, C, undefined, { decemberRules: 'feud-v1' }).world.decemberRules).toBe('feud-v1');
+    expect(ROAD.start(2, C, undefined, { decemberRules: ROAD_RULES.decemberRules }).world.decemberRules).toBe('feud-v2');
     expect(ROAD.start(2, C).world.decemberRules).toBeUndefined();
     expect(NEW_GAME).not.toHaveProperty('decemberRules');
     for (const def of [FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) {
-      expect(def.start(2, C, undefined, { ...NEW_GAME, decemberRules: 'feud-v1' }).world.decemberRules, def.id).toBeUndefined();
+      expect(def.start(2, C, undefined, { ...NEW_GAME, decemberRules: 'feud-v2' }).world.decemberRules, def.id).toBeUndefined();
     }
+    expect(ROAD.victory.join(' ')).toContain('at least 3.75 official stars');
   });
   it('registers the Vacant Belt (D177): Port Quinlan in April with its belt vacant, the style the player\'s, Port Quinlan\'s to start', () => {
     const a = VACANT.start(2, C, undefined, { economy: { version: 1 }, style: VACANT.defaultStyle! });
@@ -478,8 +480,8 @@ describe('Road to December states the bar a new game is judged on (the 0.64.0 re
     expect(face).not.toMatch(/\bknown\b/);
   });
   it('names the feud rules\' blowoff mark, not the old 4★, in Victory conditions', () => {
-    const bar = barsOf(ROAD_TO_DECEMBER, NEW_GAME).blowoffStars;
-    expect(bar).toBe(3.25);
+    const bar = barsOf(ROAD_TO_DECEMBER, ROAD_RULES).blowoffStars;
+    expect(bar).toBe(3.75);
     expect(ROAD.premise).not.toContain(String(bar));
     expect(ROAD.victory[1]).toContain(`rated at least ${bar} official stars`);
     expect([ROAD.premise, ...ROAD.victory].join(' ')).not.toMatch(/\b4★/);

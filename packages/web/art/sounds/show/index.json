@@ -1,0 +1,164 @@
+[
+ {
+  "id": "say-ladies",
+  "from": "announcer-1.mp3",
+  "seconds": 2.56,
+  "bytes": 20941
+ },
+ {
+  "id": "say-one-fall",
+  "from": "announcer-1.mp3",
+  "seconds": 3.86,
+  "bytes": 31390
+ },
+ {
+  "id": "say-falls",
+  "from": "announcer-1.mp3",
+  "seconds": 3.48,
+  "bytes": 28465
+ },
+ {
+  "id": "say-main",
+  "from": "announcer-1.mp3",
+  "seconds": 3.17,
+  "bytes": 25957
+ },
+ {
+  "id": "say-winner",
+  "from": "announcer-1.mp3",
+  "seconds": 1.84,
+  "bytes": 15299
+ },
+ {
+  "id": "say-dq",
+  "from": "announcer-1.mp3",
+  "seconds": 2.82,
+  "bytes": 23031
+ },
+ {
+  "id": "say-draw",
+  "from": "announcer-1.mp3",
+  "seconds": 4.14,
+  "bytes": 33689
+ },
+ {
+  "id": "say-new",
+  "from": "announcer-2.mp3",
+  "seconds": 2.53,
+  "bytes": 20733
+ },
+ {
+  "id": "say-still",
+  "from": "announcer-2.mp3",
+  "seconds": 2.68,
+  "bytes": 21986
+ },
+ {
+  "id": "say-llt",
+  "from": "announcer-2.mp3",
+  "seconds": 3.01,
+  "bytes": 24703
+ },
+ {
+  "id": "say-cage",
+  "from": "announcer-2.mp3",
+  "seconds": 2.73,
+  "bytes": 22404
+ },
+ {
+  "id": "say-nodq",
+  "from": "announcer-2.mp3",
+  "seconds": 2.58,
+  "bytes": 21150
+ },
+ {
+  "id": "say-classic",
+  "from": "announcer-2.mp3",
+  "seconds": 2.72,
+  "bytes": 22404
+ },
+ {
+  "id": "say-title",
+  "from": "announcer-3.mp3",
+  "seconds": 4.2,
+  "bytes": 34107
+ },
+ {
+  "id": "say-port-quinlan",
+  "from": "announcer-3.mp3",
+  "seconds": 2.16,
+  "bytes": 17807
+ },
+ {
+  "id": "say-millbrook",
+  "from": "announcer-3.mp3",
+  "seconds": 2.26,
+  "bytes": 18643
+ },
+ {
+  "id": "say-fairview",
+  "from": "announcer-3.mp3",
+  "seconds": 2.08,
+  "bytes": 17180
+ },
+ {
+  "id": "say-cedar-falls",
+  "from": "announcer-3.mp3",
+  "seconds": 2.31,
+  "bytes": 19061
+ },
+ {
+  "id": "say-lone-pine",
+  "from": "announcer-3.mp3",
+  "seconds": 2.25,
+  "bytes": 18643
+ },
+ {
+  "id": "band",
+  "from": "before-the-bell.mp3",
+  "seconds": 9.4,
+  "bytes": 113520
+ },
+ {
+  "id": "classic",
+  "from": "december-classic.mp3",
+  "seconds": 12.4,
+  "bytes": 149569
+ },
+ {
+  "id": "champion",
+  "from": "new-champion.mp3",
+  "seconds": 37.2,
+  "bytes": 447052
+ },
+ {
+  "id": "cheer",
+  "from": "crowd-cheer.mp3",
+  "seconds": 9.27,
+  "bytes": 111953
+ },
+ {
+  "id": "boo",
+  "from": "crowd-boo.mp3",
+  "seconds": 9.6,
+  "bytes": 116028
+ },
+ {
+  "id": "gasp",
+  "from": "crowd-gasp.mp3",
+  "seconds": 2.48,
+  "bytes": 30451
+ },
+ {
+  "id": "hall",
+  "from": "crowd-waiting.mp3",
+  "seconds": 21.98,
+  "bytes": 220519
+ },
+ {
+  "id": "roar",
+  "from": "crowd-roar.mp3",
+  "seconds": 10.13,
+  "bytes": 101923
+ }
+]

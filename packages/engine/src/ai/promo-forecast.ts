@@ -41,9 +41,10 @@ export interface PromoForecast {
 
 /**
  * One promo's week by the booker's read. `nights` defaults to the card's nights this week (the loop's, or the big
- * show's one); `attendance` to PROMO_FORECAST_ATTENDANCE a night.
+ * show's one); `attendance` to PROMO_FORECAST_ATTENDANCE a night. `repeats` is what the pair's towns would charge for
+ * the bout's finish without the promo, which clears what they remember (I475).
  */
-export function promoForecast(view: BookerView, card: Pick<Card, 'kind' | 'matches' | 'segments'>, segmentId: string, c: Constants, opts: { readonly attendance?: number; readonly nights?: number } = {}): PromoForecast {
+export function promoForecast(view: BookerView, card: Pick<Card, 'kind' | 'matches' | 'segments'>, segmentId: string, c: Constants, opts: { readonly attendance?: number; readonly nights?: number; readonly repeats?: number } = {}): PromoForecast {
   const s = (card.segments ?? []).find((x) => x.id === segmentId);
   if (!s) throw new Error(`promoForecast: no promo ${segmentId} on the card`);
   const who = s.wrestlerId;
@@ -70,7 +71,7 @@ export function promoForecast(view: BookerView, card: Pick<Card, 'kind' | 'match
   if (t !== undefined && pair) {
     const bout = card.matches.find((m) => m.wrestlers.includes(who) && m.wrestlers.includes(t));
     const bookings: PairBooking[] = bout ? Array.from({ length: nights }, (_, j) => ({ stars: PROMO_FORECAST_STARS, finish: bout.finish === 'draw' ? 'draw' : bout.finish, blowoff: bout.blowoff === true, townId: `town-${j}` })) : [];
-    heatWithout = heatForecast(view, who, t, bookings, false, c)?.after ?? null;
+    heatWithout = heatForecast(view, who, t, bookings, false, c, undefined, undefined, opts.repeats)?.after ?? null;
     heatAfter = heatForecast(view, who, t, bookings, true, c, who, promoHeatPart(s, card.matches, side, rival))?.after ?? null;
   }
   const d = toneDrivers({ side, tone, charisma: persona });
