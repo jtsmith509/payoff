@@ -117,7 +117,6 @@ import { DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type Stip
 import { type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
-import { officeReportRows } from './office-report';
 import { DAY_NAMES, incidentNight, cardsBefore, MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
@@ -1886,6 +1885,7 @@ function bookingText(game: Save): string {
 
 /** A retry only writes the latest snapshot. Running the week and charging the Office happen elsewhere. */
 function save(keep: ReadonlySet<string> = new Set()): boolean {
+  if (looking()) return asItStood(() => save(keep));
   if (!game || !localSave || stopped()) return false;
   checkHeadlinerMail();
   const data = bookingText(game);
@@ -2685,7 +2685,7 @@ function settleOffice(): void {
   const g = game!;
   if (step?.kind !== 'decision' || step.decision.kind !== 'owner' || g.answers.owner) return;
   const d = step.decision;
-  // On the demo cover's first visit Stan prepares the same editable, rounded proposal as Review cards.
+  // On the demo cover's first visit Stan prepares the same editable, rounded proposal as Confirm office.
   // Changing it still waits for confirmation, including after a reload.
   if (g.demoOpening ? g.officeOpen === g.demoOpening : officeOwedNow(d)) return;
   const owner = ownerDecisionOf(d, weekOfficeDraft(d));
@@ -3689,6 +3689,8 @@ function renderScreen(): void {
     return;
   }
   applyMotion();
+  if (view !== 'office' || screen !== 'play' || look?.before.game !== game || stepKindOf(step) !== 'owner') endLook();
+  startLook();
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   // A panel whose call is gone closes before anything is drawn (hub T5, A3).
   if (panel && game && (screen === 'play' || screen === 'end')) settlePanel();
@@ -5516,7 +5518,7 @@ function underpaidNow(r: OwnerRosterEntry, wk: number) {
   const dl = r.deal!, od = officeStep();
   const o = od ? weekOfficeDraft(od) : game!.answers.owner;
   const beforeOffice = stepBefore('owner');
-  // Match officeOffStep's Reopen the office, including an automatic answer and the Ready receipt.
+  // An Office already answered opens again with the raise drafted, an automatic answer included.
   const canReopen = !!game!.answers.owner && !beforeOffice;
   const fix = underpayFix({ atOffice: !!od, canReopen, beforeOffice, canRaise: shortOf(dl) !== 'no', active: r.status === 'active',
     leaving: !!r.leaving || namesFor(o, 'release').includes(r.id), payAbove: judgedWorth(dl.worth, dl) > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS,
@@ -5617,6 +5619,8 @@ function dropPanel(): void { panel = null; panelOpener = null; panelCall = null;
  */
 function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus = 'panel-title'): void {
   if (k === 'step' && atCardsStep()) { toCard(); return; }
+  // An Office already answered opens on its own tab, to look at or change (I515).
+  if (k === 'office' && game?.answers.owner) { openFile('office'); return; }
   // A renewal or a refusal is answered on its letter (audit pass 2), not in a panel.
   const lk = k === 'step' ? letterStepKey() : null;
   if (lk) { openLetter(lk); return; }
@@ -5785,31 +5789,75 @@ function openCallCard(c: Call, opener = callButtonId(c)): void {
   openPanel(k, opener, c, k === 'call' ? 'call-title' : 'panel-title');
 }
 /**
- * The Office as answered (spec §3's off-step views), in a panel or on the Office tab: the Weekly Office Report (audit
- * pass 2), stamped APPROVED, one row per decision taken, and a quiet Reopen the office; before the Office's step, what
- * comes first, with that call's button.
+ * A look at the Office after it was answered (I515): its tab opens on the Office itself, set as it was answered, and the
+ * week waits behind it as it stood. Until something there changes, the frame, the save and every press outside the sheet
+ * use the week as it stood, and leaving puts it back. A change makes it the Office reopened, to confirm (`changeOffice`).
  */
-function officeOffStep(where: 'panel' | 'tab'): HTMLElement {
-  const at = stepKindOf(step);
-  const before = at === 'renewal' || at === 'recovery';
-  const o = game?.answers.owner;
-  if (before || !o) return stepElsewhere('office', where === 'tab' ? 'office' : 'office-panel');
-  const sfx = where === 'tab' ? '' : '-panel', b = o.eventBudget;
-  const tv = o.television === 'accept' ? 'Took the station\'s offer' : o.television === 'decline' ? 'Turned down the station\'s offer' : o.television === 'off' ? 'Off the air after this week' : undefined;
-  const rows = officeReportRows({
-    tickets: admissionOf(o, 'receipt').replace(/^tickets /, ''), signed: o.hire ? moveNames(o, 'hire') : undefined, released: o.release ? moveNames(o, 'release') : undefined,
-    turned: (o.turns ?? []).map((t) => nameOf(t)), raises: (o.raises ?? []).map((r) => nameOf(r)),
-    december: b ? `${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : undefined,
-    announced: o.commission ? `the ${o.commission.name}` : undefined, television: tv,
-  });
-  return h('section', { class: 'stack off-step', id: `office-answered${sfx}`, 'aria-label': 'The office as answered' },
-    h('article', { class: 'paper paper-memo office-report', id: `office-report${sfx}` },
-      h('header', { class: 'office-report-head' },
-        h('h3', {}, `Weekly Office Report · week of ${dateLong(openDate(game!.world.week + 1))}`),
-        h('span', { class: 'reply-stamp' }, game?.demoOpening ? 'Proposed' : 'Approved')),
-      h('table', { class: 'office-report-rows' }, rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', {}, r.text))))),
-    h('div', { class: 'row end' }, h('button', { class: 'link', id: `office-reopen${sfx}`, onclick: reopenOffice }, 'Reopen the office')));
+let look: { before: WeekPlace; draft: string } | null = null;
+const PLACE_KEYS = ['world', 'answers', 'draft', 'called', 'mine', 'filled', 'officeAuto', 'officeOpen', 'guide', 'forecast', 'build', 'heldCards'] as const;
+type WeekPlace = ReturnType<typeof weekPlace>;
+function weekPlace() {
+  const g = game!;
+  return { game: g, kept: Object.fromEntries(PLACE_KEYS.filter((k) => g[k] !== undefined).map((k) => [k, g[k]])), step, builds: { ...builds }, heldCards, cardTab, openRow, badMinutes: new Map(badMinutes),
+    cardsNotice, callNote, cardsAlert, airNotice, delegateOpen, focusDesk };
 }
+function standAt(p: WeekPlace): void {
+  const g = p.game;
+  for (const k of PLACE_KEYS) delete g[k];
+  Object.assign(g, p.kept);
+  ({ step, heldCards, cardTab, openRow, cardsNotice, callNote, cardsAlert, airNotice, delegateOpen, focusDesk } = p);
+  builds = { ...p.builds };
+  badMinutes.clear();
+  for (const [k, v] of p.badMinutes) badMinutes.set(k, v);
+}
+/** Whether the Office is open only to look at: nothing on it differs from the answer it opened with. */
+const looking = (): boolean => !!look && look.before.game === game && step?.kind === 'decision' && step.decision.kind === 'owner'
+  && game.draft?.key === step.decision.key && JSON.stringify(game.draft.value) === look.draft;
+/** Read or save the week as it stood behind a look. */
+function asItStood<T>(read: () => T): T {
+  if (!looking()) return read();
+  const was = look, now = weekPlace();
+  look = null;
+  standAt(was!.before);
+  try { return read(); } finally { standAt(now); look = was; }
+}
+function startLook(): void {
+  const g = game, owner = g?.answers.owner;
+  if (look || !g || !owner || screen !== 'play' || view !== 'office' || !step || stepBefore('cards')) return;
+  const before = weekPlace(), files = { panel, view };
+  holdCards();
+  g.officeOpen = g.world.week + 1;
+  delete g.officeAuto;
+  g.answers = answersWithoutOwner(g.answers);
+  g.draft = null;
+  afterChange();
+  ({ panel, view } = files);
+  focusDesk = before.focusDesk;
+  if (before.kept.guide) g.guide = before.kept.guide as NonNullable<Save['guide']>;
+  const d = step as StepResult;
+  if (d.kind !== 'decision' || d.decision.kind !== 'owner') { standAt(before); return; }
+  g.draft = { key: d.decision.key, week: g.world.week + 1, value: ownerDraftOf(owner) };
+  look = { before, draft: JSON.stringify(g.draft.value) };
+}
+/** Leave the sheet: the week as it stood after a look, or the Office reopened with its change. */
+function endLook(): void {
+  if (!look) return;
+  const was = looking() ? look.before : null;
+  look = null;
+  if (was) standAt(was);
+}
+// A press outside the sheet acts on the week as it stood. One on the sheet acts on the Office, a look begun again if the
+// press before it was outside.
+try {
+  for (const type of ['pointerdown', 'keydown', 'input', 'change', 'click'] as const) window.addEventListener(type, (e) => {
+    if (view !== 'office' || !game) return;
+    const sheet = document.getElementById('view-office');
+    if (sheet && e.target instanceof Node && sheet.contains(e.target) && !(e.target instanceof Element && e.target.closest('.dm-panel'))) startLook();
+    else if (type === 'click') endLook();
+  }, true);
+} catch { /* no document */ }
+/** The Office before its step this week, in a panel or on its tab: what comes first, with a link. */
+function officeOffStep(where: 'panel' | 'tab'): HTMLElement { return stepElsewhere('office', where === 'tab' ? 'office' : 'office-panel'); }
 /** The submitted cards on the Card tab. Change restores both cards before selecting the requested one. */
 function cardsOffStep(): HTMLElement {
   const g = game!, cards = g.answers.cards, office = g.answers.owner;
@@ -5926,8 +5974,16 @@ function runNext(a: NextAction): void {
     return;
   }
   const c = firstOwed(calls);
+  // Confirm office changes confirms them from wherever it's pressed; a change that can't stand opens the Office on it.
+  if (c?.kind === 'office' && weekFacts().office === 'changing' && s?.kind === 'decision' && s.decision.kind === 'owner') { confirmOffice(); return; }
   if (c) { openCallCard(c, a.id); return; }
   toStepDesk();
+}
+/** The week button's Confirm office changes: the Office's own button, pressed for the owner, or what holds it. */
+function confirmOffice(): void {
+  if (view !== 'office') openFile('office');
+  const go = document.querySelector<HTMLButtonElement>('#view-office #confirm-owner');
+  if (go && !go.disabled) go.click(); else (document.getElementById('owner-commit-fix') ?? go)?.focus();
 }
 /** A visit from the week list reads the answer in place. Only the existing Change buttons take answers back. */
 function visitWeekLine(s: WeekSource): void {
@@ -6156,6 +6212,8 @@ function saturdayOrder(): HTMLElement {
 
 /** The frame around the page (hub T4): the view models, today's top-bar elements, the week button, Home's calls and the panel. */
 function frameProps(): FrameProps {
+  // The Office open to look at: the frame says where the week stands, and the trail where the page is.
+  if (looking()) { const steps = game!.demoOpening ? null : weekSteps(); return { ...asItStood(frameProps), steps }; }
   const wf = weekFacts(), calls = callsFor(wf);
   const week = game!.demoOpening && wf.call === 'open' && wf.step === 'cards' && (view === 'home' || view === 'card')
     ? null : weekAction(wf, calls);
@@ -9128,7 +9186,7 @@ function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
   const menu = s.kind === 'decision' && !game!.demoOpening ? delegateMenu(`${game!.world.week}:${s.decision.key}`) : null;
   if (bar?.acts && menu) bar.acts.append(menu);
   else if (bar && menu) {
-    // Just before the screen's main action (the primary, or the Office's Review cards, a secondary since it commits
+    // Just before the screen's main action (the primary, or the Office's Confirm office, a secondary since it commits
     // nothing), so the two read together; at the end when the bar has none.
     const k = bar.actions.findIndex((x) => x instanceof HTMLElement && (x.classList.contains('primary') || x.dataset.main === 'true'));
     bar.actions = k < 0 ? [...bar.actions, menu] : [...bar.actions.slice(0, k), menu, ...bar.actions.slice(k)];
@@ -9154,7 +9212,8 @@ function delegateMenu(stepKey: string): HTMLElement {
   return h('details', { class: 'delegate-menu', id: 'delegate-menu', open: delegateOpen, ontoggle: (e: Event) => { delegateOpen = (e.target as HTMLDetailsElement).open; } },
     // An id, so a render that lands just after Escape gives the summary its focus back (renderScreen keeps focus by id).
     h('summary', { class: 'dm-summary', id: 'delegate-summary' }, 'Delegate…'),
-    h('div', { class: 'dm-panel' }, delegationBox()));
+    // Beside an Office open only to look at, it hands off the week as it stands (I515).
+    h('div', { class: 'dm-panel' }, asItStood(delegationBox)));
 }
 
 /** The show a plan runs to, in words. */
@@ -11499,8 +11558,15 @@ function showLine(): Child {
 /** Reopen the Office from a later step, holding the owner's bouts on the Cards for when they come back. */
 function changeOffice(): void {
   if (!game || step?.kind !== 'decision') return;
-  const d = step.decision, wk = game.world.week + 1;
+  holdCards();
+  focusAfter = 'price';
+  changeAnswer('owner');
+}
+/** The owner's bouts on the Cards, held while the Office is open. */
+function holdCards(): void {
   heldCards = null;
+  if (!game || step?.kind !== 'decision') return;
+  const d = step.decision, wk = game.world.week + 1;
   if (d.kind === 'cards') {
     const draft = game.draft?.key === d.key && game.draft.week === wk ? game.draft.value as WeekCards : undefined;
     const b = builds.week === wk ? builds : { week: wk };
@@ -11511,8 +11577,6 @@ function changeOffice(): void {
       ...(draft && (promos || game.draft?.finishEdit || game.called?.week === wk || JSON.stringify(draft) !== JSON.stringify(d.proposal)) ? { draft } : {}) };
     if (!heldCards.loop && !heldCards.big && !heldCards.draft) heldCards = null;
   }
-  focusAfter = 'price';
-  changeAnswer('owner');
 }
 /**
  * The held Cards back after the Office changed (D180): the owner's bouts kept where their wrestlers can still work, the
@@ -12003,7 +12067,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   };
   const resetButton = () => h('button', { class: 'ghost', id: 'reset-owner', onclick: () => { game!.draft = null; commitNote('Back to the office\'s suggestions.', 'owner'); save(); render(); } }, 'Reset to the suggestions');
   /**
-   * What Run will commit, beside Review cards (D180, D181): the changes from the office's suggestions, before → after,
+   * What Run will commit, beside Confirm office (D180, D181): the changes from the office's suggestions, before → after,
    * and on the budget week the December money, which Run commits whether or not it was changed.
    */
   const init = ownerInit(p);
@@ -12040,7 +12104,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     visitorWords(visitorAsk(o.visitor)),
     bidsWords(bidsAsk(o.bids)),
   ].filter(Boolean).join(' · ');
-  // Why Review cards is held, beside it, with a link to the field that frees it (audit pass 2).
+  // Why Confirm office is held, beside it, with a link to the field that frees it (audit pass 2).
   const goTo = (to: string, then?: string) => () => { const el = document.getElementById(to); el?.scrollIntoView({ block: 'center' }); (document.getElementById(then ?? to) as HTMLElement | null)?.focus({ preventScroll: true }); };
   const commitLine = () => h('p', { class: 'ab-next', id: 'owner-commit-line' }, tooMany
     ? [h('span', { class: 'error' }, figures.room + '.'), ' ', h('button', { type: 'button', class: 'link', id: 'owner-commit-fix', onclick: goTo('talent-row', 'open-talent') }, 'Change roster')]
@@ -12052,10 +12116,10 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const gate4 = lastGate.reduce((a, wk) => a + wk.shows.reduce((x, s) => x + s.gate, 0), 0) / Math.max(1, lastGate.length);
   const numberField = (id: string, label: string, key: 'production' | 'promotion') => dollarField(h('input', { type: 'number', id, min: 0, step: 500, value: Math.round(o[key]) || '', placeholder: '0', 'aria-label': label,
     oninput: (e: Event) => { set({ [key]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); refreshBudget(); } }));
-  // Review cards commits nothing (D180): the Office stays open to change until the week runs.
+  // Confirm office commits nothing (D180): the Office stays open to change until the week runs.
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
-      h('button', { class: 'secondary', id: 'confirm-owner', 'data-main': 'true', 'aria-describedby': 'owner-commit-line', disabled: ownerOver(d, o) || unanswered(), onclick: () => { guideTo('price', 'details'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
+      h('button', { class: 'secondary', id: 'confirm-owner', 'data-main': 'true', 'aria-describedby': 'owner-commit-line', disabled: ownerOver(d, o) || unanswered(), onclick: () => { if (looking()) { endLook(); view = 'home'; focusDesk = true; render(); return; } guideTo('price', 'details'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, looking() ? 'Back to Home' : 'Confirm office', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },

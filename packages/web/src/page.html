@@ -3563,13 +3563,6 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .reply-delegate { margin-top: 12px; }
 .feuds-empty { margin: 4px 0 0; font-size: 16px; }
 .reply-delegate .delegate-menu .dm-panel { position: static; width: auto; max-height: none; margin-top: 8px; }
-.office-report { padding: 16px 18px; }
-.office-report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.office-report-head h3 { margin: 0; font-family: var(--courier); font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
-.office-report-head .reply-stamp { margin: 0; }
-.office-report-rows { width: 100%; margin-top: 10px; border-collapse: collapse; }
-.office-report-rows th { text-align: left; font-weight: 600; padding: 4px 16px 4px 0; width: 8.5em; vertical-align: top; }
-.office-report-rows td { padding: 4px 0; overflow-wrap: anywhere; }
 .reply-slip ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .inbox-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 12px; color: var(--muted); text-align: center; }
 .tray-art { color: var(--line-2); }
@@ -4427,7 +4420,7 @@ dialog.panel #call #step-winner .pick-side { align-items:stretch; }
   :root select:not([multiple], [size]) { height: max(44px, 2em); overflow: hidden; text-overflow: ellipsis; }
   #talent-row .label #open-talent { height: 44px; min-height: 44px; }
   :is(#app, dialog) :is(button:not(.link, .name), summary):where(:not(.tab, .crest, #more-open)),
-  :is(#app, dialog) :is(.feud-toggle, .business-line .link, .pay-open, .tw-ring .name, .feud-names .name, .wc-town button, [id^="office-reopen"]),
+  :is(#app, dialog) :is(.feud-toggle, .business-line .link, .pay-open, .tw-ring .name, .feud-names .name, .wc-town button),
   .draft-table th button.sort, .draft-table button.name, #fp-records,
   #next-show, #change-office, #office-change, #priority-go, .draft-table td label {
     min-height: 44px; min-width: 44px; align-content: center;

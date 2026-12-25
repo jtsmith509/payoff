@@ -192,7 +192,8 @@ function shimResults(page) {
     opened = sel;
     // On a touch screen the panel ignores taps for its first 600 ms (A3c): a check's next tap waits that out.
     // ...and a check measuring what it shows waits for its slide (180 ms) to end.
-    const press = async () => { await shut(); await click('[data-week-button]'); await wfs('dialog.panel[open], #view-card, #view-inbox', { timeout: 10000 }).catch(() => {});
+    // A changed Office is confirmed by the week button itself (I515): a check that wants the sheet goes to its tab.
+    const press = async () => { await shut(); if (await page.evaluate(() => /^Confirm office/.test(document.querySelector('[data-week-button]')?.textContent.trim() ?? ''))) { await click('#tab-office'); await wfs('#view-office', { timeout: 10000 }).catch(() => {}); return; } await click('[data-week-button]'); await wfs('dialog.panel[open], #view-card, #view-inbox', { timeout: 10000 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('dialog.panel[open]')?.getAnimations().some((a) => a.playState === 'running'), null, { timeout: 2000 }).catch(() => {}); if (await page.evaluate(() => window.navigator.maxTouchPoints > 0)) await page.waitForTimeout(650); };
     if (wb === 'week-answer' && hosted) { await press(); return; }
     if (wb === 'week-call' && hosted && !carded && !(await $('#tab-card[aria-pressed="true"]'))) { await press(); return; }
@@ -264,9 +265,9 @@ function shimResults(page) {
     if (typeof sel === 'string' && ROSTER_ACT.test(sel.split(',')[0].trim()) && !(await $(sel)) && !(await $('#call'))) {
       const tab = await page.evaluate(() => document.querySelector('[id^="tab-"][aria-pressed="true"]')?.id ?? null);
       if (tab && tab !== 'tab-home' && tab !== 'tab-office') {
-        // The Office tab's Change (hub T5): the Office reopened there, then back to the tab.
-        await openMenu('#tab-office'); await click('#tab-office');
-        if (await $('#office-reopen')) { await click('#office-reopen'); await wfs('#confirm-owner', { timeout: 60000 }); }
+        // The Office reopened through its line on the card, then back to the tab.
+        await openMenu('#tab-card'); await click('#tab-card');
+        if (await $('#office-change')) { await click('#office-change'); await wfs('#confirm-owner', { timeout: 60000 }); }
         await openMenu('#' + tab); await click('#' + tab);
       }
       return;
@@ -6431,12 +6432,12 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const next = await barState();
     const one = (s, id) => s && s.bars === 1 && s.inView && s.primaries.length === 1 && s.primaries[0] === id;
-    // Review cards commits nothing (D180), so it is a secondary in the bar and the Office has no copper button (the UI polish pass).
+    // Confirm office commits nothing (D180), so it is a secondary in the bar and the Office has no copper button (the UI polish pass).
     const officeBar = (s) => s && s.bars === 1 && s.inView && s.primaries.length === 0 && /\bsecondary\b/.test(s.review ?? '');
     // Confirming the Office opens the call of the main event (BACKLOG 78): Lock is the one primary.
     check(officeBar(office) && resetBefore && !priced.reset && /\$/.test(priced.line)
       && one(cards, 'call-lock'),
-      `${tag}: the Office's Review cards sits in the bar as a secondary; a price change wakes the reset and names the price (${JSON.stringify(office)} ${priced.line.trim().slice(0, 60)})`);
+      `${tag}: the Office's Confirm office sits in the bar as a secondary; a price change wakes the reset and names the price (${JSON.stringify(office)} ${priced.line.trim().slice(0, 60)})`);
     check(/^This week's office: .*tickets \$[\d.]+ → \$[\d.]+/.test(cards.commit.trim()) && layout.current === 'step' && layout.now && (tag === 'phone' || layout.beside),
       `${tag}: the cards say what the Office changes, the price as before → after; the running order sits ${tag === 'phone' ? 'above' : 'beside'} the bout with the main event marked as booking now (${cards.commit.trim().slice(0, 60)})`);
     check(one(building, 'lock-bout') && building.suggest && building.complete && /Lock & next/.test(building.lock)
@@ -9735,8 +9736,8 @@ async function webkitOffice(browser) {
   }
 
   // 120. This Week as one sheet (D180, I249): the Office as one ruled form with the December budget a compact grid, the
-  // bar's left side only the changes, Reset only when there's something to reset, Review cards as the one primary with
-  // Delegate… beside it, and no icons on the tabs or the steps. Review cards commits nothing: the Office folds to its
+  // bar's left side only the changes, Reset only when there's something to reset, Confirm office as the one primary with
+  // Delegate… beside it, and no icons on the tabs or the steps. Confirm office commits nothing: the Office folds to its
   // line with Change, which reopens it as it was set; the owner's bout survives the change and the booker's are booked
   // again. After the week, the results line: the headline, then the house and the money on one line.
   {
@@ -9795,12 +9796,12 @@ async function webkitOffice(browser) {
     await page.click('#run-week');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const line = { head: await page.textContent('#lw-headline'), figures: await page.textContent('#lw-figures') };
-    check(office.primary === 'Review cards' && !office.reset && (office.status === '' || /^\$[\d,]+ committed to December$/.test(office.status)) && office.icons === 0 && office.grid.join('/') === 'Item/Committed/Change/Effect' && office.rail === '0px'
+    check(office.primary === 'Confirm office' && !office.reset && (office.status === '' || /^\$[\d,]+ committed to December$/.test(office.status)) && office.icons === 0 && office.grid.join('/') === 'Item/Committed/Change/Effect' && office.rail === '0px'
       && office.menu && office.beside === 'delegate-menu confirm-owner' && changed.reset && /^Tickets \$[\d.]+ → \$[\d.]+/.test(changed.status)
       && fold.startsWith(`$${(pick / 100).toFixed(2)}`) && /admission/.test(fold) && !/no signings/.test(fold) && reopened.price === pick && reopened.reset && reopened.week === week
       && kept && /kept as you booked it/.test(notice) && opened && phone && escClosed
       && line.head.trim().length > 0 && /^[\d,]+ paid · [+−]\$[\d,]+ net$/.test(line.figures.trim()) && errors.length === 0,
-      `This Week as one sheet: the Office's grid, bar and Delegate…; Review cards commits nothing, Change reopens the Office as set and keeps the owner's bout; the results line (${JSON.stringify({ office, changed, fold, reopened, notice, kept, opened, phone, escClosed, line })}; ${errors.join('; ')})`);
+      `This Week as one sheet: the Office's grid, bar and Delegate…; Confirm office commits nothing, Change reopens the Office as set and keeps the owner's bout; the results line (${JSON.stringify({ office, changed, fold, reopened, notice, kept, opened, phone, escClosed, line })}; ${errors.join('; ')})`);
     await ctx.close();
   }
 
@@ -11454,7 +11455,7 @@ async function webkitOffice(browser) {
   }
 
   // 148. Controls (the text pilot, decision 9): on territory 16 on Jobber, the Office of week 23 has no copper button
-  // (Review cards commits nothing, the UI polish pass); the plans' buttons are raised secondaries; a field sits in; the keyboard's focus
+  // (Confirm office commits nothing, the UI polish pass); the plans' buttons are raised secondaries; a field sits in; the keyboard's focus
   // ring is the accent, 2px, in both themes; the step strip's current step is a pill. With reduced motion a pressed
   // button doesn't move.
   {
@@ -11506,7 +11507,7 @@ async function webkitOffice(browser) {
       && t.focus.id === 'price' && t.focus.width === '2px' && t.focus.style === 'solid' && t.focus.color === t.accent;
     check(ok(seen.light) && ok(seen.dark) && seen.light.stepBg && seen.light.stepBg !== 'rgba(0, 0, 0, 0)' && /inset/.test(seen.light.fieldShadow)
       && seen.pressed === 'none' && seen.dark.useShadow !== seen.light.useShadow && errors.length === 0,
-      `controls: no copper button on the Office (Review cards commits nothing), raised plan buttons, inset fields, a 2px accent focus ring in both themes, a pill for the current step, its own edges in the dark, no movement under reduced motion (${JSON.stringify({ seen, errors })})`);
+      `controls: no copper button on the Office (Confirm office commits nothing), raised plan buttons, inset fields, a 2px accent focus ring in both themes, a pill for the current step, its own edges in the dark, no movement under reduced motion (${JSON.stringify({ seen, errors })})`);
     await ctx.close();
   }
 
@@ -11655,7 +11656,7 @@ async function webkitOffice(browser) {
     if (await road.page.$('#intro-close')) await road.page.click('#intro-close');
     await toWeek(road.page);
     // Week 3, the road price raised a step at the Office: Your calls names it, with what it drew, though the page was
-    // reloaded between Review cards and the run (the final review: nothing the call needs lives outside the week's answers).
+    // reloaded between Confirm office and the run (the final review: nothing the call needs lives outside the week's answers).
     await road.page.click('#price-up');
     await road.page.click('#confirm-owner');
     await road.page.waitForSelector('#run-booker, #approve-run, #refusal-card, #broadcast-air, #run-week', { timeout: 60000 });
@@ -12845,7 +12846,7 @@ async function webkitOffice(browser) {
       `painted scenes: the title and the winter queue are painted, every image decodes, the words stay in the frame at 390 px, Fairview's building is painted, its signs with it (${JSON.stringify({ title, desk, decoded, phone, fairview, errors })})`);
   }
 
-  // 172. A second tap does not run the week (the mobile playtest, High 01): on a 390px phone, Review cards and the
+  // 172. A second tap does not run the week (the mobile playtest, High 01): on a 390px phone, Confirm office and the
   // cards' Run sat in the same place in the bar, so a quick second tap, or a mouse double-click, used to run the week.
   // Both now stay on the cards; a deliberate tap a moment later runs the week once. Since hub T4 the bar is an in-page
   // row and Run is the docked week button, whose label turns in place to On to next week: a quick second tap there
@@ -12858,11 +12859,11 @@ async function webkitOffice(browser) {
     const week = async () => (await saved(page))?.world?.week;
     const at = async (sel) => page.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
     const runSel = '#run-booker:not([hidden]), #approve-run:not([hidden])';
-    // Review cards opens the call of the main event (BACKLOG 78), its Lock where Review cards was: still the cards.
+    // Confirm office opens the call of the main event (BACKLOG 78), its Lock where Confirm office was: still the cards.
     // Since hub T5 Confirm lands on Home and the call is the week button's panel: open it before looking.
     const onCards = async () => { await page.toStep('#call-lock'); return !!(await page.$(`${runSel}, #call-lock`)) && !(await page.$('#results-continue')); };
     const w0 = await week();
-    // A quick second tap where Review cards was.
+    // A quick second tap where Confirm office was.
     const p = await at('#confirm-owner');
     await page.touchscreen.tap(p.x, p.y);
     await page.waitForTimeout(220);
@@ -12870,11 +12871,11 @@ async function webkitOffice(browser) {
     await page.touchscreen.tap(p.x, p.y);
     await page.waitForTimeout(1500);
     const tap = { under, cards: await onCards(), week: await week() };
-    // A mouse double-click on Review cards, from the Office again.
+    // A mouse double-click on Confirm office, from the Office again.
     await page.click('#tab-home').catch(() => {});
     const back = await page.$('#change-office, #office-change');
     if (back) await back.click();
-    // The Office's panel slides up again (hub T5): Review cards is where it stops, not where it starts.
+    // The Office's panel slides up again (hub T5): Confirm office is where it stops, not where it starts.
     await page.waitForFunction(() => !document.querySelector('dialog.panel[open]')?.getAnimations().some((a) => a.playState === 'running'), null, { timeout: 2000 }).catch(() => {});
     let dbl = null;
     if (await page.$('#confirm-owner')) {
@@ -12899,7 +12900,7 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     check(tap.cards && tap.week === w0 && (dbl === null || (dbl.cards && dbl.week === w0)) && ran?.results && ran.week === w0 + 1 && errors.length === 0,
-      `a quick second tap or a double-click on Review cards stays on the cards; a deliberate Run, tapped twice, runs the week once and its results stay (${JSON.stringify({ w0, tap, dbl, ran, errors })})`);
+      `a quick second tap or a double-click on Confirm office stays on the cards; a deliberate Run, tapped twice, runs the week once and its results stay (${JSON.stringify({ w0, tap, dbl, ran, errors })})`);
   }
   // 173. The guided main event keeps the booker's format (the mobile playtest, High 02): his proposal is two out of three
   // falls, 20 minutes. The guide's call (BACKLOG 78) shows his stipulation and length as booked and marked his; taking
@@ -14296,9 +14297,10 @@ async function webkitOffice(browser) {
     await R.click('#panel-close').catch(() => {});
     await R.click('#tab-office');
     await R.waitForSelector('#view-office', { timeout: 10000 }).catch(() => {});
-    const tab = await page.evaluate(() => ({ steppers: [...document.querySelectorAll('#view-office [role="spinbutton"]')].filter((e) => e.getAttribute('aria-disabled') !== 'true').length,
-      line: document.querySelector('#view-office #office-report')?.textContent ?? '', change: document.querySelector('#view-office button[id^="office-reopen"]')?.id ?? null }));
-    if (tab.change) await R.click('#' + tab.change);
+    // The tab opens on the Office itself, and the week button still says what the week waits on; a price stepped is a change (I515).
+    const tab = { looked: { ...(await page.evaluate(() => ({ confirm: !!document.querySelector('#view-office #confirm-owner'), price: !!document.querySelector('#view-office #price:not([aria-disabled="true"])') }))), wb: await weekButton(page) } };
+    await page.focus('#price').catch(() => {});
+    await page.keyboard.press('ArrowUp');
     await page.waitForTimeout(400);
     tab.reopened = await page.evaluate(() => ({ confirm: !!document.querySelector('#confirm-owner'), price: !!document.querySelector('#price:not([aria-disabled="true"])') }));
     tab.wb = await weekButton(page);
@@ -14335,7 +14337,7 @@ async function webkitOffice(browser) {
     const build1 = JSON.stringify((await saved(page)).build ?? null);
     const ok1 = p0.opened && p1.open && p1.opened === p0.opened && p1.top === p0.top && p1.focus === 'price' && p1.value !== p0.value;
     const ok2 = !closed.open && /not confirmed/.test(closed.card?.title ?? '') && closed.again === p1.value;
-    const ok3 = tab.steppers === 0 && /approved/i.test(tab.line) && !/the week waits until you confirm/.test(tab.line) && tab.reopened.confirm && tab.reopened.price && /not confirmed/.test(tab.card?.title ?? '') && tab.card?.stamp === 'owed';
+    const ok3 = tab.looked.confirm && tab.looked.price && !/^Confirm office/.test(tab.looked.wb?.label ?? '') && tab.reopened.confirm && tab.reopened.price && /^Confirm office/.test(tab.wb?.label ?? '') && /not confirmed/.test(tab.card?.title ?? '') && tab.card?.stamp === 'owed';
     const ok4 = fits.length === 3 && fits.every((f) => f.fits && f.dup.length === 0);
     // The Card tab keeps focus on itself, as a tab does; it opens the card at slot 3.
     const ok5 = lands.length === 2 && lands.every((l) => l.card && l.slot === 'slot-2' && (l.go === '#tab-card' || l.step === 'step-finish')) && build1 === build0 && build0 !== 'null' && (await dupIds(page)).length === 0;
@@ -14369,9 +14371,7 @@ async function webkitOffice(browser) {
     // Through the Office tab's Change, a price stepped, confirmed.
     const change = async (page) => {
       await page.raw.click('#tab-office');
-      await page.raw.waitForSelector('#office-reopen', { timeout: 10000 });
-      await page.raw.click('#office-reopen');
-      await page.raw.waitForSelector('#price', { timeout: 10000 });
+      await page.raw.waitForSelector('#view-office #price', { timeout: 10000 });
       await page.focus('#price');
       await page.keyboard.press('ArrowUp');
       await page.waitForTimeout(200);
@@ -14735,7 +14735,6 @@ async function webkitOffice(browser) {
         }, t.feud);
       }
       await page.raw.click('#tab-office');
-      if (await page.raw.$('#office-reopen')) await page.raw.click('#office-reopen');
       await page.raw.waitForSelector('.office-status', { timeout: 10000 }).catch(() => {});
       res.gate = await page.evaluate(() => (document.querySelector('.office-status')?.textContent.match(/Lately about (\$[\d,]+) a week at the gate/) ?? [])[1] ?? null);
       return res;
@@ -17270,9 +17269,8 @@ async function webkitOffice(browser) {
       && errors.length === 0,
       `the closed Office reopens with the change: Raise from the letter drafts it and waits for Confirm; a held call survives; Go back drafts last week's price (${JSON.stringify({ who, chip, locked, held, reopened, pressed, after, prices, errors })})`);
   }
-  // 255. The closed Office as a report (audit pass 2): once the week's Office is confirmed, the Office tab reads as the
-  // Weekly Office Report, stamped APPROVED, with a Tickets row and no row for a decision not taken (nothing signed), and
-  // a quiet Reopen the office that brings back Confirm; the old "Changing the office reopens it" sentence is gone.
+  // 255. The Office tab is always the Office (I515): once the week's Office is confirmed it opens on the same sheet, set as
+  // it was answered, with a way back to Home and no closed report to reopen first.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -17285,16 +17283,14 @@ async function webkitOffice(browser) {
     await page.waitForTimeout(400);
     await page.raw.click('#tab-office');
     await page.raw.waitForSelector('#view-office', { timeout: 10000 });
-    const report = await page.evaluate(() => {
-      const r = document.querySelector('#office-report');
-      return { text: r?.textContent ?? '', rows: [...(r?.querySelectorAll('tr th, dt') ?? [])].map((e) => e.textContent.trim()), reopen: !!document.querySelector('#office-reopen'),
-        old: /Changing the office reopens it/.test(document.body.textContent ?? '') };
-    });
-    if (report.reopen) await page.raw.click('#office-reopen');
-    const reopened = !!(await page.raw.waitForSelector('#confirm-owner', { timeout: 10000 }).catch(() => null));
+    const sheet = await page.evaluate(() => ({ price: !!document.querySelector('#view-office #price'), talent: !!document.querySelector('#view-office #open-talent'), go: document.querySelector('#view-office #confirm-owner')?.textContent.trim() ?? null,
+      closed: !!document.querySelector('#office-report, [id^="office-reopen"]') || /Changing the office reopens it|Weekly Office Report/i.test(document.querySelector('#app')?.textContent ?? '') }));
+    await page.raw.click('#view-office #confirm-owner').catch(() => {});
+    await page.waitForTimeout(300);
+    sheet.home = await page.evaluate(() => document.getElementById('tab-home')?.getAttribute('aria-pressed') === 'true');
     await ctx.close();
-    check(/approved/i.test(report.text) && /WEEKLY OFFICE REPORT/i.test(report.text) && /Tickets\$\d/.test(report.text) && report.rows[0] === 'Tickets' && !report.rows.includes('Signed') && report.reopen && !report.old && reopened && errors.length === 0,
-      `the closed Office is a stamped report with only the decisions taken, and Reopen the office brings back Confirm (${JSON.stringify({ report, reopened, errors })})`);
+    check(sheet.price && sheet.talent && sheet.go === 'Back to Home' && !sheet.closed && sheet.home && errors.length === 0,
+      `the Office tab opens on the Office after it's confirmed, with a way back to Home (${JSON.stringify({ sheet, errors })})`);
   }
   // 256. Feuds with nothing in them (audit pass 2): a new year's Feuds, before any feud, is one sentence and Start a feud,
   // with no search, chips, count or table, and the rules in a help card, not a paragraph. Three weeks on, a feud eligible
@@ -17360,11 +17356,11 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     for (let k = 0; k < 3; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
     if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
-    // An ordinary week's Office is taken as it stands: reopen it (the Office tab's Change), so it waits for the player.
+    // An ordinary week's Office is taken as it stands: a price stepped there makes it wait for the player.
     await page.raw.click('#tab-office');
-    await page.raw.waitForSelector('#office-reopen', { timeout: 10000 });
-    await page.raw.click('#office-reopen');
-    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.waitForSelector('#view-office #price', { timeout: 60000 });
+    await page.focus('#price');
+    await page.keyboard.press('ArrowUp');
     // Home on a phone: the main event's call waits on the Office, and says so with a link to it.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.raw.click('#tab-home');
@@ -17455,10 +17451,7 @@ async function webkitOffice(browser) {
     await b.page.click('#confirm-owner');
     await b.page.waitForSelector('#call, #card-tab-loop, #book-main, #approve-run', { timeout: 60000 });
     if (await b.page.raw.$('dialog.panel[open]')) await b.page.raw.click('#panel-close');
-    await b.page.raw.click('#tab-office');
-    await b.page.raw.waitForSelector('#office-report', { timeout: 10000 });
     const md = (t) => ((m) => (m ? `${m[1].slice(0, 3)} ${m[2]}` : ''))(t.match(/([A-Z][a-z]+)\.? (\d{1,2})\b/));
-    const report = md(await b.page.$eval('#office-report h3', (x) => x.textContent));
     await b.page.raw.click('#tab-inbox');
     await b.page.raw.waitForSelector('#inbox-masthead', { timeout: 10000 });
     const mast = md(await b.page.$eval('#inbox-masthead .im-date', (x) => x.textContent));
@@ -17489,11 +17482,11 @@ async function webkitOffice(browser) {
     }, held);
     await c.ctx.close();
     check(/No feuds running/.test(before.line) && before.rows.includes(`feud-row-${ended}`) && listed
-      && !!report && report === mast
+      && !!mast
       && kinds.length > 0 && kinds.every((k) => k !== '') && kinds.some((k) => /^(Letter|Memo|Phone message|Telegram|Clipping)$/.test(k))
       && hold.row && /hold/i.test(hold.chip) && !hold.book && /suspended/i.test(hold.act)
       && a.errors.length === 0 && b.errors.length === 0 && c.errors.length === 0,
-      `the final review's fixes: a feud started from only ended ones is listed; the report's date is the masthead's; every mail row has its kind; an on-hold feud says why instead of Book this feud (${JSON.stringify({ ended, before, pair, listed, report, mast, kinds, held, hold, errors: [a.errors, b.errors, c.errors] })})`);
+      `the final review's fixes: a feud started from only ended ones is listed; the Inbox's masthead is dated; every mail row has its kind; an on-hold feud says why instead of Book this feud (${JSON.stringify({ ended, before, pair, listed, mast, kinds, held, hold, errors: [a.errors, b.errors, c.errors] })})`);
   }
   // 259. Your decision and Other business (audit pass 3): the big panel is Your decision; every other call is a row that
   // names its action ("Offer raise ›" or "Read letter ›", copy audit §1), with no stamps and no Open; the main event's call is never also a row, on a phone
@@ -31397,7 +31390,7 @@ async function webkitOffice(browser) {
             [...document.querySelectorAll('#week-list button, #week-list summary')].every(el => el.offsetHeight >= 44 && el.scrollWidth <= el.clientWidth + 1));
           if (!fit) problems.push('fit ' + width);
           await visit(link);
-          if (!(await raw.$(path === 'office' ? '#office-answered' : '#view-card .bout-row[aria-expanded="true"]'))) problems.push('open ' + link);
+          if (!(await raw.$(path === 'office' ? '#view-office #confirm-owner' : '#view-card .bout-row[aria-expanded="true"]'))) problems.push('open ' + link);
           await visit('#tab-home');
           if (pending(await saved(page)) !== pending(before)) problems.push('lost work');
         }
@@ -34426,9 +34419,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#call-lock');
     await visit('First call');
     await page.click('#tab-office');
-    await visit('Receipt');
-    await page.click('[id^="office-reopen"]');
-    await page.waitForSelector('#confirm-owner');
+    await visit('Office');
     await page.click('#delegate-run');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -37209,6 +37200,76 @@ async function webkitOffice(browser) {
       check(kept === 8 && !errors.length, 'Without the drawings the portraits stand in, and a press leaves them there ' + JSON.stringify({ kept, errors }));
     } finally { globalThis.__finishBlock = undefined; globalThis.__flashBlock = undefined; }
     await ctx.close();
+  }
+  // 1840. The Office tab opens on the Office (I515), on every step of the week after it was answered. Looking changes
+  // nothing: the week button, the save, the pick on the call and an approved card stay as they were, with nothing to
+  // confirm. A change made there is a change of the Office, to confirm, and the call's pick comes back after it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await scratchRun(page, { seed: 3 });
+    await page.click('#confirm-owner');
+    await toWeek(page);
+    if (await page.$('#home-call')) await page.click('#home-call');
+    await page.raw.waitForSelector('#step-winner [id^="winner-"]');
+    const winner = await page.evaluate(() => document.querySelector('#step-winner [id^="winner-"]:not(.idea)').id);
+    await page.click('#' + winner);
+    const kept = async () => { const { answers, draft, build, called, officeOpen, officeAuto, heldCards, guide, mine } = await saved(page); return JSON.stringify({ answers, draft, build, called, officeOpen, officeAuto, heldCards, guide, mine }); };
+    const top = () => page.evaluate(() => ({ week: document.querySelector('[data-week-button]')?.textContent.trim(), home: document.getElementById('tab-home')?.textContent.trim(), stage: document.querySelector('.tb-stage, #save-state')?.textContent.trim() }));
+    const office = () => page.evaluate(() => ({ price: document.querySelector('#view-office #price')?.getAttribute('aria-valuenow') ?? document.querySelector('#view-office #price')?.textContent ?? null, confirm: !!document.querySelector('#view-office #confirm-owner'), report: !!document.querySelector('#office-report'), reopen: !!document.querySelector('[id^="office-reopen"]') }));
+    const picked = () => page.evaluate((id) => document.getElementById(id)?.getAttribute('aria-pressed') ?? null, winner);
+    // The way back into a call half picked: the week button on Home.
+    const toPick = async () => { await toWeek(page); await page.raw.click('[data-week-button]'); await page.raw.waitForSelector('#' + winner, { timeout: 10000 }).catch(() => {}); return picked(); };
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    // The call half picked.
+    const was = { save: await kept(), top: await top() };
+    await page.raw.click('#tab-office');
+    await page.raw.waitForSelector('#view-office', { timeout: 10000 });
+    const look = { ...(await office()), top: await top(), save: await kept() };
+    // A press outside the sheet, a fold inside it, and Review cards with nothing changed.
+    await page.raw.click('#view-office summary').catch(() => {});
+    await page.raw.click('#view-office #confirm-owner').catch(() => {});
+    await page.waitForTimeout(300);
+    const back = { save: await kept(), top: await top() };
+    back.pick = await toPick();
+    if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
+    // A reload in the middle of a look finds the week as it stood.
+    await page.raw.click('#tab-office');
+    await page.waitForTimeout(200);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#home, #call, #confirm-owner', { timeout: 60000 });
+    const reloaded = await kept();
+    // A change is a change: the week button asks for it, on this tab and on Home, and the pick comes back after it.
+    await page.raw.click('#tab-office');
+    await page.raw.waitForSelector('#view-office #price', { timeout: 10000 }).catch(() => {});
+    await page.focus('#price').catch(() => {});
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(300);
+    const changed = { ...(await office()), top: await top() };
+    await page.raw.click('#tab-home');
+    await page.waitForTimeout(200);
+    changed.home = (await top()).week;
+    await page.raw.click('#tab-office');
+    await page.waitForTimeout(200);
+    changed.again = (await office()).price;
+    // Put back by hand, it's a look again.
+    await page.focus('#price').catch(() => {});
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(200);
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(200);
+    await page.raw.click('#confirm-owner').catch(() => {});
+    await page.waitForTimeout(500);
+    const after = JSON.parse(await kept());
+    const pickAfter = await toPick();
+    await ctx.close();
+    const first = JSON.parse(was.save);
+    check(look.price !== null && look.confirm && !look.report && !look.reopen && look.save === was.save && JSON.stringify(look.top) === JSON.stringify(was.top)
+      && back.save === was.save && JSON.stringify(back.top) === JSON.stringify(was.top) && back.pick === 'true' && reloaded === was.save && errors.length === 0,
+      `The Office tab opens on the Office, and a look changes nothing ${JSON.stringify({ look: { ...look, save: look.save === was.save }, was: was.top, back: { ...back, save: back.save === was.save }, reloaded: reloaded === was.save, errors })}`);
+    check(/office/i.test(changed.top.week ?? '') && changed.home === changed.top.week && changed.again === changed.price && after.answers.owner?.ticketPrice === first.answers.owner.ticketPrice + 25 && pickAfter === 'true',
+      `A price changed there waits to be confirmed, and the call's pick comes back ${JSON.stringify({ changed, from: first.answers.owner?.ticketPrice, to: after.answers.owner?.ticketPrice, pickAfter })}`);
   }
 
   await browser.close();
