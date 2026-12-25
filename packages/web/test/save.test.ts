@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { NEW_GAME, PROMOTION, ROAD } from '../src/scenarios';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, careerOpening, tick, worldHash, ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkBuild, checkSave, describer, saveText, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, winOverOf, saveInfo, settledKnown, settledTuneOf } from '../src/save';
+import { checkBuild, checkSave, describer, saveText, capOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, winOverOf, saveInfo, settledKnown, settledTuneOf } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -100,6 +100,10 @@ describe('checking a save', () => {
     expect(rulesProblem({ decemberRules: 'feud-v3' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
     expect(rulesProblem({ decemberRules: true })).not.toBeNull();
     for (const version of [1, 2]) expect(rulesProblem({ premises: { version } })).toBeNull();
+    // The owner's own cap on points (I525): whole points under the game's limit, where deals have points to cap.
+    for (const pointsCap of [1, 45, 74]) expect(rulesProblem({ economy: { version: 2 }, promotion: { pointsCap } })).toBeNull();
+    for (const pointsCap of [0, 75, 45.5, '45', null, -3]) expect(rulesProblem({ economy: { version: 2 }, promotion: { pointsCap } })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
+    expect(rulesProblem({ economy: { version: 1 }, promotion: { pointsCap: 45 } })).not.toBeNull();
     for (const premises of [{ version: 3 }, {}, true]) expect(rulesProblem({ premises })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
   });
   it('reads the town he is winning over, and nothing else in its place (I418)', () => {
@@ -109,6 +113,10 @@ describe('checking a save', () => {
     expect(winOverOf({ town: 'T-B', keep: ['w1', 'w2'] }, towns)).toEqual({ town: 'T-B', keep: ['w1', 'w2'] });
     expect(winOverOf({ town: 'T-B', keep: ['w1', 2] }, towns)).toEqual({ town: 'T-B' });
     for (const x of [{ town: 'T-Z' }, {}, { town: 3 }, null, undefined, 'T-B']) expect(winOverOf(x, towns)).toBeNull();
+  });
+  it('reads a week\'s cap from the log, and nothing from one it can\'t use', () => {
+    expect([capOf(45), capOf(null)]).toEqual([45, null]);
+    for (const x of [undefined, 0, 75, 45.5, '45', {}]) expect(capOf(x)).toBeUndefined();
   });
   it('keeps pre-points careers on their own economy and rejects the old fingerprint on new deals', () => {
     const r = whole();

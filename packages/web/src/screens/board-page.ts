@@ -173,6 +173,8 @@ interface TalentPage {
   actionBar(spec: { where: 'roster'; status: Child; actions: Child[] }, id?: string): HTMLElement;
   changeAnswer(key: string, reviewOrder?: boolean): void;
   reopenOffice(): void;
+  /** Set the owner's own cap on points, or take it off (I525). */
+  setPointsCap(points: number | null, focus: string): void;
   landOn(): void;
   stepBefore(mine: StepKind): boolean;
   pro(id: string): Pronouns;

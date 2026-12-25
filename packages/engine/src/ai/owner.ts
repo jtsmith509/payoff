@@ -10,6 +10,7 @@ import type { BidsDecision } from '../sim/bids';
 import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
 import { committedPoints, judgedWorth, offerablePoints, PAYROLL, sumPoints, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
+import { promiseLimit } from '../econ/points-cap';
 import type { TitleCommission } from '../sim/title';
 import { NEWCOMER_MATCHES, STYLE_BAND } from './style';
 
@@ -327,7 +328,8 @@ const ownerPayroll = (view: OwnerView) => view.pointLimit === undefined ? PAYROL
 
 /** Room for the replacement contract, with every other deal still on the books this week. */
 export function renewalRoom(view: OwnerView, wrestlerId: string): number {
-  return view.pointLimit === undefined ? Infinity : sumPoints([view.pointLimit, -committedPoints(view.roster.filter((r) => r.id !== wrestlerId))]);
+  const limit = promiseLimit(view);
+  return limit === undefined ? Infinity : sumPoints([limit, -committedPoints(view.roster.filter((r) => r.id !== wrestlerId))]);
 }
 
 /**
@@ -345,8 +347,9 @@ export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string 
     && r.deal.endsWeek > view.calendar.week + RAISE_CLEAR_WEEKS && judgedWorth(r.deal.worth, r.deal) > r.deal.guarantee)
     .sort((a, b) => judgedWorth(b.deal!.worth, b.deal!) / b.deal!.guarantee - judgedWorth(a.deal!.worth, a.deal!) / a.deal!.guarantee || (a.id < b.id ? -1 : 1));
   const out: string[] = [];
-  let room = view.pointLimit === undefined ? Infinity : sumPoints([
-    view.pointLimit, -committedPoints(view.roster.filter((r) => r.id !== releasing)), -(view.pool.find((p) => p.id === hiring)?.ask?.points ?? 0),
+  const limit = promiseLimit(view);
+  let room = limit === undefined ? Infinity : sumPoints([
+    limit, -committedPoints(view.roster.filter((r) => r.id !== releasing)), -(view.pool.find((p) => p.id === hiring)?.ask?.points ?? 0),
   ]);
   for (const r of sore) {
     const change = r.deal!.worth - r.deal!.guarantee;
@@ -354,7 +357,8 @@ export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string 
     if (view.pointLimit !== undefined) {
       if (r.raisePoints === undefined) continue;
       const left = sumPoints([room, r.deal!.points, -r.raisePoints]);
-      if (left < 0) continue;
+      // A raise that adds no points promises nothing new, so it fits even over the owner's cap (I525).
+      if (left < 0 && r.raisePoints > r.deal!.points) continue;
       room = left;
     }
     out.push(r.id);
@@ -369,7 +373,7 @@ export const RAISE_CLEAR_WEEKS = 4;
 /** The view with only the prospects he can take: inside the point limit, or what the sandbox's opening allowance (D135) can still pay for. */
 function withinReach(view: OwnerView): OwnerView {
   const al = view.allowance;
-  const room = view.pointLimit === undefined ? undefined : sumPoints([view.pointLimit, -committedPoints(view.roster)]);
+  const limit = promiseLimit(view), room = limit === undefined ? undefined : sumPoints([limit, -committedPoints(view.roster)]);
   return room !== undefined ? { ...view, pool: view.pool.filter((p) => p.ask && p.ask.points <= room) }
     : al ? { ...view, pool: view.pool.filter((p) => (al.charges[p.id] ?? Infinity) <= al.left) } : view;
 }
@@ -609,7 +613,7 @@ export const ownerEventBudgetEntry = defineEntry<{ archetype: OwnerArchetype; we
 
 /** Advice from the first week. The computer's hiring policy still waits for four weeks of books. */
 export function worthALook(view: OwnerView): string | null {
-  const room = view.pointLimit === undefined ? Infinity : sumPoints([view.pointLimit, -committedPoints(view.roster)]);
+  const limit = promiseLimit(view), room = limit === undefined ? Infinity : sumPoints([limit, -committedPoints(view.roster)]);
   const value = (p: OwnerRosterEntry) => p.starPower + estSum(p);
   const scores = view.roster.map(value).sort((a, b) => a - b);
   const middle = scores.length ? (scores[Math.floor((scores.length - 1) / 2)]! + scores[Math.floor(scores.length / 2)]!) / 2 : 0;

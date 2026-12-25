@@ -571,7 +571,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const ownerView: OwnerView = Object.freeze({
     calendar: cal, cash: promo0.cash, ticketPrice: promo0.ticketPrice, archetype: promo0.staff.owner.archetype, owner: promo0.staff.owner.grades,
     payoffPct: payoffPctOf(payoffDialForArchetype(promo0.staff.owner.archetype), c),
-    ...(pointLimit !== undefined ? { pointLimit } : {}),
+    ...(pointLimit !== undefined ? { pointLimit, ...(promo0.pointsCap !== undefined ? { pointsCap: promo0.pointsCap } : {}) } : {}),
     roster: Object.freeze(roster.map(ownerEntry)),
     ...(marketView ? { market: marketView } : {}),
     pool: Object.freeze(talentPool.map(e => e.listing ? deepFreeze({ ...ownerEntry(e.id), listing: e.listing }) : ownerEntry(e.id))),

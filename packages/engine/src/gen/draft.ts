@@ -498,6 +498,8 @@ export function draftTerms(pool: DraftPool, economy: Economy, c?: Constants, ope
 export interface DraftContracts {
   readonly terms: Readonly<Record<string, OpeningTerms>>;
   readonly limit: number;
+  /** The owner's own cap (I525), when it's under the limit. */
+  readonly cap?: number;
 }
 
 export function draftContracts(pool: DraftPool, c: Constants, economy?: Economy | null, openingPay?: CareerOpening['openingPay']): DraftContracts | undefined {
@@ -517,7 +519,8 @@ export function draftProblem(pool: Pick<DraftPool, 'candidates' | 'allowance'>, 
   if (picks.length < DRAFT.MIN) return `a roster needs at least ${DRAFT.MIN}`;
   if (contracts) {
     const points = draftPoints(contracts, picks);
-    return points > contracts.limit ? `the picks commit ${points.toFixed(2)} points, over the limit of ${contracts.limit}` : null;
+    return points > contracts.limit ? `the picks commit ${points.toFixed(2)} points, over the limit of ${contracts.limit}`
+      : points > (contracts.cap ?? Infinity) ? `the picks promise ${points.toFixed(2)} points, over your own cap of ${contracts.cap}` : null;
   }
   if (picks.length > DRAFT.MAX) return `a roster holds at most ${DRAFT.MAX}`;
   const spent = picks.reduce((s, id) => s + byId.get(id)!.charge, 0);
@@ -651,7 +654,8 @@ export function officeDraft(pool: Pick<DraftPool, 'candidates' | 'allowance' | '
   const picks = preferredDraft(pool, strategy);
   if (!contracts) return picks;
   const cost = (id: string) => contracts.terms[id]!.points;
-  while (draftPoints(contracts, picks) > contracts.limit) {
+  const most = Math.min(contracts.limit, contracts.cap ?? Infinity);
+  while (draftPoints(contracts, picks) > most) {
     const dear = picks.reduce((a, b) => cost(a) > cost(b) ? a : b);
     const cheaper = pool.candidates.find(x => !picks.includes(x.id) && cost(x.id) < cost(dear));
     if (cheaper) picks[picks.indexOf(dear)] = cheaper.id;

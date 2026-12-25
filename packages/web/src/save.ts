@@ -60,6 +60,8 @@ export interface WeekLog {
   pick?: { plan: PlanId; set?: true };
   /** The town the booker was winning over that week (I418), and the wrestlers he left alone, logged when they changed. */
   winOver?: WinOverRecord;
+  /** The owner's own cap on points that week (I525), or null for none, logged when it changed. */
+  pointsCap?: number | null;
 }
 /** The town the booker is winning over, or null for nobody, and the wrestlers in the owner's own plans, whom he leaves alone (I418). */
 export interface WinOverRecord { town: string | null; keep?: string[] }
@@ -691,6 +693,10 @@ const saturdayPriceKnown = (w: Record<string, unknown>): boolean => {
   if (by !== undefined && (w.admission === undefined || (by !== 'office' && by !== 'owner'))) return false;
   return p === undefined || (w.admission !== undefined && isNum(p) && isValidPrice(p as Cents, (pinned ??= loadPinnedConstants())));
 };
+/** The owner's own cap on points (I525): whole points under the game's limit. */
+const capKnown = (x: unknown): boolean => Number.isInteger(x) && (x as number) > 0 && (x as number) < (pinned ??= loadPinnedConstants()).CONTRACT_POINT_CAP;
+/** A logged cap: whole points under the game's limit, null for none, or undefined when that week says nothing (or nothing usable) about it. */
+export const capOf = (x: unknown): number | null | undefined => (x === null || capKnown(x) ? x as number | null : undefined);
 /**
  * Why this version can't run the rules a saved world carries, or null when it can (the 0.53.0 review): the pay rules, the
  * style rules and each rule after them, the hall rules with their terms, and Saturday's own price (D199). Continue, Import and a rebuild all ask it, so
@@ -710,6 +716,7 @@ export function rulesProblem(world: unknown): string | null {
   if (!['style', 'presence', 'townMemory', 'styleFit', 'moves', 'admission', 'feuds', 'promos', 'promoEnds'].every((k) => v1(w[k])) || !settledKnown(w.settledMemory)) return RULES_UNKNOWN;
   if (!hallsKnown(w.halls)) return HALLS_UNKNOWN;
   if (!saturdayPriceKnown(w)) return SATURDAY_UNKNOWN;
+  if (isObj(w.promotion) && w.promotion.pointsCap !== undefined && !(isObj(w.economy) && w.economy.version === 2 && capKnown(w.promotion.pointsCap))) return RULES_UNKNOWN;
   return null;
 }
 

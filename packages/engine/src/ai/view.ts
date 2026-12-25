@@ -236,6 +236,8 @@ export interface OwnerView {
   readonly payoffPct: number;
   /** Economy 2 limits points on all contracts, including the bench. */
   readonly pointLimit?: number;
+  /** The owner's own cap on points (I525), when there is one: `promiseLimit` is the lower of the two. */
+  readonly pointsCap?: number;
   readonly roster: readonly OwnerRosterEntry[];
   /** Unsigned prospects the owner could hire, with his estimates. */
   readonly pool: readonly OwnerRosterEntry[];
