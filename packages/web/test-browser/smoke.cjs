@@ -38798,6 +38798,131 @@ async function webkitOffice(browser) {
     'Channel 6 speaks once a broadcast: at the desk, going on the air and with the result ' + JSON.stringify({ desk, top, first, quietResult, quietDesk, going, result, third, off, errors }));
   }
 
+  // 1470. A title match and the full card are the same from both files after Play ahead and a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await crownNight(page);
+    await page.waitForSelector('#week-review');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page), winner = g.world.promotion.title.holder;
+    const night = g.reports.at(-1).nights.find(n => n.matches.some(m => m.belt));
+    const title = night.matches.find(m => m.belt);
+    const other = title.ids.find(id => id !== winner);
+    await page.click('#tab-roster');
+    const records = [];
+    for (const [id, opponent] of [[other, winner], [winner, other]]) {
+      await page.click('#roster-board button.name[data-wrestler="' + id + '"]');
+      await page.raw.waitForSelector('#card-career', { timeout: 3000 });
+      await page.locator('#card-career select[aria-label="Head to head"]').selectOption(opponent);
+      const pair = page.locator('#card-pair');
+      await pair.locator('details > summary').last().click();
+      await pair.locator('details[open] strong').waitFor();
+      records.push(await pair.innerText());
+      if (id !== winner) await page.keyboard.press('Escape');
+    }
+    check(records[0] === records[1] && records[0].includes(night.matches[0].a) && records[0].includes(title.winner)
+      && /clean/.test(records[0]) && /Official/.test(records[0]) && /Critic/.test(records[0]),
+      'Both files open the same meetings, finishes and whole title card ' + JSON.stringify({ lengths: records.map(text => text.length), errors }));
+    const reign = page.locator('#card-reigns');
+    await reign.locator(':scope > details > summary').first().click();
+    await reign.locator('details[open] > div').first().waitFor();
+    check((await reign.innerText()).includes(title.winner) && /reigning/.test(await reign.innerText()),
+      'The current champion’s reign opens on the win');
+    await reign.locator('button').click();
+    await page.waitForSelector('#lineage-table');
+    check(!await page.$('#file-dialog[open]') && !errors.length, 'The championship leads to its lineage in the Books ' + errors);
+    await ctx.close();
+  }
+
+  // 1471. Old weeks on file by year and in full, at all three phone widths with the largest text.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.click('#load-game');
+    await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures', 'promo-w415.json'));
+    await page.waitForSelector('#load-notice', { timeout: 120000 });
+    const slot = await pickSave(page, /promo-w415|Port Quinlan/);
+    await page.click('#load-' + slot);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-roster');
+    await page.locator('#roster-board .phone-row.pickable .pr-line').first().tap();
+    await page.click('#talent-open-file');
+    const file = page.locator('#card-career');
+    const season = file.locator('[aria-label="Season"]');
+    const full = await file.innerText();
+    const years = await season.locator('option').allTextContents();
+    const total = async () => Number((await file.innerText()).match(/(\d+) bouts/)?.[1] ?? 0);
+    const all = await total();
+    let sum = 0;
+    for (let i = 1; i <= 8; i++) {
+      await season.selectOption(String(i));
+      sum += await total();
+    }
+    await season.selectOption('');
+    check(all > 0 && sum === all && full === await file.innerText() && years[1] === '1959' && years.at(-1) === '1952',
+      'Eight seasons add back to the full record ' + JSON.stringify({ years, all, sum }));
+    await file.locator('[aria-label="Head to head"]').selectOption({ index: 1 });
+    await file.locator('#card-pair > details > summary').first().tap();
+    await file.locator('strong').first().waitFor();
+    const failures = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+      const clips = await file.evaluate(section => {
+        const dlg = section.closest('dialog');
+        return [dlg, ...section.querySelectorAll('li,select,summary')].filter(x =>
+          x.clientWidth && (x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > window.innerWidth + 1))
+          .map(x => [x.tagName, x.clientWidth, x.scrollWidth]).slice(0, 4);
+      });
+      if (clips.length) failures.push({ width, clips });
+    }
+    check(!failures.length && !errors.length, 'The record and a full card fit on the phone ' + JSON.stringify({ failures, errors }));
+    await ctx.close();
+  }
+
+  // 1472. Two reigns in the same file, with a defense by draw, a vacancy and an intervening non-title date.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await crownNight(page);
+    await page.waitForSelector('#week-review');
+    const g = await saved(page), t = g.world.promotion.title;
+    const win = g.reports.at(-1).nights.find(n => n.matches.some(m => m.belt));
+    const m = win.matches.find(m => m.belt);
+    // Keep Saturday's second win. Put the same pair on earlier Saturdays and leave all loop results alone.
+    const opening = { ...m, critic: 5, official: null };
+    const defense = { ...m, winner: null, finish: 'draw', critic: null, official: 4, belt: { ...m.belt, from: t.holder, first: false } };
+    delete defense.winnerId;
+    delete defense.scene;
+    // These extra nights have no forecasts.
+    delete g.reports[0].forecast;
+    delete g.reports[1].forecast;
+    g.reports[0].nights.push({ ...win, matches: [opening] });
+    g.reports[1].nights.push({ ...win, matches: [defense] });
+    t.lineage.unshift({ ...t.lineage[0], won: 1, defenses: 1, ended: 3, endedBy: 'released' });
+    m.belt = { ...m.belt, first: false };
+    await page.evaluate(s => localStorage.setItem('payoff-road-to-december', JSON.stringify(s)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-roster');
+    await page.click('#roster-board button.name[data-wrestler="' + t.holder + '"]');
+    const book = page.locator('#card-reigns');
+    const rows = book.locator(':scope > details');
+    await rows.first().locator('summary').click();
+    await rows.nth(1).locator('summary').click();
+    await rows.nth(1).locator('div').first().waitFor();
+    const text = await book.innerText();
+    const first = await rows.first().innerText();
+    check(await rows.count() === 2 && /weeks held 2 · shortest 0 · longest 2/.test(text)
+      && /defenses 1 · vacant · released/.test(first) && /draw/.test(first) && /still champion/.test(first)
+      && await rows.first().locator('details').count() === 2 && await rows.nth(1).locator('details').count() === 1
+      && /reigning/.test(await rows.nth(1).innerText()) && (text.match(/2 rated/g) ?? []).length === 2 && !errors.length,
+      'Each reign keeps its own win, defense and end. The title ratings exclude missing scores ' + JSON.stringify({ text, errors }));
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -2,19 +2,19 @@ import { portraitSvg } from '../art';
 import { dealFiles } from '../biography';
 import { closedWeek } from '../books-ledger';
 import { openingAssessment, careerFile } from '../career-file';
-import { nightLabel, yearName } from '../civil';
+import { dateLong, morningAfter, nightDate, yearName } from '../civil';
 import { namesFor } from '../contracts';
 import { h, type Child } from '../dom';
-import { keptFalls } from '../finish-words';
+import { fileBouts, pairFeuds, peakStars, ratings, recordSeasons, seasonOfWeek, tally, type FileBout } from '../records';
 import { fileHelp } from '../help-copy';
 import { contractDue } from '../marks';
 import { moveName } from '../moves';
-import { beltDecision } from '../official';
+import { officialResult } from '../official';
 import { fileChecks } from '../paper';
 import { pairKey } from '../plans';
 import { filePotential } from '../potential';
 import { drawsBestIn } from '../presence';
-import { type MatchLine, promoNightLine, type PromoNight } from '../report';
+import { type MatchLine, nightRows, promoNightLine, type PromoNight } from '../report';
 import { draftOpeningPay } from '../scenarios';
 import { signedFixed } from '../signed';
 import { programCopy } from '../talent-views';
@@ -22,8 +22,8 @@ import { comparisonTable, fileHeads, fileRows } from '../then-now';
 import { titleOf } from '../title';
 import { lately } from './board-rows';
 import { openPlan } from './feud-actions';
-import { quarterStars, FINISH_WORDS, grade, Cap, dollars, listNames } from './formatters';
-import { type FinishType, STIPULATION_RULES, type Weekday, type PresenceRead, type WrestlerProfile, styleLine, heightText, type DraftContracts, type DraftPool, type Economy, officeDraft, isMaskedRingName, signatureMoveId, presenceRead, type OwnerRosterEntry } from '@payoff/engine';
+import { starText, FINISH_WORDS, grade, Cap, dollars, listNames } from './formatters';
+import { type Weekday, type PresenceRead, type WrestlerProfile, styleLine, heightText, type DraftContracts, type DraftPool, type Economy, officeDraft, isMaskedRingName, signatureMoveId, presenceRead, type OwnerRosterEntry } from '@payoff/engine';
 import { board as page } from './board-page';
 
 /** Only the pool and its terms belong in the unsigned file. */
@@ -34,76 +34,122 @@ interface DraftForFile {
   rules: { economy: Economy | null };
 }
 
-const ledgerStars = (xs: Array<number | null>): string => {
-  const v = xs.filter((x): x is number => x !== null);
-  if (!v.length) return 'unrated';
-  const lo = Math.min(...v), hi = Math.max(...v);
-  return `${quarterStars(lo)}${hi > lo ? `–${quarterStars(hi)}` : ''}★ critic`;
-};
 export const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const LETTER_RANK = (l: string) => 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' || l[1] === '−' ? -1 : 0);
 
-/** One row of a wrestler's results ledger: a week's loop bouts with one opponent, or one bout on a big night. */
-interface LedgerRow { key: string; week: number; kind: string; opp: string; bouts: Array<{ day: string; town: string; result: 'won' | 'lost' | 'none'; finish: string; minutes: number; critic: number | null; blowoff: boolean; title: boolean; belt?: MatchLine['belt']; stip?: MatchLine['stip']; falls?: MatchLine['falls'] }> }
-/**
- * The results ledger on a wrestler's file (newest first): a week's loop nights against the same opponent fold into one
- * row; a big night's bout keeps its own. Each night's show type is read from that night, not the week's label.
- */
-function ledgerOf(id: string): LedgerRow[] {
-  const g = page.game!, name = page.nameOf(id), rows: LedgerRow[] = [], byKey = new Map<string, LedgerRow>();
-  for (const rep of g.reports.slice().reverse()) {
-    for (const n of rep.nights.slice().reverse()) {
-      for (const m of n.matches) {
-        const k = m.ids ? m.ids.indexOf(id) : m.a === name ? 0 : m.b === name ? 1 : -1;
-        if (k < 0) continue;
-        const me = k === 0 ? m.a : m.b, opp = k === 0 ? m.b : m.a;
-        const title = n.crew ? !!m.belt : n.kind !== 'loop' && !!rep.title?.some((t) => t.includes(me) && t.includes(opp) && t.includes(n.town));
-        const bout = { day: n.day, town: n.town, result: m.winner === null ? 'none' as const : (m.winnerId ? m.winnerId === id : m.winner === me) ? 'won' as const : 'lost' as const, finish: m.finish, minutes: m.minutes, critic: m.critic, blowoff: m.blowoff, title, belt: m.belt, ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}) };
-        const key = n.kind === 'loop' ? `${rep.week}|loop|${opp}` : `${rep.week}|${n.day}|${opp}`;
-        const row = byKey.get(key);
-        if (row) row.bouts.push(bout);
-        else { const r: LedgerRow = { key, week: rep.week, kind: n.kind, opp, bouts: [bout] }; byKey.set(key, r); rows.push(r); }
-      }
-    }
-  }
-  for (const r of rows) r.bouts.reverse();
-  return rows;
-}
-/** A ledger bout's finish (D207): the fall score as the result kept it, or the finish beside its stipulation. */
-function ledgerFinish(x: LedgerRow['bouts'][number]): string {
-  const score = keptFalls({ winner: x.result === 'none' ? null : 'x', finish: x.finish as FinishType, ...(x.falls ? { falls: x.falls } : {}) });
-  if (score) return `${STIPULATION_RULES.falls.name.toLowerCase()}, ${score.replace('-', '–')}${decidingFinish(x.finish)}`;
-  const f = FINISH_WORDS[x.finish] ?? x.finish;
-  return x.stip ? `${f}, ${STIPULATION_RULES[x.stip].name.toLowerCase()}` : f;
-}
-/** A results table's finish cell (D207): the fall score as the result kept it, or the finish and its stipulation. */
 export function decidingFinish(finish: string): string {
   return finish === 'dirty' || finish === 'dq' ? ` · ${FINISH_WORDS[finish]}` : '';
 }
 
-function ledgerRow(r: LedgerRow, k: number): HTMLElement {
-  const g = page.game!, cal = page.calendarWeek(r.week), nowYear = page.calendarWeek(Math.max(1, g.world.week)).year;
-  const b = r.bouts, one = b.length === 1 ? b[0]! : null;
-  const when = one ? `${nightLabel(r.week, one.day as Weekday)}${cal.year !== nowYear ? `, ${yearName(cal.year)}` : ''}` : `Week ${cal.weekOfYear}${cal.year !== nowYear ? `, ${yearName(cal.year)}` : ''}`;
-  const won = b.filter((x) => x.result === 'won').length, lost = b.filter((x) => x.result === 'lost').length, none = b.length - won - lost;
-  const record = one ? (one.result === 'won' ? 'Won' : one.result === 'lost' ? 'Lost' : 'No result')
-    : [won ? counted(won, 'win', 'wins') : '', lost ? counted(lost, 'loss', 'losses') : '', none ? counted(none, 'no result', 'no results') : ''].filter(Boolean).join(', ');
-  const fins = [...new Set(b.map(ledgerFinish))];
-  const finish = one ? ledgerFinish(one) : fins.length === 1 ? `all ${fins[0]}` : fins.map((f) => `${b.filter((x) => ledgerFinish(x) === f).length} ${f}`).join(b.some((x) => x.stip) ? '; ' : ', ');
-  const where = one ? `${page.showWord(r.kind)} · ${one.town}` : `${page.showWord(r.kind)} · ${b.length} nights, ${page.spanOf(r.week).replace(/, \d{4}$/, '')}`;
-  const marks = [b.some((x) => x.title) ? h('span', { class: 'tf-mark' }, 'Title') : null, b.some((x) => x.blowoff) ? h('span', { class: 'tf-mark' }, 'Blowoff') : null].filter(Boolean);
-  const line = [
-    h('span', { class: 'tf-when' }, when, h('small', {}, where)),
-    h('span', { class: 'tf-opp' }, 'vs. ', page.whoByName(r.opp), ...marks),
-    h('span', { class: 'tf-rec' }, record, h('small', {}, `${finish}${one ? ` · ${one.minutes} min` : ''}${one?.belt ? ` · ${beltDecision(one.belt)}` : ''}`)),
-    h('span', { class: 'tf-stars num' }, ledgerStars(b.map((x) => x.critic))),
+const date = (x: FileBout) => dateLong(nightDate(x.week, x.n.day as Weekday));
+// Build older rows and full cards only on their first opening, including keyboard activation.
+const fold = (label: Child, body: () => Child, id?: string) => {
+  const el = h('details', { id, class: 'tf-all', ontoggle: () => {
+    if (el.childElementCount === 1) el.append(h('div', {}, body()));
+  } }, h('summary', { style: 'min-height:44px' }, label));
+  return el;
+};
+const result = (m: MatchLine) => `${m.blowoff ? 'Blowoff · ' : ''}${officialResult(m, 'press')} · ${starText(m.critic)} critic · ${starText(m.official)} official`;
+
+// A saved night is also its full card. This stays usable even where packing discarded booking IDs.
+const night = (x: FileBout, prefix = '') => fold(prefix + date(x) + ' · ' + x.n.town + (prefix ? '' : ' · ' + result(x.m)), () =>
+  nightRows(x.n).map(line => line.kind === 'promo' ? h('p', {}, promoNightLine(line.p, page.level())) :
+    h(line.m === x.m ? 'strong' : 'p', {}, result(line.m))));
+
+function recent(id: string, file: FileBout[]) {
+  const groups = new Map<string, FileBout[]>();
+  for (const x of file) {
+    const k = x.week + '|' + (x.n.kind === 'loop' ? 'loop' : x.n.day) + '|' + x.opp;
+    const group = groups.get(k);
+    if (group) group.push(x);
+    else groups.set(k, [x]);
+  }
+  const rows = [...groups.values()].reverse();
+  const list = (part: FileBout[][]) => h('ol', { class: 'tf-ledger' }, part.map(xs => {
+    const x = xs[0]!, { week, m, opp } = x;
+    const r = tally(xs, id);
+    return h('li', { class: 'tf-row' }, xs.length === 1 ? night(x) :
+      h('details', {}, h('summary', { class: 'tf-line' },
+        h('span', { class: 'tf-when' }, page.spanOf(week), h('small', {}, `Loop · ${xs.length} nights`)),
+        h('span', { class: 'tf-opp' }, 'vs. ', page.who(opp, m.ids![0] === id ? m.b : m.a)),
+        h('span', { class: 'tf-rec' }, `${r.wins} W · ${r.losses} L · ${r.draws} D`),
+        h('span', { class: 'tf-stars' }, starText(ratings(xs, 'critic').average), ' critic')),
+      h('ol', { class: 'tf-nights' }, xs.map(y => h('li', {}, h('span', { style: 'grid-column:1/-1' }, night(y)))))));
+  }));
+  return !rows.length ? 'No matches on your cards yet.' : [
+    list(rows.slice(0, 4)), rows.length > 4 && fold(`All results (${rows.length - 4} more)`, () => list(rows.slice(4)), 'card-all-results')];
+}
+
+function picker(label: string, entries: [string, string][], show: (value: string) => Child) {
+  const body = h('div', {}, show(''));
+  return h('div', {}, h('label', {}, label, ' ', h('select', {
+    'aria-label': label, style: 'width:100%;min-height:44px',
+    onchange: (e: Event) => body.replaceChildren(h('div', {}, show((e.target as HTMLSelectElement).value))),
+  }, entries.map(([value, text]) => h('option', { value }, text)))), body);
+}
+const row = (label: string, text: Child) => h('li', {}, h('b', {}, label), h('div', {}, text));
+const historyList = (...lines: Child[]) => h('ol', { class: 'tf-history' }, lines);
+const summary = (bouts: FileBout[]) => (['official', 'critic'] as const).map(by => {
+  const { count, best, average, four, five } = ratings(bouts, by);
+  return row(Cap(by), [`Average ${starText(average)} · ${count} rated · ${four} at 4★ or better · ${five} at 5★`,
+    best && night(best, 'Best · ' + starText(best.m[by]) + ' · ')]);
+});
+
+function headToHead(pair: FileBout[]) {
+  const ids = [...pair[0]!.m.ids!].sort();
+  const feuds = pairFeuds(page.game!, pair, page.programNow(ids[0]!, ids[1]!)?.startWeek);
+  const show = (k: string) => {
+    const feud = k && feuds[+k];
+    const bouts = feud ? feud.bouts : pair;
+    if (!bouts.length) return 'No meetings on file.';
+    const first = bouts[0]!, last = bouts.at(-1)!, totals = tally(bouts, ids[0]!);
+    return h('div', { id: 'card-pair' }, feud && (feud.start ? 'From ' + dateLong(page.openDate(feud.start)) : 'Start unknown'), historyList(ids.map(id => {
+      const r = tally(bouts, id);
+      return row(page.nameOf(id), `Wins ${r.wins} · ${r.clean} clean · ${r.dirty} dirty · ${r.dq} by DQ · ${r.disqualified} DQ losses`);
+    }), row('Meetings', `${bouts.length} · ${date(first)} to ${date(last)} · largest crowd ${totals.high}`),
+    row('Results', `Draws ${totals.draws} · no contests ${totals.nc} · title matches ${totals.titles}`), summary(bouts)), bouts.map(x => night(x)));
+  };
+  return !feuds.length ? show('') : picker('Feud', [['', 'All meetings'], ...feuds.map((f, i): [string, string] =>
+    [String(i), Cap(f.how) + ' · ' + dateLong(morningAfter(f.week))])], show);
+}
+
+// Career totals follow the selected season. The series and the title lineage always span
+// the whole file so a season boundary cannot cut a feud or a reign in two.
+function career(id: string, file: FileBout[]) {
+  const g = page.game!, t = titleOf(g.world);
+  const reigns = t?.lineage.filter(r => r.holder === id) ?? [];
+  const titles = file.filter(x => x.m.belt);
+  const weeks = reigns.map(r => (r.ended ?? g.world.week) - r.won);
+  const opponents = [...new Set(file.map(x => x.opp))];
+  return [
+    h('small', {}, 'Our cards only, with both wrestlers identified.'),
+    picker('Season', [['', 'All seasons'], ...recordSeasons(g.reports, g.stars).reverse().map((y): [string, string] => [String(y), yearName(y)])], y => {
+      const bouts = file.filter(x => !y || seasonOfWeek(x.week) === +y);
+      const r = tally(bouts, id);
+      const p = peakStars(g.stars, y ? { season: +y } : 'all', Infinity).find(x => x.id === id);
+      return historyList(
+        bouts.length ? [
+          row(counted(bouts.length, 'bout', 'bouts'), `Wins ${r.wins} · losses ${r.losses} · draws ${r.draws} · no contests ${r.nc}`),
+          row('Main events', `${r.main} · ${r.sold} sellouts · biggest crowd ${r.house || '—'}`),
+          row('Title matches', `${r.titles} · challenges ${r.challenges} (${r.challenges - r.reigns} unsuccessful) · reigns ${r.reigns} · defenses ${r.defenses}`),
+          row('Minutes', `${(r.minutes / bouts.length).toFixed(1)} average · ${r.longest} longest`), summary(bouts),
+        ] : row('On file', 'No bouts for this promotion.'),
+        p && row('Peak Drawing Power', p.sp + ' · ' + dateLong(p.week ? morningAfter(p.week) : page.openDate(1))));
+    }),
+    file.length > 0 && picker('Head to head', [['', 'Choose opponent'], ...opponents.map((o): [string, string] => [o, page.nameOf(o)])],
+      o => o && headToHead(file.filter(x => x.opp === o))),
+    t && reigns.length > 0 && h('div', { id: 'card-reigns' }, h('button', { class: 'tf-btn', onclick: () => {
+      page.openFile('books'); document.getElementById('lineage')?.focus();
+    } }, t.name + ' · Lineage'), h('p', {}, `Reigns ${weeks.length} · weeks held ${weeks.reduce((sum, w) => sum + w)} · shortest ${Math.min(...weeks)} · longest ${Math.max(...weeks)}`),
+    reigns.map((r, i) => {
+      const end = r.ended ? (r.endedBy === 'lost' ? 'lost' : 'vacant · ' + r.endedBy) + ' · ' + page.spanOf(r.ended)
+        : 'reigning · ' + dateLong(morningAfter(g.world.week));
+      return fold(`${dateLong(nightDate(r.won, r.day))} · weeks ${weeks[i]} · defenses ${r.defenses} · ${end}`, () => {
+        const bouts = titles.filter(x => x.week >= r.won && x.week <= (r.ended ?? g.world.week));
+        return [bouts.length < 1 + r.defenses + Number(r.endedBy === 'lost') && 'Some title results are missing.', bouts.map(x => night(x))];
+      });
+    }), historyList(summary(titles))),
   ];
-  const cls = `tf-row${r.kind !== 'loop' ? ' big' : ''}`;
-  if (one) return h('li', { class: cls, id: `card-res-${k}` }, h('div', { class: 'tf-line' }, line));
-  return h('li', { class: cls, id: `card-res-${k}` }, h('details', {}, h('summary', { class: 'tf-line' }, line),
-    h('ol', { class: 'tf-nights' }, b.map((x) => h('li', {}, h('span', {}, `${nightLabel(r.week, x.day as Weekday)}, ${x.town}`),
-      h('span', {}, `${x.result === 'won' ? 'won' : x.result === 'lost' ? 'lost' : 'no result'} · ${ledgerFinish(x)} · ${x.minutes} min`),
-      h('span', { class: 'num' }, x.critic === null ? 'unrated' : `${quarterStars(x.critic)}★`))))));
 }
 
 /**
@@ -184,13 +230,12 @@ export function wrestlerFile(id: string, draft: DraftForFile | null): HTMLElemen
   const g = page.game!, name = page.nameOf(id), pf = page.profileOf(id), he = page.pro(id);
   const r = page.deskRoster()?.entries.find((x) => x.id === id) ?? page.lastOwnerView?.roster.find((x) => x.id === id) ?? page.lastOwnerView?.pool.find((x) => x.id === id);
   const feud = g.world.relationships.find((x) => x.program && (x.a === id || x.b === id));
-  const ledger = ledgerOf(id), SHOWN = 4;
+  const file = fileBouts(g.reports, id), SHOWN = 4;
   const background = page.backgroundOf(id);
   const rival = feud ? page.nameOf(feud.a === id ? feud.b : feud.a) : undefined;
   const { assessment, distinction, history } = careerFile({ id, name, level: page.level(), classic: page.classic(),
     reports: g.reports, title: titleOf(g.world), rival, careerMatches: g.world.wrestlers[id]?.careerMatches, style: pf?.style, nameOf: page.nameOf });
-  const milestones = (entries: typeof history) => h('ol', { class: 'tf-history' }, entries.map(x =>
-    h('li', {}, h('b', {}, x.date), h('span', {}, x.text))));
+  const milestones = (entries: typeof history) => historyList(entries.map(x => row(x.date, x.text)));
   // D203. A known signature belongs in the program. It has no grades or controls.
   const move = g.world.promotion?.roster.includes(id) ? signatureMoveId(g.world, id) : null;
   const att = page.attractionOf(id);
@@ -220,8 +265,7 @@ export function wrestlerFile(id: string, draft: DraftForFile | null): HTMLElemen
     }),
     talentSection('card-history', 'Career history', history.length ? [
       milestones(history.slice(0, SHOWN)),
-      history.length > SHOWN ? h('details', { class: 'tf-all' },
-        h('summary', {}, `Earlier milestones (${history.length - SHOWN})`), milestones(history.slice(SHOWN))) : null,
+      history.length > SHOWN && fold(`Earlier milestones (${history.length - SHOWN})`, () => milestones(history.slice(SHOWN))),
     ] : h('p', { class: 'tf-note' }, 'No career milestones on file yet.')),
     r ? talentSection('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
       talentField('Legal name', r.legalName ?? name, 'card-legal'), talentField('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
@@ -245,13 +289,8 @@ export function wrestlerFile(id: string, draft: DraftForFile | null): HTMLElemen
         h('button', { class: 'tf-btn', id: 'card-view-feud', onclick: () => { page.view = 'feuds'; page.dialogFor = null; page.feudOpen = pairKey(feud.a, feud.b); page.focusAfter = `feud-toggle-${feud.a}-${feud.b}`; page.render(); } }, 'View feud'))
       : h('p', { class: 'tf-note' }, 'No running feud.')),
     ((x) => (x ? talentSection('card-cards', 'Picture cards', x) : null))(page.cardPrintings(id)),
-    talentSection('card-results', 'Recent results',
-      ledger.length ? [
-        h('ol', { class: 'tf-ledger' }, ledger.slice(0, SHOWN).map((x, k) => ledgerRow(x, k))),
-        ledger.length > SHOWN ? h('details', { class: 'tf-all', id: 'card-all-results' }, h('summary', {}, `All results (${ledger.length - SHOWN} more)`),
-          h('ol', { class: 'tf-ledger' }, ledger.slice(SHOWN).map((x, k) => ledgerRow(x, k + SHOWN)))) : null,
-        h('p', { class: 'tf-note' }, 'Stars are the ringside critic\'s. A row with several nights opens to each.')]
-        : h('p', { class: 'tf-note' }, 'No matches on your cards yet.')),
+    talentSection('card-results', 'Recent results', recent(id, file)),
+    talentSection('card-career', 'Career record', career(id, file)),
     // His promos (D211): the last six, and what his talking did to his Face and Heel grades over the last eight weeks.
     ((ps) => (ps.length ? talentSection('card-promos', 'Promos',
       h('ol', { class: 'tf-ledger', id: 'card-promo-list' }, ps.slice(0, 6).map((x, k) => h('li', { id: `card-promo-${k}` },
