@@ -242,7 +242,8 @@ The release owner edits this table. Everyone else reads it.
 | The television studio (BACKLOG 204) | 397 | I531 | 2060–2069 |
 | The Feuds tab, in pictures (BACKLOG 225), to be drawn for the owner's yes | 398 | I532 | 2070–2079 |
 | The Classic decides the money ending in Television Bids (BACKLOG 226) | 399 | I533 | 2080–2089 |
-| Next free | 400 | I534 | 2090 onward |
+| What the Safari playtest found (BACKLOG 228) | 400 | I534 | 2090–2099 |
+| Next free | 401 | I535 | 2100 onward |
 
 ## Shared files
 
