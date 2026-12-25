@@ -92,6 +92,10 @@ import { anyFailed, finishBase, loadFinishImages, readyFinishImages, loadDrawing
 import { millbrookStubs } from './keepsakes';
 import ticketFile from '../art/streets/derived/ticket.json';
 import streetIndex from '../art/streets/derived/index.json';
+import hallIndex from '../art/halls/derived/index.json';
+import { PER_FIGURE, columnPrices, dollarCut, hallWords, saturdaySaid } from './office-picture';
+import { crowdKey, freshly, hallCard, moneyCut, roadColumns, said, saturdayHall, type HallView } from './screens/office';
+import { dressingRoom, rosterChanges } from './screens/dressing-room';
 import { NEW_GAME_SCENES, readSceneData } from './scenes';
 import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
@@ -143,7 +147,7 @@ import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './cal
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { officeName } from './free-agents';
 import { forecastHelp, type HelpSection, townsHelp } from './help-copy';
-import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
+import { clearEchoedPicks, officeEdited } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
 import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, powerAt, roadGoals, stationNext, VACANT_FINISH } from './story-goals';
@@ -151,7 +155,7 @@ import { sameSide, soldFor, type AirReason } from '@payoff/engine';
 import { crowdWords } from './crowd-words';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
-import { raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
+import { replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
 import { afterShow, appetite, appetiteNote, crowdFrom, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, suiting, boutReaction, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
@@ -1055,9 +1059,11 @@ function commitNote(text: string, where: BarWhere): void { committed = { text, w
 const committedNow = () => (committed && committed.week === (game?.world.week ?? -1) ? committed : null);
 /** Details boxes the player has opened (D183: mechanics on demand), kept open across renders. Not saved. */
 const openDetails = new Set<string>();
+/** A fold the page redraws around, left as the player had it. */
+const stayOpen = (id: string) => ({ ...(openDetails.has(id) ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add(id); else openDetails.delete(id); } });
 /** A closed-by-default box of the numbers behind a line, named by its summary; it stays as the player left it. */
 function detailsBox(id: string, summary: string, children: Child[]): HTMLElement {
-  return h('details', { class: 'more-details', id, ...(openDetails.has(id) ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add(id); else openDetails.delete(id); } },
+  return h('details', { class: 'more-details', id, ...stayOpen(id) },
     h('summary', {}, summary), children);
 }
 /** The bar's contents (D146): a status line, then the screen's secondaries and its one primary, always in the same place. */
@@ -1330,28 +1336,29 @@ function promiseNote(id: string, tag: 'p' | 'li' = 'p', main?: readonly [string,
  * a central house and gate with its range a click away, Normal a range, and Hard nothing beyond the known figures: the
  * date, the seats, the rent and the town's last Saturday. `why` says what the estimate assumes.
  */
-function saturdayLines(pr: number, v: OwnerView): { line: string; expected: string | null; range: string | null; why: string | null; thisWeek: boolean } {
+function saturdayLines(pr: number, v: OwnerView): { line: string; expected: string | null; range: string | null; why: string | null; rent: string | null; thisWeek: boolean; hall: HallView | null; key: Parameters<typeof crowdKey>[0] } {
   const next = nextSaturday(), now = game!.world.week + 1;
-  if (!next) return { line: 'Every Saturday show: the monthly big show and any added Saturday.', expected: null, range: null, why: null, thisWeek: false };
+  if (!next) return { line: 'Every Saturday show: the monthly big show and any added Saturday.', expected: null, range: null, why: null, rent: null, thisWeek: false, hall: null, key: [] };
   const { week, town } = next, seats = town.capacity.toLocaleString('en-US');
   const last = lastSaturdayIn(town.name, now);
-  const lastText = last ? ` · last Saturday there ${last.n.attendance.toLocaleString('en-US')} of ${last.n.capacity.toLocaleString('en-US')} at ${price(visitPrice(last.r, last.n))} (week ${wkNo(last.r.week)})` : '';
+  const lastText = last ? `last time ${last.n.attendance.toLocaleString('en-US')} of ${last.n.capacity.toLocaleString('en-US')} at ${price(visitPrice(last.r, last.n))}` : `${seats} seats`;
   const tentpole = calendarOf(game!.world, week).isTentpole;
   const f = blind() || tentpole ? null : saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, v.owner.financialMgmt, soldDraw(week, v));
   const like = f ? `If the card draws like its Saturday in week ${wkNo(f.last.week)}` : null;
+  // Easy leads with the middle and the gate, on the narrowed band; its range sits in a detail (the 0.57.0 review).
+  const [low, high] = !f ? [0, 0] : f.floorOnly ? [f.low, town.capacity] : level() === 'easy' ? easyBand(f) : [f.low, f.high];
   const expected = blind() ? null
     : tentpole ? `No estimate: the office's Saturdays are monthly shows, and ${classicShort()} draws above them.`
     : !f ? `No estimate: the office has no Saturday in ${town.name} on its books.`
-    : level() === 'easy' ? `~${f.mid.toLocaleString('en-US')} paid · ~${dollars(f.mid * pr)} at the gate`
-    : f.floorOnly ? `at least ${f.low.toLocaleString('en-US')} paid, up to a full house`
-    : `${countRange(f.low, f.high)} paid`;
+    : saturdaySaid(level(), town.capacity, { low, mid: f.mid, high, floorOnly: f.floorOnly }, pr);
   const why = !f || !like ? null : f.floorOnly && level() !== 'easy' ? `Every Saturday there on record sold out. ${like}.` : `${like}.`;
-  // Easy leads with the central estimate and the gate; its range sits in a detail (the 0.57.0 review).
-  const range = f && level() === 'easy' && !blind() ? `A central planning range of ${countRange(Math.round(f.mid - (f.mid - f.low) * EASY_NARROW), Math.round(f.mid + (f.high - f.mid) * EASY_NARROW))} paid, ${like!.charAt(0).toLowerCase()}${like!.slice(1)}.` : null;
+  const range = f && level() === 'easy' && !blind() ? `A central planning range of ${countRange(...easyBand(f))} paid, ${like!.charAt(0).toLowerCase()}${like!.slice(1)}.` : null;
   const fee = hallFee(game!.world.halls, town.capacity);
   const need = fee ? coverNeed(fee.flat, fee.share, pr) : null;
-  const cover = need === null ? '' : ` · ${need > town.capacity ? 'a full house doesn\'t cover the hall' : `covers the hall at ${need.toLocaleString('en-US')} paid`} (${dollars(fee!.flat * 100)})`;
-  return { line: `Sat. ${saturdayWords(week)} · ${town.name}, ${seats} seats${cover}${lastText}`, expected, range, why, thisWeek: week === now };
+  const rent = need === null ? null : `The hall costs ${dollars(fee!.flat * 100)}. At ${price(pr)}, ${need > town.capacity ? 'a full house doesn\'t cover it' : `${need.toLocaleString('en-US')} paid covers it`}.`;
+  // Champion sees who came last time; the others, who should come.
+  const came = blind() && last ? last.n.attendance : null, hall: HallView = { id: town.id, name: town.name, capacity: town.capacity, picture: halls[town.id] ?? null, low: came ?? low, high: came ?? high, words: hallWords(town.capacity, came ?? low, came ?? high) };
+  return { line: `Sat. ${saturdayWords(week)} · ${town.name} · ${lastText}`, expected, range, why, rent, thisWeek: week === now, hall, key: came !== null ? [['sure', 'came last time'], ['empty', 'empty']] : [] };
 }
 /**
  * A Saturday's paid house against its seats and its gate at `pr`, for Home's chips: the Office's Saturday forecast
@@ -1430,28 +1437,45 @@ function fillStrip(capacity: number, fill: number | null, bracket: readonly [num
     ...(g.lo !== null ? { 'data-lo': String(g.lo), 'data-hi': String(g.hi) } : {}), ...(g.open ? { 'data-open': 'true' } : {}),
     ...(week !== undefined ? { 'data-week': String(week) } : {}) }, raw(svg, 'fs-svg'), h('span', { class: 'fs-label num' }, label));
 }
+/** Each loop town's own building, cut out of its painting (I519). A town without one shows its crowd alone. */
+const halls: Readonly<Record<string, string>> = hallIndex;
+type HallCrowd = Pick<HallView, 'low' | 'high' | 'words'>;
 /**
- * Each loop town's house at the draft price, as strips in the Office's Forecast details (spec §4): Easy the narrowed
- * band, Normal the full range, as a bracket with no fill (nothing has happened yet); Hard each town's last actual house,
- * labelled with its week, and never a bracket.
+ * The road's halls and who fills them at the price (I519, backlog 211), in place of the forecast's strips: Easy the narrowed
+ * band, Normal the full range, Champion the last house each town gave. Before there are any books, the seats that pay for
+ * the hall. `key` says what the figures are.
  */
-function townStrips(v: OwnerView, pr: number): HTMLElement | null {
-  const now = game!.world.week + 1, f = blind() ? null : roadForecast(v, pr).f;
-  const rows = loopTowns(v.calendar).map((id) => townById(id)).filter((t): t is Town => !!t).map((t) => {
-    const lv = lastVisit(t.name, now);
-    const history = lv ? h('span', { class: 'note last-house' }, visitLine(lv)) : null;
-    if (blind()) {
-      return lv ? h('div', { class: 'strip-row', 'data-town': t.id }, h('span', { class: 'strip-town' }, t.name),
-        fillStrip(lv.n.capacity, lv.n.attendance, null, `${stripLabel(lv.n.attendance, lv.n.capacity)} (week ${wkNo(lv.r.week)})`, lv.r.week), history) : null;
+function roadHalls(v: OwnerView, pr: number): { halls: HallView[]; key: Parameters<typeof crowdKey>[0]; each: string } {
+  const now = game!.world.week + 1, f = roadForecast(v, pr).f, rent = hallRows(v.calendar, pr), n = (x: number) => x.toLocaleString('en-US');
+  const towns = loopTowns(v.calendar).map((id) => townById(id)).filter((t): t is Town => !!t);
+  const seen = blind() && towns.some((t) => lastVisit(t.name, now));
+  const crowd = (t: Town): HallCrowd => {
+    const seats: HallCrowd = { low: 0, high: 0, words: [n(t.capacity), 'seats'] };
+    if (f) {
+      const x = f.towns.find((y) => y.townId === t.id);
+      if (!x) return seats;
+      const [low, high] = x.floorOnly ? [x.low, x.capacity] : level() === 'easy' ? easyBand(x) : [x.low, x.high];
+      return { low, high, words: hallWords(x.capacity, low, high) };
     }
-    const x = f?.towns.find((y) => y.townId === t.id);
-    if (!x) return null;
-    const b: readonly [number, number] = x.floorOnly ? [x.low, x.capacity] : level() === 'easy' ? easyBand(x) : [x.low, x.high];
-    return h('div', { class: 'strip-row', 'data-town': t.id }, h('span', { class: 'strip-town' }, t.name),
-      fillStrip(x.capacity, null, b, `Forecast ${x.floorOnly ? `${x.low.toLocaleString('en-US')}+` : countRange(b[0], b[1])} of ${x.capacity.toLocaleString('en-US')}`), history);
-  }).filter((r): r is HTMLElement => !!r);
-  return rows.length ? h('div', { class: 'price-strips', id: 'price-strips' }, h('p', { class: 'price-halls-head' }, blind() ? "Each town's last house" : `Each town's house at ${price(pr)}`), rows) : null;
+    if (seen) {
+      const lv = lastVisit(t.name, now);
+      return lv ? { low: lv.n.attendance, high: lv.n.attendance, words: hallWords(lv.n.capacity, lv.n.attendance, lv.n.attendance) } : seats;
+    }
+    const r = rent.find((x) => x.id === t.id);
+    return !r ? seats : { low: r.need ?? t.capacity, high: r.need ?? t.capacity, words: [`${n(t.capacity)} seats`, r.need === null ? 'a full house won’t pay the rent' : `${n(r.need)} pay the rent`] };
+  };
+  return { halls: towns.map((t) => ({ id: t.id, name: t.name, capacity: t.capacity, picture: halls[t.id] ?? null, ...crowd(t) })),
+    key: f ? [['sure', 'count on them'], ['may', 'may come'], ['empty', 'empty']] : seen ? [['sure', 'came last time'], ['empty', 'empty']] : rent.length ? [['sure', 'pay for the hall'], ['empty', 'the rest']] : [],
+    each: f || seen ? `each figure is ${PER_FIGURE} people` : rent.length ? `each figure is ${PER_FIGURE} seats` : '' };
 }
+/** What the road leaves at nine prices round the one in force: the forecast's own middle, before the halls, the trucks and the staff. */
+function roadPicks(v: OwnerView, chosen: number): { price: number; leaves: number }[] {
+  if (blind() || !v.history.length) return [];
+  const flat = hallRows(v.calendar, chosen).reduce((a, r) => a + r.rent, 0) || loopTowns(v.calendar).length * C.RENT_PER_SHOW * 100;
+  return columnPrices(v.ticketPrice, chosen, Math.round(C.PRICE_FLOOR * 100), Math.round(C.PRICE_STEP * 100)).flatMap((p) => { const f = roadForecast(v, p).f; return f ? [{ price: p, leaves: f.take.mid + flat }] : []; });
+}
+/** The road's nights in full: "Monday to Friday". */
+const roadNights = (cal: Parameters<typeof weekNights>[0]): string => { const d = loopNightDays(cal).map((x) => DAY_NAMES[x] ?? x); return d.length > 1 ? `${d[0]} to ${d.at(-1)}` : d[0] ?? ''; };
 /** An output's text as units (spec §2): a figure keeps its label on one line; the units, and any sentence, wrap. */
 const unitsOf = (text: string): (Node | string)[] =>
   outputUnits(text).flatMap((u, i) => [i ? ' · ' : '', u.keep ? h('span', { class: 'unit' }, u.text) : u.text]).filter((x) => x !== '');
@@ -9201,7 +9225,7 @@ function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
         target?.focus();
       } }, 'Jump to card actions'), opens)
     // Three Saturdays' masthead gives the date at the Office, so its desk head drops the week line (TEXT-PLAN §2).
-    : h('div', { class: 'desk-head' }, satRun() && officeStep() ? null : h('span', { class: 'label' }, weekLabel(w.week + 1)), opens, h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
+    : h('div', { class: `desk-head${officeStep()?.view.history.length ? ' visually-hidden' : ''}` }, satRun() && officeStep() ? null : h('span', { class: 'label' }, weekLabel(w.week + 1)), opens, h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
   let body: Child;
   deskBar = null;
   priceBeside = false;
@@ -9230,7 +9254,7 @@ function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
       body, bar ? actionBar(bar) : null);
   }
   // The plans strip stands aside while the plans' own panel is up (no id twice, A3).
-  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, atCards ? (priceBeside ? null : showLine()) : officeFold(), cardCoach(), panel === 'plans' ? null : plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
+  return h('section', { class: `panel desk${officeStep() ? ' of-desk' : ''}`, 'aria-labelledby': 'desk-title' }, head, atCards ? (priceBeside ? null : showLine()) : officeFold(), cardCoach(), panel === 'plans' ? null : plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
 }
 /** Whether the bar's Delegate… is open, kept across renders of the same step, and the step it was open on. */
 let delegateOpen = false;
@@ -10525,7 +10549,7 @@ function tvBooks(): HTMLElement | null {
     done.length ? tvDone(done) : deal.length ? ledgerList('tv-table', tvRows(deal), { sorts, noun: 'broadcasts', head, row: row(false) }) : null,
     recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's broadcasts ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
     deal.length >= 2 ? h('div', { class: 'trends' }, columnChart('trend-audience', 'Audience by broadcast', deal.map((r) => ({ label: trendLabel(r.week), v: Math.round(r.tv!.episode!.audience * 10) })), false, 'crowd')) : null,
-    earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive', ...(openDetails.has('tv-archive') ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add('tv-archive'); else openDetails.delete('tv-archive'); } }, h('summary', {}, 'All broadcasts, every deal'),
+    earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive', ...stayOpen('tv-archive') }, h('summary', {}, 'All broadcasts, every deal'),
       h('p', { class: 'ledger-said', id: 'tv-all-money' }, `${aired.length} broadcast${aired.length === 1 ? '' : 's'} across every deal: production −${dollars(all.spent)}, fees +${dollars(all.fees)}, `, h('b', { class: all.fees - all.spent >= 0 ? 'up' : 'down' }, signedDollars(all.fees - all.spent))),
       lost ? h('p', { class: 'note', id: 'tv-lost' }, 'An earlier deal\'s broadcasts were saved by an older version that didn\'t keep them: they aren\'t listed or counted here.') : null,
       aired.length ? ledgerList('tv-all', archiveRows, { sorts, noun: 'broadcasts', head, row: row(true), group: groupChoices(archiveRows).length > 1 ? { label: 'Station', all: 'All stations' } : undefined }) : null) : null);
@@ -11069,7 +11093,8 @@ function officePriorities(): Priority[] {
 function officePriority(): HTMLElement | null {
   const g = game;
   if (!g || g.guide || step?.kind !== 'decision' || (step.decision.kind !== 'owner' && step.decision.kind !== 'cards')) return null;
-  const p = officePriorities()[0];
+  // The dressing room says whose deal is ending (I519).
+  const p = officePriorities().find((x) => x.kind !== 'deal' || !officeStep());
   if (!p) return null;
   return h('p', { class: `office-priority tier-${p.tier}`, id: 'office-priority', 'data-kind': p.kind }, ic(p.icon, 14), h('span', {}, p.tier === 1 ? h('b', {}, 'This week · ') : p.tier === 2 && p.kind !== 'deal' ? h('b', {}, 'Coming up · ') : p.tier === 3 ? h('b', {}, 'Heads up · ') : null, p.text),
     p.note ? [' ', h('span', { class: 'note', id: 'priority-note' }, p.note)] : null,
@@ -11872,18 +11897,19 @@ function tvOfficeSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerend
   if (!tv || !g.world.tvMarket) return null;
   const reached = Object.entries(tv.station.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => townById(id)?.name ?? id);
   if (tvOfferDue(g.world)) {
-    const choice = (x: 'accept' | 'decline', label: string) => h('label', { class: 'check-row', for: `tv-${x}` },
+    const choice = (x: 'accept' | 'decline', label: string) => h('label', { class: `of-answer ${x}`, for: `tv-${x}` },
       h('input', { type: 'radio', name: 'tv-answer', id: `tv-${x}`, checked: o.television === x, onchange: () => set({ television: x }) }), h('span', {}, label));
-    return h('div', { class: 'form-sub', id: 'tv-offer' }, h('h3', {}, `${tv.station.name}'s offer`),
-      h('p', { class: 'note', id: 'tv-offer-terms' }, `A weekly trial from week ${wkNo(tv.from)}: ${g.world.tvRules ? 'half an hour from the loop card' : 'one bout and one interview from the loop card'}, aired free across ${reached.join(', ')}. ${g.world.tvRules ? 'You pick one thing a week to put on it. ' : ''}You pay ${dollars(tv.production)} a week to produce it; the station pays ${dollars(tv.pilotFee)} a week, and ${dollars(tv.fee)} once renewed. It decides at the end of week ${wkNo(tv.decide)} on the last ${JUDGED_EPISODES} broadcasts; renewed, it runs in ${SEASON_WEEKS}-week seasons, each judged the same way.`),
-      h('ul', { class: 'plain tv-dates', id: 'tv-offer-dates' },
-        h('li', {}, h('span', { class: 'label' }, 'First broadcast '), `${nightLabel(tv.from, firstLoopNight(tv.from))}, ${yearName(calendarWeek(tv.from).year)} (${wkDated(tv.from)})`),
-        h('li', {}, h('span', { class: 'label' }, 'The whole trial '), `${pilotWeeks(tv)} broadcasts. ${pilotMoney(tv)} (${dollars(tv.production)} production less the station's ${dollars(tv.pilotFee)} fee)`),
-        h('li', {}, h('span', { class: 'label' }, 'Its decision '), `at the end of ${wkDated(tv.decide)}`)),
-      h('fieldset', { class: 'stack', id: 'tv-answer' }, h('legend', { class: 'label' }, 'Your answer'),
-        choice('accept', `Accept: the first broadcast goes out live in week ${wkNo(tv.from)}`),
-        choice('decline', `Decline: the station won't ask again for a year`)),
-      h('p', { class: 'help', id: 'tv-offer-help' }, o.television ? 'You can take the show off the air at any week\'s Office, with no fee; the station then stays away a year.' : 'Accept or decline to go on to the cards.'));
+    const night = firstLoopNight(tv.from), first = nightDate(tv.from, night), weeks = pilotWeeks(tv), net = pilotNet(tv), towns = reached.length < 2 ? reached.join('') : `${reached.slice(0, -1).join(', ')} or ${reached.at(-1)}`;
+    return h('article', { class: 'of-letter', id: 'tv-offer', 'data-state': o.television ?? '', 'aria-labelledby': 'tv-offer-from' },
+      h('header', {}, h('i', { 'aria-hidden': 'true' }, /\d+/.exec(tv.station.name)?.[0] ?? tv.station.name.charAt(0)), h('h4', { id: 'tv-offer-from' }, tv.station.name), h('small', {}, `${tv.station.callSign} · ${townById(stationHome(tv.station) ?? '')?.name ?? homeTown()}`)),
+      h('p', { id: 'tv-offer-terms' }, `${g.world.tvRules ? 'Half an hour of your wrestling' : 'One bout and one interview'}, live from the ${DAY_NAMES[night] ?? night} card, free to anybody with a set in ${towns}. ${Cap(weeks === 13 ? 'thirteen' : countWord(weeks))} weeks, from ${MONTH_NAMES[first.getUTCMonth()]} ${first.getUTCDate()} (week ${wkNo(tv.from)}).${g.world.tvRules ? ' You choose what goes on.' : ''}`),
+      h('div', { class: 'of-terms', id: 'tv-offer-money' }, h('p', {}, h('b', {}, dollars(tv.pilotFee)), ' a week, we pay you'), h('p', {}, h('b', {}, dollars(tv.production)), ' a week to make it'),
+        h('p', {}, h('b', {}, dollars(Math.abs(net))), net < 0 ? ' the trial leaves you' : ' the trial costs you')),
+      h('p', { id: 'tv-offer-dates' }, `At the end of week ${wkNo(tv.decide)} we look at your last ${countWord(JUDGED_EPISODES)} broadcasts. If we keep you, it’s ${dollars(tv.fee)} a week, and we look again every ${SEASON_WEEKS} weeks.`),
+      o.television === 'accept' || o.television === 'decline' ? h('p', { class: `of-stamp ${o.television}${freshly('tv-offer', o.television)}`, id: 'tv-stamp' }, o.television === 'accept' ? 'Accepted' : 'Declined') : null,
+      h('fieldset', { class: 'of-acts', id: 'tv-answer' }, h('legend', { class: 'visually-hidden' }, 'Your answer'),
+        choice('accept', 'Accept the trial'), choice('decline', 'Decline: they won’t ask for a year')),
+      h('p', { class: 'help', id: 'tv-offer-help' }, o.television === 'accept' ? 'You can take the show off the air at any week\'s Office, with no fee; the station then stays away a year.' : o.television === 'decline' ? 'They’ll write again in a year.' : 'Accept or decline to go on to the cards.'));
   }
   if (!onAir(tv, now)) return null;
   return h('div', { class: 'form-sub', id: 'tv-air' }, h('h3', {}, `On ${tv.station.name}`),
@@ -11912,7 +11938,7 @@ function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: 
   const career = !champRun(), now = v.calendar.week, dates = career ? crowningChoices(now, game!.world.career?.lastTurn ?? 416) : crowningDates(now);
   const pick = o.commission ?? { name: FIRST_CHAMPION.name, crowning: career ? (dates.includes(SUGGESTED_CROWNING) ? SUGGESTED_CROWNING : dates[0] ?? now + 1) : dates.find((wk) => wk >= FIRST_CHAMPION.crownWeek) ?? dates[0] ?? now + 1 };
   const last = !career && pick.crowning >= FIRST_CHAMPION.endWeek;
-  return h('div', { class: 'form-sub', id: 'commission' }, h('h3', {}, 'The championship'),
+  return h('div', { class: 'of-letter', id: 'commission' }, h('header', {}, h('h4', {}, 'The championship')),
     dates.length ? laterTip('title') : null,
     career ? h('p', { class: 'note', id: 'commission-note' }, proposalNow(game!.world) === 'quiet'
       ? `${bookerShort(bookerName())}'s proposal for a championship is on the desk again: name the belt and pick its crowning night, or say Not yet once more.`
@@ -12032,11 +12058,12 @@ function officeStatus(v: OwnerView, gate4: number): HTMLElement[] {
   // Joined where they fit; on a phone each part keeps its own line (the separators hide), since joined they run to three.
   const sep = () => h('span', { class: 'sep' }, ' · ');
   const sp = (x: string, end: boolean) => h('span', { class: 'sp' }, end ? `${x}.` : x);
-  return [h('p', { class: 'note office-status' },
+  // Folded, since the dollar at the top says most of it; open when somebody's on his way out.
+  return [h('details', { class: 'note', id: 'office-payroll', ...stayOpen('office-payroll'), ...(pay?.going ? { open: true } : {}) }, h('summary', {}, 'This week’s payroll'), h('p', { class: 'office-status' },
       lately ? sp(lately, !pay) : null,
       lately && pay ? sep() : null,
       pay ? h('span', { id: 'payroll-receipt' }, pay.parts.map((x, i) => [i ? sep() : null, sp(x, i === pay.parts.length - 1)])) : null),
-    ...(pay?.going ? [h('p', { class: 'note', id: 'payroll-leaving' }, pay.going)] : [])];
+    pay?.going ? h('p', { id: 'payroll-leaving' }, pay.going) : null)];
 }
 
 function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
@@ -12063,15 +12090,9 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // Saturday follows the road and still does: the field says so.
   const satNote = (): string | null => {
     const now = satSel();
-    if (now === null && satNow === null) return null;
+    if (now === satNow) return null;
     const head = now === null ? `Saturday admission ${price(o.price)}, the road's` : `Saturday admission ${price(now)} · road ${price(o.price)}`;
-    return now === satNow ? head : `${head} (was ${satNow === null ? `the road's ${price(v.ticketPrice)}` : price(satNow)})`;
-  };
-  // A Saturday price the owner chose stands (the 0.54.0 review): in a big show's week the office says what it would charge.
-  const satOffice = (): string | null => {
-    if (!adm || !v.calendar.isBigShowWeek || byOffice()) return null;
-    const x = officeSat ?? o.price;
-    return x === satPrice() ? null : `The office would charge ${price(x)} on its record there. Yours stands until you choose the office's price.`;
+    return `${head} (was ${satNow === null ? `the road's ${price(v.ticketPrice)}` : price(satNow)})`;
   };
 
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
@@ -12150,88 +12171,75 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
       h('button', { class: 'secondary', id: 'confirm-owner', 'data-main': 'true', 'aria-describedby': 'owner-commit-line', disabled: ownerOver(d, o) || unanswered(), onclick: () => { if (looking()) { endLook(); view = 'home'; focusDesk = true; render(); return; } guideTo('price', 'details'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, looking() ? 'Back to Home' : 'Confirm office', ic('forward', 14))] };
-  return h('div', { class: 'stack' },
-    officeStatus(v, gate4),
-    h('div', { class: 'form sheet', id: 'office-sheet' },
-      priceCoach(v, o),
-      // The road price and what it does on one line (the text pilot, TEXT-PLAN §3): the control, then the consequence;
-      // what the consequence rests on, and the rent, one click away.
-      ((gl, rows, warns, assume, road, change, strips, idea) => h('div', { class: 'form-row', id: 'price-row' },
-        h('span', { class: 'label', id: 'price-label' }, adm ? 'Road price' : 'Ticket price', adm ? h('span', { class: 'note' }, ` · ${loopDaysOf(calendarWeek(game!.world.week + 1))}`) : null),
-        priceStepper('price', prices, o.price, adm ? 'Road price' : 'Ticket price', (p) => set({ price: p }),
-          { downId: 'price-down', upId: 'price-up', downLabel: 'Lower the road price', upLabel: 'Raise the road price' }),
-        // The forecast as an output, then the change against the price in force (spec §3).
-        h('span', { class: 'help num', id: 'price-now' },
-          h('span', { class: 'out', id: 'price-attendance' }, unitsOf(roadConsequenceText(v, o.price))),
-          change ? [' ', h('span', { class: 'note', id: 'price-change' }, unitsOf(change))] : null,
-          // The player's price stands; the office's is a suggestion with its reason (I517). Champion works it out alone.
-          idea !== null && idea !== o.price && level() !== 'hard' ? [' ', h('span', { class: 'note', id: 'price-idea' }, `${bookerShort(bookerName())} would ask ${price(idea)}. ${roadReason(v.ticketPrice, idea, v.history)} `,
-            h('button', { type: 'button', class: 'link', id: 'price-idea-use', onclick: () => set({ price: idea }) }, 'Use it'))] : null),
-        warns.length || assume || road || gl || rows.length || strips ? h('div', { class: 'price-more' },
-          warns.map((w) => h('p', { class: 'warn note rent-warning' }, w)),
-          // One Forecast details (spec §3): the assumptions, then the rent table; the rent warnings stay outside it.
-          assume || road || gl || rows.length || strips ? h('details', { class: 'note', id: 'price-assumptions', open: !!gl?.short },
-            h('summary', {}, 'Forecast details'),
-            assume ? h('p', {}, assume) : null,
-            gl ? h('p', {}, h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null) : null,
-            road ? h('p', { class: 'note', id: 'price-road' }, road) : null,
-            strips,
-          rows.length ? h('div', { class: 'note', id: 'price-halls' },
-            h('p', { class: 'price-halls-head' }, 'Paid seats needed to cover rent'),
-            h('table', { class: 'price-halls' },
-              h('thead', {}, h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'num' }, 'Seats'), h('th', { class: 'num' }, 'Paid needed'), h('th', { class: 'num' }, 'Rent'))),
-              h('tbody', {}, rows.map((r) => ((t) => h('tr', { 'data-town': r.id, ...(t ? { 'data-mid': String(Math.round(t.mid)) } : {}) },
-                h('td', {}, r.town), h('td', { class: 'num' }, r.seats.toLocaleString('en-US')),
-                h('td', { class: 'num' }, r.need === null ? 'not even full' : r.need.toLocaleString('en-US')),
-                h('td', { class: 'num' }, dollars(r.rent))))(roadForecast(v, o.price).f?.towns.find((x) => x.townId === r.id)))))) : null) : null) : null))(
-        adm ? null : gateGoalLine(o.price), hallRows(v.calendar, o.price), rentWarnings(v, o.price), priceAssumptions(v, o.price), roadLastVisits(v.calendar), priceCompare(level(), v.ticketPrice, o.price, (p) => roadForecast(v, p).f?.crowd ?? null), townStrips(v, o.price), officeRoad?.week === v.calendar.week ? roadStart(game!.roadMine, v.ticketPrice, officeRoad.price).suggest : null),
-      // Saturday's price (the UI polish pass, spec §3a): two toggles, the office's price and the road's, over the same stepper
-      // as the road row; stepping makes it the owner's own price and releases both. The stepper shows the price in force.
-      adm ? h('div', { class: 'form-row', id: 'sat-row' }, h('span', { class: 'label', id: 'sat-label' }, 'Saturday price'),
-        ((mode) => h('span', { class: 'sat-control' },
-          h('span', { class: 'sat-toggles' },
-            h('button', { class: 'ghost', id: 'sat-by-office', 'aria-pressed': String(mode === 'office'), onclick: () => set({ sat: officeSat, satOffice: true }) }, `Let the office set it (now ${price(officeSat ?? o.price)})`),
-            h('button', { class: 'ghost', id: 'sat-by-road', 'aria-pressed': String(mode === 'road'), onclick: () => set({ sat: null, satOffice: false }) }, `Always the road price (${price(o.price)})`)),
-          priceStepper('sat-price', satPrices, satPrice(), 'Saturday price', (x) => set({ sat: x, satOffice: false }),
-            { downId: 'sat-down', upId: 'sat-up', downLabel: 'Lower Saturday\'s price', upLabel: 'Raise Saturday\'s price', dataValue: mode === 'office' ? 'office' : mode === 'road' ? '' : String(satSel()) })))(
-          satMode(byOffice(), byOffice() ? null : satSel())),
-        // What the price does, at the level's precision (the text pilot, TEXT-PLAN §3), as an output; the range or the
-        // assumption in one Forecast details; under it the date, the hall and the paid house that covers it, the notes, the target.
-        ((sl, gl) => [h('span', { class: 'help num', id: 'sat-now' },
-            sl.expected ? h('span', { class: 'out', id: 'sat-expected' }, unitsOf(sl.expected)) : null,
-            sl.range || sl.why ? h('details', { class: 'note', id: 'sat-details' }, h('summary', {}, 'Forecast details'),
-              sl.range ? h('p', { id: 'sat-range' }, sl.range) : null,
-              // Normal's assumption opens like Easy's range: a tooltip doesn't reach a phone (the text pilot's final review).
-              !sl.range && sl.why ? h('p', { id: 'sat-why' }, sl.why) : null) : null),
-          h('div', { class: 'price-more' },
-            h('p', { class: 'note', id: 'sat-line', 'data-this': sl.thisWeek ? 'true' : null }, sl.line),
-            ((said) => (said ? h('p', { class: 'note', id: 'sat-sold' }, ic('tv', 14), ' ', said) : null))(soldNote(v)),
-            satNote() ? h('p', { class: 'note', id: 'sat-note' }, satNote()) : null,
-            satOffice() ? h('p', { class: 'note', id: 'sat-office' }, satOffice()) : null,
-            gl ? h('p', {}, h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null) : null)])(
-          saturdayLines(satPrice(), v), gateGoalLine(satPrice(), nextSaturday()?.week))) : null,
-      // Talent opens a file: a small button, with the week's roster changes beside it (TEXT-PLAN §3).
-      ((changes) => h('div', { class: 'form-row', id: 'talent-row' },
-        h('span', { class: 'label' }, h('button', { class: 'secondary tap44', id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Talent')),
-        h('span', { class: 'help', id: 'talent-summary' }, changes.length ? `${changes.join(' · ')} · ` : null,
-          h('span', { class: tooMany ? 'error' : 'note' }, figures ? 'Proposed roster · ' + figures.summary : `${v.roster.length} on roster · ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`)),
-        ((advice) => advice ? h('span', { class: 'note office-advice', id: 'talent-advice' }, advice) : null)(officeTalentAdvice(p, o, nameOf))))([
-        o.hire ? `Signing ${moveNames(o, 'hire')}${o.hire === p.hire && namesFor(o, 'hire').length === 1 ? ' (the office\'s pick)' : ''}` : null,
-        o.release ? `Releasing ${moveNames(o, 'release')}${o.release === p.release && namesFor(o, 'release').length === 1 ? ' (the office\'s pick)' : ''}` : null,
-        ...(o.turns ?? []).filter((id) => !namesFor(o, 'release').includes(id)).map((id) => `Turning ${nameOf(id)}`),
-        ...v.roster.filter((r) => r.deal && o.raises?.includes(r.id) && !namesFor(o, 'release').includes(r.id)).map((r) =>
-          `Raising ${nameOf(r.id)} · ${raiseCostLine(level(), r.deal!.worth, r.deal!.guarantee, dollars)}`)].filter((x): x is string => !!x)),
-      (champRun() || (careerBelt() && (proposalNow(game!.world) !== null || (game?.promo?.proposal === 'later' && game.world.week + 1 === game.world.career?.window.introduction)))) && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
-      tvOfficeSection(o, set),
-      visitorSection(o, set),
-      bidsSection(o, set),
-      budgetWeek ? h('div', { class: 'form-sub', id: 'budget-set' }, h('h3', {}, 'December event budget'),
-        h('p', { class: 'note' }, p.eventBudget ? `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less.` : `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`),
-        budgetGrid([
-          { item: 'Production', forId: 'prod', committed: 0, field: numberField('prod', 'Production budget in dollars', 'production'), effect: h('span', { id: 'lift' }, liftText(o.production)) },
-          { item: 'Promotion', forId: 'promo', committed: 0, field: numberField('promo', 'Promotion budget in dollars', 'promotion'), effect: 'Sells the night, up to a full house. A big promise sets a big expectation.' },
-        ], [h('span', { class: `form-total num ${over() ? 'error' : ''}`, id: 'budget-total', 'aria-live': 'polite', title: totalLine() }, totalLine()), `Cash on hand ${dollars(v.cash)}`]))
-        : eventAdjustRates(v.calendar, C).raise > 0 ? budgetAdjustSection(v, o, set, refreshBudget) : null));
+  const booker = bookerShort(bookerName()), pictures = roadHalls(v, o.price), his = blind() ? null : officeRoad?.week === v.calendar.week ? officeRoad.price : p.ticketPrice;
+  const change = priceCompare(level(), v.ticketPrice, o.price, (x) => roadForecast(v, x).f?.crowd ?? null);
+  // The player's price stands; the booker's is a suggestion with its reason (I517). Champion works it out alone.
+  const idea = officeRoad?.week === v.calendar.week && level() !== 'hard' ? roadStart(game!.roadMine, v.ticketPrice, officeRoad.price).suggest : null;
+  const picks = roadPicks(v, o.price), warns = rentWarnings(v, o.price), rent = hallRows(v.calendar, o.price), assume = priceAssumptions(v, o.price), lastRoad = roadLastVisits(v.calendar);
+  const goalLine = (gl: ReturnType<typeof gateGoalLine>) => gl && h('p', {}, h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null);
+  const roadGoal = adm ? null : gateGoalLine(o.price);
+  const road = h('section', { class: 'of-sec', id: 'price-row', 'aria-labelledby': 'price-label' },
+    h('header', {}, h('h3', { id: 'price-label' }, adm ? 'The road' : 'Ticket price'), h('small', {}, [adm ? roadNights(v.calendar) : 'one price for every night', pictures.each].filter(Boolean).join(' · ')), pictures.key.length ? crowdKey(pictures.key) : null),
+    h('div', { class: 'of-price' },
+      h('div', { class: 'of-ticket' }, priceStepper('price', prices, o.price, adm ? 'Road price' : 'Ticket price', (x) => set({ price: x }),
+        { downId: 'price-down', upId: 'price-up', downLabel: 'Lower the road price', upLabel: 'Raise the road price' })),
+      // The forecast as an output, then the change against the price in force (spec §3).
+      h('p', { class: 'num', id: 'price-now' }, h('span', { class: 'out', id: 'price-attendance' }, unitsOf(roadConsequenceText(v, o.price))),
+        change ? [' ', h('span', { class: 'note', id: 'price-change' }, unitsOf(change))] : null),
+      his === null || !v.history.length ? null : idea !== null && idea !== o.price ? h('p', { class: 'of-idea', id: 'price-idea' }, bookerFace(), h('span', {}, `${booker} would ask ${price(idea)}. ${roadReason(v.ticketPrice, idea, v.history)} `, h('button', { type: 'button', class: 'link', id: 'price-idea-use', onclick: () => set({ price: idea }) }, 'Use it')))
+        : h('p', { class: 'of-idea', id: 'price-his' }, bookerFace(), o.price === his ? h('span', {}, `${booker}’s price${his === v.ticketPrice ? ', and last week’s' : ''}.`)
+          : h('span', {}, `${booker} would ask ${price(his)}${his === v.ticketPrice ? ', last week’s price' : ''}. `, h('button', { type: 'button', class: 'link', id: 'price-his-use', onclick: () => set({ price: his }) }, 'Use it')))),
+    h('div', { class: 'of-halls', id: 'office-halls' }, pictures.halls.map(hallCard)),
+    warns.length ? h('div', { class: 'price-more' }, warns.map((w) => h('p', { class: 'warn note rent-warning' }, w))) : null,
+    ((more) => (picks.length ? roadColumns(picks, o.price, his, bookerFace, (x) => set({ price: x }), more) : more ? h('div', { class: 'price-more' }, more) : null))(
+      // One Forecast details (spec §3): the assumptions, then the rent table; the rent warnings stay outside it.
+      assume || lastRoad || roadGoal || rent.length ? h('details', { class: 'note', id: 'price-assumptions', ...stayOpen('price-assumptions'), ...(roadGoal?.short ? { open: true } : {}) },
+        h('summary', {}, 'Forecast details'),
+        assume ? h('p', {}, assume) : null, goalLine(roadGoal), lastRoad ? h('p', { class: 'note', id: 'price-road' }, lastRoad) : null,
+        rent.length ? h('div', { class: 'note', id: 'price-halls' },
+          h('p', { class: 'price-halls-head' }, 'Paid seats needed to cover rent'),
+          h('table', { class: 'price-halls' },
+            h('thead', {}, h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'num' }, 'Seats'), h('th', { class: 'num' }, 'Paid needed'), h('th', { class: 'num' }, 'Rent'))),
+            h('tbody', {}, rent.map((r) => ((t) => h('tr', { 'data-town': r.id, ...(t ? { 'data-mid': String(Math.round(t.mid)) } : {}) },
+              h('td', {}, r.town), h('td', { class: 'num' }, r.seats.toLocaleString('en-US')),
+              h('td', { class: 'num' }, r.need === null ? 'not even full' : r.need.toLocaleString('en-US')),
+              h('td', { class: 'num' }, dollars(r.rent))))(roadForecast(v, o.price).f?.towns.find((x) => x.townId === r.id)))))) : null) : null));
+  // Saturday's price (the UI polish pass, spec §3a): whose it is, over the same stepper as the road's; stepping makes it
+  // the owner's own price. The stepper shows the price in force.
+  const saturday = adm ? ((mode, sl, gl) => h('section', { class: 'of-sec of-sat', id: 'sat-row', 'aria-labelledby': 'sat-label' },
+    h('header', {}, h('h3', { id: 'sat-label' }, 'Saturday'), h('small', { id: 'sat-line', 'data-this': sl.thisWeek ? 'true' : null }, sl.line), sl.key.length ? crowdKey(sl.key) : null),
+    h('div', { class: 'of-price' }, h('div', { class: 'of-ticket red' }, priceStepper('sat-price', satPrices, satPrice(), 'Saturday price', (x) => set({ sat: x, satOffice: false }),
+      { downId: 'sat-down', upId: 'sat-up', downLabel: 'Lower Saturday\'s price', upLabel: 'Raise Saturday\'s price', dataValue: mode === 'office' ? 'office' : mode === 'road' ? '' : String(satSel()) }))),
+    h('div', { class: 'of-night', id: 'sat-now' }, sl.hall ? saturdayHall(sl.hall) : null,
+      // What the price does, at the level's precision (the text pilot, TEXT-PLAN §3).
+      sl.expected ? h('p', { class: 'out', id: 'sat-expected' }, said(sl.expected)) : null,
+      ((sold) => (sold ? h('p', { class: 'note', id: 'sat-sold' }, ic('tv', 14), ' ', sold) : null))(soldNote(v))),
+    h('div', { class: 'of-foot' }, h('div', { class: 'of-set', role: 'group', 'aria-label': 'Who sets Saturday’s price' },
+      h('button', { type: 'button', id: 'sat-by-office', 'aria-pressed': String(mode === 'office'), onclick: () => set({ sat: officeSat, satOffice: true }) }, `${booker} sets it: ${price(officeSat ?? o.price)}`),
+      h('button', { type: 'button', id: 'sat-by-road', 'aria-pressed': String(mode === 'road'), onclick: () => set({ sat: null, satOffice: false }) }, 'Same as the road'),
+      h('button', { type: 'button', id: 'sat-by-me', 'aria-pressed': String(mode === 'own'), onclick: () => set({ sat: satPrice(), satOffice: false }) }, 'I set it')),
+    satNote() || gl || sl.range || sl.why || sl.rent ? h('div', { class: 'price-more' },
+      satNote() ? h('p', { class: 'note', id: 'sat-note' }, satNote()) : null, goalLine(gl),
+      sl.range || sl.why || sl.rent ? h('details', { class: 'note', id: 'sat-details', ...stayOpen('sat-details') }, h('summary', {}, 'Forecast details'),
+        // Normal's assumption opens like Easy's range: a tooltip doesn't reach a phone (the text pilot's final review).
+        sl.range ? h('p', { id: 'sat-range' }, sl.range) : sl.why ? h('p', { id: 'sat-why' }, sl.why) : null, sl.rent ? h('p', { id: 'sat-rent' }, sl.rent) : null) : null) : null)))(
+    satMode(byOffice(), byOffice() ? null : satSel()), saturdayLines(satPrice(), v), gateGoalLine(satPrice(), nextSaturday()?.week)) : null;
+  const belt = (champRun() || (careerBelt() && (proposalNow(game!.world) !== null || (game?.promo?.proposal === 'later' && game.world.week + 1 === game.world.career?.window.introduction)))) && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null;
+  const station = tvOfficeSection(o, set), offer = tvOfferDue(game!.world), plan = headlinerPlan(), cut = dollarCut(v.history);
+  const below = [visitorSection(o, set), bidsSection(o, set),
+    budgetWeek ? h('div', { class: 'form-sub', id: 'budget-set' }, h('h3', {}, 'December event budget'),
+      h('p', { class: 'note' }, p.eventBudget ? `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less.` : `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`),
+      budgetGrid([
+        { item: 'Production', forId: 'prod', committed: 0, field: numberField('prod', 'Production budget in dollars', 'production'), effect: h('span', { id: 'lift' }, liftText(o.production)) },
+        { item: 'Promotion', forId: 'promo', committed: 0, field: numberField('promo', 'Promotion budget in dollars', 'promotion'), effect: 'Sells the night, up to a full house. A big promise sets a big expectation.' },
+      ], [h('span', { class: `form-total num ${over() ? 'error' : ''}`, id: 'budget-total', 'aria-live': 'polite', title: totalLine() }, totalLine()), `Cash on hand ${dollars(v.cash)}`]))
+      : eventAdjustRates(v.calendar, C).raise > 0 ? budgetAdjustSection(v, o, set, refreshBudget) : null].filter((x) => x !== null);
+  // The Office in pictures (I519, backlog 211): where the money went, the doors, and the files of whoever he's asking about.
+  return h('div', { class: 'of-room' }, h('div', { class: 'of-page', id: 'office-sheet' }, priceCoach(v, o), cut ? moneyCut(cut) : null,
+    h('div', { class: 'of-door' }, road, saturday),
+    dressingRoom(d, o, { letters: [offer ? station : null, belt].filter((x): x is HTMLElement => !!x), unanswered: !!unanswered(), december: plan?.who ?? [], figures, changes: rosterChanges(v, o), status: officeStatus(v, gate4),
+      foot: offer ? null : station, estimate: dealEstimate, open: (to) => { talentTab = to; openFile('roster'); } }),
+    below.length ? h('div', { class: 'form sheet of-below' }, below) : null));
 }
 
 /** A dollar field (D180): a narrow number box with its dollar sign, in place of a wide zero-filled input. */
@@ -15351,7 +15359,7 @@ function underpaidCell(r: OwnerRosterEntry): HTMLElement | string {
   // A fold, not hover text, so a tap opens the why on a phone (Codex P3); the fold carries the fix (2026-12-11).
   const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.`;
   const id = `short-${r.id}`;
-  const short = sh === 'no' ? null : h('details', { class: 'short-mark', id, ...(openDetails.has(id) ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add(id); else openDetails.delete(id); } },
+  const short = sh === 'no' ? null : h('details', { class: 'short-mark', id, ...stayOpen(id) },
     h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why, tradeCredit(dl) ? ' ' + tradeCredit(dl) : ''), payControls(r, 'fold'));
   return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, String(shortWeeks(dl)), short);
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, PAYROLL, RULESET_VERSION, STANDARD_SCENARIO,
-  attractionFee, autoWeek, cents, committedPoints, createDraftWorld, gatePayoff, generateDraftPool, generateWorld, officeDraft, ownerPolicy,
+  attractionFee, autoWeek, cents, committedPoints, createDraftWorld, gatePayoff, generateDraftPool, generateWorld, likedProspect, officeDraft, ownerPolicy,
   payrollOf, renewalRoom, stepWeek, sumPoints, syntheticWeek, tick, withEconomy, withPromos, worth,
   type Deal, type OwnerDecisions, type OwnerView, type SimHooks, type World,
 } from '../src/index';
@@ -207,5 +207,21 @@ describe('renewals and delegation', () => {
     expect(advice(8).raises).toBeUndefined();
     expect(advice(11).hire).toBe(prospects[1]!.id);
     expect(advice(11).raises).toHaveLength(1);
+  });
+
+  it('says whom he likes best of those within reach, whether or not he would sign him this week (I519)', () => {
+    const view = office(opening());
+    const history = [1, 2, 3, 4].map((n) => syntheticWeek(n, view.ticketPrice));
+    const rows = [[100, 4], [50, 2], [0, 1]].map(([physicality, points], i) => ({ ...view.pool[i]!, age: 30, ask: { ...view.pool[i]!.ask!, points: points! }, est: { physicality: physicality!, storytelling: 0, persona: 0 } }));
+    const short = view.roster.slice(0, 8).map((r) => ({ ...r, deal: { ...r.deal!, points: 1 } }));
+    const at = (pointLimit: number, roster = short) => ({ ...view, history, roster, pool: rows, pointLimit });
+    // Short of men, he asks for the one he likes best; the point limit decides who is within reach.
+    for (const limit of [20, 11, 9]) expect(likedProspect(at(limit))).toBe(ownerPolicy(at(limit), c).hire);
+    expect([20, 11, 9, 8].map((limit) => likedProspect(at(limit)))).toEqual([rows[0]!.id, rows[1]!.id, rows[2]!.id, null]);
+    // With a full roster he asks for nobody, and still has a favorite.
+    const full = Array.from({ length: 16 }, (_, i) => ({ ...short[i % 8]!, id: `F${i}` }));
+    expect(ownerPolicy(at(40, full), c).hire).toBeNull();
+    expect(likedProspect(at(40, full))).toBe(rows[0]!.id);
+    expect(likedProspect({ ...at(20), pool: [] })).toBeNull();
   });
 });

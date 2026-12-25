@@ -366,28 +366,36 @@ export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string 
 /** A raise is for a deal with more than this many weeks left: one ending sooner comes up for renewal instead (D163). */
 export const RAISE_CLEAR_WEEKS = 4;
 
+/** The view with only the prospects he can take: inside the point limit, or what the sandbox's opening allowance (D135) can still pay for. */
+function withinReach(view: OwnerView): OwnerView {
+  const al = view.allowance;
+  const room = view.pointLimit === undefined ? undefined : sumPoints([view.pointLimit, -committedPoints(view.roster)]);
+  return room !== undefined ? { ...view, pool: view.pool.filter((p) => p.ask && p.ask.points <= room) }
+    : al ? { ...view, pool: view.pool.filter((p) => (al.charges[p.id] ?? Infinity) <= al.left) } : view;
+}
+/**
+ * The prospect he'd sign first, by his estimates. The roster philosophy (D158, step 2): among prospects within STYLE_BAND of
+ * the best, Develop prospects takes the youngest (the most development ahead) and Veteran-led the oldest. Every prospect is a
+ * newcomer, so age is the evidence the office has; Mixed takes the best, as before.
+ */
+function bestProspect(view: OwnerView, xs: readonly OwnerRosterEntry[]): OwnerRosterEntry | undefined {
+  const r = [...xs].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1)), top = r[0];
+  if (!top || !view.rosterStyle) return top;
+  const age = (x: OwnerRosterEntry) => x.age ?? 0;
+  const older = view.rosterStyle === 'veteran' ? 1 : -1;
+  return r.filter((x) => estSum(x) >= (1 - STYLE_BAND) * estSum(top))
+    .sort((x, y) => older * (age(y) - age(x)) || estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0];
+}
+/** Whom he likes best of those looking for work and within reach, whether or not he'd sign anybody this week (I519). */
+export const likedProspect = (view: OwnerView): string | null => { const v = withinReach(view); return bestProspect(v, v.pool)?.id ?? null; };
+
 function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent: readonly WeekRecord[], buffer: number): OwnerDecisions {
-  // While the sandbox's opening allowance lasts (D135), he looks only at prospects it can still pay for.
-  const al = view0.allowance;
-  const room = view0.pointLimit === undefined ? undefined : sumPoints([view0.pointLimit, -committedPoints(view0.roster)]);
-  const view: OwnerView = room !== undefined ? { ...view0, pool: view0.pool.filter((p) => p.ask && p.ask.points <= room) }
-    : al ? { ...view0, pool: view0.pool.filter((p) => (al.charges[p.id] ?? Infinity) <= al.left) } : view0;
+  const view = withinReach(view0);
   const forecast = view.cash + 4 * mean(recent.map(recurringNet));
   // Next week's roster (D160): a wrestler leaving at the week's end, his deal not renewed, doesn't count toward a floor.
   const active = view.roster.filter((r) => r.status === 'active' && !r.leaving);
   const losing = mean(recent.map(recurringNet)) < 0;
-  const ranked = (xs: readonly OwnerRosterEntry[]) => [...xs].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1));
-  // The roster philosophy (D158, step 2): among prospects within STYLE_BAND of the best on his estimates, Develop
-  // prospects takes the youngest (the most development ahead) and Veteran-led the oldest. Every prospect is a newcomer,
-  // so age is the evidence the office has; Mixed takes the best, as before.
-  const best = (xs: readonly OwnerRosterEntry[]) => {
-    const r = ranked(xs), top = r[0];
-    if (!top || !view.rosterStyle) return top;
-    const age = (x: OwnerRosterEntry) => x.age ?? 0;
-    const older = view.rosterStyle === 'veteran' ? 1 : -1;
-    return r.filter((x) => estSum(x) >= (1 - STYLE_BAND) * estSum(top))
-      .sort((x, y) => older * (age(y) - age(x)) || estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0];
-  };
+  const best = (xs: readonly OwnerRosterEntry[]) => bestProspect(view, xs);
   // In a mixed world (D144): a division below DIVISION_DEPTH on the roster is short, thinnest first. When he hires, a
   // short division's best prospect comes first; and he may hire one to restore cover when he can afford it.
   const mixed = view.roster.some((r) => r.division !== undefined);
@@ -395,12 +403,12 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
   const depth = (d: Division) => view.roster.filter((r) => div(r) === d && !r.leaving).length;
   const short = mixed ? (['men', 'women'] as const).filter((d) => depth(d) < DIVISION_DEPTH).sort((x, y) => depth(x) - depth(y)) : [];
   const shortHire = short.map((d) => best(view.pool.filter((p) => div(p) === d))).find((p) => p !== undefined);
-  const bestProspect = () => (shortHire ?? best(view.pool)!);
+  const firstHire = () => (shortHire ?? best(view.pool)!);
   // The floor [overrides O101, O104, D112]: below the hard floor he always hires, whatever it costs him; up to the soft
   // floor he hires only if he isn't losing money or has the runway.
   const runway = view.cash >= c.FLOOR_RUNWAY_WEEKS * mean(recent.map(recurringOutflow));
   if (view.pool.length > 0 && (active.length < c.ROSTER_FLOOR_HARD || (active.length < c.ROSTER_FLOOR && (!losing || runway)))) {
-    return { ticketPrice, release: null, hire: bestProspect().id };
+    return { ticketPrice, release: null, hire: firstHire().id };
   }
   if (view.cash < buffer && losing && active.length > Math.max(2 * c.MIN_CARD_MATCHES, c.ROSTER_FLOOR)) {
     // In a mixed world he never releases from a division at or below its depth, nor below a full card of legal pairs.
@@ -418,7 +426,7 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
   }
   if (shortHire && forecast > buffer) return { ticketPrice, release: null, hire: shortHire.id };
   if (active.length < rosterTarget(view.archetype, c) && forecast > buffer && view.pool.length > 0) {
-    return { ticketPrice, release: null, hire: bestProspect().id };
+    return { ticketPrice, release: null, hire: firstHire().id };
   }
   return { ticketPrice, release: null, hire: null };
 }
