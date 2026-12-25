@@ -841,6 +841,21 @@ The owner: *"The music is starting to get repetitive. We'll need some more track
 - **Add them as they come.** Four are enough for a version, at about 32 minutes. Match the loudness, and check each one against the nine for how close it sounds.
 - **The order should help too.** Two tunes with the same lead or nearly the same speed shouldn't follow each other.
 
+### 232. Your card, as the town sees it (raised 2026-12-25)
+
+**Status:** to be drawn for the owner's yes, together with the Feuds tab (225).
+
+The owner, on Home in a big-show week with the card set and not yet run: *"Shouldn't we be using in universe artifacts like posters, announcements, etc. here?"*
+
+The page (347) has the right facts and good portraits, in the same dark panels as everything else. The game already prints a wall poster, a handbill, a ticket, a program and a newspaper advertisement for every big show. They sit in the Show File, where a player sees them after pressing for them.
+
+- **A big show:** the wall poster goes up on Home, with the main event's faces, the names, the hall, the date and the price. The rest of the card is printed under it in order. It's what a promoter would be looking at that week.
+- **On the road:** a window card for each town, in that town's own stock, with its date. The town's sheet is one press away.
+- **What it's worth to you** stays beside the print: the expected rating, the heat before and after, Drawing Power, the gate. It looks like your own notes and never like part of the poster, since no poster would say who wins.
+- **Announcements:** the advertisement in the Courier, a title match called as one, a telegram from a visiting star, a *Change of bill* slip when somebody can't appear.
+- **Not the same as the Card tab.** That page (200, Version 394) is where you change the card. This is where you see what you've made before you run it.
+- **Keep:** *Approve & Run* as the one main button, *Change the card*, *Undo*, Saturday and the road apart, every figure from a forecast the game already makes, and nothing hidden from Champion showing on it. Reads at 320 px. It reuses the printed pieces the game has, so the page barely grows.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
