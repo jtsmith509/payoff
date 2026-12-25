@@ -97,20 +97,20 @@
     "a": {
      "light": {
       "ink": {
-       "file": "strike-a-light.01b3bb10.webp",
+       "file": "strike-a-light.79993927.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 521,
-        "h": 315
+        "h": 318
        },
        "at": [
         0,
-        117
+        114
        ]
       },
       "skin": {
-       "file": "strike-a-light.01b3bb10.webp",
+       "file": "strike-a-light.79993927.webp",
        "src": {
         "x": 523,
         "y": 0,
@@ -123,7 +123,7 @@
        ]
       },
       "trunks": {
-       "file": "strike-a-light.01b3bb10.webp",
+       "file": "strike-a-light.79993927.webp",
        "src": {
         "x": 1045,
         "y": 0,
@@ -137,12 +137,12 @@
       },
       "head": {
        "chin": [
-        244,
-        149
+        239,
+        157
        ],
        "crown": [
-        244,
-        54
+        234,
+        62
        ],
        "rotate": 9,
        "shade": 0.29,
@@ -151,20 +151,20 @@
      },
      "heavy": {
       "ink": {
-       "file": "strike-a-heavy.f67bcf6c.webp",
+       "file": "strike-a-heavy.8675bf2f.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 522,
-        "h": 325
+        "h": 328
        },
        "at": [
         0,
-        107
+        104
        ]
       },
       "skin": {
-       "file": "strike-a-heavy.f67bcf6c.webp",
+       "file": "strike-a-heavy.8675bf2f.webp",
        "src": {
         "x": 524,
         "y": 0,
@@ -177,7 +177,7 @@
        ]
       },
       "trunks": {
-       "file": "strike-a-heavy.f67bcf6c.webp",
+       "file": "strike-a-heavy.8675bf2f.webp",
        "src": {
         "x": 1048,
         "y": 0,
@@ -191,12 +191,12 @@
       },
       "head": {
        "chin": [
-        240,
-        141
+        236,
+        149
        ],
        "crown": [
-        240,
-        41
+        229,
+        50
        ],
        "rotate": 10,
        "shade": 0.29,
@@ -205,20 +205,20 @@
      },
      "giant": {
       "ink": {
-       "file": "strike-a-giant.6a60b4ca.webp",
+       "file": "strike-a-giant.03fc3152.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 534,
-        "h": 340
+        "h": 344
        },
        "at": [
         0,
-        92
+        88
        ]
       },
       "skin": {
-       "file": "strike-a-giant.6a60b4ca.webp",
+       "file": "strike-a-giant.03fc3152.webp",
        "src": {
         "x": 536,
         "y": 0,
@@ -231,7 +231,7 @@
        ]
       },
       "trunks": {
-       "file": "strike-a-giant.6a60b4ca.webp",
+       "file": "strike-a-giant.03fc3152.webp",
        "src": {
         "x": 1072,
         "y": 0,
@@ -245,12 +245,12 @@
       },
       "head": {
        "chin": [
-        238,
-        126
+        235,
+        136
        ],
        "crown": [
-        238,
-        21
+        227,
+        32
        ],
        "rotate": 11,
        "shade": 0.29,
@@ -259,33 +259,33 @@
      },
      "lean": {
       "ink": {
-       "file": "strike-a-lean.e6b82768.webp",
+       "file": "strike-a-lean.1cb8d766.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 518,
-        "h": 306
+        "h": 321
        },
        "at": [
         0,
-        126
+        111
        ]
       },
       "skin": {
-       "file": "strike-a-lean.e6b82768.webp",
+       "file": "strike-a-lean.1cb8d766.webp",
        "src": {
         "x": 520,
         "y": 0,
         "w": 516,
-        "h": 305
+        "h": 318
        },
        "at": [
         0,
-        127
+        114
        ]
       },
       "trunks": {
-       "file": "strike-a-lean.e6b82768.webp",
+       "file": "strike-a-lean.1cb8d766.webp",
        "src": {
         "x": 1038,
         "y": 0,
@@ -299,12 +299,12 @@
       },
       "head": {
        "chin": [
-        244,
-        149
+        239,
+        153
        ],
        "crown": [
-        244,
-        55
+        236,
+        60
        ],
        "rotate": 9,
        "shade": 0.29,
@@ -313,33 +313,33 @@
      },
      "strong": {
       "ink": {
-       "file": "strike-a-strong.679e609d.webp",
+       "file": "strike-a-strong.a36df2d5.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 516,
-        "h": 319
+        "h": 330
        },
        "at": [
         0,
-        113
+        102
        ]
       },
       "skin": {
-       "file": "strike-a-strong.679e609d.webp",
+       "file": "strike-a-strong.a36df2d5.webp",
        "src": {
         "x": 518,
         "y": 0,
         "w": 514,
-        "h": 318
+        "h": 327
        },
        "at": [
         0,
-        114
+        105
        ]
       },
       "trunks": {
-       "file": "strike-a-strong.679e609d.webp",
+       "file": "strike-a-strong.a36df2d5.webp",
        "src": {
         "x": 1034,
         "y": 0,
@@ -353,12 +353,12 @@
       },
       "head": {
        "chin": [
-        240,
-        141
+        235,
+        147
        ],
        "crown": [
-        240,
-        43
+        230,
+        49
        ],
        "rotate": 10,
        "shade": 0.29,
@@ -369,33 +369,33 @@
     "b": {
      "light": {
       "ink": {
-       "file": "strike-b-light.d5b2b558.webp",
+       "file": "strike-b-light.5f68ccdb.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 557,
-        "h": 286
+        "h": 319
        },
        "at": [
         115,
-        146
+        113
        ]
       },
       "skin": {
-       "file": "strike-b-light.d5b2b558.webp",
+       "file": "strike-b-light.5f68ccdb.webp",
        "src": {
         "x": 559,
         "y": 0,
         "w": 543,
-        "h": 285
+        "h": 315
        },
        "at": [
         120,
-        147
+        117
        ]
       },
       "trunks": {
-       "file": "strike-b-light.d5b2b558.webp",
+       "file": "strike-b-light.5f68ccdb.webp",
        "src": {
         "x": 1104,
         "y": 0,
@@ -408,7 +408,7 @@
        ]
       },
       "over": {
-       "file": "strike-b-light.d5b2b558.webp",
+       "file": "strike-b-light.5f68ccdb.webp",
        "src": {
         "x": 1268,
         "y": 0,
@@ -421,7 +421,7 @@
        ]
       },
       "overSkin": {
-       "file": "strike-b-light.d5b2b558.webp",
+       "file": "strike-b-light.5f68ccdb.webp",
        "src": {
         "x": 1425,
         "y": 0,
@@ -436,12 +436,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        524,
-        148
+        534,
+        155
        ],
        "crown": [
-        512,
-        58
+        522,
+        65
        ],
        "rotate": 26,
        "shade": 0.47,
@@ -450,33 +450,33 @@
      },
      "heavy": {
       "ink": {
-       "file": "strike-b-heavy.1c76ea62.webp",
+       "file": "strike-b-heavy.b75db048.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 633,
-        "h": 300
+        "h": 332
        },
        "at": [
         66,
-        132
+        100
        ]
       },
       "skin": {
-       "file": "strike-b-heavy.1c76ea62.webp",
+       "file": "strike-b-heavy.b75db048.webp",
        "src": {
         "x": 635,
         "y": 0,
         "w": 623,
-        "h": 297
+        "h": 328
        },
        "at": [
         70,
-        135
+        104
        ]
       },
       "trunks": {
-       "file": "strike-b-heavy.1c76ea62.webp",
+       "file": "strike-b-heavy.b75db048.webp",
        "src": {
         "x": 1260,
         "y": 0,
@@ -489,7 +489,7 @@
        ]
       },
       "over": {
-       "file": "strike-b-heavy.1c76ea62.webp",
+       "file": "strike-b-heavy.b75db048.webp",
        "src": {
         "x": 1471,
         "y": 0,
@@ -502,7 +502,7 @@
        ]
       },
       "overSkin": {
-       "file": "strike-b-heavy.1c76ea62.webp",
+       "file": "strike-b-heavy.b75db048.webp",
        "src": {
         "x": 1651,
         "y": 0,
@@ -517,12 +517,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        529,
-        137
+        541,
+        144
        ],
        "crown": [
-        516,
-        42
+        531,
+        49
        ],
        "rotate": 26,
        "shade": 0.47,
@@ -531,33 +531,33 @@
      },
      "giant": {
       "ink": {
-       "file": "strike-b-giant.9b6eb333.webp",
+       "file": "strike-b-giant.860eb7f2.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 692,
-        "h": 321
+        "h": 341
        },
        "at": [
         28,
-        111
+        91
        ]
       },
       "skin": {
-       "file": "strike-b-giant.9b6eb333.webp",
+       "file": "strike-b-giant.860eb7f2.webp",
        "src": {
         "x": 694,
         "y": 0,
         "w": 688,
-        "h": 316
+        "h": 337
        },
        "at": [
         32,
-        116
+        95
        ]
       },
       "trunks": {
-       "file": "strike-b-giant.9b6eb333.webp",
+       "file": "strike-b-giant.860eb7f2.webp",
        "src": {
         "x": 1384,
         "y": 0,
@@ -570,7 +570,7 @@
        ]
       },
       "over": {
-       "file": "strike-b-giant.9b6eb333.webp",
+       "file": "strike-b-giant.860eb7f2.webp",
        "src": {
         "x": 1668,
         "y": 0,
@@ -583,7 +583,7 @@
        ]
       },
       "overSkin": {
-       "file": "strike-b-giant.9b6eb333.webp",
+       "file": "strike-b-giant.860eb7f2.webp",
        "src": {
         "x": 1831,
         "y": 0,
@@ -598,12 +598,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        544,
-        130
+        556,
+        138
        ],
        "crown": [
-        531,
-        28
+        545,
+        35
        ],
        "rotate": 26,
        "shade": 0.47,
@@ -612,33 +612,33 @@
      },
      "lean": {
       "ink": {
-       "file": "strike-b-lean.fe9b7fdf.webp",
+       "file": "strike-b-lean.fc048272.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 645,
-        "h": 344
+        "h": 339
        },
        "at": [
         75,
-        88
+        93
        ]
       },
       "skin": {
-       "file": "strike-b-lean.fe9b7fdf.webp",
+       "file": "strike-b-lean.fc048272.webp",
        "src": {
         "x": 647,
         "y": 0,
         "w": 608,
-        "h": 310
+        "h": 325
        },
        "at": [
         79,
-        122
+        107
        ]
       },
       "trunks": {
-       "file": "strike-b-lean.fe9b7fdf.webp",
+       "file": "strike-b-lean.fc048272.webp",
        "src": {
         "x": 1257,
         "y": 0,
@@ -651,7 +651,7 @@
        ]
       },
       "over": {
-       "file": "strike-b-lean.fe9b7fdf.webp",
+       "file": "strike-b-lean.fc048272.webp",
        "src": {
         "x": 1580,
         "y": 0,
@@ -664,7 +664,7 @@
        ]
       },
       "overSkin": {
-       "file": "strike-b-lean.fe9b7fdf.webp",
+       "file": "strike-b-lean.fc048272.webp",
        "src": {
         "x": 1790,
         "y": 0,
@@ -679,12 +679,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        513,
-        141
+        519,
+        145
        ],
        "crown": [
-        497,
-        53
+        500,
+        57
        ],
        "rotate": 26,
        "shade": 0.47,
@@ -693,7 +693,7 @@
      },
      "strong": {
       "ink": {
-       "file": "strike-b-strong.43d6d2a3.webp",
+       "file": "strike-b-strong.7ff273ea.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -706,20 +706,20 @@
        ]
       },
       "skin": {
-       "file": "strike-b-strong.43d6d2a3.webp",
+       "file": "strike-b-strong.7ff273ea.webp",
        "src": {
         "x": 639,
         "y": 0,
         "w": 622,
-        "h": 326
+        "h": 335
        },
        "at": [
         88,
-        106
+        97
        ]
       },
       "trunks": {
-       "file": "strike-b-strong.43d6d2a3.webp",
+       "file": "strike-b-strong.7ff273ea.webp",
        "src": {
         "x": 1263,
         "y": 0,
@@ -732,7 +732,7 @@
        ]
       },
       "over": {
-       "file": "strike-b-strong.43d6d2a3.webp",
+       "file": "strike-b-strong.7ff273ea.webp",
        "src": {
         "x": 1583,
         "y": 0,
@@ -745,7 +745,7 @@
        ]
       },
       "overSkin": {
-       "file": "strike-b-strong.43d6d2a3.webp",
+       "file": "strike-b-strong.7ff273ea.webp",
        "src": {
         "x": 1797,
         "y": 0,
@@ -760,12 +760,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        521,
-        131
+        527,
+        136
        ],
        "crown": [
-        505,
-        40
+        510,
+        45
        ],
        "rotate": 26,
        "shade": 0.47,
@@ -1808,33 +1808,33 @@
     "a": {
      "light": {
       "ink": {
-       "file": "hold-a-light.089512ab.webp",
+       "file": "hold-a-light.bfa9b539.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 465,
-        "h": 283
+        "h": 290
        },
        "at": [
         0,
-        100
+        93
        ]
       },
       "skin": {
-       "file": "hold-a-light.089512ab.webp",
+       "file": "hold-a-light.bfa9b539.webp",
        "src": {
         "x": 467,
         "y": 0,
         "w": 462,
-        "h": 277
+        "h": 281
        },
        "at": [
         0,
-        100
+        96
        ]
       },
       "trunks": {
-       "file": "hold-a-light.089512ab.webp",
+       "file": "hold-a-light.bfa9b539.webp",
        "src": {
         "x": 931,
         "y": 0,
@@ -1848,12 +1848,12 @@
       },
       "head": {
        "chin": [
-        252,
-        123
+        248,
+        128
        ],
        "crown": [
-        252,
-        45
+        246,
+        50
        ],
        "rotate": 8,
        "shade": 0.29,
@@ -1862,33 +1862,33 @@
      },
      "heavy": {
       "ink": {
-       "file": "hold-a-heavy.bcbae5a9.webp",
+       "file": "hold-a-heavy.71495b65.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 471,
-        "h": 290
+        "h": 298
        },
        "at": [
         0,
-        91
+        83
        ]
       },
       "skin": {
-       "file": "hold-a-heavy.bcbae5a9.webp",
+       "file": "hold-a-heavy.71495b65.webp",
        "src": {
         "x": 473,
         "y": 0,
         "w": 467,
-        "h": 284
+        "h": 288
        },
        "at": [
         0,
-        91
+        87
        ]
       },
       "trunks": {
-       "file": "hold-a-heavy.bcbae5a9.webp",
+       "file": "hold-a-heavy.71495b65.webp",
        "src": {
         "x": 942,
         "y": 0,
@@ -1902,12 +1902,12 @@
       },
       "head": {
        "chin": [
-        241,
-        114
+        239,
+        121
        ],
        "crown": [
-        241,
-        31
+        236,
+        38
        ],
        "rotate": 8,
        "shade": 0.29,
@@ -1916,33 +1916,33 @@
      },
      "giant": {
       "ink": {
-       "file": "hold-a-giant.9f867e8c.webp",
+       "file": "hold-a-giant.62d1d132.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 488,
-        "h": 302
+        "h": 309
        },
        "at": [
         0,
-        79
+        72
        ]
       },
       "skin": {
-       "file": "hold-a-giant.9f867e8c.webp",
+       "file": "hold-a-giant.62d1d132.webp",
        "src": {
         "x": 490,
         "y": 0,
         "w": 483,
-        "h": 292
+        "h": 295
        },
        "at": [
         0,
-        79
+        76
        ]
       },
       "trunks": {
-       "file": "hold-a-giant.9f867e8c.webp",
+       "file": "hold-a-giant.62d1d132.webp",
        "src": {
         "x": 975,
         "y": 0,
@@ -1956,12 +1956,12 @@
       },
       "head": {
        "chin": [
-        224,
-        103
+        222,
+        111
        ],
        "crown": [
-        224,
-        16
+        218,
+        24
        ],
        "rotate": 8,
        "shade": 0.29,
@@ -1970,33 +1970,33 @@
      },
      "lean": {
       "ink": {
-       "file": "hold-a-lean.e5a50c2e.webp",
+       "file": "hold-a-lean.9961bb41.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 463,
-        "h": 272
+        "h": 286
        },
        "at": [
         0,
-        109
+        95
        ]
       },
       "skin": {
-       "file": "hold-a-lean.e5a50c2e.webp",
+       "file": "hold-a-lean.9961bb41.webp",
        "src": {
         "x": 465,
         "y": 0,
         "w": 461,
-        "h": 260
+        "h": 271
        },
        "at": [
         0,
-        109
+        98
        ]
       },
       "trunks": {
-       "file": "hold-a-lean.e5a50c2e.webp",
+       "file": "hold-a-lean.9961bb41.webp",
        "src": {
         "x": 928,
         "y": 0,
@@ -2010,12 +2010,12 @@
       },
       "head": {
        "chin": [
-        254,
-        126
+        250,
+        130
        ],
        "crown": [
-        254,
-        50
+        246,
+        54
        ],
        "rotate": 8,
        "shade": 0.29,
@@ -2024,33 +2024,33 @@
      },
      "strong": {
       "ink": {
-       "file": "hold-a-strong.e86474db.webp",
+       "file": "hold-a-strong.4443c1e9.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 462,
-        "h": 283
+        "h": 298
        },
        "at": [
         0,
-        98
+        83
        ]
       },
       "skin": {
-       "file": "hold-a-strong.e86474db.webp",
+       "file": "hold-a-strong.4443c1e9.webp",
        "src": {
         "x": 464,
         "y": 0,
         "w": 459,
-        "h": 272
+        "h": 285
        },
        "at": [
         0,
-        99
+        86
        ]
       },
       "trunks": {
-       "file": "hold-a-strong.e86474db.webp",
+       "file": "hold-a-strong.4443c1e9.webp",
        "src": {
         "x": 925,
         "y": 0,
@@ -2064,12 +2064,12 @@
       },
       "head": {
        "chin": [
-        251,
-        115
+        247,
+        119
        ],
        "crown": [
-        251,
-        36
+        244,
+        40
        ],
        "rotate": 8,
        "shade": 0.29,
@@ -2080,33 +2080,33 @@
     "b": {
      "light": {
       "ink": {
-       "file": "hold-b-light.94be2bf3.webp",
+       "file": "hold-b-light.6af33a07.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 517,
-        "h": 197
+        "h": 233
        },
        "at": [
         203,
-        207
+        171
        ]
       },
       "skin": {
-       "file": "hold-b-light.94be2bf3.webp",
+       "file": "hold-b-light.6af33a07.webp",
        "src": {
         "x": 519,
         "y": 0,
         "w": 499,
-        "h": 186
+        "h": 219
        },
        "at": [
         221,
-        207
+        174
        ]
       },
       "trunks": {
-       "file": "hold-b-light.94be2bf3.webp",
+       "file": "hold-b-light.6af33a07.webp",
        "src": {
         "x": 1020,
         "y": 0,
@@ -2119,7 +2119,7 @@
        ]
       },
       "over": {
-       "file": "hold-b-light.94be2bf3.webp",
+       "file": "hold-b-light.6af33a07.webp",
        "src": {
         "x": 1088,
         "y": 0,
@@ -2132,7 +2132,7 @@
        ]
       },
       "overSkin": {
-       "file": "hold-b-light.94be2bf3.webp",
+       "file": "hold-b-light.6af33a07.webp",
        "src": {
         "x": 1364,
         "y": 0,
@@ -2147,12 +2147,12 @@
       "tone": "a",
       "head": {
        "chin": [
-        336,
-        209
+        330,
+        206
        ],
        "crown": [
-        336,
-        132
+        332,
+        129
        ],
        "rotate": -5,
        "shade": 0.49,
@@ -2161,33 +2161,33 @@
      },
      "heavy": {
       "ink": {
-       "file": "hold-b-heavy.cc8971f3.webp",
+       "file": "hold-b-heavy.803e573a.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 517,
-        "h": 197
+        "h": 233
        },
        "at": [
         203,
-        207
+        171
        ]
       },
       "skin": {
-       "file": "hold-b-heavy.cc8971f3.webp",
+       "file": "hold-b-heavy.803e573a.webp",
        "src": {
         "x": 519,
         "y": 0,
         "w": 501,
-        "h": 190
+        "h": 222
        },
        "at": [
         219,
-        207
+        175
        ]
       },
       "trunks": {
-       "file": "hold-b-heavy.cc8971f3.webp",
+       "file": "hold-b-heavy.803e573a.webp",
        "src": {
         "x": 1022,
         "y": 0,
@@ -2200,7 +2200,7 @@
        ]
       },
       "over": {
-       "file": "hold-b-heavy.cc8971f3.webp",
+       "file": "hold-b-heavy.803e573a.webp",
        "src": {
         "x": 1100,
         "y": 0,
@@ -2213,7 +2213,7 @@
        ]
       },
       "overSkin": {
-       "file": "hold-b-heavy.cc8971f3.webp",
+       "file": "hold-b-heavy.803e573a.webp",
        "src": {
         "x": 1376,
         "y": 0,
@@ -2228,12 +2228,12 @@
       "tone": "a",
       "head": {
        "chin": [
-        336,
-        209
+        330,
+        207
        ],
        "crown": [
-        336,
-        130
+        331,
+        128
        ],
        "rotate": -5,
        "shade": 0.49,
@@ -2242,33 +2242,33 @@
      },
      "giant": {
       "ink": {
-       "file": "hold-b-giant.4829ec2a.webp",
+       "file": "hold-b-giant.4f553db0.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 517,
-        "h": 197
+        "h": 233
        },
        "at": [
         203,
-        207
+        171
        ]
       },
       "skin": {
-       "file": "hold-b-giant.4829ec2a.webp",
+       "file": "hold-b-giant.4f553db0.webp",
        "src": {
         "x": 519,
         "y": 0,
         "w": 507,
-        "h": 194
+        "h": 226
        },
        "at": [
         213,
-        207
+        175
        ]
       },
       "trunks": {
-       "file": "hold-b-giant.4829ec2a.webp",
+       "file": "hold-b-giant.4f553db0.webp",
        "src": {
         "x": 1028,
         "y": 0,
@@ -2281,7 +2281,7 @@
        ]
       },
       "over": {
-       "file": "hold-b-giant.4829ec2a.webp",
+       "file": "hold-b-giant.4f553db0.webp",
        "src": {
         "x": 1140,
         "y": 0,
@@ -2294,7 +2294,7 @@
        ]
       },
       "overSkin": {
-       "file": "hold-b-giant.4829ec2a.webp",
+       "file": "hold-b-giant.4f553db0.webp",
        "src": {
         "x": 1416,
         "y": 0,
@@ -2309,12 +2309,12 @@
       "tone": "a",
       "head": {
        "chin": [
-        336,
-        209
+        331,
+        207
        ],
        "crown": [
-        336,
-        128
+        331,
+        126
        ],
        "rotate": -5,
        "shade": 0.49,
@@ -2323,33 +2323,33 @@
      },
      "lean": {
       "ink": {
-       "file": "hold-b-lean.c0ff66f9.webp",
+       "file": "hold-b-lean.2f367c1f.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 517,
-        "h": 194
+        "h": 246
        },
        "at": [
         203,
-        210
+        158
        ]
       },
       "skin": {
-       "file": "hold-b-lean.c0ff66f9.webp",
+       "file": "hold-b-lean.2f367c1f.webp",
        "src": {
         "x": 519,
         "y": 0,
         "w": 500,
-        "h": 183
+        "h": 232
        },
        "at": [
         220,
-        210
+        161
        ]
       },
       "trunks": {
-       "file": "hold-b-lean.c0ff66f9.webp",
+       "file": "hold-b-lean.2f367c1f.webp",
        "src": {
         "x": 1021,
         "y": 0,
@@ -2362,7 +2362,7 @@
        ]
       },
       "over": {
-       "file": "hold-b-lean.c0ff66f9.webp",
+       "file": "hold-b-lean.2f367c1f.webp",
        "src": {
         "x": 1456,
         "y": 0,
@@ -2375,7 +2375,7 @@
        ]
       },
       "overSkin": {
-       "file": "hold-b-lean.c0ff66f9.webp",
+       "file": "hold-b-lean.2f367c1f.webp",
        "src": {
         "x": 1731,
         "y": 0,
@@ -2390,12 +2390,12 @@
       "tone": "a",
       "head": {
        "chin": [
-        336,
-        205
+        330,
+        192
        ],
        "crown": [
-        336,
-        130
+        329,
+        117
        ],
        "rotate": -5,
        "shade": 0.49,
@@ -2404,33 +2404,33 @@
      },
      "strong": {
       "ink": {
-       "file": "hold-b-strong.e2c6c34a.webp",
+       "file": "hold-b-strong.006fad87.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 517,
-        "h": 195
+        "h": 245
        },
        "at": [
         203,
-        209
+        159
        ]
       },
       "skin": {
-       "file": "hold-b-strong.e2c6c34a.webp",
+       "file": "hold-b-strong.006fad87.webp",
        "src": {
         "x": 519,
         "y": 0,
         "w": 503,
-        "h": 182
+        "h": 229
        },
        "at": [
         217,
-        209
+        162
        ]
       },
       "trunks": {
-       "file": "hold-b-strong.e2c6c34a.webp",
+       "file": "hold-b-strong.006fad87.webp",
        "src": {
         "x": 1024,
         "y": 0,
@@ -2443,7 +2443,7 @@
        ]
       },
       "over": {
-       "file": "hold-b-strong.e2c6c34a.webp",
+       "file": "hold-b-strong.006fad87.webp",
        "src": {
         "x": 1456,
         "y": 0,
@@ -2456,7 +2456,7 @@
        ]
       },
       "overSkin": {
-       "file": "hold-b-strong.e2c6c34a.webp",
+       "file": "hold-b-strong.006fad87.webp",
        "src": {
         "x": 1731,
         "y": 0,
@@ -2471,12 +2471,12 @@
       "tone": "a",
       "head": {
        "chin": [
-        336,
-        205
+        330,
+        194
        ],
        "crown": [
-        336,
-        128
+        329,
+        117
        ],
        "rotate": -5,
        "shade": 0.49,
@@ -2578,33 +2578,33 @@
     "a": {
      "light": {
       "ink": {
-       "file": "nearfall-a-light.7385d3f2.webp",
+       "file": "nearfall-a-light.634e1adb.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 525,
-        "h": 190
+        "h": 195
        },
        "at": [
         0,
-        208
+        203
        ]
       },
       "skin": {
-       "file": "nearfall-a-light.7385d3f2.webp",
+       "file": "nearfall-a-light.634e1adb.webp",
        "src": {
         "x": 527,
         "y": 0,
         "w": 523,
-        "h": 187
+        "h": 189
        },
        "at": [
         0,
-        208
+        206
        ]
       },
       "trunks": {
-       "file": "nearfall-a-light.7385d3f2.webp",
+       "file": "nearfall-a-light.634e1adb.webp",
        "src": {
         "x": 1052,
         "y": 0,
@@ -2618,12 +2618,12 @@
       },
       "head": {
        "chin": [
-        369,
-        240
+        354,
+        241
        ],
        "crown": [
-        369,
-        156
+        347,
+        158
        ],
        "rotate": 16,
        "shade": 0.34,
@@ -2632,20 +2632,20 @@
      },
      "heavy": {
       "ink": {
-       "file": "nearfall-a-heavy.44bbd7bb.webp",
+       "file": "nearfall-a-heavy.e3902817.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 523,
-        "h": 215
+        "h": 219
        },
        "at": [
         0,
-        182
+        178
        ]
       },
       "skin": {
-       "file": "nearfall-a-heavy.44bbd7bb.webp",
+       "file": "nearfall-a-heavy.e3902817.webp",
        "src": {
         "x": 525,
         "y": 0,
@@ -2658,7 +2658,7 @@
        ]
       },
       "trunks": {
-       "file": "nearfall-a-heavy.44bbd7bb.webp",
+       "file": "nearfall-a-heavy.e3902817.webp",
        "src": {
         "x": 1049,
         "y": 0,
@@ -2672,12 +2672,12 @@
       },
       "head": {
        "chin": [
-        370,
-        216
+        352,
+        218
        ],
        "crown": [
-        370,
-        129
+        343,
+        131
        ],
        "rotate": 16,
        "shade": 0.34,
@@ -2686,7 +2686,7 @@
      },
      "giant": {
       "ink": {
-       "file": "nearfall-a-giant.a593a3cd.webp",
+       "file": "nearfall-a-giant.f71c7bc5.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -2699,7 +2699,7 @@
        ]
       },
       "skin": {
-       "file": "nearfall-a-giant.a593a3cd.webp",
+       "file": "nearfall-a-giant.f71c7bc5.webp",
        "src": {
         "x": 526,
         "y": 0,
@@ -2712,7 +2712,7 @@
        ]
       },
       "trunks": {
-       "file": "nearfall-a-giant.a593a3cd.webp",
+       "file": "nearfall-a-giant.f71c7bc5.webp",
        "src": {
         "x": 1049,
         "y": 0,
@@ -2726,12 +2726,12 @@
       },
       "head": {
        "chin": [
-        372,
+        356,
         202
        ],
        "crown": [
-        372,
-        112
+        347,
+        113
        ],
        "rotate": 16,
        "shade": 0.34,
@@ -2740,33 +2740,33 @@
      },
      "lean": {
       "ink": {
-       "file": "nearfall-a-lean.b9032610.webp",
+       "file": "nearfall-a-lean.87f6197d.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 541,
-        "h": 152
+        "h": 164
        },
        "at": [
         0,
-        245
+        233
        ]
       },
       "skin": {
-       "file": "nearfall-a-lean.b9032610.webp",
+       "file": "nearfall-a-lean.87f6197d.webp",
        "src": {
         "x": 543,
         "y": 0,
         "w": 536,
-        "h": 142
+        "h": 151
        },
        "at": [
         0,
-        245
+        236
        ]
       },
       "trunks": {
-       "file": "nearfall-a-lean.b9032610.webp",
+       "file": "nearfall-a-lean.87f6197d.webp",
        "src": {
         "x": 1081,
         "y": 0,
@@ -2780,11 +2780,11 @@
       },
       "head": {
        "chin": [
-        396,
+        382,
         270
        ],
        "crown": [
-        396,
+        375,
         189
        ],
        "rotate": 16,
@@ -2794,33 +2794,33 @@
      },
      "strong": {
       "ink": {
-       "file": "nearfall-a-strong.8049323f.webp",
+       "file": "nearfall-a-strong.d02bc734.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 541,
-        "h": 171
+        "h": 186
        },
        "at": [
         0,
-        226
+        211
        ]
       },
       "skin": {
-       "file": "nearfall-a-strong.8049323f.webp",
+       "file": "nearfall-a-strong.d02bc734.webp",
        "src": {
         "x": 543,
         "y": 0,
         "w": 537,
-        "h": 155
+        "h": 168
        },
        "at": [
         0,
-        227
+        214
        ]
       },
       "trunks": {
-       "file": "nearfall-a-strong.8049323f.webp",
+       "file": "nearfall-a-strong.d02bc734.webp",
        "src": {
         "x": 1082,
         "y": 0,
@@ -2834,12 +2834,12 @@
       },
       "head": {
        "chin": [
-        396,
-        246
+        380,
+        249
        ],
        "crown": [
-        396,
-        162
+        373,
+        165
        ],
        "rotate": 16,
        "shade": 0.34,
@@ -2850,7 +2850,7 @@
     "b": {
      "light": {
       "ink": {
-       "file": "nearfall-b-light.bc4d9de3.webp",
+       "file": "nearfall-b-light.7048fcb5.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -2863,7 +2863,7 @@
        ]
       },
       "skin": {
-       "file": "nearfall-b-light.bc4d9de3.webp",
+       "file": "nearfall-b-light.7048fcb5.webp",
        "src": {
         "x": 635,
         "y": 0,
@@ -2876,7 +2876,7 @@
        ]
       },
       "trunks": {
-       "file": "nearfall-b-light.bc4d9de3.webp",
+       "file": "nearfall-b-light.7048fcb5.webp",
        "src": {
         "x": 1213,
         "y": 0,
@@ -2889,7 +2889,7 @@
        ]
       },
       "over": {
-       "file": "nearfall-b-light.bc4d9de3.webp",
+       "file": "nearfall-b-light.7048fcb5.webp",
        "src": {
         "x": 1292,
         "y": 0,
@@ -2902,7 +2902,7 @@
        ]
       },
       "overSkin": {
-       "file": "nearfall-b-light.bc4d9de3.webp",
+       "file": "nearfall-b-light.7048fcb5.webp",
        "src": {
         "x": 1416,
         "y": 0,
@@ -2917,12 +2917,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        504,
-        310
+        516,
+        308
        ],
        "crown": [
-        504,
-        237
+        513,
+        235
        ],
        "rotate": 13,
        "shade": 0.53,
@@ -2931,7 +2931,7 @@
      },
      "heavy": {
       "ink": {
-       "file": "nearfall-b-heavy.5c4e2d4d.webp",
+       "file": "nearfall-b-heavy.a1d138ad.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -2944,7 +2944,7 @@
        ]
       },
       "skin": {
-       "file": "nearfall-b-heavy.5c4e2d4d.webp",
+       "file": "nearfall-b-heavy.a1d138ad.webp",
        "src": {
         "x": 635,
         "y": 0,
@@ -2957,7 +2957,7 @@
        ]
       },
       "trunks": {
-       "file": "nearfall-b-heavy.5c4e2d4d.webp",
+       "file": "nearfall-b-heavy.a1d138ad.webp",
        "src": {
         "x": 1212,
         "y": 0,
@@ -2970,7 +2970,7 @@
        ]
       },
       "over": {
-       "file": "nearfall-b-heavy.5c4e2d4d.webp",
+       "file": "nearfall-b-heavy.a1d138ad.webp",
        "src": {
         "x": 1300,
         "y": 0,
@@ -2983,7 +2983,7 @@
        ]
       },
       "overSkin": {
-       "file": "nearfall-b-heavy.5c4e2d4d.webp",
+       "file": "nearfall-b-heavy.a1d138ad.webp",
        "src": {
         "x": 1437,
         "y": 0,
@@ -2998,12 +2998,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        514,
-        307
+        516,
+        305
        ],
        "crown": [
-        514,
-        231
+        512,
+        229
        ],
        "rotate": 13,
        "shade": 0.53,
@@ -3012,7 +3012,7 @@
      },
      "giant": {
       "ink": {
-       "file": "nearfall-b-giant.7efbc5e6.webp",
+       "file": "nearfall-b-giant.4d4df898.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -3025,7 +3025,7 @@
        ]
       },
       "skin": {
-       "file": "nearfall-b-giant.7efbc5e6.webp",
+       "file": "nearfall-b-giant.4d4df898.webp",
        "src": {
         "x": 635,
         "y": 0,
@@ -3038,7 +3038,7 @@
        ]
       },
       "trunks": {
-       "file": "nearfall-b-giant.7efbc5e6.webp",
+       "file": "nearfall-b-giant.4d4df898.webp",
        "src": {
         "x": 1212,
         "y": 0,
@@ -3051,7 +3051,7 @@
        ]
       },
       "over": {
-       "file": "nearfall-b-giant.7efbc5e6.webp",
+       "file": "nearfall-b-giant.4d4df898.webp",
        "src": {
         "x": 1328,
         "y": 0,
@@ -3064,7 +3064,7 @@
        ]
       },
       "overSkin": {
-       "file": "nearfall-b-giant.7efbc5e6.webp",
+       "file": "nearfall-b-giant.4d4df898.webp",
        "src": {
         "x": 1483,
         "y": 0,
@@ -3079,12 +3079,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        521,
-        310
+        516,
+        307
        ],
        "crown": [
-        521,
-        231
+        510,
+        228
        ],
        "rotate": 13,
        "shade": 0.53,
@@ -3093,7 +3093,7 @@
      },
      "lean": {
       "ink": {
-       "file": "nearfall-b-lean.7f06be84.webp",
+       "file": "nearfall-b-lean.e9be3907.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -3106,7 +3106,7 @@
        ]
       },
       "skin": {
-       "file": "nearfall-b-lean.7f06be84.webp",
+       "file": "nearfall-b-lean.e9be3907.webp",
        "src": {
         "x": 635,
         "y": 0,
@@ -3119,7 +3119,7 @@
        ]
       },
       "trunks": {
-       "file": "nearfall-b-lean.7f06be84.webp",
+       "file": "nearfall-b-lean.e9be3907.webp",
        "src": {
         "x": 1226,
         "y": 0,
@@ -3132,7 +3132,7 @@
        ]
       },
       "over": {
-       "file": "nearfall-b-lean.7f06be84.webp",
+       "file": "nearfall-b-lean.e9be3907.webp",
        "src": {
         "x": 1720,
         "y": 0,
@@ -3145,7 +3145,7 @@
        ]
       },
       "overSkin": {
-       "file": "nearfall-b-lean.7f06be84.webp",
+       "file": "nearfall-b-lean.e9be3907.webp",
        "src": {
         "x": 1841,
         "y": 0,
@@ -3161,11 +3161,11 @@
       "head": {
        "chin": [
         515,
-        301
+        295
        ],
        "crown": [
-        515,
-        227
+        514,
+        221
        ],
        "rotate": 10,
        "shade": 0.53,
@@ -3174,7 +3174,7 @@
      },
      "strong": {
       "ink": {
-       "file": "nearfall-b-strong.a3a30fb7.webp",
+       "file": "nearfall-b-strong.88de2832.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -3187,7 +3187,7 @@
        ]
       },
       "skin": {
-       "file": "nearfall-b-strong.a3a30fb7.webp",
+       "file": "nearfall-b-strong.88de2832.webp",
        "src": {
         "x": 635,
         "y": 0,
@@ -3200,7 +3200,7 @@
        ]
       },
       "trunks": {
-       "file": "nearfall-b-strong.a3a30fb7.webp",
+       "file": "nearfall-b-strong.88de2832.webp",
        "src": {
         "x": 1228,
         "y": 0,
@@ -3213,7 +3213,7 @@
        ]
       },
       "over": {
-       "file": "nearfall-b-strong.a3a30fb7.webp",
+       "file": "nearfall-b-strong.88de2832.webp",
        "src": {
         "x": 1714,
         "y": 0,
@@ -3226,7 +3226,7 @@
        ]
       },
       "overSkin": {
-       "file": "nearfall-b-strong.a3a30fb7.webp",
+       "file": "nearfall-b-strong.88de2832.webp",
        "src": {
         "x": 1851,
         "y": 0,
@@ -3241,12 +3241,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        517,
-        302
+        516,
+        299
        ],
        "crown": [
-        517,
-        226
+        514,
+        223
        ],
        "rotate": 10,
        "shade": 0.53,
@@ -3348,7 +3348,7 @@
     "a": {
      "light": {
       "ink": {
-       "file": "comeback-a-light.f38fef11.webp",
+       "file": "comeback-a-light.f1729a92.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -3361,7 +3361,7 @@
        ]
       },
       "skin": {
-       "file": "comeback-a-light.f38fef11.webp",
+       "file": "comeback-a-light.f1729a92.webp",
        "src": {
         "x": 386,
         "y": 0,
@@ -3374,7 +3374,7 @@
        ]
       },
       "trunks": {
-       "file": "comeback-a-light.f38fef11.webp",
+       "file": "comeback-a-light.f1729a92.webp",
        "src": {
         "x": 712,
         "y": 0,
@@ -3388,12 +3388,12 @@
       },
       "head": {
        "chin": [
-        363,
-        199
+        354,
+        201
        ],
        "crown": [
-        332,
-        133
+        331,
+        132
        ],
        "rotate": 9,
        "shade": 0.32,
@@ -3402,7 +3402,7 @@
      },
      "heavy": {
       "ink": {
-       "file": "comeback-a-heavy.00997949.webp",
+       "file": "comeback-a-heavy.38c354c3.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -3415,7 +3415,7 @@
        ]
       },
       "skin": {
-       "file": "comeback-a-heavy.00997949.webp",
+       "file": "comeback-a-heavy.38c354c3.webp",
        "src": {
         "x": 389,
         "y": 0,
@@ -3428,7 +3428,7 @@
        ]
       },
       "trunks": {
-       "file": "comeback-a-heavy.00997949.webp",
+       "file": "comeback-a-heavy.38c354c3.webp",
        "src": {
         "x": 738,
         "y": 0,
@@ -3442,11 +3442,11 @@
       },
       "head": {
        "chin": [
-        357,
-        200
+        347,
+        203
        ],
        "crown": [
-        326,
+        324,
         131
        ],
        "rotate": 9,
@@ -3456,7 +3456,7 @@
      },
      "giant": {
       "ink": {
-       "file": "comeback-a-giant.7caac854.webp",
+       "file": "comeback-a-giant.176dcb63.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -3469,7 +3469,7 @@
        ]
       },
       "skin": {
-       "file": "comeback-a-giant.7caac854.webp",
+       "file": "comeback-a-giant.176dcb63.webp",
        "src": {
         "x": 392,
         "y": 0,
@@ -3482,7 +3482,7 @@
        ]
       },
       "trunks": {
-       "file": "comeback-a-giant.7caac854.webp",
+       "file": "comeback-a-giant.176dcb63.webp",
        "src": {
         "x": 774,
         "y": 0,
@@ -3496,12 +3496,12 @@
       },
       "head": {
        "chin": [
-        347,
-        201
+        338,
+        204
        ],
        "crown": [
-        316,
-        124
+        313,
+        125
        ],
        "rotate": 9,
        "shade": 0.32,
@@ -3510,7 +3510,7 @@
      },
      "lean": {
       "ink": {
-       "file": "comeback-a-lean.8b0fc847.webp",
+       "file": "comeback-a-lean.51df0234.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -3523,7 +3523,7 @@
        ]
       },
       "skin": {
-       "file": "comeback-a-lean.8b0fc847.webp",
+       "file": "comeback-a-lean.51df0234.webp",
        "src": {
         "x": 365,
         "y": 0,
@@ -3536,7 +3536,7 @@
        ]
       },
       "trunks": {
-       "file": "comeback-a-lean.8b0fc847.webp",
+       "file": "comeback-a-lean.51df0234.webp",
        "src": {
         "x": 697,
         "y": 0,
@@ -3550,11 +3550,11 @@
       },
       "head": {
        "chin": [
-        357,
-        195
+        348,
+        198
        ],
        "crown": [
-        326,
+        325,
         129
        ],
        "rotate": 9,
@@ -3564,20 +3564,20 @@
      },
      "strong": {
       "ink": {
-       "file": "comeback-a-strong.6d97279d.webp",
+       "file": "comeback-a-strong.089c70a2.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 364,
-        "h": 245
+        "h": 246
        },
        "at": [
         123,
-        165
+        164
        ]
       },
       "skin": {
-       "file": "comeback-a-strong.6d97279d.webp",
+       "file": "comeback-a-strong.089c70a2.webp",
        "src": {
         "x": 366,
         "y": 0,
@@ -3590,7 +3590,7 @@
        ]
       },
       "trunks": {
-       "file": "comeback-a-strong.6d97279d.webp",
+       "file": "comeback-a-strong.089c70a2.webp",
        "src": {
         "x": 715,
         "y": 0,
@@ -3604,11 +3604,11 @@
       },
       "head": {
        "chin": [
-        353,
-        195
+        342,
+        198
        ],
        "crown": [
-        322,
+        319,
         126
        ],
        "rotate": 9,
@@ -3620,33 +3620,33 @@
     "b": {
      "light": {
       "ink": {
-       "file": "comeback-b-light.e3720ddf.webp",
+       "file": "comeback-b-light.561204bf.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 369,
-        "h": 294
+        "h": 315
        },
        "at": [
         285,
-        138
+        117
        ]
       },
       "skin": {
-       "file": "comeback-b-light.e3720ddf.webp",
+       "file": "comeback-b-light.561204bf.webp",
        "src": {
         "x": 371,
         "y": 0,
         "w": 361,
-        "h": 293
+        "h": 312
        },
        "at": [
         287,
-        139
+        120
        ]
       },
       "trunks": {
-       "file": "comeback-b-light.e3720ddf.webp",
+       "file": "comeback-b-light.561204bf.webp",
        "src": {
         "x": 734,
         "y": 0,
@@ -3659,7 +3659,7 @@
        ]
       },
       "over": {
-       "file": "comeback-b-light.e3720ddf.webp",
+       "file": "comeback-b-light.561204bf.webp",
        "src": {
         "x": 846,
         "y": 0,
@@ -3672,7 +3672,7 @@
        ]
       },
       "overSkin": {
-       "file": "comeback-b-light.e3720ddf.webp",
+       "file": "comeback-b-light.561204bf.webp",
        "src": {
         "x": 959,
         "y": 0,
@@ -3687,12 +3687,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        542,
-        147
+        552,
+        152
        ],
        "crown": [
-        542,
-        69
+        543,
+        75
        ],
        "rotate": 30,
        "shade": 0.47,
@@ -3701,33 +3701,33 @@
      },
      "heavy": {
       "ink": {
-       "file": "comeback-b-heavy.b76f4994.webp",
+       "file": "comeback-b-heavy.d2f74e77.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 409,
-        "h": 309
+        "h": 332
        },
        "at": [
         268,
-        123
+        100
        ]
       },
       "skin": {
-       "file": "comeback-b-heavy.b76f4994.webp",
+       "file": "comeback-b-heavy.d2f74e77.webp",
        "src": {
         "x": 411,
         "y": 0,
         "w": 403,
-        "h": 308
+        "h": 329
        },
        "at": [
         270,
-        124
+        103
        ]
       },
       "trunks": {
-       "file": "comeback-b-heavy.b76f4994.webp",
+       "file": "comeback-b-heavy.d2f74e77.webp",
        "src": {
         "x": 816,
         "y": 0,
@@ -3740,7 +3740,7 @@
        ]
       },
       "over": {
-       "file": "comeback-b-heavy.b76f4994.webp",
+       "file": "comeback-b-heavy.d2f74e77.webp",
        "src": {
         "x": 952,
         "y": 0,
@@ -3753,7 +3753,7 @@
        ]
       },
       "overSkin": {
-       "file": "comeback-b-heavy.b76f4994.webp",
+       "file": "comeback-b-heavy.d2f74e77.webp",
        "src": {
         "x": 1083,
         "y": 0,
@@ -3768,12 +3768,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        543,
-        133
+        554,
+        138
        ],
        "crown": [
-        535,
-        50
+        544,
+        55
        ],
        "rotate": 30,
        "shade": 0.47,
@@ -3782,33 +3782,33 @@
      },
      "giant": {
       "ink": {
-       "file": "comeback-b-giant.a22f2c5d.webp",
+       "file": "comeback-b-giant.ce777ef1.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 462,
-        "h": 324
+        "h": 339
        },
        "at": [
         258,
-        108
+        93
        ]
       },
       "skin": {
-       "file": "comeback-b-giant.a22f2c5d.webp",
+       "file": "comeback-b-giant.ce777ef1.webp",
        "src": {
         "x": 464,
         "y": 0,
         "w": 450,
-        "h": 319
+        "h": 335
        },
        "at": [
         261,
-        113
+        97
        ]
       },
       "trunks": {
-       "file": "comeback-b-giant.a22f2c5d.webp",
+       "file": "comeback-b-giant.ce777ef1.webp",
        "src": {
         "x": 916,
         "y": 0,
@@ -3821,7 +3821,7 @@
        ]
       },
       "over": {
-       "file": "comeback-b-giant.a22f2c5d.webp",
+       "file": "comeback-b-giant.ce777ef1.webp",
        "src": {
         "x": 1103,
         "y": 0,
@@ -3834,7 +3834,7 @@
        ]
       },
       "overSkin": {
-       "file": "comeback-b-giant.a22f2c5d.webp",
+       "file": "comeback-b-giant.ce777ef1.webp",
        "src": {
         "x": 1246,
         "y": 0,
@@ -3849,12 +3849,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        553,
-        128
+        568,
+        133
        ],
        "crown": [
-        545,
-        39
+        555,
+        45
        ],
        "rotate": 30,
        "shade": 0.47,
@@ -3863,33 +3863,33 @@
      },
      "lean": {
       "ink": {
-       "file": "comeback-b-lean.42f40b01.webp",
+       "file": "comeback-b-lean.9eada1b7.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 363,
-        "h": 306
+        "h": 314
        },
        "at": [
         319,
-        126
+        118
        ]
       },
       "skin": {
-       "file": "comeback-b-lean.42f40b01.webp",
+       "file": "comeback-b-lean.9eada1b7.webp",
        "src": {
         "x": 365,
         "y": 0,
         "w": 352,
-        "h": 296
+        "h": 311
        },
        "at": [
         322,
-        136
+        121
        ]
       },
       "trunks": {
-       "file": "comeback-b-lean.42f40b01.webp",
+       "file": "comeback-b-lean.9eada1b7.webp",
        "src": {
         "x": 719,
         "y": 0,
@@ -3902,7 +3902,7 @@
        ]
       },
       "over": {
-       "file": "comeback-b-lean.42f40b01.webp",
+       "file": "comeback-b-lean.9eada1b7.webp",
        "src": {
         "x": 1050,
         "y": 0,
@@ -3915,7 +3915,7 @@
        ]
       },
       "overSkin": {
-       "file": "comeback-b-lean.42f40b01.webp",
+       "file": "comeback-b-lean.9eada1b7.webp",
        "src": {
         "x": 1187,
         "y": 0,
@@ -3930,12 +3930,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        531,
-        152
+        546,
+        155
        ],
        "crown": [
-        524,
-        73
+        533,
+        77
        ],
        "rotate": 30,
        "shade": 0.47,
@@ -3944,33 +3944,33 @@
      },
      "strong": {
       "ink": {
-       "file": "comeback-b-strong.b25e608c.webp",
+       "file": "comeback-b-strong.f999e63f.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 400,
-        "h": 302
+        "h": 321
        },
        "at": [
         309,
-        130
+        111
        ]
       },
       "skin": {
-       "file": "comeback-b-strong.b25e608c.webp",
+       "file": "comeback-b-strong.f999e63f.webp",
        "src": {
         "x": 402,
         "y": 0,
         "w": 394,
-        "h": 300
+        "h": 318
        },
        "at": [
         312,
-        132
+        114
        ]
       },
       "trunks": {
-       "file": "comeback-b-strong.b25e608c.webp",
+       "file": "comeback-b-strong.f999e63f.webp",
        "src": {
         "x": 798,
         "y": 0,
@@ -3983,7 +3983,7 @@
        ]
       },
       "over": {
-       "file": "comeback-b-strong.b25e608c.webp",
+       "file": "comeback-b-strong.f999e63f.webp",
        "src": {
         "x": 1149,
         "y": 0,
@@ -3996,7 +3996,7 @@
        ]
       },
       "overSkin": {
-       "file": "comeback-b-strong.b25e608c.webp",
+       "file": "comeback-b-strong.f999e63f.webp",
        "src": {
         "x": 1298,
         "y": 0,
@@ -4011,12 +4011,12 @@
       "tone": "b",
       "head": {
        "chin": [
-        542,
-        147
+        555,
+        149
        ],
        "crown": [
-        534,
-        63
+        544,
+        66
        ],
        "rotate": 30,
        "shade": 0.47,
@@ -4118,33 +4118,33 @@
     "a": {
      "light": {
       "ink": {
-       "file": "cheat-a-light.5669a591.webp",
+       "file": "cheat-a-light.e4096551.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 492,
-        "h": 345
+        "h": 356
        },
        "at": [
         0,
-        87
+        76
        ]
       },
       "skin": {
-       "file": "cheat-a-light.5669a591.webp",
+       "file": "cheat-a-light.e4096551.webp",
        "src": {
         "x": 494,
         "y": 0,
         "w": 489,
-        "h": 345
+        "h": 352
        },
        "at": [
         0,
-        87
+        80
        ]
       },
       "trunks": {
-       "file": "cheat-a-light.5669a591.webp",
+       "file": "cheat-a-light.e4096551.webp",
        "src": {
         "x": 985,
         "y": 0,
@@ -4158,12 +4158,12 @@
       },
       "head": {
        "chin": [
-        205,
-        105
+        198,
+        111
        ],
        "crown": [
-        205,
-        30
+        192,
+        36
        ],
        "rotate": 14,
        "shade": 0.32,
@@ -4172,33 +4172,33 @@
      },
      "heavy": {
       "ink": {
-       "file": "cheat-a-heavy.2b779452.webp",
+       "file": "cheat-a-heavy.63d8b1c8.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 495,
-        "h": 350
+        "h": 363
        },
        "at": [
         0,
-        82
+        69
        ]
       },
       "skin": {
-       "file": "cheat-a-heavy.2b779452.webp",
+       "file": "cheat-a-heavy.63d8b1c8.webp",
        "src": {
         "x": 497,
         "y": 0,
         "w": 492,
-        "h": 350
+        "h": 359
        },
        "at": [
         0,
-        82
+        73
        ]
       },
       "trunks": {
-       "file": "cheat-a-heavy.2b779452.webp",
+       "file": "cheat-a-heavy.63d8b1c8.webp",
        "src": {
         "x": 991,
         "y": 0,
@@ -4212,12 +4212,12 @@
       },
       "head": {
        "chin": [
-        210,
-        100
+        205,
+        105
        ],
        "crown": [
-        210,
-        22
+        199,
+        27
        ],
        "rotate": 14,
        "shade": 0.32,
@@ -4226,33 +4226,33 @@
      },
      "giant": {
       "ink": {
-       "file": "cheat-a-giant.0e1b6708.webp",
+       "file": "cheat-a-giant.4c7ea637.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 495,
-        "h": 348
+        "h": 362
        },
        "at": [
         0,
-        84
+        70
        ]
       },
       "skin": {
-       "file": "cheat-a-giant.0e1b6708.webp",
+       "file": "cheat-a-giant.4c7ea637.webp",
        "src": {
         "x": 497,
         "y": 0,
         "w": 491,
-        "h": 347
+        "h": 358
        },
        "at": [
         0,
-        85
+        74
        ]
       },
       "trunks": {
-       "file": "cheat-a-giant.0e1b6708.webp",
+       "file": "cheat-a-giant.4c7ea637.webp",
        "src": {
         "x": 990,
         "y": 0,
@@ -4266,12 +4266,12 @@
       },
       "head": {
        "chin": [
-        211,
-        101
+        207,
+        107
        ],
        "crown": [
-        211,
-        19
+        200,
+        26
        ],
        "rotate": 14,
        "shade": 0.32,
@@ -4280,33 +4280,33 @@
      },
      "lean": {
       "ink": {
-       "file": "cheat-a-lean.88a1eb85.webp",
+       "file": "cheat-a-lean.2eb01b31.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 480,
-        "h": 345
+        "h": 356
        },
        "at": [
         0,
-        87
+        76
        ]
       },
       "skin": {
-       "file": "cheat-a-lean.88a1eb85.webp",
+       "file": "cheat-a-lean.2eb01b31.webp",
        "src": {
         "x": 482,
         "y": 0,
         "w": 477,
-        "h": 342
+        "h": 354
        },
        "at": [
         0,
-        90
+        78
        ]
       },
       "trunks": {
-       "file": "cheat-a-lean.88a1eb85.webp",
+       "file": "cheat-a-lean.2eb01b31.webp",
        "src": {
         "x": 961,
         "y": 0,
@@ -4320,12 +4320,12 @@
       },
       "head": {
        "chin": [
-        205,
-        104
+        200,
+        109
        ],
        "crown": [
-        205,
-        31
+        193,
+        36
        ],
        "rotate": 14,
        "shade": 0.32,
@@ -4334,33 +4334,33 @@
      },
      "strong": {
       "ink": {
-       "file": "cheat-a-strong.2575078b.webp",
+       "file": "cheat-a-strong.9e765182.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 486,
-        "h": 343
+        "h": 360
        },
        "at": [
         0,
-        89
+        72
        ]
       },
       "skin": {
-       "file": "cheat-a-strong.2575078b.webp",
+       "file": "cheat-a-strong.9e765182.webp",
        "src": {
         "x": 488,
         "y": 0,
         "w": 484,
-        "h": 342
+        "h": 357
        },
        "at": [
         0,
-        90
+        75
        ]
       },
       "trunks": {
-       "file": "cheat-a-strong.2575078b.webp",
+       "file": "cheat-a-strong.9e765182.webp",
        "src": {
         "x": 974,
         "y": 0,
@@ -4374,12 +4374,12 @@
       },
       "head": {
        "chin": [
-        212,
-        102
+        206,
+        107
        ],
        "crown": [
-        212,
-        26
+        201,
+        30
        ],
        "rotate": 14,
        "shade": 0.32,
@@ -4390,33 +4390,33 @@
     "b": {
      "light": {
       "ink": {
-       "file": "cheat-b-light.345a4732.webp",
+       "file": "cheat-b-light.892c948f.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 533,
-        "h": 183
+        "h": 189
        },
        "at": [
         132,
-        224
+        218
        ]
       },
       "skin": {
-       "file": "cheat-b-light.345a4732.webp",
+       "file": "cheat-b-light.892c948f.webp",
        "src": {
         "x": 535,
         "y": 0,
         "w": 524,
-        "h": 181
+        "h": 184
        },
        "at": [
         135,
-        224
+        221
        ]
       },
       "trunks": {
-       "file": "cheat-b-light.345a4732.webp",
+       "file": "cheat-b-light.892c948f.webp",
        "src": {
         "x": 1061,
         "y": 0,
@@ -4429,7 +4429,7 @@
        ]
       },
       "over": {
-       "file": "cheat-b-light.345a4732.webp",
+       "file": "cheat-b-light.892c948f.webp",
        "src": {
         "x": 1158,
         "y": 0,
@@ -4442,7 +4442,7 @@
        ]
       },
       "overSkin": {
-       "file": "cheat-b-light.345a4732.webp",
+       "file": "cheat-b-light.892c948f.webp",
        "src": {
         "x": 1465,
         "y": 0,
@@ -4457,12 +4457,12 @@
       "tone": "a",
       "head": {
        "chin": [
-        271,
+        267,
         248
        ],
        "crown": [
-        271,
-        181
+        264,
+        182
        ],
        "rotate": 7,
        "shade": 0.52,
@@ -4471,33 +4471,33 @@
      },
      "heavy": {
       "ink": {
-       "file": "cheat-b-heavy.a0dd1429.webp",
+       "file": "cheat-b-heavy.ec12e16c.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 537,
-        "h": 184
+        "h": 193
        },
        "at": [
         129,
-        224
+        215
        ]
       },
       "skin": {
-       "file": "cheat-b-heavy.a0dd1429.webp",
+       "file": "cheat-b-heavy.ec12e16c.webp",
        "src": {
         "x": 539,
         "y": 0,
         "w": 528,
-        "h": 184
+        "h": 189
        },
        "at": [
         132,
-        224
+        219
        ]
       },
       "trunks": {
-       "file": "cheat-b-heavy.a0dd1429.webp",
+       "file": "cheat-b-heavy.ec12e16c.webp",
        "src": {
         "x": 1069,
         "y": 0,
@@ -4510,7 +4510,7 @@
        ]
       },
       "over": {
-       "file": "cheat-b-heavy.a0dd1429.webp",
+       "file": "cheat-b-heavy.ec12e16c.webp",
        "src": {
         "x": 1177,
         "y": 0,
@@ -4523,7 +4523,7 @@
        ]
       },
       "overSkin": {
-       "file": "cheat-b-heavy.a0dd1429.webp",
+       "file": "cheat-b-heavy.ec12e16c.webp",
        "src": {
         "x": 1484,
         "y": 0,
@@ -4538,12 +4538,12 @@
       "tone": "a",
       "head": {
        "chin": [
-        271,
-        248
+        267,
+        247
        ],
        "crown": [
-        271,
-        179
+        263,
+        178
        ],
        "rotate": 7,
        "shade": 0.52,
@@ -4552,33 +4552,33 @@
      },
      "giant": {
       "ink": {
-       "file": "cheat-b-giant.29b44c14.webp",
+       "file": "cheat-b-giant.38e7b652.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 538,
-        "h": 180
+        "h": 188
        },
        "at": [
         125,
-        221
+        213
        ]
       },
       "skin": {
-       "file": "cheat-b-giant.29b44c14.webp",
+       "file": "cheat-b-giant.38e7b652.webp",
        "src": {
         "x": 540,
         "y": 0,
         "w": 529,
-        "h": 178
+        "h": 182
        },
        "at": [
         127,
-        221
+        217
        ]
       },
       "trunks": {
-       "file": "cheat-b-giant.29b44c14.webp",
+       "file": "cheat-b-giant.38e7b652.webp",
        "src": {
         "x": 1071,
         "y": 0,
@@ -4591,7 +4591,7 @@
        ]
       },
       "over": {
-       "file": "cheat-b-giant.29b44c14.webp",
+       "file": "cheat-b-giant.38e7b652.webp",
        "src": {
         "x": 1220,
         "y": 0,
@@ -4604,7 +4604,7 @@
        ]
       },
       "overSkin": {
-       "file": "cheat-b-giant.29b44c14.webp",
+       "file": "cheat-b-giant.38e7b652.webp",
        "src": {
         "x": 1527,
         "y": 0,
@@ -4619,12 +4619,12 @@
       "tone": "a",
       "head": {
        "chin": [
-        271,
-        248
+        269,
+        246
        ],
        "crown": [
-        271,
-        177
+        266,
+        175
        ],
        "rotate": 7,
        "shade": 0.52,
@@ -4633,33 +4633,33 @@
      },
      "lean": {
       "ink": {
-       "file": "cheat-b-lean.73ed38b7.webp",
+       "file": "cheat-b-lean.982bc613.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 527,
-        "h": 181
+        "h": 191
        },
        "at": [
         134,
-        227
+        217
        ]
       },
       "skin": {
-       "file": "cheat-b-lean.73ed38b7.webp",
+       "file": "cheat-b-lean.982bc613.webp",
        "src": {
         "x": 529,
         "y": 0,
         "w": 502,
-        "h": 180
+        "h": 188
        },
        "at": [
         136,
-        228
+        220
        ]
       },
       "trunks": {
-       "file": "cheat-b-lean.73ed38b7.webp",
+       "file": "cheat-b-lean.982bc613.webp",
        "src": {
         "x": 1033,
         "y": 0,
@@ -4672,7 +4672,7 @@
        ]
       },
       "over": {
-       "file": "cheat-b-lean.73ed38b7.webp",
+       "file": "cheat-b-lean.982bc613.webp",
        "src": {
         "x": 1445,
         "y": 0,
@@ -4685,7 +4685,7 @@
        ]
       },
       "overSkin": {
-       "file": "cheat-b-lean.73ed38b7.webp",
+       "file": "cheat-b-lean.982bc613.webp",
        "src": {
         "x": 1755,
         "y": 0,
@@ -4700,11 +4700,11 @@
       "tone": "a",
       "head": {
        "chin": [
-        271,
+        267,
         248
        ],
        "crown": [
-        271,
+        264,
         181
        ],
        "rotate": 7,
@@ -4714,33 +4714,33 @@
      },
      "strong": {
       "ink": {
-       "file": "cheat-b-strong.971207ad.webp",
+       "file": "cheat-b-strong.eb7ddeae.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 536,
-        "h": 181
+        "h": 191
        },
        "at": [
         133,
-        226
+        216
        ]
       },
       "skin": {
-       "file": "cheat-b-strong.971207ad.webp",
+       "file": "cheat-b-strong.eb7ddeae.webp",
        "src": {
         "x": 538,
         "y": 0,
         "w": 504,
-        "h": 179
+        "h": 187
        },
        "at": [
         135,
-        227
+        219
        ]
       },
       "trunks": {
-       "file": "cheat-b-strong.971207ad.webp",
+       "file": "cheat-b-strong.eb7ddeae.webp",
        "src": {
         "x": 1044,
         "y": 0,
@@ -4753,7 +4753,7 @@
        ]
       },
       "over": {
-       "file": "cheat-b-strong.971207ad.webp",
+       "file": "cheat-b-strong.eb7ddeae.webp",
        "src": {
         "x": 1475,
         "y": 0,
@@ -4766,7 +4766,7 @@
        ]
       },
       "overSkin": {
-       "file": "cheat-b-strong.971207ad.webp",
+       "file": "cheat-b-strong.eb7ddeae.webp",
        "src": {
         "x": 1785,
         "y": 0,
@@ -4781,12 +4781,12 @@
       "tone": "a",
       "head": {
        "chin": [
-        271,
-        248
+        267,
+        247
        ],
        "crown": [
-        271,
-        179
+        263,
+        178
        ],
        "rotate": 7,
        "shade": 0.52,

@@ -1171,12 +1171,12 @@
               "trunks": "strike-a-light-trunks.webp",
               "head": {
                 "chin": [
-                  651,
-                  397
+                  637,
+                  419
                 ],
                 "crown": [
-                  651,
-                  144
+                  624,
+                  166
                 ],
                 "rotate": 9,
                 "shade": 0.29,
@@ -1201,12 +1201,12 @@
               "trunks": "strike-a-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  640,
-                  376
+                  629,
+                  398
                 ],
                 "crown": [
-                  640,
-                  109
+                  610,
+                  132
                 ],
                 "rotate": 10,
                 "shade": 0.29,
@@ -1219,12 +1219,12 @@
               "trunks": "strike-a-giant-trunks.webp",
               "head": {
                 "chin": [
-                  635,
-                  336
+                  626,
+                  363
                 ],
                 "crown": [
-                  635,
-                  56
+                  606,
+                  84
                 ],
                 "rotate": 11,
                 "shade": 0.29,
@@ -1237,12 +1237,12 @@
               "trunks": "strike-a-lean-trunks.webp",
               "head": {
                 "chin": [
-                  651,
-                  397
+                  637,
+                  409
                 ],
                 "crown": [
-                  651,
-                  147
+                  628,
+                  159
                 ],
                 "rotate": 9,
                 "shade": 0.29,
@@ -1255,12 +1255,12 @@
               "trunks": "strike-a-strong-trunks.webp",
               "head": {
                 "chin": [
-                  640,
-                  376
+                  627,
+                  391
                 ],
                 "crown": [
-                  640,
-                  115
+                  613,
+                  130
                 ],
                 "rotate": 10,
                 "shade": 0.29,
@@ -1280,12 +1280,12 @@
               "tone": "b",
               "head": {
                 "chin": [
-                  1397,
-                  395
+                  1423,
+                  412
                 ],
                 "crown": [
-                  1365,
-                  155
+                  1393,
+                  172
                 ],
                 "rotate": 26,
                 "shade": 0.47,
@@ -1301,12 +1301,12 @@
               "tone": "b",
               "head": {
                 "chin": [
-                  1411,
-                  365
+                  1442,
+                  384
                 ],
                 "crown": [
-                  1376,
-                  112
+                  1415,
+                  130
                 ],
                 "rotate": 26,
                 "shade": 0.47,
@@ -1322,12 +1322,12 @@
               "tone": "b",
               "head": {
                 "chin": [
-                  1451,
-                  347
+                  1483,
+                  367
                 ],
                 "crown": [
-                  1416,
-                  75
+                  1454,
+                  94
                 ],
                 "rotate": 26,
                 "shade": 0.47,
@@ -1340,12 +1340,12 @@
               "trunks": "strike-b-lean-trunks.webp",
               "head": {
                 "chin": [
-                  1368,
-                  376
+                  1384,
+                  386
                 ],
                 "crown": [
-                  1325,
-                  141
+                  1334,
+                  152
                 ],
                 "rotate": 26,
                 "shade": 0.47,
@@ -1361,12 +1361,12 @@
               "trunks": "strike-b-strong-trunks.webp",
               "head": {
                 "chin": [
-                  1389,
-                  349
+                  1406,
+                  362
                 ],
                 "crown": [
-                  1347,
-                  107
+                  1359,
+                  121
                 ],
                 "rotate": 26,
                 "shade": 0.47,
@@ -2105,12 +2105,12 @@
               "trunks": "hold-a-light-trunks.webp",
               "head": {
                 "chin": [
-                  672,
-                  328
+                  662,
+                  342
                 ],
                 "crown": [
-                  672,
-                  120
+                  655,
+                  134
                 ],
                 "rotate": 8,
                 "shade": 0.29,
@@ -2123,12 +2123,12 @@
               "trunks": "hold-a-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  643,
-                  304
+                  637,
+                  322
                 ],
                 "crown": [
-                  643,
-                  83
+                  629,
+                  101
                 ],
                 "rotate": 8,
                 "shade": 0.29,
@@ -2141,12 +2141,12 @@
               "trunks": "hold-a-giant-trunks.webp",
               "head": {
                 "chin": [
-                  597,
-                  275
+                  593,
+                  297
                 ],
                 "crown": [
-                  597,
-                  43
+                  581,
+                  65
                 ],
                 "rotate": 8,
                 "shade": 0.29,
@@ -2159,12 +2159,12 @@
               "trunks": "hold-a-lean-trunks.webp",
               "head": {
                 "chin": [
-                  677,
-                  336
+                  667,
+                  346
                 ],
                 "crown": [
-                  677,
-                  133
+                  656,
+                  143
                 ],
                 "rotate": 8,
                 "shade": 0.29,
@@ -2177,12 +2177,12 @@
               "trunks": "hold-a-strong-trunks.webp",
               "head": {
                 "chin": [
-                  669,
-                  307
+                  658,
+                  318
                 ],
                 "crown": [
-                  669,
-                  96
+                  651,
+                  107
                 ],
                 "rotate": 8,
                 "shade": 0.29,
@@ -2199,12 +2199,12 @@
               "trunks": "hold-b-light-trunks.webp",
               "head": {
                 "chin": [
-                  896,
-                  557
+                  880,
+                  548
                 ],
                 "crown": [
-                  896,
-                  352
+                  884,
+                  343
                 ],
                 "rotate": -5,
                 "shade": 0.49,
@@ -2220,12 +2220,12 @@
               "trunks": "hold-b-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  896,
-                  557
+                  879,
+                  551
                 ],
                 "crown": [
-                  896,
-                  347
+                  883,
+                  341
                 ],
                 "rotate": -5,
                 "shade": 0.49,
@@ -2241,12 +2241,12 @@
               "trunks": "hold-b-giant-trunks.webp",
               "head": {
                 "chin": [
-                  896,
-                  557
+                  882,
+                  553
                 ],
                 "crown": [
-                  896,
-                  341
+                  882,
+                  337
                 ],
                 "rotate": -5,
                 "shade": 0.49,
@@ -2262,12 +2262,12 @@
               "trunks": "hold-b-lean-trunks.webp",
               "head": {
                 "chin": [
-                  896,
-                  547
+                  879,
+                  513
                 ],
                 "crown": [
-                  896,
-                  347
+                  876,
+                  313
                 ],
                 "rotate": -5,
                 "shade": 0.49,
@@ -2283,12 +2283,12 @@
               "trunks": "hold-b-strong-trunks.webp",
               "head": {
                 "chin": [
-                  896,
-                  547
+                  881,
+                  518
                 ],
                 "crown": [
-                  896,
-                  341
+                  877,
+                  312
                 ],
                 "rotate": -5,
                 "shade": 0.49,
@@ -2351,12 +2351,12 @@
               "trunks": "nearfall-a-light-trunks.webp",
               "head": {
                 "chin": [
-                  984,
-                  640
+                  945,
+                  643
                 ],
                 "crown": [
-                  984,
-                  416
+                  925,
+                  420
                 ],
                 "rotate": 16,
                 "shade": 0.34,
@@ -2369,12 +2369,12 @@
               "trunks": "nearfall-a-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  987,
-                  576
+                  939,
+                  581
                 ],
                 "crown": [
-                  987,
-                  344
+                  915,
+                  350
                 ],
                 "rotate": 16,
                 "shade": 0.34,
@@ -2387,12 +2387,12 @@
               "trunks": "nearfall-a-giant-trunks.webp",
               "head": {
                 "chin": [
-                  992,
+                  950,
                   539
                 ],
                 "crown": [
-                  992,
-                  299
+                  925,
+                  300
                 ],
                 "rotate": 16,
                 "shade": 0.34,
@@ -2405,12 +2405,12 @@
               "trunks": "nearfall-a-lean-trunks.webp",
               "head": {
                 "chin": [
-                  1056,
+                  1019,
                   720
                 ],
                 "crown": [
-                  1056,
-                  504
+                  1000,
+                  505
                 ],
                 "rotate": 16,
                 "shade": 0.34,
@@ -2435,12 +2435,12 @@
               "trunks": "nearfall-a-strong-trunks.webp",
               "head": {
                 "chin": [
-                  1056,
-                  656
+                  1014,
+                  663
                 ],
                 "crown": [
-                  1056,
-                  432
+                  994,
+                  440
                 ],
                 "rotate": 16,
                 "shade": 0.34,
@@ -2457,12 +2457,12 @@
               "trunks": "nearfall-b-light-trunks.webp",
               "head": {
                 "chin": [
-                  1344,
-                  827
+                  1375,
+                  822
                 ],
                 "crown": [
-                  1344,
-                  632
+                  1368,
+                  627
                 ],
                 "rotate": 13,
                 "shade": 0.53,
@@ -2478,12 +2478,12 @@
               "trunks": "nearfall-b-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  1371,
-                  819
+                  1377,
+                  814
                 ],
                 "crown": [
-                  1371,
-                  616
+                  1366,
+                  611
                 ],
                 "rotate": 13,
                 "shade": 0.53,
@@ -2499,12 +2499,12 @@
               "trunks": "nearfall-b-giant-trunks.webp",
               "head": {
                 "chin": [
-                  1389,
-                  827
+                  1376,
+                  818
                 ],
                 "crown": [
-                  1389,
-                  616
+                  1361,
+                  608
                 ],
                 "rotate": 13,
                 "shade": 0.53,
@@ -2521,11 +2521,11 @@
               "head": {
                 "chin": [
                   1373,
-                  803
+                  787
                 ],
                 "crown": [
-                  1373,
-                  605
+                  1370,
+                  589
                 ],
                 "rotate": 10,
                 "shade": 0.53,
@@ -2541,12 +2541,12 @@
               "trunks": "nearfall-b-strong-trunks.webp",
               "head": {
                 "chin": [
-                  1379,
-                  805
+                  1375,
+                  796
                 ],
                 "crown": [
-                  1379,
-                  603
+                  1371,
+                  594
                 ],
                 "rotate": 10,
                 "shade": 0.53,
@@ -2601,12 +2601,12 @@
               "trunks": "comeback-a-light-trunks.webp",
               "head": {
                 "chin": [
-                  968,
-                  531
+                  943,
+                  537
                 ],
                 "crown": [
-                  885,
-                  355
+                  883,
+                  352
                 ],
                 "rotate": 9,
                 "shade": 0.32,
@@ -2619,12 +2619,12 @@
               "trunks": "comeback-a-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  952,
-                  533
+                  925,
+                  542
                 ],
                 "crown": [
-                  869,
-                  349
+                  863,
+                  350
                 ],
                 "rotate": 9,
                 "shade": 0.32,
@@ -2637,12 +2637,12 @@
               "trunks": "comeback-a-giant-trunks.webp",
               "head": {
                 "chin": [
-                  925,
-                  536
+                  900,
+                  544
                 ],
                 "crown": [
-                  843,
-                  331
+                  835,
+                  333
                 ],
                 "rotate": 9,
                 "shade": 0.32,
@@ -2655,12 +2655,12 @@
               "trunks": "comeback-a-lean-trunks.webp",
               "head": {
                 "chin": [
-                  952,
-                  520
+                  927,
+                  528
                 ],
                 "crown": [
-                  869,
-                  344
+                  867,
+                  343
                 ],
                 "rotate": 9,
                 "shade": 0.32,
@@ -2673,12 +2673,12 @@
               "trunks": "comeback-a-strong-trunks.webp",
               "head": {
                 "chin": [
-                  941,
-                  520
+                  912,
+                  529
                 ],
                 "crown": [
-                  859,
-                  336
+                  850,
+                  337
                 ],
                 "rotate": 9,
                 "shade": 0.32,
@@ -2695,12 +2695,12 @@
               "trunks": "comeback-b-light-trunks.webp",
               "head": {
                 "chin": [
-                  1445,
-                  392
+                  1471,
+                  406
                 ],
                 "crown": [
-                  1445,
-                  184
+                  1449,
+                  199
                 ],
                 "rotate": 30,
                 "shade": 0.47,
@@ -2716,12 +2716,12 @@
               "trunks": "comeback-b-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  1448,
-                  355
+                  1478,
+                  367
                 ],
                 "crown": [
-                  1427,
-                  133
+                  1451,
+                  146
                 ],
                 "rotate": 30,
                 "shade": 0.47,
@@ -2737,12 +2737,12 @@
               "trunks": "comeback-b-giant-trunks.webp",
               "head": {
                 "chin": [
-                  1475,
-                  341
+                  1514,
+                  355
                 ],
                 "crown": [
-                  1453,
-                  104
+                  1481,
+                  119
                 ],
                 "rotate": 30,
                 "shade": 0.47,
@@ -2758,12 +2758,12 @@
               "trunks": "comeback-b-lean-trunks.webp",
               "head": {
                 "chin": [
-                  1416,
-                  405
+                  1455,
+                  412
                 ],
                 "crown": [
-                  1397,
-                  195
+                  1422,
+                  204
                 ],
                 "rotate": 30,
                 "shade": 0.47,
@@ -2779,12 +2779,12 @@
               "trunks": "comeback-b-strong-trunks.webp",
               "head": {
                 "chin": [
-                  1445,
-                  392
+                  1481,
+                  398
                 ],
                 "crown": [
-                  1424,
-                  168
+                  1450,
+                  175
                 ],
                 "rotate": 30,
                 "shade": 0.47,
@@ -2835,12 +2835,12 @@
               "trunks": "cheat-a-light-trunks.webp",
               "head": {
                 "chin": [
-                  547,
-                  280
+                  529,
+                  295
                 ],
                 "crown": [
-                  547,
-                  80
+                  512,
+                  96
                 ],
                 "rotate": 14,
                 "shade": 0.32,
@@ -2853,12 +2853,12 @@
               "trunks": "cheat-a-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  560,
-                  267
+                  546,
+                  279
                 ],
                 "crown": [
-                  560,
-                  59
+                  531,
+                  72
                 ],
                 "rotate": 14,
                 "shade": 0.32,
@@ -2871,12 +2871,12 @@
               "trunks": "cheat-a-giant-trunks.webp",
               "head": {
                 "chin": [
-                  563,
-                  269
+                  553,
+                  286
                 ],
                 "crown": [
-                  563,
-                  51
+                  534,
+                  69
                 ],
                 "rotate": 14,
                 "shade": 0.32,
@@ -2897,12 +2897,12 @@
               "trunks": "cheat-a-lean-trunks.webp",
               "head": {
                 "chin": [
-                  547,
-                  277
+                  532,
+                  290
                 ],
                 "crown": [
-                  547,
-                  83
+                  515,
+                  97
                 ],
                 "rotate": 14,
                 "shade": 0.32,
@@ -2915,12 +2915,12 @@
               "trunks": "cheat-a-strong-trunks.webp",
               "head": {
                 "chin": [
-                  565,
-                  272
+                  549,
+                  284
                 ],
                 "crown": [
-                  565,
-                  69
+                  535,
+                  81
                 ],
                 "rotate": 14,
                 "shade": 0.32,
@@ -2937,12 +2937,12 @@
               "trunks": "cheat-b-light-trunks.webp",
               "head": {
                 "chin": [
-                  723,
-                  661
+                  713,
+                  662
                 ],
                 "crown": [
-                  723,
-                  483
+                  704,
+                  484
                 ],
                 "rotate": 7,
                 "shade": 0.52,
@@ -2958,12 +2958,12 @@
               "trunks": "cheat-b-heavy-trunks.webp",
               "head": {
                 "chin": [
-                  723,
-                  661
+                  711,
+                  658
                 ],
                 "crown": [
-                  723,
-                  477
+                  701,
+                  474
                 ],
                 "rotate": 7,
                 "shade": 0.52,
@@ -2979,12 +2979,12 @@
               "trunks": "cheat-b-giant-trunks.webp",
               "head": {
                 "chin": [
-                  723,
-                  661
+                  717,
+                  655
                 ],
                 "crown": [
-                  723,
-                  472
+                  710,
+                  466
                 ],
                 "rotate": 7,
                 "shade": 0.52,
@@ -3000,11 +3000,11 @@
               "trunks": "cheat-b-lean-trunks.webp",
               "head": {
                 "chin": [
-                  723,
+                  713,
                   661
                 ],
                 "crown": [
-                  723,
+                  704,
                   483
                 ],
                 "rotate": 7,
@@ -3021,12 +3021,12 @@
               "trunks": "cheat-b-strong-trunks.webp",
               "head": {
                 "chin": [
-                  723,
-                  661
+                  711,
+                  659
                 ],
                 "crown": [
-                  723,
-                  477
+                  701,
+                  475
                 ],
                 "rotate": 7,
                 "shade": 0.52,
