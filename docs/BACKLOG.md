@@ -830,6 +830,17 @@ The layout stays (387): the blotter, the open paper, the spike, the folder, the 
 - **The empty places** under the drawers and beside an open letter can hold what a promoter has lying around: an ashtray, a telephone, a coffee ring, a ticket roll. Nothing there looks like a button.
 - **It still has to work:** 320 px to a wide window, the largest text, both themes, and pictures that arrive late or not at all. The art loads beside the page, never inside it.
 
+### 231. More office tunes (raised 2026-12-25)
+
+**Status:** ten prompts are with the owner ([the brief](MUSIC-BRIEF.md#the-second-set)). Next: the takes, then a version that adds them.
+
+The owner: *"The music is starting to get repetitive. We'll need some more tracks."*
+
+- **Why it wears thin:** nine tunes last about 22 minutes, and most measured closest in sound to the first. The same small band, mostly between 60 and 90 beats a minute.
+- **Ten more, each unlike the others:** a new lead instrument, speed and mood every time, in the same room and year. With all ten, about 47 minutes pass before a repeat.
+- **Add them as they come.** Four are enough for a version, at about 32 minutes. Match the loudness, and check each one against the nine for how close it sounds.
+- **The order should help too.** Two tunes with the same lead or nearly the same speed shouldn't follow each other.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.

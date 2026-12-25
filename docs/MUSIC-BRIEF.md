@@ -55,6 +55,92 @@ The owner bought 1,000 credits on 2026-12-24. Lyria 3 Pro costs 23 a tune, so th
 
 The owner confirmed on 2026-12-24 that the voices can be used in the game (D245).
 
+## The second set
+
+The owner, 2026-12-25: *"The music is starting to get repetitive. We'll need some more tracks."* Backlog 231.
+
+Nine tunes last about 22 minutes, and five of the later eight measured closest in sound to the first. One small band at nearly one speed was the aim of the first set (D240). It holds together, and it's also why it wears thin. These ten keep the room, the year and the even loudness, and change the rest: horns together, lap steel, harmonica, accordion, vibraphone, tenor saxophone, a bass that carries the tune, a waltz and a rumba, from 60 to 128 beats a minute. Each prompt stands alone and is under 400 characters. Don't start them from the first tune.
+
+### 1. Swing with muted horns
+
+Quick and cheerful. Horns playing together, which none of the nine has.
+
+```text
+Instrumental, early 1950s small swing band, 124 BPM, F major. Three muted horns play a short riff together and leave gaps for the upright piano to answer. Walking bass, brushes. Cheerful, light on its feet, never loud. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no solos that show off.
+```
+
+### 2. Steel guitar on the porch
+
+Lazy and sunny.
+
+```text
+Instrumental, early 1950s, 78 BPM, G major. A sliding lap steel guitar leads, with a soft strummed guitar and upright bass. No drums, no piano. Lazy and sunny, like a radio on a porch. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals.
+```
+
+### 3. The waltz
+
+In three, which none of the nine is.
+
+```text
+Instrumental, slow jazz waltz in 3/4 time, 88 BPM, C major, early 1950s. Upright piano leads, with upright bass and brushes. A little old-fashioned, like the last dance at a lodge hall. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no horns.
+```
+
+### 4. The road at night
+
+For driving between towns.
+
+```text
+Instrumental, early 1950s road tune, 112 BPM, A major. Harmonica leads softly over a strummed acoustic guitar, upright bass and a shuffle on brushes. No piano. Two-lane highway at night, windows down, in no hurry. Warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no wailing.
+```
+
+### 5. Rumba
+
+Warm, with a hand drum in place of the brushes.
+
+```text
+Instrumental, soft early 1950s rumba, 98 BPM, F minor. Upright piano leads over a hand drum, quiet maracas and upright bass. A warm night with the windows open. Small room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no horns, no big finish.
+```
+
+### 6. Monday morning
+
+Bright and busy.
+
+```text
+Instrumental, early 1950s vibraphone quartet, 116 BPM, E flat major. Vibraphone leads, with light piano, walking bass and brushes. Bright and busy, like an office on a Monday morning. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no horns.
+```
+
+### 7. The harbor cafe
+
+Port Quinlan is a harbor town.
+
+```text
+Instrumental, early 1950s, 92 BPM, D minor. Accordion leads, played gently, with a plucked acoustic guitar and upright bass. No drums, no piano. A cafe by the harbor late at night, a little wistful. Warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals.
+```
+
+### 8. Boogie in the next room
+
+The quickest, and piano alone.
+
+```text
+Instrumental, solo upright piano, light boogie-woogie, 128 BPM, C major, early 1950s. Rolling left hand, played softly, as if somebody is practicing in the next room. Slightly worn piano. No bass, no drums. Even volume, plain ending, about two and a half minutes. No vocals, no showing off.
+```
+
+### 9. The bass has the tune
+
+Slow and a little sly.
+
+```text
+Instrumental, early 1950s trio, 70 BPM, A flat major. The upright bass plays the tune and the piano answers it in a few notes. Brushes. Dry and a little sly, with lots of space. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no horns.
+```
+
+### 10. Last call
+
+The slowest. A tenor saxophone, which none of the nine has.
+
+```text
+Instrumental, last-call ballad, 60 BPM, B flat major, early 1950s. Tenor saxophone, low and breathy, with a few piano chords, upright bass and brushes. The chairs are going up on the tables. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no showing off.
+```
+
 ## License
 
 All the music was made with **Google's Lyria 3 Pro through [MegaScenes](https://megascenes.com/legal/terms)**, the first six tunes on free credits and the rest on bought ones (the owner, 2026-12-24). This comes from the published pages that day, read through search because this project's network can't open them. It isn't legal advice.
