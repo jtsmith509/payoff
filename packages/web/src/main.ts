@@ -174,6 +174,7 @@ import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
 import { airNews, chooseEdition, mentions, newsBout, newsLine, onBill, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews, type RoadEdition } from './courier';
 import { bigShowOf, isTold, readEditions, saysWho, type Editions } from './paper-choice';
 import { peopleIn, tell } from './paper-tell';
+import { readElsewhere, rememberRead } from './paper-read';
 import { weekStory } from './paper-week';
 import { printedRange, rangeText } from './expected';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
@@ -3543,13 +3544,15 @@ function awardWin(g: Save): void {
 /** A rebuild's replay is running: it never earns and never writes (Promotion Mode §7.3). */
 let rebuilding = false;
 
+/** One career from another, for what the paper has told this player already (I534). */
+const careerOf = (g: Save): string => g.run?.id ?? runOf();
 /**
  * What the paper runs this week, chosen once and saved with the facts it prints (I522): the rarest true story it hasn't told
- * lately, about the big show when there was one. News that has to lead leads. A road week without a story gets a plain account.
+ * lately, and the player hasn't read in another career, about the big show when there was one. News that has to lead leads. A road week without a story gets a plain account.
  */
 function printPaper(g: PrintedSave, rep: WeekReport, result: TickResult): void {
   const editions: Editions = g.editions ??= {}, plain = Object.values(editions).filter((e): e is RoadEdition => !isTold(e));
-  const print = weekStory(rep, g.reports, result, classicShort().replace(/^the /, ''), editions, !!mainChange(rep))
+  const print = weekStory(rep, g.reports, result, classicShort().replace(/^the /, ''), editions, !!mainChange(rep), readElsewhere(careerOf(g)))
     ?? (!rep.cancelled.length && !frontNews(rep) && rep.nights.every((n) => n.kind === 'loop') ? chooseEdition(rep.nights, rep.week, plain) : null);
   if (print) editions[rep.week] = print;
 }
@@ -16360,11 +16363,12 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
   const home = game!.world.towns[0]?.name ?? HOME_TOWN;
   const big = r.nights.find(n => n.kind !== 'loop');
   const papers = mailOf(r).filter(it => it.channel === 'sports_page');
-  const kinds = splitDecisions(r.decisions), weekBouts = boutWeeks(r);
+  const kinds = splitDecisions(r.decisions), weekBouts = boutWeeks(r), told = toldOf(r)?.t;
+  if (told && !past) rememberRead(careerOf(game!), told.n);
   return illustratedPaper(r, {
     constants: C,
     level: level(), history: game!.reports, name: nameOf, face: id => face(id, 160), file: paperFile,
-    again: past ? null : watchAgain(r), headline: frontHeadline(r), story: paperLines(r), told: toldOf(r)?.t, town: plainOf(r)?.town, featuredBout, idByName, classicShort,
+    again: past ? null : watchAgain(r), headline: frontHeadline(r), story: paperLines(r), told, town: plainOf(r)?.town, featuredBout, idByName, classicShort,
     narrow: level() === 'easy' ? EASY_NARROW : 1,
     why: (m, n) => {
       const b = weekBouts.find(x => x.id === (m.id ?? '') && x.a === m.a && x.b === m.b && x.card === n.kind);

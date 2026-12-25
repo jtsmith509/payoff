@@ -9,6 +9,7 @@ import {
   type BookerRosterEntry, type BookerView, type FinishType, type PremiseChoice, type PremiseFit, type PremiseKind, type PremiseRead,
   type PremiseSubject, type ProgramPremise, type SimEvent, type WeekCards,
 } from '@payoff/engine';
+import { timesWords } from './paper-tell';
 import type { MatchLine } from './report';
 
 export const FIT_WORD: Readonly<Record<PremiseFit, string>> = { strong: 'Strong fit', fair: 'Fair fit', weak: 'Weak fit' };
@@ -150,8 +151,14 @@ export function premiseTagline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: 
 }
 
 /** The clipping under that headline (I516): the town, the time and one dry remark, in three wordings. A stall has no payoff to time. */
-function clipping(kind: PremiseKind, what: { paidOff: boolean } | 'stall', x: { F: string; O: string; W: string; L: string; at: { town: string; minutes: number; variant: number } }): string {
+function clipping(kind: PremiseKind, what: { paidOff: boolean } | 'stall' | 'early', x: { F: string; O: string; W: string; L: string; at: { town: string; minutes: number; variant: number; wins?: number } }): string {
   const { F, O, W, L, at } = x, T = at.town, M = `${at.minutes} minute${at.minutes === 1 ? '' : 's'}`;
+  // The question was who could beat him, and somebody has, before the night it was being saved for (I534).
+  if (what === 'early') return [
+    (at.wins ?? 1) > 1 ? `${opening(F)} beat ${O} clean ${timesWords(at.wins!)} this week. I'd been told to save my money for the first one.` : `It happened in ${T}, after ${M}, and it was clean. I'd been told to save my money for a bigger night.`,
+    `The question was whether anybody could. ${opening(F)} answered it in ${T}, and now nobody has to buy a ticket to find out.`,
+    `${opening(F)} beat ${O} in ${T} in ${M}, and nobody cheated. I don't know what they'll put on the poster now.`,
+  ][at.variant % 3]!;
   const lines = what === 'stall' ? {
     size: [`The fans who came to see ${F} do it went home doubting it will ever happen.`, 'Some of them had bought the ticket to see it. They\'ll be asked to buy another.'],
     lastWord: ['The argument that filled the halls has gone quiet, and the crowd has noticed.', 'People paid to hear an argument. This week they got a wrestling match.'],
@@ -164,11 +171,12 @@ function clipping(kind: PremiseKind, what: { paidOff: boolean } | 'stall', x: { 
   return lines[at.variant % lines.length]!;
 }
 
-/** The Courier's headline and line after a premise feud's blowoff or a stalled week. */
-export function premiseHeadline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, what: { paidOff: boolean; winner: string | null } | 'stall', name: (id: string) => string,
-  at?: { town: string; minutes: number; /** Which wording, so two in one week never read alike. */ variant: number }): { headline: string; body: string } {
+/** The Courier's headline and line after a premise feud's blowoff, a stalled week, or (`early`) the big man already beaten clean. */
+export function premiseHeadline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, what: { paidOff: boolean; winner: string | null } | 'stall' | 'early', name: (id: string) => string,
+  at?: { town: string; minutes: number; /** Which wording, so two in one week never read alike. */ variant: number; /** The clean wins behind `early`. */ wins?: number }): { headline: string; body: string } {
   const { fav, other } = roles(p, a, b), F = name(fav), O = name(other);
-  if (at) return { headline: premiseHeadline(p, a, b, what, name).headline, body: clipping(p.kind, what, { F, O, at, W: what === 'stall' || !what.winner ? F : name(what.winner), L: what === 'stall' || !what.winner ? O : name(what.winner === a ? b : a) }) };
+  if (at) return { headline: premiseHeadline(p, a, b, what, name).headline, body: clipping(p.kind, what, { F, O, at, W: typeof what === 'string' || !what.winner ? F : name(what.winner), L: typeof what === 'string' || !what.winner ? O : name(what.winner === a ? b : a) }) };
+  if (what === 'early') return { headline: `${F} has already cut ${O} down to size`, body: `${opening(F)} beat ${O} clean, and nobody has to buy a ticket to see whether it can be done.` };
   if (what === 'stall') {
     switch (p.kind) {
       case 'size': return { headline: `Is anyone left to cut ${O} down to size?`, body: `The fans who came to see ${F} do it went home doubting it will ever happen.` };

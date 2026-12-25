@@ -68,7 +68,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     return e;
   };
 
-  const dlg = el('dialog', { id: 'match-show', class: 'match-show', 'aria-label': 'The big night played out' });
+  const dlg = el('dialog', { id: 'match-show', class: 'match-show', tabindex: '-1', 'aria-label': 'The big night played out' });
   const night = el('p', { id: 'ms-night', class: 'ms-night' }, o.nightLine);
   const boutLine = el('p', { id: 'ms-bout', class: 'ms-bout' });
   const canvas = el('canvas', { id: 'ms-canvas', class: 'ms-canvas' });
@@ -486,14 +486,15 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (k === 'Escape') { e.preventDefault(); skip(); }
     else if (k === 'ArrowRight') { e.preventDefault(); advance(); }
     else if (k === 'ArrowLeft') { e.preventDefault(); previous(); }
-    else if (k === ' ') { e.preventDefault(); if (!e.repeat) toggle(); }
+    // Space presses the button it's on, as it does anywhere else; off the buttons it pauses (I534).
+    else if (k === ' ' && ![next, skipBtn, soundBtn, pause, prev, main, pace].includes(e.target as HTMLButtonElement)) { e.preventDefault(); if (!e.repeat) toggle(); }
   });
   // the dialog's own Escape arrives as `cancel`; it ends the show the same way
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); skip(); });
 
   o.mixer.mute(!o.soundOn);
   if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
-  next.focus();
+  pause.focus();
 
   if (sound) startSound();
 

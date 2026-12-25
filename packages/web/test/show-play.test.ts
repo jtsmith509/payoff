@@ -176,7 +176,8 @@ describe('playShow', () => {
     expect(id(doc, 'match-show').open).toBe(true);
     expect(id(doc, 'ms-night').text).toBe('Friday, Dunmore');
     expect(m.bed).toHaveBeenCalledWith('house-strong');
-    expect(id(doc, 'ms-next').focused).toBe(true);
+    // Space and Enter both pause from here, and the arrows step (I534).
+    expect(id(doc, 'ms-pause').focused).toBe(true);
     await vi.advanceTimersByTimeAsync(OPEN_MS);
     expect(id(doc, 'ms-bout').text).toContain('Bout 1 of 2');
     expect(id(doc, 'ms-bout').text).toContain('A0');
@@ -725,7 +726,14 @@ describe('the transport', () => {
     const { o, m, ends } = opts();
     playShow(root as unknown as HTMLElement, o);
     vi.advanceTimersByTime(OPEN_MS + 50);
-    id(doc, 'ms-next').fire('keydown', { key: ' ' });
+    // On a button, Space is that button's own (I534): the browser presses it, and the show leaves the key alone.
+    for (const b of ['ms-next', 'ms-skip', 'ms-sound', 'ms-prev', 'ms-main', 'ms-speed', 'ms-pause']) {
+      const preventDefault = vi.fn();
+      id(doc, b).fire('keydown', { key: ' ', target: id(doc, b), preventDefault });
+      expect(preventDefault, b).not.toHaveBeenCalled();
+      expect(id(doc, 'ms-pause').text, b).toBe('Pause');
+    }
+    id(doc, 'match-show').fire('keydown', { key: ' ' });
     expect(id(doc, 'ms-pause').text).toBe('Play');
     const calls = id(doc, 'ms-canvas').calls.length;
     await vi.advanceTimersByTimeAsync(60000);
@@ -757,7 +765,7 @@ describe('the transport', () => {
     await vi.runAllTimersAsync();
     expect(id(doc, 'ms-result').text).toBe('Result 0');
     expect(ends).toHaveLength(0);
-    id(doc, 'ms-pause').fire('keydown', { key: ' ' });
+    id(doc, 'ms-pause').fire('click');
     await vi.runAllTimersAsync();
     expect(ends).toHaveLength(1);
   });

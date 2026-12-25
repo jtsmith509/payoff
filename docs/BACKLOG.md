@@ -790,19 +790,6 @@ The lowest cap finished richer in all twelve careers. The crowd hardly notices t
 - **Judge it against** what the owner wants from pay: a roster that costs more should be able to earn it back.
 - **Goes with** the salary talks (212, Version 389) and the share of the gate (139), which both change what a point costs.
 
-### 228. What the Safari playtest found (raised 2026-12-25)
-
-**Status:** building as Version 400 (I534, checks 2090–2099). From [play-388](queue/reports/play-388.md): three careers, forty weeks played by hand. Each finding was checked against the code, and all six hold.
-
-- **The Books rank only the rows on show.** *Open the Books* from the paper lists the towns under a third full, and the line above them then calls the best of those "the fullest house" of the week. Ranking always covers the whole circuit.
-- **The paper forgets who won.** When the little man beats the big man clean before the big night, the feud stalls because the question was answered too early. The clipping says the opposite: his fans "went home doubting it will ever happen." It has to say what happened.
-- **Space pauses the show from any button.** It should press the button that has the outline, and pause only from Pause or from the show itself.
-- **Every clean finish ends on the same sentence.** "Keene signals for the bell and raises his hand" closed six bouts of six. The line should say something true about that match.
-- **The same jokes in every career.** The paper rests a story for a year inside one career and remembers nothing of the one before. A story read in one career should rest in the next on the same computer.
-- **A losing streak reads as a winning one.** "Fifteen straight for Pike" was fifteen losses. And *Two records in Fairview* counts one record twice: the biggest crowd in a hall always leaves the fewest empty seats.
-
-From the paper's own table: in the last week of *Road to December* the lead was Cassidy's four disqualifications on the road, above the Classic he won clean that decided the season.
-
 ### 229. The announcer's lines, recorded again (raised 2026-12-25)
 
 **Status:** waiting for January 2027, on the owner's word. Today's recordings stay in the game until then.
@@ -3994,3 +3981,16 @@ Today the only limit is the game's own 75 points (one point is 1% of the gate on
 - **A cap set below what's already promised** cancels nobody's deal. The screens say how far over it is, and nothing more can be promised until it's back under.
 - **The booker keeps to it** when he runs the Office for you or plays ahead.
 - It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.
+
+### 228. What the Safari playtest found (raised 2026-12-25)
+
+**Shipped:** in Version 400 (I534), on 2026-12-25.
+
+- **The Books rank only the rows on show.** *Open the Books* from the paper lists the towns under a third full, and the line above them then calls the best of those "the fullest house" of the week. Ranking always covers the whole circuit.
+- **The paper forgets who won.** When the little man beats the big man clean before the big night, the feud stalls because the question was answered too early. The clipping says the opposite: his fans "went home doubting it will ever happen." It has to say what happened.
+- **Space pauses the show from any button.** It should press the button that has the outline, and pause only from Pause or from the show itself.
+- **Every clean finish ends on the same sentence.** "Keene signals for the bell and raises his hand" closed six bouts of six. The line should say something true about that match.
+- **The same jokes in every career.** The paper rests a story for a year inside one career and remembers nothing of the one before. A story read in one career should rest in the next on the same computer.
+- **A losing streak reads as a winning one.** "Fifteen straight for Pike" was fifteen losses. And *Two records in Fairview* counts one record twice: the biggest crowd in a hall always leaves the fewest empty seats.
+
+From the paper's own table: in the last week of *Road to December* the lead was Cassidy's four disqualifications on the road, above the Classic he won clean that decided the season.

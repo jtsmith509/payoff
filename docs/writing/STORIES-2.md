@@ -413,7 +413,7 @@ All [2,500] seats in [Millbrook] were sold on [Tuesday] for [Ted Archer] and [Ha
 
 ## A long losing run
 
-**125. [Twenty] straight for [Kruger]**  
+**125. [Kruger] loses [twenty] straight**  
 [Homer Kruger] has now lost [twenty] matches in a row. His last win here was back in [February]. He's shown he can do it, so I suppose he's in no rush to do it again.
 
 *Runs when fifteen losses or more in a row, and he has won here before.*
