@@ -696,7 +696,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 211. The Office, in pictures (raised 2026-12-25)
 
-**Status:** the owner: "This page needs a UI/UX/visuals refresh. Talent shouldn't be a tiny button, and the layout isn't effective. We don't need the portraits of each wrestler, but maybe the portrait and info on the one it recommends releasing, the one it recommends hiring, and does a better job at using artifacts or images to convey information." **Drawn** as a clickable sketch from four real weeks ([design/office-pictures](../design/office-pictures/README.md)). The owner on 2026-12-25: "build the Office page the way it's drawn in the sketch" (D250). Being built as Version 385 (I519, checks 1880–1899).
+**Status:** the owner: "This page needs a UI/UX/visuals refresh. Talent shouldn't be a tiny button, and the layout isn't effective. We don't need the portraits of each wrestler, but maybe the portrait and info on the one it recommends releasing, the one it recommends hiring, and does a better job at using artifacts or images to convey information." **Drawn** as a clickable sketch from four real weeks ([design/office-pictures](../design/office-pictures/README.md)). The owner on 2026-12-25: "build the Office page the way it's drawn in the sketch" (D250). **Built** as Version 385 (I519, checks 1880–1883) on `build/office-in-pictures-385`; it ships after the owner's go-ahead.
 
 **With it:** "Keep him" stops the booker asking about the same man for a month unless something changes, as the sketch has it. Today he has no memory of a no: he asked about one man 11, 18 and 9 weeks running in three careers.
 
