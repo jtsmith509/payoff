@@ -620,7 +620,7 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 203. The circuit as a map you can walk (raised 2026-12-24)
 
-**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 393, with 216 (I527, checks 2010–2029).
+**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 393, with 216 (I527, checks 2010–2029). Briefed as [Q123](queue/Q123-map-and-company.md).
 
 **What's wrong today:** the Circuit tab is a list of five links on an empty page. Each hall's page goes back to the list and nowhere else, so looking at all five takes ten presses. On the list, every town says "no shows yet" in week one, and the hall paintings aren't there at all.
 
@@ -688,7 +688,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
 
-**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; **approved** (D254): Version 393, with the map (I527, checks 2010–2029). The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
+**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; **approved** (D254): Version 393, with the map (I527, checks 2010–2029). The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo." Briefed as [Q123](queue/Q123-map-and-company.md).
 
 This is what opens from the round badge beside the promotion's name: *Letterhead*, with a button at the bottom to *Itinerary*, the circuit's own file.
 
@@ -711,7 +711,7 @@ Today the browser tab shows an orange square with a P, the picture sent with a l
 
 ### 220. Streets in the right season (raised 2026-12-25)
 
-**Status:** an art job, not started. What Version 384 (215) left.
+**Status:** an art job, not started. What Version 384 (215) left. Briefed as [Q126](queue/Q126-seasons-and-a-station.md), with the station for the map (203, 204).
 
 Each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Paint winter streets for Fairview and Cedar Falls and a bare one for Millbrook, matched to the [five streets](../design/five-streets/README.md), and let the page pick by the month the way the road already does.
 
@@ -742,7 +742,7 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
-**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). After the approved pages unless it fits sooner.
+**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). After the approved pages unless it fits sooner. Briefed as [Q124](queue/Q124-the-classic-counts.md).
 
 The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
 
@@ -753,7 +753,7 @@ The owner: "Make the Classic count." Q90 found that the last show of the story n
 
 ### 227. A small, cheap roster makes too much money (raised 2026-12-25)
 
-**Status:** found while building the owner's cap (224). Needs a study, then a design with the owner.
+**Status:** found while building the owner's cap (224). Needs a study, then a design with the owner. The study is briefed as [Q125](queue/Q125-cheap-roster.md).
 
 Twelve new careers (seeds 1–12) run by the booker for two years, each played three ways: no cap, a cap of 45 points, and the lowest cap the page allows (32 to 43 points).
 
@@ -785,7 +785,7 @@ The owner: *"The voiceovers "This match is scheduled for one fall" sound very ro
 
 ### 230. The promoter's desk, painted (raised 2026-12-25)
 
-**Status:** filed. Next: a painted sample beside today's desk for the owner's yes, then the build.
+**Status:** filed. Next: a painted sample beside today's desk for the owner's yes, then the build. The sample is a Codex job, [Q122](queue/Q122-painted-desk.md).
 
 The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
 
