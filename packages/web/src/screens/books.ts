@@ -13,6 +13,7 @@ import { cashSummary, closedWeek, countLine, currentSection, groupChoices, JUMP_
 import { booksComparison, comparisonBlock } from '../then-now';
 import { board as page } from './board-page';
 import { afterBell, roadWeek, tourLine, whyChanged } from './circuit-report';
+import { comparePeriods } from './compare-periods';
 
 /** Money (in cents) or counts in a few characters for a chart: $13.7k, 3.2k, 950. */
 const compact = (n0: number, money: boolean) => { const n = money ? n0 / 100 : n0; const a = Math.abs(n), sign = n < 0 ? '−' : ''; const v = a >= 1000 ? `${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k` : String(Math.round(a)); return `${sign}${money ? '$' : ''}${v}`; };
@@ -345,7 +346,7 @@ export function booksFile(): HTMLElement {
     : 'Open a week for its night-by-night report.');
   const label = (r: WeekReport) => trendLabel(r.week);
   const two = charted.length >= 2;
-  const lineage = lineageTable();
+  const lineage = lineageTable(), compared = comparePeriods();
   const sections = [
     // The towns the Books were opened for, or else last week's whole circuit (I208).
     page.booksTowns?.length ? circuitReturns(page.booksTowns, !!page.booksMemoNight || last.nights.some((n) => n.kind === 'loop' && !page.booksTowns!.includes(n.town))) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
@@ -357,6 +358,7 @@ export function booksFile(): HTMLElement {
         columnChart('trend-gate', 'Gate by week', charted.map((r) => ({ label: label(r), v: weekGate(r) })), true, 'money'),
         columnChart('trend-net', 'Net by week', charted.map((r) => ({ label: label(r), v: r.cashAfter - r.cashBefore })), true, 'net')) : null,
       page.payrollTable()),
+    compared ? ledgerSection('books-compare', 'Side by side', null, ...compared) : null,
     ledgerSection('books-crowds', 'Crowds', null,
       fullest ? h('p', { class: 'ledger-said', id: 'fig-fullest' }, h('span', { class: 'label' }, 'Fullest house last week '), `${fullest.town}, ${fullPct(fullest)}%`,
         h('span', { class: 'note' }, ` · ${fullest.attendance.toLocaleString('en-US')} of ${fullest.capacity.toLocaleString('en-US')} · ${nightLabel(last.week, fullest.day as Weekday)}`)) : null,

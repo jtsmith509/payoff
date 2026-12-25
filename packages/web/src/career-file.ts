@@ -1,5 +1,6 @@
 /** The office's dated file. Read only actual bills, published decisions, title lineage and roster notices. */
-import { calendarWeek, experienceBand, type Championship, type SimEvent, type Weekday } from '@payoff/engine';
+import { calendarWeek, experienceBand, type Championship, type RingStyle, type SimEvent, type Weekday } from '@payoff/engine';
+import { pickIndex } from '@payoff/media';
 import { wentText } from './air-words';
 import { dateLong, nightDate, weekSpan } from './civil';
 import type { MatchLine, WeekReport } from './report';
@@ -44,6 +45,7 @@ interface FileInput {
   /** The current running feud and public experience can predate our first saved card. */
   rival?: string;
   careerMatches?: number;
+  style?: RingStyle;
   /** For whoever was on television with them. */
   nameOf?: (id: string) => string;
 }
@@ -60,13 +62,35 @@ function result(x: Appearance): string {
 }
 
 /** Before the first card, the booker can speak only to public experience. */
-export function openingAssessment(careerMatches?: number): string {
-  if (experienceBand(careerMatches ?? 0) === 'veteran') return 'Plenty of miles on the road. I’ll watch how the crowd takes to the first few holds.';
-  return 'I’ll reserve judgment until I see a bout on one of our cards.';
+export function openingAssessment(careerMatches?: number, who?: { key: string; style?: RingStyle }): string {
+  const veteran = experienceBand(careerMatches ?? 0) === 'veteran';
+  const lines = [...(veteran ? VETERAN : UNPROVEN), ...(veteran && who?.style ? BY_STYLE[who.style] : [])];
+  return who ? lines[pickIndex(`assessment/${who.key}`, lines.length)]! : lines[0]!;
 }
+/** What he'd say before he has seen one of their bouts (I516): public experience and style, and nothing he couldn't know. */
+const VETERAN = [
+  'Plenty of miles on the road. I’ll watch how the crowd takes to the first few holds.',
+  'Knows the job. What I don’t know yet is whether our towns will pay for it.',
+  'I’ll learn more in one Tuesday night than from any letter of reference.',
+  'Doesn’t need teaching. Needs the right opponent, and that part is my job.',
+  'Anybody can look good in front of a full house. I’ll look on a Wednesday.',
+];
+const UNPROVEN = [
+  'I’ll reserve judgment until I see a bout on one of our cards.',
+  'Early days. I’d start low on the card and see who’s still watching.',
+  'Hasn’t been in enough rings to have bad habits yet. Give it a month.',
+  'I’d put a steady hand across the ring for the first few nights.',
+];
+const BY_STYLE: Readonly<Record<RingStyle, readonly string[]>> = {
+  brawler: ['Hits hard. I want somebody across the ring who can take it.', 'A fight sells itself. Two in a row on the same card is harder to sell.', 'I’d keep that one away from the good chairs.'],
+  technical: ['Can wrestle, from all I hear. I want to know if the back row can see it.', 'Good hands. I’d book somebody the crowd already hates and let them work.', 'The other wrestlers will like it. I’ll find out about the people who paid.'],
+  power: ['Strong. I’ll need opponents who don’t mind being thrown.', 'You can see what that one does from the parking lot. I like that.', 'I wouldn’t ask for thirty minutes. I’d ask for twelve good ones.'],
+  aerial: ['Spends time off the ground. Two good minutes of that and a crowd forgives a lot.', 'I’d save the big jump for Saturday. No sense giving it away in Lone Pine.', 'Fast. I want somebody slow and mean on the other side.'],
+  allRounder: ['Does a bit of everything. I’ll find out which bit the towns like.', 'I could put that one anywhere on the card, which is worth more than it sounds.', 'No holes that I’ve heard of. I’ll look for one.'],
+};
 
 function assessment(last: Appearance | undefined, input: FileInput, nights: number, champion: boolean, notice?: Notice['kind']): string {
-  const { level, careerMatches, rival: opponent } = input;
+  const { level, careerMatches, rival: opponent, name, style } = input;
   if (notice === 'retirement' || notice === 'release' || notice === 'departure' || notice === 'left_town') {
     const parting = notice === 'retirement' ? 'Retired from the ring.' : notice === 'left_town' ? 'Out of town for now.' : 'Off our books now.';
     return last ? `${parting} Last time out for us? ${result(last)} in ${last.town}.` : parting;
@@ -74,7 +98,7 @@ function assessment(last: Appearance | undefined, input: FileInput, nights: numb
   if (!last) {
     if (opponent) return `There’s unfinished business with ${opponent}. I want to see what happens when the bell rings.`;
     if (champion) return 'Carrying our belt means working under a magnifying glass.';
-    return openingAssessment(careerMatches);
+    return openingAssessment(careerMatches, { key: name, style });
   }
   const { rival, town, bout } = last;
   const evidence = `${result(last)} in ${town}.`;

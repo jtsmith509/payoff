@@ -13,8 +13,8 @@ type Turn = 'good' | 'even' | 'flat';
 type Said = Partial<Record<Length, Partial<Record<Turn, string>>>>;
 
 const WHAT: Said = {
-  long: { good: 'It caught fire and kept going.', even: 'It ran long, and was no better or worse for it.', flat: 'It went long and dragged.' },
-  short: { good: 'Short, and it tore the house down.', even: 'It ended early, and was no better or worse for it.', flat: 'It never got going.' },
+  long: { good: 'It caught fire and kept going.', flat: 'It went long and dragged.' },
+  short: { good: 'Short, and it tore the house down.', flat: 'It never got going.' },
   near: { good: 'Everything clicked.', flat: 'It fell flat.' },
 };
 /** With a cause. A cell left out reads as the line without one: some rolls go against what leaned them. */
@@ -48,11 +48,10 @@ export function nightLine(m: Night): string | null {
   if (m.broken) return null;
   const off = minutesOff(m), length: Length = off >= NIGHT.SURPRISE_MINUTES ? 'long' : off <= -NIGHT.SURPRISE_MINUTES ? 'short' : 'near';
   const turn: Turn = m.night?.turn === 1 ? 'good' : m.night?.turn === -1 ? 'flat' : 'even';
-  const what = WHAT[length]?.[turn];
-  if (!what) return null;
   const cause = m.night?.cause;
-  if (cause === 'cut') return CUT;
-  return (cause ? WHY[cause]?.[length]?.[turn] : undefined) ?? what;
+  // Long or short with nothing to show for it isn't worth a line (I516): the minutes already say so.
+  if (cause === 'cut' && (length === 'short' || WHAT[length]?.[turn])) return CUT;
+  return (cause && cause !== 'cut' ? WHY[cause]?.[length]?.[turn] : undefined) ?? WHAT[length]?.[turn] ?? null;
 }
 
 /** The note on a match booked past the pair's stamina. Under the night's rules they tired only if it ran past it. */

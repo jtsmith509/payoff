@@ -185,7 +185,7 @@ The release owner edits this table. Everyone else reads it.
 | [Three small leftovers](queue/Q94-three-leftovers.md) (BACKLOG 52, 60 and 94) · **shipped** | 340 | I473 | 1430–1439 |
 | [The Circuit Report](queue/Q95-circuit-report.md) (BACKLOG 117, Review 24), with room in the page (BACKLOG 199) · **shipped** | 341 | I474, I505 | 1440–1449, 1740 |
 | [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (BACKLOG 117, Review 19) · **shipped** | 342 | I475 | 1450–1459 |
-| [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) | 343 | I476 | 1460–1469 |
+| [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) · **shipped** | 343 | I476 | 1460–1469 |
 | [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) | 344 | I477 | 1470–1479 |
 | [A date you pinned is a date he keeps](queue/Q104-the-dropped-feud.md) (BACKLOG 160) · **shipped** | 345 | I478 | 1480–1489 |
 | [Book the bout face to face](queue/Q105-book-the-bout.md) (BACKLOG 158) · **shipped** | 346 | I479 | 1490–1499 |
@@ -224,9 +224,9 @@ The release owner edits this table. Everyone else reads it.
 | Pictures that stay put (BACKLOG 209) · **shipped** | 379 | I513 | 1820–1829 |
 | What a loss does to Drawing Power (BACKLOG 208), waits for the owner's yes | 380 | I514 | 1830–1839 |
 | The Office opens as the Office (BACKLOG 210) · **shipped** | 381 | I515 | 1840–1849 |
-| What the game says is what happened (BACKLOG 213) | 382 | I516 | 1850–1859 |
-| Buttons, numbers and one booker (BACKLOG 214) | 383 | I517 | 1860–1869 |
-| Pictures that agree (BACKLOG 215) | 384 | I518 | 1870–1879 |
+| What the game says is what happened (BACKLOG 213) · **shipped** | 382 | I516 | 1850–1859 |
+| Buttons, numbers and one booker (BACKLOG 214) · **shipped** | 383 | I517 | 1860–1869 |
+| Pictures that agree (BACKLOG 215) · **shipped** | 384 | I518 | 1870–1879 |
 | The Office, in pictures (BACKLOG 211) | 385 | I519 | 1880–1899 |
 | Next free | 386 | I520 | 1900 onward |
 

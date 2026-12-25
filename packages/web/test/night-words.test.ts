@@ -12,10 +12,10 @@ const line = (length: 'long' | 'short' | 'near', turn: Turn, cause?: NightCause)
 describe('the booker’s line', () => {
   it('says what happened', () => {
     expect(line('long', 1)).toBe('It caught fire and kept going.');
-    expect(line('long', 0)).toBe('It ran long, and was no better or worse for it.');
+    expect(line('long', 0)).toBeNull();
     expect(line('long', -1)).toBe('It went long and dragged.');
     expect(line('short', 1)).toBe('Short, and it tore the house down.');
-    expect(line('short', 0)).toBe('It ended early, and was no better or worse for it.');
+    expect(line('short', 0)).toBeNull();
     expect(line('short', -1)).toBe('It never got going.');
     expect(line('near', 1)).toBe('Everything clicked.');
     expect(line('near', -1)).toBe('It fell flat.');
@@ -43,8 +43,8 @@ describe('the booker’s line', () => {
   });
 
   it('gives no cause it has no words for', () => {
-    expect(line('short', 0, 'full')).toBe('It ended early, and was no better or worse for it.');
-    expect(line('long', 0, 'thin')).toBe('It ran long, and was no better or worse for it.');
+    expect(line('short', 0, 'full')).toBeNull();
+    expect(line('long', 0, 'thin')).toBeNull();
   });
 
   it('says nothing on an ordinary night, about a broken finish, or for an older report', () => {

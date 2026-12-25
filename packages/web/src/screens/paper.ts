@@ -198,6 +198,7 @@ function findings(r: WeekReport, paper: Paper) {
         paper.action(x, id));
     }));
   return !up.length && !down.length ? null : h('div', { class: 'ink-findings' },
+    h('p', { class: 'ink-key', id: 'ink-key' }, 'What moved a rating or a crowd the most, up or down.'),
     group('What worked', 'up', up), group('What didn’t', 'down', down));
 }
 

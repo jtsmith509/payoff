@@ -87,6 +87,7 @@ export function shortName(name: string, fallback: string): string {
 export const JUMP_NAMES: Readonly<Record<string, string>> = Object.freeze({
   'books-visits': 'Returns',
   'books-money': 'Accounts',
+  'books-compare': 'Compare',
   'books-crowds': 'Crowds',
   'books-tv': 'TV',
   'books-draws': 'Draws',

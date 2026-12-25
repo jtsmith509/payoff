@@ -10,13 +10,13 @@ import {
 import { paperLead } from '@payoff/media';
 import { venueOf } from '../../web/src/bill';
 import { dayName, nightDate } from '../../web/src/civil';
+import { metSoFar, saturdayLead } from '../../web/src/saturday-lead';
 import { chooseEdition, loopLead, majorNews, mentions, onBill, type RoadEdition } from '../../web/src/courier';
 import { ideaLine, ideaReason, markedAdvice, reasonAdds } from '../../web/src/ideas';
 import { bookersMarks } from '../../web/src/booker-main';
 import { full, thisWeek } from '../../web/src/booker-lines';
 import { optionMark, premiseFor } from '../../web/src/premise';
 import { listNames } from '../../web/src/screens/formatters';
-import { officialResult } from '../../web/src/official';
 import { nameIn, weekReport, type MatchLine, type NightLine, type WeekReport } from '../../web/src/report';
 import { STORIES, type RoadStory } from '../../web/src/road-stories';
 import { NEW_GAME, PROMOTION } from '../../web/src/scenarios';
@@ -108,12 +108,16 @@ export function statesEscapes(code: string, count = 0, held = false) {
 
 interface RoadFacts {
   finish: string; attendance: number; capacity: number; highest: boolean; best: boolean;
-  main: boolean; previous: boolean[]; // Did this winner win each meeting in the preceding week?
+  less?: boolean; main: boolean; previous: boolean[]; // Did this winner win each meeting in the preceding week?
 }
+/** A road that drew less than the week before, with as many nights: no biggest crowd to boast of (I516). */
+const roadOf = (r: WeekReport) => r.nights.filter(n => n.kind === 'loop');
+const fellFrom = (r: WeekReport, last?: WeekReport) => !!last && last.week === r.week - 1 && roadOf(last).length === roadOf(r).length &&
+  roadOf(r).reduce((a, n) => a + n.attendance, 0) < roadOf(last).reduce((a, n) => a + n.attendance, 0);
 export function roadFact(story: Pick<RoadStory, 'finish' | 'fact'>, x: RoadFacts) {
   const sold = x.attendance === x.capacity && x.capacity > 0, thin = x.attendance * 2 < x.capacity;
   const facts = {
-    sold, thin, biggest: x.highest && !sold, best: x.best, ordinary: !x.highest && !x.best && !sold && !thin,
+    sold, thin, biggest: x.highest && !x.less && !sold, best: x.best, ordinary: (!x.highest || !!x.less) && !x.best && !sold && !thin,
     revenge: x.previous.length > 0 && x.previous.every(won => !won),
     repeat: x.previous.length > 0 && x.previous.every(Boolean), main: x.main,
   };
@@ -137,19 +141,14 @@ function front(seed: number, r: WeekReport, past: WeekReport[], history: RoadEdi
   const advertised = cards.big?.matches.at(-1), actual = big && lastBout(big);
   const changed = advertised && (!actual || keyOf(actual) !== pairKey(...advertised.wrestlers));
   const news = majorNews(r, null) ?? (changed ? advertised.wrestlers.map(name).join('–') + ' off the bill' : null);
-  const ed = !big && !news && !r.cancelled.length ? chooseEdition(r.nights, r.week, history, past.at(-1), history, seed) : null;
+  const ed = !big && !news && !r.cancelled.length ? chooseEdition(r.nights, r.week, history, past.at(-1), history, seed, past) : null;
   if (ed) history.push(ed);
   const road = !big && !news && !r.cancelled.length ? loopLead(r.nights, r.week, ed ?? undefined, past) : null;
   let headline = news ?? road?.headline;
   let second = road?.lead;
   if (big && actual) {
     const m = actual;
-    const where = big.kind === 'tentpole' ? classic : 'Saturday in ' + big.town;
-    const house = big.attendance >= big.capacity ? 'a sold-out house' :
-      money(big.attendance) + ' (' + Math.round(100 * big.attendance / big.capacity) + '% full)';
-    const stars = m.critic === null ? '' : ' (' + Number(m.critic.toFixed(2)) + '★ critic)';
-    second = where + ': ' + officialResult(m, 'press', ' in the main event' + stars +
-      (m.blowoff ? ', ending their feud' : '') + ', before ' + house);
+    second = saturdayLead(m, { town: big.town, day: 'Saturday', ...(big.kind === 'tentpole' ? { classic } : {}), attendance: big.attendance, capacity: big.capacity }, metSoFar(m, [...past, r]));
     if (!headline && m.winner) {
       const prior = past.flatMap(x => meetings(x, keyOf(m)).slice(-1));
       const loser = m.winner === m.a ? m.b : m.a;
@@ -164,10 +163,10 @@ function front(seed: number, r: WeekReport, past: WeekReport[], history: RoadEdi
         (lead.kind !== 'upset' || !!m.upset && !prior.some(x => x.winner === m.winner)), 'Saturday history');
     }
     headline ??= m.finish === 'draw' && !m.broken ? m.minutes + '-minute draw at ' + big.town : 'No decision at ' + big.town;
-    check('official', second, second.includes(m.a) && second.includes(m.b) && second.includes(m.minutes + ' min.') &&
-      (m.finish !== 'dq' || second.includes('disqualification')) && (m.finish !== 'dirty' || second.includes('dirty finish')) &&
-      (!m.winner || second.includes(m.winner + ' beat ')) && (big.attendance === big.capacity ?
-      second.includes('sold-out') : second.includes(money(big.attendance))), 'Saturday winner or house');
+    check('official', second, second.includes(m.a) && second.includes(m.b) && second.includes(m.minutes + ' minute') &&
+      (m.finish !== 'dq' || second.includes('disqualification')) && (m.finish !== 'dirty' || second.includes(' stole one from ')) &&
+      (!m.winner || m.finish === 'dirty' || second.includes(m.winner + ' beat ')) && (big.attendance === big.capacity ?
+      second.includes('seats sold') : second.includes(money(big.attendance))), 'Saturday winner or house');
   }
   if (!headline) {
     const wins = new Map<string, number>();
@@ -202,7 +201,7 @@ function front(seed: number, r: WeekReport, past: WeekReport[], history: RoadEdi
       read(road.headline);
       const winner = m.winner && read(m.winner);
       check('road-stories', road.lead, roadFact(story, {
-        highest, best, attendance: n.attendance, capacity: n.capacity, finish: m.finish, main: prev.some(y => y.slot === 'main'),
+        highest, best, less: fellFrom(r, past.at(-1)), attendance: n.attendance, capacity: n.capacity, finish: m.finish, main: prev.some(y => y.slot === 'main'),
         previous: prev.map(y => y.winnerId === m.winnerId && y.winner === m.winner),
       }) && (!['repeat', 'revenge'].includes(story.fact) || prev.every(y => y.winnerId && !y.broken)) &&
         (!story.lead.includes('{Crowd}') || road.lead.includes(money(n.attendance))) &&
@@ -382,7 +381,7 @@ function season(seed: number) {
         }
         for (const item of r.crowd?.filter(x => x.day === n.day && x.matchId === m.id) ?? []) {
           const rx = result.summary.reactions?.find(x => x.day === item.day && x.matchId === item.matchId &&
-            x.swing && item.line.startsWith(x.swing.line));
+            x.swing && (item.line.startsWith(x.swing.line) || / after their bout beat /.test(item.line) && x.tail === 'hot' && x.swing.reason === 'classic'));
           const run = /(\d+) straight (wins|losses)/.exec(item.line);
           const extra = item.line.split(' So did ')[1];
           const also = !extra || r.nights.filter(y => extra.includes(y.town)).every(y =>

@@ -165,7 +165,9 @@ function trueFacts(night: NightLine, loop: readonly NightLine[], previous: reado
   const facts = new Set<RoadStory['fact']>();
   const rest = loop.filter(n => n !== night);
   if (fullHouse(night)) facts.add('sold');
-  if (night.attendance < night.capacity && rest.every(n => n.attendance < night.attendance)) facts.add('biggest');
+  // The week's biggest crowd is no boast in a week the whole road drew less (I516).
+  const before = previous.filter(n => n.kind === 'loop');
+  if (night.attendance < night.capacity && rest.every(n => n.attendance < night.attendance) && !(before.length === loop.length && paidOn(loop) < paidOn(before))) facts.add('biggest');
   if (night.attendance * 2 < night.capacity) facts.add('thin');
   const rating = m.critic;
   if (rating !== null && rest.every(n => {
@@ -217,10 +219,49 @@ export function printStory(story: RoadStory, night: NightLine, earlier = '', leg
   return { headline: read(fill(story.headline)), lead: read(earlier + fill(story.lead)) };
 }
 
+/** What the week itself says, ahead of any one stop's story (I516): a town's first full house, or a road that emptied in every town. */
+export interface RoadNews { form: 'first-full' | 'down'; town: string }
+const paidOn = (nights: readonly NightLine[]) => nights.reduce((a, n) => a + n.attendance, 0);
+const DOWN = 0.8;
+export function roadNews(loop: readonly NightLine[], week: number, reports: readonly BackIssue[]): RoadNews | null {
+  const past = reports.filter(r => r.week < week);
+  if (!past.length || !seriesOf(loop)) return null;
+  const first = loop.filter(n => n.townId && fullHouse(n) && !past.some(r => r.nights.some(x => x.townId === n.townId && fullHouse(x)))
+    && past.some(r => r.nights.some(x => x.townId === n.townId)));
+  const hall = first.reduce<NightLine | null>((b, n) => !b || n.capacity > b.capacity ? n : b, null);
+  if (hall) return { form: 'first-full', town: hall.town };
+  const last = past.at(-1)!, before = last.nights.filter(n => n.kind === 'loop');
+  const was = (n: NightLine) => before.find(x => !!n.townId && x.townId === n.townId);
+  if (last.week !== week - 1 || loop.some(n => !((x) => x && x.attendance > n.attendance)(was(n))) || paidOn(loop) > DOWN * paidOn(before)) return null;
+  const most = loop.reduce((b, n) => was(n)!.attendance - n.attendance > was(b)!.attendance - b.attendance ? n : b);
+  return { form: 'down', town: most.town };
+}
+
+/** That story, from the results themselves: the counts are the news, and the result is told once. */
+function newsStory(form: RoadNews['form'], night: NightLine, clause: string, week: number, reports: readonly BackIssue[]): { headline: string; lead: string } | null {
+  const hall = venueOf(night.townId ?? '', night.town).name, day = DAY_WORDS[night.day] ?? night.day, n = count(night.attendance);
+  const past = reports.filter(r => r.week < week).flatMap(r => r.nights.filter(x => x.kind === 'loop' && x.townId === night.townId).map(x => ({ week: r.week, night: x })));
+  if (form === 'first-full') {
+    const start = past[0];
+    if (!start) return null;
+    const when = `${start.week === 1 ? 'The first week' : `In ${MONTH_NAMES[nightDate(start.week, start.night.day as Parameters<typeof nightDate>[1]).getUTCMonth()]}`} there were ${count(start.night.attendance)}`;
+    // The second town to fill, and the third, are told as that.
+    const full = new Set(reports.filter(r => r.week < week).flatMap(r => r.nights.filter(x => x.townId !== night.townId && fullHouse(x)).map(x => x.town)));
+    if (full.size > 1) return { headline: `${night.town} is the latest to sell out`, lead: `${hall} was full on ${day}, all ${n} seats. ${when}${start.night.attendance * 2 < start.night.capacity ? ', and you could pick your row' : ''}. They saw ${clause}.` };
+    return { headline: full.size ? `Now ${night.town} sells out too` : `Not a seat left in ${night.town}`,
+      lead: `Every seat in ${hall} was sold on ${day}, all ${n}${full.size ? `, which until now only ${[...full][0]} had managed` : ''}. ${when}. They saw ${clause}.` };
+  }
+  const last = past.at(-1);
+  if (!last || last.week !== week - 1) return null;
+  return { headline: `${night.town} stays home`, lead: `Last ${day} ${count(last.night.attendance)} people came to ${hall}. This ${day} there were ${n}, and every other town on the road was down too. The ones who came saw ${clause}.` };
+}
+
 /** Omit history only when reconstructing an older edition. Plain headlines stay true after the first stop too. */
-export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[], previous?: Pick<WeekReport, 'week' | 'nights'>, resting = history, seed?: number): RoadEdition | null {
+export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[], previous?: Pick<WeekReport, 'week' | 'nights'>, resting = history, seed?: number, reports: readonly BackIssue[] = []): RoadEdition | null {
   const night = storyNight(nights, history?.slice(-2).map(x => x.town));
   if (!night) return null;
+  const news = history && roadNews(nights, week, reports);
+  if (news && !(news.form === 'down' && history.at(-1)?.form === 'down')) return { ...news, repeat: false };
   const finish = night.matches.at(-1)!.finish, again = night !== nights[0];
   // The clean finish uses “too much for” both at the first stop and later. It is one wording.
   const forms = [0, 1, finish === 'clean' ? 0 : 2, 3].map(i => `${finish}/${i}`);
@@ -233,9 +274,12 @@ export function chooseEdition(nights: readonly NightLine[], week: number, histor
     const prior = previous?.week === week - 1 ? previous.nights : [];
     // First choice stays the newsworthy stop. Before reusing a column, check the
     // other rested towns against their own results, including the week's superlatives.
-    for (const stop of [night, ...nights.filter(n => n !== night && n.townId && !recent.includes(n.town))]) {
+    // The last two papers' claims rest too (I516): "the best main event in any town" three weeks running is a form. A full house is news every time.
+    const claimed = new Set<string | undefined>(history.slice(-2).map(e => e.form.startsWith('story/') ? STORIES[Number(e.form.slice(6)) - 1]?.fact : undefined).filter(f => f !== 'sold'));
+    const stops = [night, ...nights.filter(n => n !== night && n.townId && !recent.includes(n.town))];
+    for (const [stop, rested] of [...stops.map(s => [s, true] as const), ...stops.map(s => [s, false] as const)]) {
       const facts = trueFacts(stop, nights, prior);
-      const eligible = STORIES.flatMap((story, i) => story.finish === finish && facts.has(story.fact) ? [`story/${i + 1}`] : []);
+      const eligible = STORIES.flatMap((story, i) => !story.retired && story.finish === finish && facts.has(story.fact) && !(rested && claimed.has(story.fact)) ? [`story/${i + 1}`] : []);
       const fresh = eligible.filter(form => !printed.has(form));
       if (!fresh.length) continue;
       const form = seed !== undefined ? fresh[pickIndex(`${seed}/${week}/${stop.townId}`, fresh.length)]!
@@ -291,6 +335,11 @@ export function loopLead(nights: readonly NightLine[], week: number, printed?: R
     }
   }
   const loser = winner === a ? b : a;
+  if (edition.form === 'first-full' || edition.form === 'down') {
+    const clause = finish === 'draw' ? `${a} and ${b} go to a draw` : finish === 'dq' ? `${winner} beat ${loser} by disqualification` : finish === 'dirty' ? `${winner} steal one from ${loser}` : `${winner} beat ${loser}`;
+    const story = newsStory(edition.form, night, clause, week, reports);
+    if (story) { const read = mentions(onBill(night)); return { headline: read(story.headline), lead: read(story.lead) }; }
+  }
   const T = night.town;
   const bill = legacy ? short : (name: string) => name;
   const W = winner === null ? '' : bill(winner), L = bill(loser);

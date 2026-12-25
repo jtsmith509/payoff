@@ -712,40 +712,6 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 - By the formula, an average man refuses a counter a dollar under his ask about 12 times in 100.
 - His ask is his Drawing Power, the town gates and his temper. It doesn't know about his place on the card, a title, a rival office or what the man beside him earns.
 
-### 213. What the game says is what happened (raised 2026-12-25)
-
-**Status:** built as Version 382 (I516, `build/what-happened-382`), passed every check here and on GitHub, waits for the go-ahead. First of three sets from the cold review.
-
-The owner had a reader who had never seen the game play eight weeks on Veteran and write down everything that felt off: fifteen points, and one line for a forum, "Payoff: nobody in this game knows what happened in this game." Every point was checked against the code before anything was changed. Fourteen hold up in whole or in part.
-
-- **Fixed here:** the poster that sells somebody on wins that never came; a belt letter in the third person with a date that moves; mail that says the same thing with the names swapped; the Courier's one-line account of the biggest nights; a week when every town came down reported as a triumph; a first sellout missed; "no better or worse for it"; two crowd lines for one match; the same verdict on 25 of 28 new wrestlers; a story about The Weasel told of somebody not called that.
-- **Not so:** *What Worked* and *What Didn't* aren't close to random. They're a fixed ranking of one cause at a time. Nothing on the page said so, which is fixed.
-- **Deliberate:** the belt letter stays under Invitations after it's answered (Ringside A04). Only its words and date changed.
-- **Not fixed here:** a two-out-of-three-falls match booked for 20 minutes can still run 10 on the night. The page now says it's the booking that has the minimum. A floor on the night is an engine change.
-- **The deeper answer** is the paper's memory in 129, which this makes room for.
-
-### 214. Buttons, numbers and one booker (raised 2026-12-25)
-
-**Status:** built as Version 383 (I517, checks 1860–1862, `build/one-booker-383`), passed every check here and on GitHub; waits for the owner's go-ahead. Second set from the cold review.
-
-- **Buttons:** *Finish card* with an empty slot changes nothing you can see, and "the bar below" is at the end of the page. It should go to the button that fills the card, with that bar in view. (*Confirm office changes* and *Review cards* were fixed by 210.)
-- **The booker argues with himself:** the opening line names whoever has less Drawing Power as the one to gain, with no floor, and doesn't know his own pick in the builder. "If you go with" the booker sometimes shows the player's winner. Give him one opinion, own the repeat when he picks one, and say "Your winner, his finish" when that's what it is.
-- **Choices:** hide *The office's price* while it equals the road's. Keep a road price the player set, and make the office's change a suggestion with its reason; today the first week of a month can put it back unasked. On the winner buttons show both changes on each. When the finishes leave about the same heat, name the one that wins on Drawing Power or the crowd.
-- **Money:** "short" in the bookkeeper's memo means short of payoffs and rent, which the page should say. *Room to hire* leaves out every other cost: call it what it is, and once there are books show what the last four weeks really made.
-- **The first ten minutes:** say why somebody took less money for points, use a word other than *Prospect* for a veteran low on the card, and show what the booker's fourteen leave each week where the choice is made.
-- **Belongs elsewhere:** what a price does to the money is Review 25 in 117; the money page is 186; the introduction is 150.
-
-### 215. Pictures that agree (raised 2026-12-25)
-
-**Status:** built as Version 384 (I518, check 1870, `build/pictures-agree-384`), passed every check here and on GitHub; waits for the owner's go-ahead. Third set from the cold review. The painted streets are what's left.
-
-- **The road** is snowy only in December. January and February are winter too.
-- **Two bouts running** can open on the same drawing in the show. The next bout should know what the last one showed.
-- **The referee** has black hair in the lock-ups and gray in six finishes. Darken the six.
-- **The falls slip** in the show prints names in nearly the paper's color in the dark theme.
-- **Not so:** the *Roster averages* heading measures 15.9 to 1. Look at it on screen before closing it.
-- **An art job later:** each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Winter streets for Fairview and Cedar Falls, and a bare one for Millbrook.
-
 ### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
 
 **Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; waiting for the owner's yes before anything is built. The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
@@ -806,6 +772,12 @@ The tables, bars and figures stay as they are: modern, and quick to read. The pe
 - **A raise letter** has the names on it, each with his figure and a box to tick, in place of the form underneath.
 - **Answered mail goes somewhere:** onto the spike or into a drawer you can open, by month.
 - **Still a game screen:** what needs an answer is on top and says by when; every piece is a button with its name read out; it works with a keyboard and at 320 px; motion can be turned off.
+
+### 220. Streets in the right season (raised 2026-12-25)
+
+**Status:** an art job, not started. What Version 384 (215) left.
+
+Each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Paint winter streets for Fairview and Cedar Falls and a bare one for Millbrook, matched to the [five streets](../design/five-streets/README.md), and let the page pick by the month the way the road already does.
 
 ## Long term
 
@@ -2086,7 +2058,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 30. Improve historical financial comparisons
 
-**Status:** Accepted. Add comparative statements, town accounts, financial ratios, historical charts, business analysis and permanent annual reports to the Books. Implementation is pending. Keep the economic simulation and balance unchanged. See 9, 32, 42, 118, I288, I361 and I380. Coordinate with Reviews 15, 23–27, 29, 33 and 35.
+**Status:** Accepted. Add comparative statements, town accounts, financial ratios, historical charts, business analysis and permanent annual reports to the Books. **Points 1 to 3 and four of the ratios in 5 shipped in Version 343** on 2026-12-25 (I476, [the report](queue/reports/Q97.md)). Quarters, rolling and custom periods, accounts by town, charts, the Office's explanations and yearly reports are still to come. Keep the economic simulation and balance unchanged. See 9, 32, 42, 118, I288, I361 and I380. Coordinate with Reviews 15, 23–27, 29, 33 and 35.
 
 1. **Compare periods side by side.** Add Comparative Statements to the existing Books in the style of a 1952 accounting ledger. Offer successive weeks, months and quarters, the same month last year, year to date against the equivalent period last year, two completed seasons, rolling 4, 13, 26 or 52 weeks and two custom periods. Use the game's 4–4–5 calendar. Show actual dates, weeks, performances, major events and available seats on each side. Flag partial periods, missing records and differences in the mix of events. Show totals and comparable averages per week and per performance.
 2. **Prepare a profit and loss statement.** Compare gate, concessions, television income and other receipts with guarantees, wrestler payoffs, visiting attractions, staff salaries, rent, travel, production, advertising and other expenses. Show both periods, the change and links to the underlying settlements or transactions. Keep amounts in cents through aggregation. Make the dates, selected filters and figures readable on phones and preserve the comparison when returning from a source record.
@@ -3820,3 +3792,37 @@ Tully's retirement was only in his file. A cancellation was only in the Inbox. B
 ### 210. The Office opens as the Office (raised 2026-12-25)
 
 **Shipped:** in Version 381 (I515), on 2026-12-25. The owner: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen." The tab opens on the full Office. Looking and leaving changes nothing: the card in progress stays as it was, with nothing to confirm.
+
+### 213. What the game says is what happened (raised 2026-12-25)
+
+**Shipped:** in Version 382 (I516), on 2026-12-25. First of three sets from the cold review.
+
+The owner had a reader who had never seen the game play eight weeks on Veteran and write down everything that felt off: fifteen points, and one line for a forum, "Payoff: nobody in this game knows what happened in this game." Every point was checked against the code before anything was changed. Fourteen hold up in whole or in part.
+
+- **Fixed here:** the poster that sells somebody on wins that never came; a belt letter in the third person with a date that moves; mail that says the same thing with the names swapped; the Courier's one-line account of the biggest nights; a week when every town came down reported as a triumph; a first sellout missed; "no better or worse for it"; two crowd lines for one match; the same verdict on 25 of 28 new wrestlers; a story about The Weasel told of somebody not called that.
+- **Not so:** *What Worked* and *What Didn't* aren't close to random. They're a fixed ranking of one cause at a time. Nothing on the page said so, which is fixed.
+- **Deliberate:** the belt letter stays under Invitations after it's answered (Ringside A04). Only its words and date changed.
+- **Not fixed here:** a two-out-of-three-falls match booked for 20 minutes can still run 10 on the night. The page now says it's the booking that has the minimum. A floor on the night is an engine change.
+- **The deeper answer** is the paper's memory in 129, which this makes room for.
+
+### 214. Buttons, numbers and one booker (raised 2026-12-25)
+
+**Shipped:** in Version 383 (I517), on 2026-12-25. Second set from the cold review.
+
+- **Buttons:** *Finish card* with an empty slot changes nothing you can see, and "the bar below" is at the end of the page. It should go to the button that fills the card, with that bar in view. (*Confirm office changes* and *Review cards* were fixed by 210.)
+- **The booker argues with himself:** the opening line names whoever has less Drawing Power as the one to gain, with no floor, and doesn't know his own pick in the builder. "If you go with" the booker sometimes shows the player's winner. Give him one opinion, own the repeat when he picks one, and say "Your winner, his finish" when that's what it is.
+- **Choices:** hide *The office's price* while it equals the road's. Keep a road price the player set, and make the office's change a suggestion with its reason; today the first week of a month can put it back unasked. On the winner buttons show both changes on each. When the finishes leave about the same heat, name the one that wins on Drawing Power or the crowd.
+- **Money:** "short" in the bookkeeper's memo means short of payoffs and rent, which the page should say. *Room to hire* leaves out every other cost: call it what it is, and once there are books show what the last four weeks really made.
+- **The first ten minutes:** say why somebody took less money for points, use a word other than *Prospect* for a veteran low on the card, and show what the booker's fourteen leave each week where the choice is made.
+- **Belongs elsewhere:** what a price does to the money is Review 25 in 117; the money page is 186; the introduction is 150.
+
+### 215. Pictures that agree (raised 2026-12-25)
+
+**Shipped:** in Version 384 (I518), on 2026-12-25. Third set from the cold review. The painted streets, which it leaves, are now 220.
+
+- **The road** is snowy only in December. January and February are winter too.
+- **Two bouts running** can open on the same drawing in the show. The next bout should know what the last one showed.
+- **The referee** has black hair in the lock-ups and gray in six finishes. Darken the six.
+- **The falls slip** in the show prints names in nearly the paper's color in the dark theme.
+- **Not so:** the *Roster averages* heading measures 15.9 to 1. Look at it on screen before closing it.
+- **An art job later:** each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Winter streets for Fairview and Cedar Falls, and a bare one for Millbrook.

@@ -22,6 +22,7 @@ The thirteen [transparent masters](cels/) are lossless WebP sheets, 1536 × 1024
 
  From `packages/web` use `pnpm exec tsx art/derive-poses.ts --bodies` for these alone or omit the flag to rebuild all poses. The new index is `derived/bodies.json`. Check for superseded hashed copies before committing a revision.
 
+- The official's three sheets drew him grey and every other picture of him is dark, so `darkHair` in `bodies.ts` inks his hair dark as each figure is cut (I518). A new sheet of him needs its six head positions in `HEADS`.
 - Cut the head away along the collar, separate the red cloth, keep the boots and the title plate in their original colours, then fit the figure into its 360 × 432 half. Each role and build has a 1080 × 1296 strip. The rows are successive drawings and the columns are skin, trunks and fixed details. The referee has a 720 × 1296 strip over the two wrestlers. His fingers meet the same wrist on both builds. The cage goes last.
 - Skin grey 169 gives the exact head swatch, 29 gives ink. Multiply the cloth separately by the trunks colour or mask swatch. Each anchor records chin x and y on the full stage, height to crown and turn in degrees. Keep the taper below the ear local to these bodies.
 - Skin lit above a boot or beside the title plate is followed past the cut, where it's at least five pixels broad, so no strip keeps the painting's own orange. Laces, boots and gold stay in the details (Version 378).

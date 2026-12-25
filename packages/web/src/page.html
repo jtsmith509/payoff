@@ -1768,6 +1768,27 @@ dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
 .visits-table.busy .fig { display: none; } .visits-table.busy .figures { display: block; }
 @media (max-width: 1140px) { .visits-table .fig { display: none; } .ledger .visits-table .figures { display: block; } }
 @media (min-width: 761px) { .visits-table .town-toggle { white-space: nowrap; } }
+/* Two periods side by side (I476): a statement, so the names stay left, the figures line up right, and a rule closes each side. */
+.cmp-table { max-width: 760px; }
+.cmp-table th[scope="row"] { font-size: inherit; font-weight: 400; color: inherit; text-transform: none; letter-spacing: 0; text-align: left; border-bottom: 1px solid var(--line); }
+.cmp-table thead th { vertical-align: bottom; } .cmp-table thead th b { display: block; font-size: 15px; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.cmp-table thead .note { display: block; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.cmp-table .cmp-head th { padding-top: 14px; text-align: left; border-bottom: 1px solid var(--ink); }
+.cmp-table .cmp-part th { padding-left: 20px; } .cmp-table .cmp-part :is(th, td) { font-size: 13px; color: var(--ink-2); }
+.cmp-table .cmp-rate th .note { display: block; }
+.cmp-table tbody tr:last-child:not(.cmp-profit) > th { border-bottom: 0; }
+.cmp-table :is(th, .note) { white-space: normal; }
+@media (max-width: 760px) {
+  .cmp-table .cmp-change { white-space: normal; } .cmp-table :is(th, td) { padding-left: 2px; }
+  .cmp-table .cmp-part th { padding-left: 10px; } .cmp-table .cmp-profit :is(th, td) { font-size: 13px; }
+}
+/* The largest text on a phone: a label has its own line, and its two figures stand under it. */
+@media (max-width: 480px) {
+  :root[data-text="largest"] .cmp-table :is(thead, tbody, tr) { display: block; } :root[data-text="largest"] .cmp-table tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  :root[data-text="largest"] .cmp-table tr > :first-child { grid-column: 1 / -1; padding-bottom: 0; } :root[data-text="largest"] .cmp-table tr > :is(th, td) { border-bottom: 0; } :root[data-text="largest"] .cmp-table tr > td { border-top: 0; }
+}
+.cmp-table :is(.cmp-total, .cmp-profit) :is(th, td) { border-top: 1px solid var(--ink); border-bottom: 0; font-weight: 700; }
+.cmp-table .cmp-profit :is(th, td) { border: 0; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); font-size: 16px; }
 #view-books button[aria-current="date"] { font-weight: 700; text-decoration: underline 2px; text-underline-offset: 3px; }
 /* Keep the Office forecast on the sheet. Where space runs short the count can sit below its house strip. */
 .visits-table .fill-strip { flex-wrap: wrap; }
@@ -2169,7 +2190,12 @@ body:has(.settings) { background: #142337; }
 .badge.tier-regular { background: var(--accent-soft); color: var(--accent-text); }
 .badge.div-women { margin-left: 6px; background: transparent; border: 1px solid currentColor; color: var(--accent-text); }
 .badge.tier-prospect { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
-.draft-status { flex: 1 1 100%; margin: 0; } .draft-status b { color: var(--ink); } .draft-weekly { white-space: nowrap; }
+.draft-status { flex: 1 1 100%; margin: 0; }
+/* A small phone keeps the first pick in sight above the foot (check 373): the reason stays, its second half goes, and
+   the title takes one line under its kicker instead of three beside it. */
+@media (max-width: 360px) { .draft .setup-head { display: block; } .draft .setup-head .kicker { letter-spacing: .04em; } }
+@media (max-width: 640px) and (max-height: 620px) { .draft-normal { display: inline; } .draft-normal::before { content: ' '; } .draft-normal span { display: none; } }
+ .draft-status b { color: var(--ink); } .draft-weekly { white-space: nowrap; }
 .draft-foot { z-index: 1; justify-content: space-between; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line-2); }
 .year-review .review-table td, .year-review .review-table th { vertical-align: top; }
 @media (max-width: 640px) {
@@ -2944,7 +2970,7 @@ button:disabled .kbd-hint { opacity: .5; }
 .match-show .ms-slip-table tr > :last-child { border-right: 0; }
 .match-show .ms-slip-table thead th { font-size: 10.5px; font-weight: 700; color: #8b302b; text-align: center; width: 15%; }
 .match-show .ms-slip-table thead th:first-child { width: auto; }
-.match-show .ms-slip-table tbody th { font-family: Georgia, serif; font-weight: 400; font-size: 14px; text-align: left; overflow-wrap: anywhere; }
+.match-show .ms-slip-table tbody th { color: inherit; font-family: Georgia, serif; font-weight: 400; font-size: 14px; text-align: left; overflow-wrap: anywhere; }
 .match-show .ms-slip-table td { text-align: center; font-family: Georgia, serif; font-size: 17px; line-height: 1; color: #394854; }
 .match-show .ms-slip-table td[data-fall="3"]:not([data-mark]):not(:empty) { font-size: 11px; font-style: italic; } /* "Time" on a draw */
 .match-show .ms-slip-standing { margin: 4px 0 0; padding-top: 3px; border-top: 2px solid #182839; font-family: Georgia, serif; font-style: italic; font-size: 13px; text-align: center; }
@@ -3972,6 +3998,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 #step-winner .winner-caption .note { color:#fff3da; font-size:14px; white-space:normal; min-height:0; }
 #step-winner .winner-caption .premise-mark { color:#e9ce8c; }
 #step-winner .winner-caption .so-risk { color:#ffa297; }
+#step-winner .winner-caption .so-other { color:#d2dbed; }
 #step-winner .pick-side .name { display:grid; position:absolute; z-index:1; top:5px; left:5px; width:44px; height:44px; min-width:44px; place-content:center; background:#10182c; border-radius:50%; color:#fff3da; padding:0; }
 #step-winner .pick-side .name::after { inset:0; }
 /* The corner says what it opens (I488): the portrait beside it already has the face. */
@@ -4256,6 +4283,8 @@ dialog.panel #call #step-winner .pick-side { align-items:stretch; }
   #step-finish .ft-row .sp-side { display:inline; }
   #step-finish .ft-row .sp-side + .sr + .sp-side::before { content:" · "; }
 }
+/* A phone on its side has no line to spare for the loser's change, which the strip under it says too (check 890). */
+@media (max-width: 640px) and (max-height: 440px) { .so-other { display:none; } }
 /* Four columns don't fit the narrowest phones, or larger text on the others: what the crowd will think takes a line of its own. */
 @container result (max-width: 20.8em) {
   .result-strip dl { flex-wrap:wrap; gap:3px 8px; }
@@ -4309,7 +4338,8 @@ dialog.panel #call #step-winner .pick-side { align-items:stretch; }
 .ink-rule span { flex:1; border-bottom:2px solid var(--press) }
 .ink-rule small { text-transform:none; color:var(--muted); font:13px/1.25 var(--body); letter-spacing:0 }
 .ink-findings { display:grid; grid-template-columns:1fr 1fr; gap:18px }
-.ink-findings section:only-child { grid-column:1/-1 }
+.ink-findings section:only-of-type, .ink-key { grid-column:1/-1 }
+.ink-key { margin:0 0 -4px; font-size:var(--fs-note, 13px); color:var(--press) }
 .ink-pick { display:grid; grid-template-columns:76px 1fr minmax(90px,auto); gap:9px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line-2); font:14px/1.3 var(--body) }
 .ink-pick strong { font-size:15px; color:var(--ok) }
 .ink-down strong { color:var(--print-red) }
