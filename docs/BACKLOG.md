@@ -833,7 +833,7 @@ The layout stays (387): the blotter, the open paper, the spike, the folder, the 
 
 ### 231. More office tunes (raised 2026-12-25)
 
-**Status:** ten prompts are with the owner ([the brief](MUSIC-BRIEF.md#the-second-set)). Next: the takes, then a version that adds them.
+**Status:** all ten takes arrived on 2026-12-25 and match their prompts. They're built into Version 401 with the voices (233). Next: GitHub's checks, then the owner's yes.
 
 The owner: *"The music is starting to get repetitive. We'll need some more tracks."*
 
@@ -859,7 +859,7 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 
 ### 233. Voices on the radio and on Channel 6 (raised 2026-12-25)
 
-**Status:** three recordings to make are with the owner ([the lines](MUSIC-BRIEF.md#the-radio-and-channel-6)). Next: the recordings, then a version, with the new tunes (231) if they come together.
+**Status:** all three recordings arrived on 2026-12-25 with every line spoken. They're built into Version 401 with the new tunes (231). Next: GitHub's checks, then the owner's yes.
 
 The owner: *"What about recording radio or TV voices to include as sounds? I know we have announcers, but we'll need to fix him. Let's put voices in now, knowing we'll likely replace them after the new year."*
 

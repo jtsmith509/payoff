@@ -243,7 +243,8 @@ The release owner edits this table. Everyone else reads it.
 | The Feuds tab, in pictures (BACKLOG 225), to be drawn for the owner's yes | 398 | I532 | 2070–2079 |
 | The Classic decides the money ending in Television Bids (BACKLOG 226) | 399 | I533 | 2080–2089 |
 | What the Safari playtest found (BACKLOG 228) | 400 | I534 | 2090–2099 |
-| Next free | 401 | I535 | 2100 onward |
+| More tunes, and the radio and Channel 6 on the air (BACKLOG 231 and 233) | 401 | I535 | 2100–2109 |
+| Next free | 402 | I536 | 2110 onward |
 
 ## Shared files
 
