@@ -229,8 +229,9 @@ The release owner edits this table. Everyone else reads it.
 | Pictures that agree (BACKLOG 215) · **shipped** | 384 | I518 | 1870–1879 |
 | The Office, in pictures (BACKLOG 211) · **shipped** | 385 | I519 | 1880–1899 |
 | The Books as a ledger (BACKLOG 218) · **shipped** | 386 | I520 | 1900–1919 |
-| The Inbox as a desk (BACKLOG 219) | 387 | I521 | 1920–1939 |
-| Next free | 388 | I522 | 1940 onward |
+| The Inbox as a desk (BACKLOG 219) · **shipped** | 387 | I521 | 1920–1939 |
+| The paper remembers: the approved stories in the game (BACKLOG 129), with whole crowds (BACKLOG 221) · **shipped** | 388 | I522 | 1940–1959 |
+| Next free | 389 | I523 | 1960 onward |
 
 ## Shared files
 

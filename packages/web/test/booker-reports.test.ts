@@ -38,6 +38,17 @@ describe('the booker’s private correspondence', () => {
     expect(text('hard')).toContain('Ace won by DQ');
     expect(text('hard')).not.toMatch(/2–3|557|I’d|forecast|estimate/i);
   });
+  it('dates the Saturday it looks back on, so last month’s house never passes for the next show’s', () => {
+    for (const [week, last, day] of [[5, 4, 'January 26'], [9, 8, 'February 23'], [14, 12, 'March 22'], [18, 17, 'April 26']] as const) {
+      const r = issueReport({ ...start, week, takeover: false, classic: undefined, show: { week: last + 4, town: 'Port Quinlan' },
+        saturday: { week: last, town: 'Port Quinlan', attendance: 4000, capacity: 4000, a: 'Kit', b: 'Ace', stars: 4.25 } });
+      const note = r.notes.find(n => n.to === 'card')!;
+      expect(note.text).toContain(day);
+      expect(note.text).toMatch(/4,000/);
+      expect(note.title).toMatch(/^Next: Port Quinlan · Sat\. /);
+      expect(note.title).not.toContain(day.replace('January', 'Jan.').replace('February', 'Feb.'));
+    }
+  });
   it('lets a quiet month pass without making up a trend or another opening pitch', () => {
     const notes = issueReport({ ...start, week: 44, takeover: false, change: 0, show: undefined }).notes;
     expect(notes).toHaveLength(1);

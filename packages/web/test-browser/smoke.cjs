@@ -171,6 +171,8 @@ function shimResults(page) {
   // What a step's panel was last opened for: the takeover's Dismiss sits on Home under it, and the panel comes back after.
   let opened = null;
   const toStep = async (sel, wait = true) => {
+    // The belt letter's own buttons: the letter lies closed on the desk, or in its month's drawer once filed (I521).
+    if (typeof sel === 'string' && /^#belt-(actions|play|carry|again|new-promotion)$/.test(sel) && (await $('#view-inbox')) && !(await $(`#inbox-paper > :not([hidden]) ${sel}`))) { await openLetterWith(page, sel); return; }
     if (typeof sel !== 'string' || (await $(sel).catch(() => null)) || (await $('dialog[open]:not(.panel)'))) return;
     const parts = sel.split(',').map((x) => x.trim());
     if (parts.some((x) => HOME_ONLY.test(x))) {
@@ -372,6 +374,8 @@ function shimResults(page) {
     }
     if (sel === '#intro-close' && opened && (await $('dialog.panel[open]'))) { const was = opened; await shut(); await click(sel, opts); await toStep(was); return; }
     await panelLast(sel); await openMenu(sel); await openRowFor(sel);
+    // An answer to a refusal is a cross in its box, and then word is sent (I521).
+    if (typeof sel === 'string' && /^#refusal-(pay|change_finish|threaten|call_bluff)$|^button\[id\^="refusal-"\]/.test(sel)) { await click(sel, opts); return click('#refusal-send', opts); }
     // A Lock that stays grey says why under it: the reason belongs in the failure, with the last presses the page saw
     // (Version 368: check 305 stuck once on GitHub and never again; Version 370: the call's Lock did, in check 94).
     return click(sel, opts).catch(async (e) => { throw sel === '#lock-bout' || sel === '#call-lock' ? new Error(`${e.message}\n${await stuckLock(page)}`) : e; });
@@ -864,9 +868,9 @@ async function toFallsShow(browser, { viewport = null, score = '2-1' } = {}) {
       .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-frame'] });
   });
   for (let k = 0; k < 14 && !(await page.$('#match-show')); k++) {
-    await page.waitForSelector('#match-show, #refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week', { timeout: 120000 });
+    await page.waitForSelector('#match-show, #refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week', { timeout: 120000 });
     if (await page.$('#match-show')) break;
-    if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+    if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
     if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
     if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
     await runCards(page);
@@ -1036,17 +1040,75 @@ async function applyRoster(page) {
   await page.raw.waitForSelector('#confirm-owner');
 }
 async function underpaidIds(page) {
-  await page.click('#tab-inbox');
-  return page.evaluate(() => [...document.querySelectorAll('[id^="underpaid-list"] [id^="raise-office-"]')].map((b) => b.id.replace(/^raise-office-/, '')));
+  return (await readMail(page, (a) => [...a.querySelectorAll('[id^="pay-pick-"]')].map((b) => b.id.replace(/^pay-pick-/, '')), (r) => /^inbox-row-underpaid/.test(r.id))).flatMap((r) => r.paper);
 }
-/** An element's aria-pressed, read as it stands (no shim wait). */
-const pressedOf = (page, sel) => page.evaluate((s) => document.querySelector(s)?.getAttribute('aria-pressed') ?? null, sel);
+/**
+ * The Inbox as it lies (I521): every piece on the blotter, every answer on the spike and every paper in a drawer, by its
+ * button. `name` is what a screen reader hears; `due` and `stamp` are the words on the piece.
+ */
+async function mailRows(page) {
+  if (!(await page.raw.$('#view-inbox'))) { await page.click('#tab-inbox'); await page.raw.waitForSelector('#view-inbox'); }
+  return page.evaluate(() => [...document.querySelectorAll('#inbox-rows > button, #inbox-spike button.ib-listed, .ib-drawer button.ib-listed')].map((b) => ({ id: b.id, where: b.closest('#inbox-rows') ? 'desk' : b.closest('#inbox-spike') ? 'spike' : b.closest('.ib-drawer').querySelector('.ib-label').textContent,
+    name: b.getAttribute('aria-label') ?? '', title: (b.querySelector('.ib-cap b') ?? b.querySelector('b'))?.textContent ?? '', due: b.querySelector('.ib-cap em')?.textContent ?? null, stamp: b.closest('li')?.querySelector('.ib-stamp')?.textContent ?? null })));
+}
+/** Opens one piece as a player would, its drawer first. The paper is `#inbox-paper > :not([hidden])`. */
+async function openMail(page, id) {
+  const at = await page.evaluate((x) => { const e = document.getElementById(x), shut = e?.closest('ul[hidden]'); return { drawer: shut ? shut.id.replace('ib-in-', 'ib-drawer-') : null, lying: !!e?.hidden }; }, id);
+  if (at.drawer) await page.raw.click(`#${at.drawer}`);
+  if (!at.lying) await page.raw.click(`#${id}`);
+}
+/** Each piece opened in turn, with what `fn` reads off its paper. */
+async function readMail(page, fn = (a) => a.textContent, want = () => true) {
+  const out = [];
+  for (const r of (await mailRows(page)).filter(want)) { await openMail(page, r.id); out.push({ ...r, paper: await page.$eval('#inbox-paper > :not([hidden])', fn) }); }
+  return out;
+}
+/** Every paper in the Inbox in one string, for a check that only asks what the mail says. */
+const mailText = async (page, want) => (await readMail(page, undefined, want)).map((r) => r.paper).join(' | ');
+/** The station's letters, on the desk, the spike and in the drawers. */
+const stationMail = (page) => mailText(page, (r) => /^inbox-row-tv-/.test(r.id));
+/** Ticks one box on the pay letter that has it, and sends the letter back signed. */
+async function signRaise(page, who) {
+  await openLetterWith(page, `#pay-pick-${who}`);
+  await page.raw.click(`#pay-pick-${who}`);
+  await page.raw.click('#pay-apply');
+}
+/**
+ * A desk with everything on it (I521): a week's own mail and older post, a contract due, a letter from three men behind on
+ * their pay, and the station's offer. The Road to December's opening, two weeks on, with those set in its save.
+ */
+async function fullDesk(page, difficulty = 'standard') {
+  await newRun(page);
+  await playTo(page, 42);
+  const g = await saved(page), w = g.world, men = Object.values(w.wrestlers).filter((x) => x.status === 'active' && x.deal).sort((a, b) => a.id.localeCompare(b.id));
+  men[0].deal.endsWeek = w.week + 1;
+  for (const x of men.slice(1, 4)) { x.weeksShort = 3; x.deal.guarantee = 4000; delete x.deal.traded; }
+  const station = { name: 'Channel 6', callSign: 'WHCV', reach: { 'T-A': 1, 'T-B': 0.55, 'T-C': 0.3 } };
+  w.tvMarket = { station, production: 60000, pilotFee: 40000, fee: 90000, next: 12 };
+  w.tv = { ...w.tvMarket, offered: w.week + 1, from: w.week + 3, review: w.week + 9, decide: w.week + 15, until: w.week + 28, status: 'offered', rolling: true, episodes: [], reviews: [], recognition: {} };
+  g.reports.at(-1).items.unshift({ id: 'tv-offer', channel: 'tv_letter', subjects: [], masthead: 'Letter · from Channel 6 · October 6, 1952', headline: 'A weekly wrestling program', body: 'We should like to put your wrestling on Channel 6.', paper: { kind: 'letter', date: 'October 6, 1952', subject: 'A weekly wrestling program', from: 'Channel 6',
+    letterhead: { name: 'Channel 6', sub: 'WHCV-TV', address: '1529 Broad Street · Port Quinlan' }, inside: ['Port Quinlan Wrestling'], salutation: 'Dear Sir:', paragraphs: ['We should like to put your wrestling on Channel 6.', 'We need your answer this week.'],
+    close: 'Very truly yours,', signature: 'Russ Graves', signer: 'Russ Graves', title: 'Station Manager', initials: 'RG:af' } });
+  g.answers = {}; g.draft = null; g.difficulty = difficulty;
+  await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+  await page.reload();
+  await continueRun(page);
+  await page.raw.waitForSelector('#home');
+  const rows = await mailRows(page);
+  return { g, star: men[0].id, contract: rows.find((r) => r.id.startsWith('inbox-row-renewal_')).id, short: men.slice(1, 4).map((x) => x.id) };
+}
+/** The open paper's id, or null with the desk clear. */
+const openPaperId = (page) => page.evaluate(() => document.querySelector('#inbox-paper > :not([hidden])')?.id ?? null);
+/** Whether a box on a pay letter is ticked ('true', 'false'), or null with no such box. */
+const raiseTicked = async (page, who) => (await openLetterWith(page, `#pay-pick-${who}`)) ? page.evaluate((s) => document.querySelector(s)?.getAttribute('aria-checked') ?? null, `#inbox-paper > :not([hidden]) #pay-pick-${who}`) : null;
 /** Opens, in the Inbox, the letter holding `sel` (audit pass 2), so a check can read or press it. */
 async function openLetterWith(page, sel) {
-  if (!(await page.raw.$('#view-inbox'))) await page.click('#tab-inbox');
-  const row = await page.evaluate((s) => document.querySelector(s)?.closest('article.paper')?.id?.replace(/^inbox-/, 'inbox-row-') ?? null, sel);
-  if (row) await page.raw.click(`#${row}`);
-  return !!row;
+  const lies = () => page.evaluate((s) => !!document.querySelector('#inbox-paper > :not([hidden])')?.querySelector(s) || !!document.querySelector('#inbox-paper > :not([hidden])')?.matches(s) || !!document.querySelector('#inbox-paper > :not([hidden])')?.id && document.querySelector('#inbox-paper > :not([hidden])') === document.querySelector(s)?.closest('article.paper'), sel);
+  for (const r of [null, ...(await mailRows(page))]) {
+    if (r) await openMail(page, r.id);
+    if (await lies()) return true;
+  }
+  return false;
 }
 async function toWeek(page) { if (await page.$('#tab-home[aria-pressed="false"]')) await page.click('#tab-home'); else if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close'); }
 /** The week's desk, opened where it is (hub T5): the step's panel, the call's, or the Card tab. */
@@ -1320,6 +1382,15 @@ async function walkPaper(page, weeks) {
   await page.raw.waitForSelector('#results-screen');
   return (await saved(page)).reports.at(-1);
 }
+/** Road opening 2 played ahead by the booker through week 43's big Saturday: its save, with that paper still to read on Home. */
+async function bigSaturday(page) {
+  await newRun(page, 2);
+  await page.waitForSelector('#confirm-owner');
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+  await playAheadTo(page, 'Week 44 ', '#recap');
+  await page.click('#recap-close, #recap-accept').catch(() => {});
+  return saved(page);
+}
 async function walkRoster(page) {
   await page.click('#results-continue');
   await page.click('#tab-roster');
@@ -1357,9 +1428,9 @@ async function toBroadcast(page, opts) {
 /** From the cards to the broadcast desk, everything as the booker has it. */
 async function toAir(page) {
   for (let k = 0; k < 8; k++) {
-    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock', { timeout: 120000 });
+    await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock', { timeout: 120000 });
     if (await page.$('#broadcast-air')) return;
-    if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested'); else await runCards(page);
+    if (await page.$('#refusal')) await page.click('button[id^="refusal-"].suggested'); else await runCards(page);
   }
 }
 /** The desk's pick goes out (I439): `reason`'s card where it's offered, on to the week's results. Returns the live moment's words, if the show stopped for one; `bold` says which way it was answered. */
@@ -1696,10 +1767,10 @@ async function playOfficeWeek(page) {
 async function finishWeek(page) {
   let receipt = '';
   for (let k = 0; k < 14; k++) {
-    await page.waitForSelector('#refusal-card, #broadcast-air, #moment-safe, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+    await page.waitForSelector('#refusal, #broadcast-air, #moment-safe, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
     if (await page.$('#results-continue, #end-goals')) break;
     if (await page.$('#moment-safe')) { await page.click('#moment-safe'); continue; }
-    if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+    if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
     if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
     if (await page.$('#run-week')) { receipt = ((await page.textContent('#receipt').catch(() => '')) ?? '').replace(/\s+/g, ' '); await page.click('#run-week'); continue; }
     await runCards(page);
@@ -1780,9 +1851,9 @@ async function feudMain(page) {
 async function untilResults(page) {
   let receipt = '';
   for (let k = 0; k < 14; k++) {
-    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
+    await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
     if (await page.$('#results-continue')) break;
-    if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+    if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
     if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
     if (await page.$('#run-week')) { receipt = ((await page.textContent('#receipt').catch(() => '')) ?? '').replace(/\s+/g, ' '); await page.click('#run-week'); continue; }
     await runCards(page);
@@ -3809,15 +3880,15 @@ async function webkitOffice(browser) {
     await runCards(page);
     let refusal = null;
     for (let k = 0; k < 8; k++) {
-      await page.waitForSelector('#refusal-card, #week-headline, #run-week', { timeout: 60000 });
+      await page.waitForSelector('#refusal, #week-headline, #run-week', { timeout: 60000 });
       if (await page.$('#results-screen')) break; // the week ran: its results are up (D140)
-      if (await page.$('#refusal-card')) { refusal ??= await page.textContent('#refusal-card'); await page.click('#refusal-pay'); }
+      if (await page.$('#refusal')) { refusal ??= await page.textContent('#refusal-card'); await page.click('#refusal-pay'); }
       else if (await page.$('#run-week')) await page.click('#run-week');
       else break;
     }
-    const h44 = await page.textContent('#week-headline');
-    check(/^4,000 people packed Port Quinlan Memorial Hall to a sellout on Monday/.test(h41) && /Otto Rourke thrown out and Lefty Logan given the match/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
-      && / in the main event in Port Quinlan on Saturday, .+\. It went \d+ minutes/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
+    const h44 = await page.textContent('#week-headline'), main = (await saved(page)).reports.at(-1).nights.at(-1).matches.at(-1);
+    check(/^4,000 filled the hall in Port Quinlan on Monday, .+ to see Lefty Logan win on a disqualification\./.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
+      && [main.a, main.b].every((name) => h44.includes(name)) && /Port Quinlan|this week/i.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
       `ordinary weeks read as one headline (${h41.trim()}); the recap stands above last week's line; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
   }
@@ -5970,7 +6041,7 @@ async function webkitOffice(browser) {
     await page.waitForFunction(() => !document.getElementById('file-dialog'));
     const banner = await page.textContent('#results-title');
     const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
-    const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' ');
+    const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' '), story = await page.textContent('#week-headline'), champ = (await saved(page)).reports.at(-1).champ;
     const nights = await page.$$eval('#fp-nights .night-link', (ls) => ls.length);
     const foot = (await page.textContent('#results-screen .ab-next')).trim();
     await page.reload();
@@ -5993,9 +6064,9 @@ async function webkitOffice(browser) {
     const back = await page.textContent('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner');
-    check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights === (await saved(page)).reports.at(-1).nights.length && nights >= 2
+    check(skipped && champ?.kind === 'new' && story.includes(champ.name) && /champion|belt/i.test(banner + story) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights === (await saved(page)).reports.at(-1).nights.length && nights >= 2
       && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /^Week \d+ · \w+\.? \d+/.test(foot) && !/Open a night for its card/.test(screen) && /night by night/i.test(screen) && /[\d,]+ paid · \$[\d,]+ gate · [+−]\$[\d,]+ net/.test(screen)
-      && kept === banner && /is champion.*[\d,]+ paid · [+−]\$[\d,]+ net/.test(line) && !/See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
+      && kept === banner && line.includes(banner.trim()) && /[\d,]+ paid · [+−]\$[\d,]+ net/.test(line) && !/See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
       `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; the foot says "${foot}"; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
     await ctx.close();
   }
@@ -6131,11 +6202,8 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-inbox');
     // Once in the pile (a row), on the town paper's clipping (Parking lot 73): its paper's name, headline and civil date.
-    const inbox = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('#inbox-rows button.mail-row')].filter((b) => /NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/i.test(b.textContent));
-      const a = rows[0] && document.getElementById(rows[0].getAttribute('aria-controls'));
-      return { times: rows.length, kind: a ? a.className : '', name: a?.querySelector('.paper-name')?.textContent ?? '', head: a?.querySelector('.headline')?.textContent ?? '', date: a?.querySelector('.paper-date')?.textContent ?? '' };
-    });
+    const crowned = await readMail(page, (a) => ({ kind: a.className, name: a.querySelector('.paper-name')?.textContent ?? '', head: a.querySelector('.headline')?.textContent ?? '', date: a.querySelector('.paper-date')?.textContent ?? '' }), (r) => /NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/i.test(r.name));
+    const inbox = { times: crowned.length, kind: '', name: '', head: '', date: '', ...crowned[0]?.paper };
     const times = inbox.times;
     check(/NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/.test(front) && times === 1 && /\bpaper-clipping\b/.test(inbox.kind) && inbox.name.length > 0 && /NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/i.test(inbox.head)
       && /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 19\d\d$/.test(inbox.date) && errors.length === 0,
@@ -6207,7 +6275,7 @@ async function webkitOffice(browser) {
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     // A piece in the pile is counted by its row (the headline is on the row and on the paper) (Parking lot 73).
-    const count = async () => { await page.click('#tab-inbox'); return page.$$eval('#inbox-rows button.mail-row', (bs) => bs.filter((b) => /NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/i.test(b.textContent)).length); };
+    const count = async () => (await mailRows(page)).filter((r) => /NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/i.test(r.name)).length;
     const first = await count();
     await toWeek(page);
     await page.click('#delegate-run');
@@ -6884,12 +6952,12 @@ async function webkitOffice(browser) {
     await playTo(page, 45);
     await page.waitForSelector('#renewal', { timeout: 60000 });
     // The renewal is a letter in the Inbox (audit pass 2): its row names whose contract is up; the week's steps, at Home, still name Deals.
-    const subject = await page.evaluate(() => document.querySelector('#inbox-waiting .mail-row')?.textContent ?? '');
+    const subject = (await mailRows(page))[0]?.name ?? '';
     await page.raw.click('#tab-home');
     await page.raw.waitForSelector('.steps', { timeout: 10000 }).catch(() => {});
     const steps = await page.evaluate(() => document.querySelector('.steps')?.textContent ?? '');
     await openLetterWith(page, '#renewal');
-    const panel = { help: !!(await page.$('#renewal-help-open')), title: subject, terms: await page.textContent('#deal-terms'), change: await page.textContent('#deal-change'), read: await page.textContent('#counter-read'), letGo: await page.textContent('#renewal-let-go') };
+    const panel = { help: !!(await page.$('#renewal-help-open')), title: subject, terms: await page.textContent('#deal-terms'), change: await page.textContent('#deal-change'), read: await page.textContent('#counter-read'), letGo: await page.textContent('#renewal-gone') };
     // His points as shown are offerable (the Year From Scratch playtest): the field's top is the ask to the hundredth, and a
     // counter there, under his guarantee, reads as an offer, not as above his ask.
     const pts0 = await page.$eval('#counter-points', (e) => e.value), shownPts = await page.$eval('#counter-points', (e) => e.max);
@@ -6900,6 +6968,7 @@ async function webkitOffice(browser) {
     const ask = await page.$eval('#counter-guarantee', (e) => Number(e.max));
     const offer = Math.max(15, Math.round(ask * 0.85));
     await page.fill('#counter-guarantee', String(offer));
+    panel.odds = await page.textContent('#counter-read');
     // Typing alone updates the offer button, with no blur (salary review P2).
     await page.waitForFunction((v) => (document.getElementById('renewal-counter')?.textContent ?? '').includes(`$${v.toLocaleString('en-US')} a week`), offer);
     await page.reload();
@@ -6930,8 +6999,8 @@ async function webkitOffice(browser) {
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }), fallbacks: s.rebuilt?.fallbacks ?? null, economy: s.world.economy ?? null }; });
-    check(atShown.problem === null && atShown.read && panel.terms.includes('Weekly guarantee') && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && / · Contract up this week/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
-      && panel.help && /^Payroll at the ask: (\$[\d,]+ a week (less|more)|no change)/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
+    check(atShown.problem === null && atShown.read && /A weekPoints.*deal now.*What s?he asks/.test(panel.terms) && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /^Contract: .+’s contract, from .+ Needs your answer: this week\.$/.test(panel.title)
+      && panel.help && /^Payroll at the ask: (\$[\d,]+ a week (less|more)|no change)/.test(panel.change) && /^That’s (his|her) ask, and s?he signs\.$/.test(panel.read) && /between \d+% and \d+% of the time/.test(panel.odds) && /works this week as advertised/.test(panel.letGo)
       && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
       && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
       `personal deals: the Office's payroll, Road's renewal in week 45 with its terms, read and consequences, a counter kept through two reloads, the week run on it (${outcome}), and a rebuild to the same deals (${JSON.stringify({ receipt0, steps, panel, ask, offer, kept, stepsAfter, answered, outcome, fallbacks: rebuilt.fallbacks, same: rebuilt.state === after.state, errors })})`);
@@ -6956,14 +7025,12 @@ async function webkitOffice(browser) {
     const overlap = await page.$$eval('#view-roster tr', (rows) => rows.filter((tr) => { const cells = [...tr.children]; return cells.some((td, i) => { const n = cells[i + 1]?.classList.contains('pin-act') ? null : cells[i + 1]; const inner = n ? [...td.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right) : []; return inner.length > 0 && Math.max(...inner) > n.getBoundingClientRect().left + 1; }); }).length);
     await toWeek(page);
     await playTo(page, 43);
-    const inbox = await viewText(page, 'inbox');
+    const inbox = await mailText(page);
     // A link from a contract opens that wrestler's file, and closes back to it (D181).
-    const fileLink = await page.$eval('[id^="inbox-file-"]', (b) => ({ id: b.id, text: b.textContent })).catch(() => ({ id: '', text: '' }));
+    await openLetterWith(page, '[id^="inbox-file-"]');
+    const fileLink = await page.$eval('#inbox-paper > :not([hidden]) [id^="inbox-file-"]', (b) => ({ id: b.id, text: b.textContent })).catch(() => ({ id: '', text: '' }));
     let file = { title: '', back: '' };
     if (fileLink.id) {
-      // The Inbox opens on the first waiting letter (D232), so lay the contract's paper open from its row first.
-      const paper = await page.$eval('#' + fileLink.id, (b) => b.closest('[id^="inbox-"]:not([id^="inbox-file-"])')?.id ?? '');
-      if (paper) await page.evaluate((id) => document.querySelector(`[aria-controls="${id}"]`)?.click(), paper);
       await page.click('#' + fileLink.id);
       await page.waitForSelector('#file-dialog[open]');
       file.title = await page.textContent('#file-dialog');
@@ -7297,7 +7364,7 @@ async function webkitOffice(browser) {
     // Settled from the mark (2026-12-11): the fold's own Raise, not the row's chip.
     if (who) await page.click(`#raise-fold-${who}`);
     const pressed = who ? await page.getAttribute(`#raise-${who}`, 'aria-pressed') : null;
-    const office = who && (await openLetterWith(page, `#raise-office-${who}`)) ? await pressedOf(page, `#raise-office-${who}`) : null;
+    const office = who ? await raiseTicked(page, who) : null;
     await toWeek(page);
     const bar1 = await page.textContent('#owner-commit-line');
     await page.click('#confirm-owner');
@@ -7306,9 +7373,9 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     // The next week opens on the call (BACKLOG 78); the roster's deal buttons show with the Office open.
     if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
-    const inbox = await viewText(page, 'inbox');
-    const earlier = await page.evaluate(() => [...document.querySelectorAll('#inbox-desk .paper-letter')].filter((p) =>
-      p.querySelector('.date-line')?.textContent === 'September 29, 1952' && p.querySelector('.signature')?.textContent === 'The Weasel' && p.querySelector('.reply-stamp') && !p.querySelector('button')).length);
+    const post = await readMail(page, (a) => ({ text: a.textContent, date: a.querySelector('.date-line')?.textContent, by: a.querySelector('.signature')?.textContent, stamp: !!a.querySelector('.reply-stamp'), open: !!a.querySelector('[id^="pay-pick-"], #pay-apply') }));
+    const inbox = post.map((r) => r.paper.text).join(' ');
+    const earlier = post.filter(({ paper: p }) => p.date === 'September 29, 1952' && p.by === 'The Weasel' && p.stamp && !p.open).length;
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
     await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
@@ -8409,7 +8476,7 @@ async function webkitOffice(browser) {
     };
     const stop1 = await ahead();
     await page.click('#tab-inbox');
-    const letter = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+    const letter = await stationMail(page);
     await toWeek(page);
     const station = await page.textContent('#station').catch(() => '');
     const stop2 = await ahead();
@@ -8520,7 +8587,7 @@ async function webkitOffice(browser) {
       // A week may open on the call of its main event (BACKLOG 78): the Office folds to one line above it.
       if (await page.$('.verdict') || !(await page.$('#confirm-owner, #call'))) continue;
       await page.click('#tab-inbox');
-      review += await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+      review += await stationMail(page);
       const b = await tvNow();
       if (b.need) judged.push({ mean: b.mean, need: b.need, goal: b.goal, auditions: b.auditions });
       if (!kept && b.rows.length >= 11) kept = await keep(b);
@@ -8676,7 +8743,7 @@ async function webkitOffice(browser) {
       checked: [...document.querySelectorAll('#tv-answer input')].filter((i) => i.checked).length, confirm: document.querySelector('#confirm-owner')?.disabled ?? null,
       delegate: document.querySelector('#delegate-tv')?.textContent ?? '', handoff: !!document.querySelector('#delegate-run, #accept-rest') }));
     await page.click('#tab-inbox');
-    const offerLetter = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+    const offerLetter = await stationMail(page);
     await page.click('#tab-home');
     await page.click('#tv-accept');
     const accepted = await page.textContent('#owner-commit-line');
@@ -8709,7 +8776,7 @@ async function webkitOffice(browser) {
     const rundown = await page.$eval('[id$="tv-line"]', (e) => e.textContent).catch(() => '');
     const nextOffice = await page.evaluate(() => ({ box: !!document.querySelector('#tv-off') }));
     await page.click('#tab-inbox');
-    const letters = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+    const letters = await stationMail(page);
     await page.click('#tab-books');
     const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', status: document.querySelector('#tv-status')?.textContent ?? '' }));
     await ctx.close();
@@ -8845,7 +8912,7 @@ async function webkitOffice(browser) {
     if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner'); }
     const air = await page.evaluate(() => ({ box: !!document.querySelector('#tv-off'), offer: !!document.querySelector('#tv-offer'), cost: document.querySelector('#tv-off-cost')?.textContent ?? '' }));
     await page.click('#tab-inbox');
-    const letters = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+    const letters = await stationMail(page);
     const answered = await page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).log ?? []).some((e) => e.answers?.owner?.television === 'accept'));
     await ctx.close();
     check(/offer is in the Inbox/.test(stop1) && /Accept the trial and play on/.test(offer) && /weekly trial from week 14 of \d{4}, and its decision at the end of .+\. Trial costs us \$200 a week · \$2,600 over 13 weeks\./.test(offer) && /carries its first broadcast this week/.test(stop2)
@@ -10448,7 +10515,7 @@ async function webkitOffice(browser) {
       // The paper (step 4): the Office's letter opens the letter itself in the Inbox, on its letterhead (Parking lot 73).
       await page.click('#bid-challenger-read');
       const read = await page.evaluate(() => ({ focused: document.activeElement?.id ?? '', head: document.querySelector('#inbox-bids-offer-challenger .lh-name')?.textContent ?? '',
-        body: document.querySelector('#inbox-bids-offer-challenger .body')?.textContent ?? '', n: document.querySelectorAll('[id^="inbox-bids-offer-"]').length }));
+        body: document.querySelector('#inbox-bids-offer-challenger .body')?.textContent ?? '', n: document.querySelectorAll('#inbox-rows [id^="inbox-row-bids-offer-"]').length }));
       await toWeek(page);
       await page.click('#bids-counter');
       const opts = await page.$$eval('#bids-counter-term option', (os) => os.map((o) => o.value));
@@ -10471,7 +10538,7 @@ async function webkitOffice(browser) {
       await next(page);
       const prio42 = await page.evaluate(() => ({ kind: document.querySelector('#office-priority')?.dataset.kind ?? null, text: document.querySelector('#office-priority')?.textContent ?? '' }));
       await page.click('#tab-inbox');
-      const mail42 = await page.$$eval('[id^="inbox-bids-"]', (es) => es.map((e) => e.id));
+      const mail42 = (await mailRows(page)).map((r) => r.id.replace('inbox-row-', 'inbox-'));
       await toWeek(page);
       const s = await saved(page);
       check(/The Television Bids/.test(entry) && /12 weeks/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
@@ -10627,10 +10694,10 @@ async function webkitOffice(browser) {
         if (await page.$('#end-goals')) break;
         await page.click('#confirm-owner');
         for (let k = 0; k < 12; k++) {
-          await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+          await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
           if (await page.$('#results-continue, #end-goals')) break;
           // A refusal: the booker's advice, as the harness's owner policy answers.
-          if (await page.$('#refusal-card')) { refused.push(wk); await page.click('button[id^="refusal-"].suggested'); continue; }
+          if (await page.$('#refusal')) { refused.push(wk); await page.click('button[id^="refusal-"].suggested'); continue; }
           if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
           if (await page.$('#broadcast-air')) { await desk(); await page.click('#broadcast-air'); continue; }
           await runCards(page);
@@ -10693,9 +10760,9 @@ async function webkitOffice(browser) {
     const playWeek = async () => {
       await page.click('#confirm-owner');
       for (let k = 0; k < 12; k++) {
-        await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
         if (await page.$('#results-continue')) break;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         await runCards(page);
       }
@@ -10787,9 +10854,9 @@ async function webkitOffice(browser) {
     const playWeek = async () => {
       await page.click('#confirm-owner');
       for (let k = 0; k < 12; k++) {
-        await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
         if (await page.$('#results-continue')) break;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#run-week')) { seen.receipt = ((await page.textContent('#receipt').catch(() => '')) ?? '').replace(/\s+/g, ' '); await page.click('#run-week'); continue; }
         seen.fold = ((await page.textContent('#office-line').catch(() => '')) ?? '') || seen.fold;
         await runCards(page);
@@ -11148,9 +11215,9 @@ async function webkitOffice(browser) {
       seen.lines.push(...await page.$$eval('.office-priority[data-kind="bids-plan"]', (els, wk) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('button').forEach((b) => b.remove()); return [wk, c.textContent.trim(), !!document.querySelector('#bids')]; }), wk));
       await page.click('#confirm-owner');
       for (let k = 0; k < 12; k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
         if (await page.$('#results-continue, #end-goals')) break;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         if (await page.$('#broadcast-air')) {
           seen.airWeeks++;
@@ -11270,9 +11337,9 @@ async function webkitOffice(browser) {
       seen.lines.push(...await page.$$eval('.office-priority[data-kind="sat-plan"]', (els, wk) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('button').forEach((b) => b.remove()); return [wk, c.textContent.trim()]; }), wk));
       await page.click('#confirm-owner');
       for (let k = 0; k < 8; k++) {
-        await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
         if (await page.$('#results-continue, #end-goals')) break;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         seen.reply ||= await (await page.$('#manager-reply'))?.textContent() ?? '';
         if (await page.$('#sat-plan-book')) {
@@ -11628,10 +11695,10 @@ async function webkitOffice(browser) {
     await bids.page.click('#confirm-owner');
     let desk = null;
     for (let k = 0; k < 12 && !desk; k++) {
-      await bids.page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
+      await bids.page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
       if (await bids.page.$('#broadcast-air')) { desk = await bids.page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? null, outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) })); break; }
       if (await bids.page.$('#results-continue')) break;
-      if (await bids.page.$('#refusal-card')) { await bids.page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await bids.page.$('#refusal')) { await bids.page.click('button[id^="refusal-"].suggested'); continue; }
       if (await bids.page.$('#run-week')) { await bids.page.click('#run-week'); continue; }
       await runCards(bids.page);
     }
@@ -11644,9 +11711,9 @@ async function webkitOffice(browser) {
     // Week 2, left to the booker: the paper has no Your calls.
     const toPaper = async () => {
       for (let k = 0; k < 14; k++) {
-        await road.page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #front-page', { timeout: 120000 });
+        await road.page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #run-week, #front-page', { timeout: 120000 });
         if (await road.page.$('#front-page')) return;
-        if (await road.page.$('#refusal-card')) { await road.page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await road.page.$('#refusal')) { await road.page.click('button[id^="refusal-"].suggested'); continue; }
         if (await road.page.$('#broadcast-air')) { await road.page.click('#broadcast-air'); continue; }
         if (await road.page.$('#run-week')) { await road.page.click('#run-week'); continue; }
         await runCards(road.page);
@@ -11665,7 +11732,7 @@ async function webkitOffice(browser) {
     // reloaded between Confirm office and the run (the final review: nothing the call needs lives outside the week's answers).
     await road.page.click('#price-up');
     await road.page.click('#confirm-owner');
-    await road.page.waitForSelector('#run-booker, #approve-run, #refusal-card, #broadcast-air, #run-week', { timeout: 60000 });
+    await road.page.waitForSelector('#run-booker, #approve-run, #refusal, #broadcast-air, #run-week', { timeout: 60000 });
     await road.page.reload();
     await continueRun(road.page);
     await toPaper();
@@ -11738,12 +11805,12 @@ async function webkitOffice(browser) {
     await page.click('#confirm-owner');
     // The retirement returns its charge before the Office makes its decisions. After confirmation the
     // same balance must still be available for a signing when editing the card.
-    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
+    await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
     const { text: offStep, canSign } = await freeText();
     for (let k = 0; k < 14; k++) {
-      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
+      await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
       if (await page.$('#results-continue')) break;
-      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
       if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
       if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
       await runCards(page);
@@ -11756,7 +11823,7 @@ async function webkitOffice(browser) {
     await takeRenewals(page);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await toWeek(page);
-    const inbox = (await viewText(page, 'inbox')).replace(/\s+/g, ' ');
+    const inbox = (await mailText(page)).replace(/\s+/g, ' ');
     await toWeek(page);
     const { text: after } = await freeText();
     // to week 10, after the allowance has closed (play on past the championship's pause)
@@ -11806,60 +11873,55 @@ async function webkitOffice(browser) {
     let stop = '';
     for (let k = 0; k < 8 && !/offer|Stopped at/.test(stop); k++) stop = await ahead();
     await page.click('#tab-inbox');
-    const read = () => page.evaluate(() => {
-      const arts = [...document.querySelectorAll('#inbox-desk article.paper')];
-      const rows = [...document.querySelectorAll('#inbox-rows li > button.mail-row')];
-      const cs = (el) => (el ? window.getComputedStyle(el) : null);
-      // The mail, not the desk's letters from people asking (audit pass 2): a wrestler's note has no typist's initials.
-      const one = (k) => arts.find((a) => a.classList.contains(`paper-${k}`) && !/^inbox-(underpaid|renewal_|refusal_|prices$)/.test(a.id));
-      const letter = one('letter'), memo = one('memo'), clip = one('clipping');
-      const sig = letter?.querySelector('.signature');
-      return {
-        rows: rows.length, arts: arts.length, dates: rows.map((r) => Date.parse(`${r.querySelector('.d')?.textContent ?? ''}, 1952`)), kinds: [...new Set(arts.map((a) => [...a.classList].find((c) => /^paper-/.test(c))))],
-        current: rows.map((r) => r.getAttribute('aria-current')), open: arts.filter((a) => !a.hidden).map((a) => a.id),
-        controls: rows.map((r) => r.getAttribute('aria-controls')), ids: arts.map((a) => a.id), labels: arts.map((a) => a.getAttribute('aria-label')),
-        letter: letter ? { parts: ['.letterhead', '.inside', '.salutation', '.signature', '.initials'].filter((s) => !letter.querySelector(s)), font: cs(sig)?.fontFamily ?? '', size: parseFloat(cs(sig)?.fontSize ?? '0'), item: letter.classList.contains('item') } : null,
-        memo: memo ? { dts: [...memo.querySelectorAll('dt')].map((d) => d.textContent.trim()) } : null,
-        clip: clip ? { name: !!clip.querySelector('.paper-name'), head: clip.querySelector('.headline')?.textContent ?? '', text: clip.textContent } : null,
-        text: document.querySelector('#view-inbox').textContent,
-      };
+    // Nothing lies open until it's pressed; then each piece opens as its own kind of paper.
+    const shut = await page.evaluate(() => ({ papers: document.querySelectorAll('#inbox-paper > *').length, title: document.querySelector('#inbox-title').textContent }));
+    const rows = await mailRows(page);
+    const post = await readMail(page, (a) => {
+      const cs = (el) => (el ? window.getComputedStyle(el) : null), sig = a.querySelector('.signature');
+      return { id: a.id, kind: [...a.classList].find((c) => /^paper-/.test(c)), label: a.getAttribute('aria-label'), text: a.textContent, item: a.classList.contains('item'), hidden: a.hidden,
+        lacks: ['.letterhead', '.inside', '.salutation', '.signature', '.initials'].filter((x) => !a.querySelector(x)), font: cs(sig)?.fontFamily ?? '', size: parseFloat(cs(sig)?.fontSize ?? '0'),
+        dts: [...a.querySelectorAll('dt')].map((d) => d.textContent.trim()), name: !!a.querySelector('.paper-name'), head: a.querySelector('.headline')?.textContent ?? '', date: a.querySelector('.paper-date')?.textContent ?? '' };
     });
-    const a = await read();
-    // the keyboard: the first row, ArrowDown, Enter opens the second; a click opens the last
-    await page.focus('#inbox-rows li:first-child > button');
-    await page.keyboard.press('ArrowDown');
+    // The post, not the letters of people asking (audit pass 2): a wrestler's note has no letterhead and no typist's initials.
+    const one = (k) => post.find((r) => r.paper.kind === `paper-${k}` && !/^inbox-(underpaid|renewal_|refusal_|prices$|belt$)/.test(r.paper.id))?.paper;
+    const letter = one('letter'), memo = one('memo'), clip = one('clipping');
+    const drawers = await page.evaluate(() => [...document.querySelectorAll('.ib-drawer')].map((d) => ({ month: d.querySelector('.ib-label').textContent, days: [...d.querySelectorAll('.ib-listed span')].map((x) => Date.parse(`${x.textContent.split(' · ').at(-1)}, 1952`)) })));
+    // the keyboard: the first piece, the arrow to the second, Enter opens it, Escape puts it back with the focus on it
+    await page.keyboard.press('Escape');
+    await page.focus('#inbox-rows > button');
+    await page.keyboard.press('ArrowRight');
     const moved = await page.evaluate(() => document.activeElement?.id ?? '');
     await page.keyboard.press('Enter');
-    const b = await read();
-    await page.locator('#inbox-rows li > button.mail-row').last().click();
-    const c = await read();
-    // a phone's width: no sideways scroll, the rows above the paper
+    const entered = await page.evaluate(() => ({ focus: document.activeElement?.id ?? '', open: [...document.querySelectorAll('#inbox-paper > :not([hidden])')].map((a) => a.id), row: document.getElementById(document.activeElement?.id.replace(/^inbox-/, 'inbox-row-'))?.hidden ?? null }));
+    await page.keyboard.press('Escape');
+    const back = await page.evaluate(() => ({ focus: document.activeElement?.id ?? '', open: document.querySelectorAll('#inbox-paper > :not([hidden])').length }));
+    // a phone's width: no sideways scroll, the open paper above the rest of the pieces
+    await page.keyboard.press('Enter');
     await page.setViewportSize({ width: 390, height: 844 });
-    const phone = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, rows: document.querySelector('#inbox-rows').getBoundingClientRect().bottom, desk: document.querySelector('#inbox-desk').getBoundingClientRect().top }));
+    const phone = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, wide: document.querySelector('#inbox-paper > :not([hidden])').getBoundingClientRect().width, paper: document.querySelector('#inbox-paper').getBoundingClientRect().bottom, rows: document.querySelector('#inbox-rows').getBoundingClientRect().top }));
     await page.setViewportSize({ width: 1100, height: 900 });
     await page.emulateMedia({ colorScheme: 'dark' });
     const dark = await page.evaluate(() => {
-      const lum = (s) => { const [r, g, b] = s.match(/[\d.]+/g).slice(0, 3).map((v) => { const x = Number(v) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-      const p = document.querySelector('#inbox-desk article.paper:not([hidden])');
-      const s = window.getComputedStyle(p);
-      return { bg: lum(s.backgroundColor), ink: lum(s.color), raw: [s.backgroundColor, s.color] };
+      const lum = (x) => { const [r, g, bl] = x.match(/[\d.]+/g).slice(0, 3).map((v) => { const n = Number(v) / 255; return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+      const st = window.getComputedStyle(document.querySelector('#inbox-paper > :not([hidden])'));
+      return { bg: lum(st.backgroundColor), ink: lum(st.color), raw: [st.backgroundColor, st.color] };
     });
     await page.emulateMedia({ colorScheme: 'light' });
     await ctx.close();
-    const civil = /\b(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 19\d\d\b/;
-    check(/offer|Stopped at/.test(stop) && a.rows >= 3 && a.rows === a.arts && a.dates.every((d, k) => !Number.isNaN(d) && (k === 0 || d <= a.dates[k - 1])) && a.kinds.includes('paper-letter') && a.kinds.includes('paper-memo')
-      && a.current[0] === 'true' && a.current.slice(1).every((x) => x !== 'true') && a.open.length === 1 && a.open[0] === a.ids[0] && a.controls.every((x, k) => x === a.ids[k])
-      && a.labels.every((l) => /^(Letter|Memo|Phone message|Telegram|Clipping) from \S/.test(l ?? ''))
-      && a.letter && a.letter.parts.length === 0 && /Mrs Saint Delafield/.test(a.letter.font) && a.letter.size >= 22 && a.letter.item
-      && a.memo && ['TO:', 'FROM:', 'DATE:', 'RE:'].every((x) => a.memo.dts.includes(x))
-      && (!a.clip || (a.clip.name && a.clip.head.length > 0 && civil.test(a.clip.text)))
-      && !/year \d+, week \d+|\btape\b|pilot fee|audition|loop card/i.test(a.text)
-      && moved === a.ids[1].replace(/^inbox-/, 'inbox-row-') && b.current[1] === 'true' && b.open.length === 1 && b.open[0] === a.ids[1]
-      && c.current.at(-1) === 'true' && c.open.length === 1 && c.open[0] === a.ids.at(-1)
-      && phone.sw <= 390 && phone.rows <= phone.desk && dark.bg > 0.7 && dark.ink < 0.2 && errors.length === 0,
-      `the Inbox on 1952 paper: a pile of letters, memos and clippings, each drawn as its kind, opened by click and keyboard, with no modern words; at a phone's width and in the dark (${JSON.stringify({ stop: stop.slice(0, 80), a: { ...a, text: undefined }, moved, b: { current: b.current, open: b.open }, c: { current: c.current, open: c.open }, phone, dark, banned: a.text.match(/year \d+, week \d+|\btape\b|pilot fee|audition|loop card/i)?.[0], errors })})`);
+    const civil = /\b(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 19\d\d\b/, words = post.map((r) => r.paper.text).join(' ');
+    check(/offer|Stopped at/.test(stop) && shut.papers === 0 && /^(Nothing needs an answer|\w+ needs? your answer|The desk is clear)$/.test(shut.title) && rows.length >= 3 && post.length === rows.length
+      && post.every((r) => r.paper.id === r.id.replace('inbox-row-', 'inbox-') && !r.paper.hidden && / from \S/.test(r.name) && (r.paper.kind === 'paper-contract' || /^(Letter|Memo|Phone message|Telegram|Clipping) from \S/.test(r.paper.label ?? '')))
+      && drawers.length > 0 && drawers.every((d) => d.days.length > 0 && d.days.every((x, k) => !Number.isNaN(x) && (k === 0 || x <= d.days[k - 1])))
+      && letter && letter.lacks.length === 0 && /Mrs Saint Delafield/.test(letter.font) && letter.size >= 22 && letter.item
+      && memo && ['TO:', 'FROM:', 'DATE:', 'RE:'].every((x) => memo.dts.includes(x))
+      && (!clip || (clip.name && clip.head.length > 0 && civil.test(clip.date)))
+      && !/year \d+, week \d+|\btape\b|pilot fee|audition|loop card/i.test(words)
+      && moved === rows[1].id && entered.focus === moved.replace('inbox-row-', 'inbox-') && entered.open.join() === entered.focus && entered.row === true
+      && back.focus === moved && back.open === 0
+      && phone.sw <= 390 && phone.wide >= 300 && phone.paper <= phone.rows && dark.bg > 0.7 && dark.ink < 0.2 && errors.length === 0,
+      `the Inbox on 1952 paper: a desk of letters, memos and clippings with nothing open until it's pressed, each drawn as its kind, opened by click and keyboard and put back with Escape, with no modern words; older mail in a drawer for its month, newest first; at a phone's width and in the dark (${JSON.stringify({ stop: stop.slice(0, 80), shut, post: post.map((r) => [r.id, r.where, r.name, r.paper.kind]), letter: letter && { ...letter, text: undefined }, memo: memo?.dts, drawers, moved, entered, back, phone, dark, banned: words.match(/year \d+, week \d+|\btape\b|pilot fee|audition|loop card/i)?.[0], errors })})`);
   }
-  // 153. The Inbox's edges (Parking lot 73): a new game's Inbox before any week has the empty note and no pile. A genuine
+  // 153. The Inbox's edges (Parking lot 73): a new game's Inbox before any week has the empty note and nothing in its drawers. A genuine
   // 0.61.0 save (packages/web/test/fixtures/inbox-0.61.0.json, a Road run's first two weeks recorded on the 0.61.0 page)
   // draws its old memo on the booker's memo paper with its old words. A phone message a report keeps is drawn as the
   // switchboard's slip: its four boxes and the girl's hand at 22px or more.
@@ -11869,7 +11931,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#tab-inbox');
-    const empty = await page.evaluate(() => ({ earlier: !!document.querySelector('#inbox-earlier'), text: document.querySelector('#view-inbox').textContent }));
+    const empty = await page.evaluate(() => ({ earlier: !!document.querySelector('.ib-drawer, #inbox-rows .k-memo, #inbox-rows .k-post'), text: document.querySelector('#view-inbox').textContent }));
     await toWeek(page);
     const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'inbox-0.61.0.json'), 'utf8');
     await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
@@ -11879,9 +11941,8 @@ async function webkitOffice(browser) {
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#tab-inbox');
     // the save's own mail: the rows that aren't this week's letters (audit pass 2)
-    const old = await page.evaluate(() => { const mail = [...document.querySelectorAll('#inbox-rows button.mail-row')].filter((r) => !/^inbox-row-(underpaid|renewal_|refusal_|prices$)/.test(r.id));
-      return { rows: mail.length, arts: mail.map((r) => document.getElementById(r.getAttribute('aria-controls'))).map((a) => `${a.tagName}.${[...a.classList].join('.')}`),
-      memo: document.querySelector('#inbox-desk article.paper-memo')?.textContent ?? '' }; });
+    const mail = await readMail(page, (a) => ({ art: `${a.tagName}.${[...a.classList].filter((c) => c !== 'rise').join('.')}`, text: a.textContent }), (r) => !/^inbox-row-(underpaid|renewal_|refusal_|prices$)/.test(r.id));
+    const old = { rows: mail.length, arts: mail.map((r) => r.paper.art), memo: mail[0]?.paper.text ?? '' };
     // a phone message on the last report, as a report on this version keeps it
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
@@ -11894,7 +11955,8 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#tab-inbox');
-    await page.click('#inbox-row-slip-check');
+    await mailRows(page);
+    await openMail(page, 'inbox-row-slip-check');
     const slip = await page.evaluate(() => {
       const p = document.querySelector('#inbox-slip-check');
       const hand = p?.querySelector('.slip-msg');
@@ -11902,7 +11964,7 @@ async function webkitOffice(browser) {
         hand: hand?.textContent ?? '', size: parseFloat(hand ? window.getComputedStyle(hand).fontSize : '0'), font: hand ? window.getComputedStyle(hand).fontFamily : '', focused: document.activeElement?.id ?? '' } : null;
     });
     await ctx.close();
-    check(!empty.earlier && /No other mail\.|Needs your answer/.test(empty.text)
+    check(!empty.earlier && /No mail yet\.|needs? your answer/i.test(empty.text)
       && old.rows === 1 && old.arts.length === 1 && /^ARTICLE\.paper\.paper-memo\.item\.office_memo$/.test(old.arts[0]) && /Baron Ernst von Kranzler's deal runs out in week 45/.test(old.memo) && /Tex Marsh/.test(old.memo)
       && slip && slip.open && slip.kind && slip.boxes.join() === 'Telephoned+,Please call+,Called to see you,Will call again' && /reliable hand/.test(slip.hand) && slip.size >= 22 && /Reenie Beanie/.test(slip.font)
       && errors.length === 0,
@@ -11929,14 +11991,9 @@ async function webkitOffice(browser) {
     await toWeek(page);
     await playOfficeWeek(page);
     await page.click('#tab-inbox');
-    const got = await page.evaluate(() => {
-      const wire = document.querySelector('#inbox-desk article.paper-wire');
-      return {
-        wire: wire ? { label: wire.getAttribute('aria-label'), channel: wire.classList.contains('telegram'), strips: [...wire.querySelectorAll('.strip')].map((x) => x.textContent), meta: wire.querySelector('.wire-meta')?.textContent ?? '' } : null,
-        memos: [...document.querySelectorAll('#inbox-desk article.paper-memo')].map((m) => m.textContent),
-        jumpMemo: [...document.querySelectorAll('#inbox-desk article.paper-memo')].some((m) => /has gone to/.test(m.textContent)),
-      };
-    });
+    const post = await readMail(page, (a) => ({ kind: [...a.classList].find((c) => /^paper-/.test(c)), text: a.textContent, label: a.getAttribute('aria-label'), channel: a.classList.contains('telegram'), strips: [...a.querySelectorAll('.strip')].map((x) => x.textContent), meta: a.querySelector('.wire-meta')?.textContent ?? '' }));
+    const papers = post.map((r) => r.paper), memos = papers.filter((x) => x.kind === 'paper-memo').map((x) => x.text);
+    const got = { wire: papers.find((x) => x.kind === 'paper-wire') ?? null, memos, jumpMemo: memos.some((m) => /has gone to/.test(m)) };
     await ctx.close();
     const strips = got.wire?.strips ?? [];
     check(got.wire && got.wire.label === `Telegram from ${office.name}` && got.wire.channel
@@ -12107,7 +12164,7 @@ async function webkitOffice(browser) {
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const listed = await underpaidIds(page);
     const who = listed[0];
-    if (who) { await openLetterWith(page, `#raise-office-${who}`); await page.raw.click(`#raise-office-${who}`); }
+    if (who) await signRaise(page, who);
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
     await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
@@ -12116,7 +12173,7 @@ async function webkitOffice(browser) {
     const raised = who ? await page.$eval(`#short-${who}`, (d) => d.textContent) : '';
     if (who) await page.click(`#raise-undo-${who}`);
     const states = who ? await page.$$eval(`#raise-${who}, #raise-fold-${who}`, (bs) => bs.map((b) => b.getAttribute('aria-pressed'))) : [];
-    const officeState = who && (await openLetterWith(page, `#raise-office-${who}`)) ? await pressedOf(page, `#raise-office-${who}`) : null;
+    const officeState = who ? await raiseTicked(page, who) : null;
     await toWeek(page);
     const bar = await page.textContent('#owner-commit-line');
     await page.click('#tab-roster');
@@ -12148,10 +12205,10 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await fresh(browser);
     const runTheWeek = async () => {
       for (let k = 0; k < 14; k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #plan-anyway', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #plan-anyway', { timeout: 120000 });
         if (await page.$('#results-continue')) break;
         if (await page.$('#plan-anyway')) return 'plan check';
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         await runCards(page);
@@ -12752,8 +12809,8 @@ async function webkitOffice(browser) {
       // 6. Run the week: both promos' lines in the results, and in the speaker's Talent file.
       await runCards(page);
       for (let k = 0; k < 10 && !(await page.$('#results-continue')); k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-week, #results-continue', { timeout: 120000 });
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        await page.waitForSelector('#refusal, #broadcast-air, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         if (await page.$('#run-week')) await page.click('#run-week');
       }
@@ -12900,7 +12957,7 @@ async function webkitOffice(browser) {
       await page.touchscreen.tap(r.x, r.y);
       await page.waitForTimeout(220);
       await page.touchscreen.tap(r.x, r.y);
-      await page.waitForSelector('#results-continue, #refusal-card, #broadcast-air, #run-week', { timeout: 120000 });
+      await page.waitForSelector('#results-continue, #refusal, #broadcast-air, #run-week', { timeout: 120000 });
       await page.waitForTimeout(400);
       ran = { results: !!(await page.$('#results-continue')), week: await week() };
     }
@@ -12929,8 +12986,8 @@ async function webkitOffice(browser) {
     await runCards(page);
     // A guided week's results carry Done in place of Continue.
     for (let k = 0; k < 6 && !(await page.$('#results-continue, #guide-done')); k++) {
-      await page.waitForSelector('#refusal-card, #broadcast-air, #run-week, #results-continue, #guide-done', { timeout: 120000 });
-      if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+      await page.waitForSelector('#refusal, #broadcast-air, #run-week, #results-continue, #guide-done', { timeout: 120000 });
+      if (await page.$('#refusal')) await page.click('button[id^="refusal-"].suggested');
       else if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
       else if (await page.$('#run-week')) await page.click('#run-week');
     }
@@ -13065,9 +13122,9 @@ async function webkitOffice(browser) {
     const opening = !!(await page.$('#confirm-owner'));
     await page.click('#confirm-owner');
     for (let k = 0; k < 14; k++) {
-      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
+      await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
       if (await page.$('#results-continue')) break;
-      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
       if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
       if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
       await runCards(page);
@@ -13133,9 +13190,9 @@ async function webkitOffice(browser) {
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
       for (let k = 0; k < 14; k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
         if (await page.$('#results-continue')) break;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         await runCards(page);
@@ -13313,9 +13370,9 @@ async function webkitOffice(browser) {
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     for (let k = 0; k < 14; k++) {
-      await page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      await page.waitForSelector('#refusal, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
       if (await page.$('#results-continue')) break;
-      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
       if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
       if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
       await runCards(page);
@@ -13351,9 +13408,9 @@ async function webkitOffice(browser) {
   {
     const toResults = async (page) => {
       for (let k = 0; k < 14; k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
         if (await page.$('#results-continue')) return;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         await runCards(page);
@@ -13495,9 +13552,9 @@ async function webkitOffice(browser) {
   {
     const toResults = async (page) => {
       for (let k = 0; k < 14; k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
         if (await page.$('#results-continue')) return;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         await runCards(page);
@@ -14190,7 +14247,7 @@ async function webkitOffice(browser) {
       const cs = await callCards(page), badge = await homeBadge(page);
       await openCall(page, 'renewal');
       await page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
-      return { card: cs.find((c) => c.kind === 'renewal'), counts: badge === counted(cs), accept: !!(await page.raw.$('#reply-renewal #renewal-accept')), dup: await dupIds(page) };
+      return { card: cs.find((c) => c.kind === 'renewal'), counts: badge === counted(cs), accept: !!(await page.raw.$('#inbox-paper .paper-contract #renewal-accept')), dup: await dupIds(page) };
     });
     await part('station', async (page) => {
       await page.click('#new-game');
@@ -15363,8 +15420,8 @@ async function webkitOffice(browser) {
     const toResults = async (page) => {
       await runCards(page);
       for (let k = 0; k < 10 && !(await page.$('#results-continue')); k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-week, #results-continue', { timeout: 120000 });
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        await page.waitForSelector('#refusal, #broadcast-air, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         if (await page.$('#run-week')) await page.click('#run-week');
       }
@@ -16580,11 +16637,11 @@ async function webkitOffice(browser) {
         bodies.push(await page.evaluate(() => document.body.innerText));
         if ((await page.raw.$('#results-continue')) || /Illegal card/i.test(bodies.at(-1))) break;
         if (await page.raw.$('#plan-anyway')) await page.raw.click('#plan-anyway');
-        else if (await page.raw.$('#refusal-card')) await page.raw.click('button[id^="refusal-"].suggested');
+        else if (await page.raw.$('#refusal')) { await page.raw.click('button[id^="refusal-"].suggested'); await page.raw.click('#refusal-send'); }
         else if (await page.raw.$('#broadcast-air')) await page.raw.click('#broadcast-air');
         else if (await page.raw.$('#run-week')) await page.raw.click('#run-week');
         else await page.raw.click('[data-week-button]');
-        await page.raw.waitForSelector('#results-continue, #refusal-card, #broadcast-air, #run-week, #plan-anyway', { timeout: 30000 }).catch(() => {});
+        await page.raw.waitForSelector('#results-continue, #refusal, #broadcast-air, #run-week, #plan-anyway', { timeout: 30000 }).catch(() => {});
       }
       return { ...now, lock, illegal: bodies.some((t) => /Illegal card/i.test(t)), ran: !!(await page.raw.$('#results-continue')), end: bodies.at(-1).replace(/\s+/g, ' ').slice(0, 200) };
     };
@@ -16952,9 +17009,9 @@ async function webkitOffice(browser) {
     await page.fill('#promo', '0');
     await page.click('#confirm-owner');
     for (let k = 0; k < 12; k++) {
-      await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      await page.waitForSelector('#refusal, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
       if (await page.$('#results-continue')) break;
-      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
       if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
       await runCards(page);
     }
@@ -17037,9 +17094,9 @@ async function webkitOffice(browser) {
     if (await t.page.$('#intro-close')) await t.page.click('#intro-close');
     await t.page.click('#confirm-owner');
     for (let k = 0; k < 14; k++) {
-      await t.page.waitForSelector('#refusal-card, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      await t.page.waitForSelector('#refusal, #broadcast-air, #call-lock, #approve-run, #run-week, #results-continue', { timeout: 120000 });
       if (await t.page.$('#results-continue')) break;
-      if (await t.page.$('#refusal-card')) { await t.page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await t.page.$('#refusal')) { await t.page.click('button[id^="refusal-"].suggested'); continue; }
       if (await t.page.$('#broadcast-air')) { await t.page.click('#broadcast-air'); continue; }
       if (await t.page.$('#run-week')) { await t.page.click('#run-week'); continue; }
       await runCards(t.page);
@@ -17084,13 +17141,13 @@ async function webkitOffice(browser) {
     let refused = '';
     const seen = [];
     for (let k = 0; k < 30; k++) {
-      try { await t.page.waitForSelector('#change-decision, #refusal-card, #broadcast-air, #run-week, #results-continue, #see-results, #approve-run:not([hidden])', { timeout: 60000 }); }
+      try { await t.page.waitForSelector('#change-decision, #refusal, #broadcast-air, #run-week, #results-continue, #see-results, #approve-run:not([hidden])', { timeout: 60000 }); }
       catch { seen.push(await t.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 700) + ' :: ' + [...document.querySelectorAll('button[id]')].filter((e) => e.offsetParent).map((e) => e.id).join(' '))); break; }
       if (await t.page.$('#change-decision')) { refused = await t.page.textContent('p.error'); break; }
       if (await t.page.$('#results-continue, #see-results')) break;
-      const on = await t.page.evaluate(() => ['#refusal-card', '#broadcast-air', '#run-week', '#approve-run'].find((q) => { const e = document.querySelector(q); return e && !e.hidden && e.offsetParent; }));
+      const on = await t.page.evaluate(() => ['#refusal', '#broadcast-air', '#run-week', '#approve-run'].find((q) => { const e = document.querySelector(q); return e && !e.hidden && e.offsetParent; }));
       seen.push(on);
-      if (on === '#refusal-card') await t.page.click('button[id^="refusal-"].suggested');
+      if (on === '#refusal') await t.page.click('button[id^="refusal-"].suggested');
       else if (on) await t.page.click(on);
       else await t.page.waitForTimeout(300);
     }
@@ -17160,14 +17217,13 @@ async function webkitOffice(browser) {
     await page.click('#tab-inbox');
     await page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
     const desk = await page.evaluate(() => ({ mast: document.querySelector('#inbox-masthead')?.textContent ?? '', promo: document.querySelector('.mast-name, #mast-promo')?.textContent ?? '',
-      empty: document.querySelector('#inbox-empty')?.textContent ?? '', art: !!document.querySelector('#inbox-empty svg'), text: document.querySelector('#view-inbox')?.textContent ?? '' }));
+      empty: document.querySelector('#inbox-empty')?.textContent ?? '', title: document.querySelector('#inbox-title')?.textContent ?? '', text: document.querySelector('#view-inbox')?.textContent ?? '' }));
     await page.setViewportSize({ width: 360, height: 780 });
     await page.waitForTimeout(100);
     const narrow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
     await ctx.close();
-    check(/Port Quinlan Wrestling|Wrestling|Athletic|Club/.test(desk.mast) && /Office of the Promoter/.test(desk.mast) && desk.empty.trim() === 'No other mail.' && desk.art
-      && /Check back after the next show/.test(desk.text) && !/arrive here as the weeks run/.test(desk.text) && narrow.sw <= narrow.iw && errors.length === 0,
-      `the Inbox as a desk: the masthead, an empty tray, "No other mail.", no overflow at 360px (${JSON.stringify({ desk: { ...desk, text: desk.text.slice(0, 200) }, narrow, errors })})`);
+    check(/Port Quinlan Wrestling|Wrestling|Athletic|Club/.test(desk.mast) && /Office of the Promoter/.test(desk.mast) && desk.empty.trim() === 'No mail yet.' && desk.title === 'The desk is clear' && !/arrive here as the weeks run/.test(desk.text) && narrow.sw <= narrow.iw && errors.length === 0,
+      `the Inbox as a desk: the brass plate, a clear blotter, "No mail yet.", no overflow at 360px (${JSON.stringify({ desk: { ...desk, text: desk.text.slice(0, 200) }, narrow, errors })})`);
   }
   // 253. Replies on the letters (audit pass 2): at the first renewal the week button opens the Inbox with the booker's
   // memo first under "Needs your answer" and its reply slip holding the renewal's own buttons; renewed, the memo goes
@@ -17185,10 +17241,9 @@ async function webkitOffice(browser) {
     await page.waitForTimeout(200);
     const landFocus = await page.evaluate(FOCUS_PAPER);
     const at = await page.evaluate(() => {
-      const memo = document.querySelector('#inbox-waiting .mail-row');
-      const art = memo ? document.getElementById(memo.getAttribute('aria-controls')) : null;
-      return { first: memo?.textContent ?? '', open: !!art && !art.hidden, accept: !!art?.querySelector('#reply-renewal #renewal-accept'), panel: !!document.querySelector('dialog.panel[open]'),
-        owed: memo?.querySelector('.k')?.textContent ?? '' };
+      const piece = document.querySelector('#inbox-rows > button'), art = document.querySelector('#inbox-paper > :not([hidden])');
+      return { first: piece?.getAttribute('aria-label') ?? '', open: art?.id === piece?.id.replace('inbox-row-', 'inbox-'), accept: !!art?.querySelector('#renewal #renewal-accept'), panel: !!document.querySelector('dialog.panel[open]'),
+        owed: piece?.querySelector('.ib-cap em')?.textContent ?? '' };
     });
     await page.raw.click('#renewal-accept');
     await page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
@@ -17198,7 +17253,7 @@ async function webkitOffice(browser) {
     await continueRun(page);
     await page.raw.waitForSelector('[data-week-button]', { timeout: 120000 });
     await page.click('#tab-inbox');
-    const after = await page.evaluate(() => [...document.querySelectorAll('#inbox-earlier .mail-row')].map((r) => r.textContent).find((t) => / · Contract up this week/.test(t)) ?? '');
+    const after = (await mailRows(page)).find((r) => r.where === 'spike' && /’s contract$/.test(r.title))?.stamp ?? '';
     await ctx.close();
     // the refusal of check 75's path (Calder's DQ loss in the loop main event, week 43)
     const r = await fresh(browser);
@@ -17215,17 +17270,19 @@ async function webkitOffice(browser) {
       // the reply is the desk's typed slip, not the phone message's capitals (final review)
       caps: ((st) => `${st?.textTransform}/${st?.letterSpacing}`)(document.querySelector('#reply-refusal') ? getComputedStyle(document.querySelector('#reply-refusal')) : null) }));
     await r.page.raw.click('#refusal-pay');
+    await r.page.raw.click('#refusal-send');
     await r.page.raw.waitForSelector('#view-inbox', { timeout: 10000 });
     await r.page.waitForTimeout(200);
     const payFocus = await r.page.evaluate(FOCUS_PAPER);
-    const paid = await r.page.evaluate(() => [...document.querySelectorAll('#inbox-earlier .mail-row')].map((x) => x.textContent).find((t) => /PAID/.test(t)) ?? '');
+    const paid = (await mailRows(r.page)).filter((x) => x.where === 'spike' && /paid/i.test(x.stamp ?? '')).map((x) => x.title).join();
     await r.ctx.close();
     // Focus stays on the paper: landing on the letter, and after answering on its slip (final review).
-    const onPaper = (x) => /^inbox-/.test(x ?? '') && !/^inbox-(waiting|earlier|rows|desk|pile|masthead|file-)/.test(x ?? '');
-    check(/ · Contract up this week/.test(at.first) && /Answer owed/.test(at.owed) && at.open && at.accept && !at.panel && /RENEWED/.test(after) && refusal.slip && !refusal.panel && refusal.inbox && refusal.paper && /planned DQ loss for .+/.test(refusal.where) && /Won't do the job/.test(paid)
-      && onPaper(landFocus) && onPaper(acceptFocus) && onPaper(payFocus) && refusal.caps === 'none/normal'
+    // Landing on the contract; and once word has gone, on the desk's heading, with nothing left to answer there.
+    const onPaper = (x) => /^inbox-renewal/.test(x ?? '');
+    check(/^Contract: .+’s contract, from .+ Needs your answer: this week\.$/.test(at.first) && at.owed === 'This week' && at.open && at.accept && !at.panel && /^Renewed · /.test(after) && refusal.slip && !refusal.panel && refusal.inbox && refusal.paper && /planned DQ loss for .+/.test(refusal.where) && /Won’t do the job/.test(paid)
+      && onPaper(landFocus) && [acceptFocus, payFocus].every((x) => /^inbox-(title|row-)/.test(x ?? '')) && refusal.caps === 'none/normal'
       && errors.length === 0 && r.errors.length === 0,
-      `replies on the letters: the renewal answered on the booker's memo and stamped RENEWED after a reload; the refusal on its slip, not a panel; focus on the paper (${JSON.stringify({ at, after, refusal, paid, landFocus, acceptFocus, payFocus, errors, rErrors: r.errors })})`);
+      `replies on the papers: the contract signed on the contract, on the spike as Renewed after a reload; the refusal on its slip, not a panel; the focus on the paper, then back on the desk (${JSON.stringify({ at, after, refusal, paid, landFocus, acceptFocus, payFocus, errors, rErrors: r.errors })})`);
   }
   // 254. The closed Office reopens with the change (audit pass 2): with the Office answered, an underpaid letter's Raise
   // reopens it with the raise drafted and the week waiting for Confirm; with Stan's call locked first, the call is still
@@ -17242,11 +17299,12 @@ async function webkitOffice(browser) {
     if (locked) await takeCall(page);
     const held = await page.evaluate(() => document.querySelector('[data-week-button]')?.id ?? '');
     const who = (await underpaidIds(page))[0];
-    const chip = who ? await page.evaluate((s) => { const b = document.querySelector(s); return b ? { cls: b.className, title: b.title } : null; }, `#raise-office-${who}`) : null;
-    if (who) { await openLetterWith(page, `#raise-office-${who}`); await page.raw.click(`#raise-office-${who}`); }
-    await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (who) await signRaise(page, who);
+    // The week waits for the Office to be confirmed again; the player is still at the desk.
+    const chip = await page.evaluate(() => ({ week: document.querySelector('[data-week-button]')?.textContent ?? '', desk: !!document.querySelector('#view-inbox') }));
+    const pressed = who ? await raiseTicked(page, who) : null;
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const reopened = await page.evaluate(() => ({ line: document.querySelector('#owner-commit-line')?.textContent ?? '', confirm: !!document.querySelector('#confirm-owner') }));
-    const pressed = who && (await openLetterWith(page, `#raise-office-${who}`)) ? await pressedOf(page, `#raise-office-${who}`) : null;
     await toWeek(page);
     await page.click('#confirm-owner');
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
@@ -17255,12 +17313,11 @@ async function webkitOffice(browser) {
     // Stan's price: a week the Office took as it stood with a new price (sought over the next weeks)
     let prices = null;
     for (let k = 0; k < 4 && !prices; k++) {
-      await page.click('#tab-inbox');
-      if (await page.raw.$('#prices-back')) {
-        await openLetterWith(page, '#prices-back');
+      if (await openLetterWith(page, '#prices-back')) {
         const was = await page.evaluate(() => document.querySelector('#prices-back')?.textContent ?? '');
         await page.raw.click('#prices-back');
-        await page.raw.waitForSelector('#confirm-owner', { timeout: 60000 });
+        await page.raw.click('#prices-send');
+        await page.waitForSelector('#confirm-owner', { timeout: 60000 });
         prices = { was, now: await priceOf(page, '#price') };
         break;
       }
@@ -17269,11 +17326,11 @@ async function webkitOffice(browser) {
       await page.raw.waitForSelector('[data-week-button]', { timeout: 120000 });
     }
     await ctx.close();
-    check(!!who && /chip/.test(chip?.cls ?? '') && /Reopens the office/.test(chip?.title ?? '') && reopened.confirm && /raise/i.test(reopened.line) && pressed === 'true'
+    check(!!who && /^Confirm office/.test(chip.week.trim()) && chip.desk && reopened.confirm && /raise/i.test(reopened.line) && pressed === 'true'
       && (!locked || (after.wb === held && !after.lock))
       && (!prices || prices.was.includes(`$${(Number(prices.now) / 100).toFixed(2)}`))
       && errors.length === 0,
-      `the closed Office reopens with the change: Raise from the letter drafts it and waits for Confirm; a held call survives; Go back drafts last week's price (${JSON.stringify({ who, chip, locked, held, reopened, pressed, after, prices, errors })})`);
+      `the closed Office reopens with the change: the pay letter sent back signed drafts the raise and waits for Confirm; a held call survives; Go back drafts last week's price (${JSON.stringify({ who, chip, locked, held, reopened, pressed, after, prices, errors })})`);
   }
   // 255. The Office tab is always the Office (I515): once the week's Office is confirmed it opens on the same sheet, set as
   // it was answered, with a way back to Home and no closed report to reopen first.
@@ -17461,8 +17518,7 @@ async function webkitOffice(browser) {
     await b.page.raw.click('#tab-inbox');
     await b.page.raw.waitForSelector('#inbox-masthead', { timeout: 10000 });
     const mast = md(await b.page.$eval('#inbox-masthead .im-date', (x) => x.textContent));
-    await b.page.raw.waitForSelector('.mail-row', { timeout: 10000 }).catch(() => {});
-    const kinds = await b.page.$$eval('.mail-row .k', (ks) => ks.map((k) => k.textContent.trim()));
+    const kinds = (await mailRows(b.page)).map((r) => r.name.split(':')[0]);
     await b.ctx.close();
     // (c) a feud on hold: one of the pair suspended
     const c = await fresh(browser);
@@ -17489,7 +17545,7 @@ async function webkitOffice(browser) {
     await c.ctx.close();
     check(/No feuds running/.test(before.line) && before.rows.includes(`feud-row-${ended}`) && listed
       && !!mast
-      && kinds.length > 0 && kinds.every((k) => k !== '') && kinds.some((k) => /^(Letter|Memo|Phone message|Telegram|Clipping)$/.test(k))
+      && kinds.length > 0 && kinds.every((k) => k !== '') && kinds.every((k) => /^(Letter, delivered by hand|Letter by post|Memo|Contract|Telephone message|Telegram|Newspaper clipping)$/.test(k))
       && hold.row && /hold/i.test(hold.chip) && !hold.book && /suspended/i.test(hold.act)
       && a.errors.length === 0 && b.errors.length === 0 && c.errors.length === 0,
       `the final review's fixes: a feud started from only ended ones is listed; the Inbox's masthead is dated; every mail row has its kind; an on-hold feud says why instead of Book this feud (${JSON.stringify({ ended, before, pair, listed, mast, kinds, held, hold, errors: [a.errors, b.errors, c.errors] })})`);
@@ -18268,18 +18324,14 @@ async function webkitOffice(browser) {
     await playOfficeWeek(t.page);
     await t.page.evaluate(() => { window.__soundLog = []; });
     await t.page.click('#tab-inbox');
-    await t.page.waitForSelector('#inbox-desk article.paper-wire', { state: 'attached' });
+    await t.page.waitForSelector('#inbox-rows .k-wire');
     await settle(t.page);
-    const rows = await t.page.evaluate(() => [...document.querySelectorAll('#inbox-rows button.mail-row')].map((b) => ({ id: b.id, wire: !!document.getElementById(b.getAttribute('aria-controls'))?.classList.contains('paper-wire'), on: b.getAttribute('aria-current') === 'true' })));
+    const rows = await t.page.evaluate(() => [...document.querySelectorAll('#inbox-rows > button')].map((b) => ({ id: b.id, wire: b.classList.contains('k-wire') })));
     const opened = await ids(t.page);
     const wire = rows.find((r) => r.wire), other = rows.find((r) => !r.wire);
-    // The telegram on top when the Inbox opened sent nothing: step off it, then back to it by a click.
-    if (wire?.on && other) { await t.page.click(`#${other.id}`); await settle(t.page); }
     const beforeWire = await ids(t.page);
     if (wire) await t.page.click(`#${wire.id}`);
     await t.page.waitForFunction(() => window.__soundLog.some((x) => x.id === 'wire-desk'), null, { timeout: 5000 }).catch(() => {});
-    await settle(t.page);
-    if (wire) await t.page.click(`#${wire.id}`);
     await settle(t.page);
     const clicked = await ids(t.page);
     await t.page.evaluate(() => { localStorage.setItem('payoff-sound', 'off'); window.__soundLog = []; });
@@ -18291,7 +18343,7 @@ async function webkitOffice(browser) {
     check(bills.length >= 2 && off.length === 0 && count(first, 'turnstile') === 1 && first.length === 1 && again.length === 1
       && !!wire && !!other && opened.length === 0 && beforeWire.length === 0 && count(clicked, 'wire-desk') === 1 && clicked.length === 1 && offWire.length === 0
       && errors.length === 0 && t.errors.length === 0,
-      `the box office clicks the turnstile once a week's file and the telegram sends the wire desk once a click opens it, neither with the sound off nor for the telegram on top (${JSON.stringify({ bills, off, first, again, rows, opened, beforeWire, clicked, offWire, errors, terrs: t.errors })})`);
+      `the box office clicks the turnstile once a week's file and the telegram sends the wire desk once a click opens it, neither with the sound off nor for a telegram lying unopened (${JSON.stringify({ bills, off, first, again, rows, opened, beforeWire, clicked, offWire, errors, terrs: t.errors })})`);
   }
   // 272. The card's warnings refresh in place (Small fixes 224): an edit that changes the warnings keeps the box itself
   // (one polite live region, not a new one) and the warning link that had focus.
@@ -18422,9 +18474,9 @@ async function webkitOffice(browser) {
     for (let k = 0; k < 8; k++) {
       await page.click('#confirm-owner');
       for (let j = 0; j < 14; j++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
         if (await page.$('#results-continue, #end-goals')) break;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         await runCards(page);
@@ -18696,10 +18748,10 @@ async function webkitOffice(browser) {
     await look('office');
     await page.click('#confirm-owner');
     for (let j = 0; j < 14; j++) {
-      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
-      await look(await page.evaluate(() => ['#refusal-card', '#broadcast-air', '#call-lock', '#run-booker', '#approve-run', '#run-week', '#results-continue', '#end-goals'].find((s) => document.querySelector(s)) ?? '?'));
+      await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+      await look(await page.evaluate(() => ['#refusal', '#broadcast-air', '#call-lock', '#run-booker', '#approve-run', '#run-week', '#results-continue', '#end-goals'].find((s) => document.querySelector(s)) ?? '?'));
       if (await page.$('#results-continue, #end-goals')) break;
-      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
       if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
       if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
       await runCards(page);
@@ -18732,9 +18784,9 @@ async function webkitOffice(browser) {
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
       for (let j = 0; j < 14; j++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
         if (await page.$('#results-continue, #end-goals')) break;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         await runCards(page);
@@ -20074,7 +20126,7 @@ async function webkitOffice(browser) {
     fs.rmSync(dl302, { recursive: true, force: true });
   }
   // 303. Stan's belt letter (Promotion Mode release 1, Task 7). On a zero-win promotion Week 1 has no letter; Week 2's Inbox
-  // holds it under Invitations (Ringside A04: opening it marks it seen), with both buttons and its heading from the promotion's own town. Carry on files it and costs nothing
+  // holds it on the blotter as an invitation (Ringside A04: opening it marks it seen), with both buttons and its heading from the promotion's own town. Carry on files it and costs nothing
   // (the world, the answers and the draft are as they were); the filed letter keeps both buttons, across a reload. Play ahead
   // six weeks never stops for it and its summary says "Stan's belt letter: filed" with a link that opens it.
   {
@@ -20087,10 +20139,10 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#tab-inbox');
-    const letter = () => page.evaluate(() => {
-      const art = document.getElementById('belt-actions')?.closest('article.paper');
-      return { text: art?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`), invited: !!document.querySelector('#inbox-invites #inbox-row-belt'), waiting: !!document.querySelector('#inbox-waiting #inbox-row-belt'), stamp: art?.querySelector('.reply-stamp')?.textContent ?? null };
-    });
+    const letter = async () => { await openLetterWith(page, '#belt-actions'); return page.evaluate(() => {
+      const art = document.getElementById('belt-actions')?.closest('article.paper'), row = document.getElementById('inbox-row-belt');
+      return { text: art?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`), invited: row?.querySelector('.ib-cap em')?.textContent === 'An invitation', drawer: !!row?.closest('.ib-drawer'), asks: /Needs your answer/.test(row?.getAttribute('aria-label') ?? ''), stamp: art?.querySelector('.reply-stamp')?.textContent ?? null };
+    }); };
     const week2 = await letter();
     const before = await saved(page);
     await page.click('#belt-carry');
@@ -20099,8 +20151,8 @@ async function webkitOffice(browser) {
     // The week's card proposal is written on any save (the draft); the letter changes none of the world, the answers or the Office's own draft.
     const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
     check(!wk1.letter && week2.buttons.join('|') === 'belt-play:Play The First Champion · 12 weeks|belt-carry:Carry on' && /A belt for Port Quinlan\?/.test(week2.text ?? '')
-      && /I've sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.invited && !week2.waiting
-      && after.promo.letter === 'filed' && before.promo.letter === 'seen' && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && filed.invited && errors.length === 0,
+      && /I've sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.invited && !week2.asks
+      && after.promo.letter === 'filed' && before.promo.letter === 'seen' && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && filed.drawer && errors.length === 0,
       `Week 1 has no belt letter; Week 2's Inbox holds it with both buttons, and Carry on files it at no cost (${JSON.stringify({ wk1, week2, filed, same: strip(before) === strip(after), errors })})`);
     // The filed letter survives a reload.
     await page.reload();
@@ -20109,7 +20161,7 @@ async function webkitOffice(browser) {
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#tab-inbox');
     const reloaded = await letter();
-    check(reloaded.buttons.length === 2 && reloaded.invited && !reloaded.waiting && reloaded.stamp === 'FILED' && errors.length === 0, `the filed letter is still filed after a reload, with both buttons (${JSON.stringify(reloaded)})`);
+    check(reloaded.buttons.length === 2 && reloaded.drawer && !reloaded.asks && reloaded.stamp === 'FILED' && errors.length === 0, `the filed letter is still filed after a reload, with both buttons (${JSON.stringify(reloaded)})`);
     // Play ahead six weeks.
     await page.click('#tab-home');
     await page.click('#play-ahead summary');
@@ -20222,7 +20274,7 @@ async function webkitOffice(browser) {
     await page.raw.waitForSelector('#mast-week', { timeout: 60000 });
     const back = await saved(page);
     const retDone = await ret();
-    await page.click('#tab-inbox');
+    await openLetterWith(page, '#belt-actions');
     const earnedLetter = await page.evaluate(() => ({ text: document.getElementById('belt-actions')?.closest('article.paper')?.innerText.replace(/\s+/g, ' ') ?? null, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => `${b.id}:${b.textContent.trim()}`) }));
     const sameSave = (a, b) => JSON.stringify(a.world) === JSON.stringify(b.world) && JSON.stringify(a.build) === JSON.stringify(b.build) && JSON.stringify(a.answers) === JSON.stringify(b.answers) && JSON.stringify(a.reports) === JSON.stringify(b.reports);
     check(sameSave(back, control) && lockedSlots(back).length === 2 && handIn(back) && back.world.promotion.cash === half.world.promotion.cash && back.world.week === half.world.week && back.promo.id === half.promo.id && retDone === null
@@ -20421,7 +20473,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
     await toWeek(page);
     const wk2 = await saved(page);
-    await page.click('#tab-inbox');
+    await openLetterWith(page, '#proposal-actions');
     const letter = await page.evaluate(() => ({ text: document.getElementById('proposal-actions')?.closest('article.paper')?.innerText.replace(/\s+/g, ' ') ?? null, belt: !!document.getElementById('belt-actions') }));
     await page.click('#tab-home');
     await page.click('#play-ahead summary');
@@ -20465,8 +20517,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
     await toWeek(page);
     const wk2 = await saved(page);
-    await page.click('#tab-inbox');
-    const filed = await page.evaluate(() => !!document.getElementById('proposal-actions'));
+    const filed = await openLetterWith(page, '#proposal-actions');
     await page.click('#tab-home');
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[0].value));
@@ -20679,7 +20730,9 @@ async function webkitOffice(browser) {
       await scan('1953 desk');
       await views('1953');
       await page.click('#tab-inbox');
-      const letter = await page.evaluate(() => ({ rows: document.querySelectorAll('#belt-actions').length, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => b.id).join(), stamp: document.getElementById('belt-actions')?.closest('article.paper')?.querySelector('.reply-stamp')?.textContent ?? null }));
+      const beltRows = (await mailRows(page)).filter((r) => r.id === 'inbox-row-belt').length;
+      await openLetterWith(page, '#belt-actions');
+      const letter = await page.evaluate((n) => ({ rows: n, buttons: [...document.querySelectorAll('#belt-actions button')].map((b) => b.id).join(), stamp: document.getElementById('belt-actions')?.closest('article.paper')?.querySelector('.reply-stamp')?.textContent ?? null }), beltRows);
       const g = await saved(page);
       const titleEvents = (JSON.stringify(g.world).match(/title_(?:change|defense|vacated|commissioned)/g) ?? []).length;
       await ctx.close();
@@ -20720,11 +20773,11 @@ async function webkitOffice(browser) {
     await page.click('#delegate-run');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    await page.click('#tab-inbox');
-    await page.waitForSelector('#belt-actions');
+    await openLetterWith(page, '#belt-actions');
     const letter = await fits(page, '#belt-actions button');
     const reachCarry = await tabTo(page, 'belt-carry');
     await page.keyboard.press('Enter');
+    await openLetterWith(page, '#belt-actions');
     const filed = await page.evaluate(() => document.getElementById('belt-actions')?.closest('article.paper')?.querySelector('.reply-stamp')?.textContent ?? null);
     const reachPlay = await tabTo(page, 'belt-play');
     await page.keyboard.press('Enter');
@@ -20858,7 +20911,7 @@ async function webkitOffice(browser) {
     await page.click('#tile-letter');
     await page.waitForSelector('#belt-actions', { timeout: 15000 });
     await page.waitForTimeout(200);
-    const inbox = await page.evaluate(() => ({ invited: !!document.querySelector('#inbox-invites #inbox-row-belt'), actions: !!document.getElementById('belt-actions')?.checkVisibility(),
+    const inbox = await page.evaluate(() => ({ invited: /An invitation\.$/.test(document.querySelector('#inbox-row-belt')?.getAttribute('aria-label') ?? ''), actions: !!document.getElementById('belt-actions')?.checkVisibility(),
       focus: !!document.activeElement?.closest('#inbox-belt') }));
     const seen = (await saved(page)).promo?.letter;
     await page.click('#tab-home');
@@ -20874,18 +20927,16 @@ async function webkitOffice(browser) {
     if (!(await page.$('#home'))) await page.click('#tab-home');
     await page.waitForSelector('#home', { timeout: 15000 });
     const reloaded = await homeState(page);
-    await page.click('#tab-inbox');
-    await page.waitForSelector('#belt-actions', { timeout: 15000 });
+    await openLetterWith(page, '#belt-actions');
     const before = await saved(page);
     await page.click('#belt-carry');
     await page.click('#tab-home');
-    await page.click('#tab-inbox');
-    await page.click('#inbox-row-belt');
-    const filed = await page.evaluate(() => ({ invited: !!document.querySelector('#inbox-invites #inbox-row-belt'), stamp: document.querySelector('#inbox-belt .reply-stamp')?.textContent ?? null }));
+    await openLetterWith(page, '#belt-actions');
+    const filed = await page.evaluate(() => ({ drawer: !!document.querySelector('.ib-drawer #inbox-row-belt'), stamp: document.querySelector('#inbox-belt .reply-stamp')?.textContent ?? null }));
     const afterFile = await saved(page);
     const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
-    check(!reloaded.tile && afterFile.promo?.letter === 'filed' && filed.invited && filed.stamp === 'FILED' && strip(before) === strip(afterFile) && errors.length === 0,
-      `the seen letter stays off Home after a reload, and Carry on files it under Invitations at no cost (${JSON.stringify({ reloaded, filed, letter: afterFile.promo?.letter, same: strip(before) === strip(afterFile), errors })})`);
+    check(!reloaded.tile && afterFile.promo?.letter === 'filed' && filed.drawer && filed.stamp === 'FILED' && strip(before) === strip(afterFile) && errors.length === 0,
+      `the seen letter stays off Home after a reload, and Carry on files it in the month's drawer at no cost (${JSON.stringify({ reloaded, filed, letter: afterFile.promo?.letter, same: strip(before) === strip(afterFile), errors })})`);
     await ctx.close();
     // A fresh run with the letter never opened: the week runs from Home, and nothing stops for the letter.
     const two = await fresh(browser, undefined, { touch: true });
@@ -21898,7 +21949,7 @@ async function webkitOffice(browser) {
     };
     const call = '#business [data-kind="underpaid"]';
     const who = (await underpaidIds(page))[0];
-    const letter = `#inbox-underpaid_${who}`, raise = `#raise-office-${who}`;
+    const letter = `#inbox-underpaid_${who}`, box = `#pay-pick-${who}`;
     const samples = [];
     for (const [width, level, scheme] of [[320, 'hard', 'dark'], [390, 'easy', 'light'], [430, 'standard', 'dark'], [1280, 'standard', 'light']]) {
       await page.setViewportSize({ width, height: 844 });
@@ -21908,30 +21959,32 @@ async function webkitOffice(browser) {
       await page.raw.waitForSelector(letter);
       samples.push(await page.$eval(letter, (el) => {
         const get = (s) => el.querySelector(s)?.textContent ?? '';
-        const button = el.querySelector('button').getBoundingClientRect();
+        const tap = [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
         return { date: get('.date-line'), signature: get('.signature'), signer: get('.signer'), salutation: get('.salutation'), body: get('.body'),
           focus: document.activeElement === el, fits: document.documentElement.scrollWidth <= window.innerWidth && el.scrollWidth <= el.clientWidth,
-          target: Math.min(button.width, button.height), cost: get('.raise-cost'), reply: get('.reply-slip') };
+          target: Math.min(...tap.map((r) => Math.min(r.width, r.height))), cost: get('.ib-raise .num'), reply: get('.reply-slip') };
       }));
     }
     const [hard, easy, normal] = samples;
-    check(samples.every((x) => x.date === 'September 29, 1952' && x.signature === 'The Weasel' && !x.signer && !x.reply.includes(x.signature) && x.salutation === 'Boss,' && x.focus
+    check(samples.every((x) => x.date === 'September 29, 1952' && x.signature === 'The Weasel' && !x.signer && x.salutation === 'Boss,' && x.focus
       && x.fits && x.target >= 44 && x.body === 'You know what I draw. I want a raise.')
-      && /for a year/.test(hard.cost) && !/\$|Estimated value/.test(hard.reply) && /^\+\$[\d,]+ a week/.test(easy.cost)
-      && /^\+\$[\d,]+–\$[\d,]+ a week/.test(normal.cost), `a dated and signed letter with the year's cost at each level (${JSON.stringify(samples)})`);
-    await page.raw.click(raise);
-    const approved = await page.evaluate((s) => ({ focus: document.activeElement?.id, text: document.querySelector(s)?.textContent }), letter);
+      && /for one year/i.test(hard.reply) && !/\$|Estimated value/.test(hard.reply) && /^\+\$[\d,]+ a week/.test(easy.cost)
+      && /^\+\$[\d,]+–\$[\d,]+ a week/.test(normal.cost), `a dated and signed letter with the raise's cost at each level (${JSON.stringify(samples)})`);
+    await page.raw.click(box);
+    await page.raw.click('#pay-apply');
+    const approved = await page.evaluate((x) => ({ focus: document.activeElement?.id, stamp: document.querySelector(`#inbox-row-underpaid_${x}`)?.closest('li')?.querySelector('.ib-stamp')?.textContent ?? null }), who);
     await toWeek(page);
     const home = await page.textContent(call);
     await page.click('#confirm-owner');
     await page.raw.waitForSelector('#home');
     await page.raw.click(call);
-    const edit = await page.evaluate((s) => document.querySelector(s)?.textContent, raise);
-    if (edit) await page.raw.click(raise);
-    const undone = await page.evaluate(() => document.querySelector('#owner-commit-line')?.textContent);
-    check(approved.focus === raise.slice(1) && /Raise approved · Starts when the week runs/.test(approved.text)
-      && /Raise approved · Starts when the week runs/.test(home) && /Undo/.test(edit) && undone !== undefined && !/raise/i.test(undone),
-      `approval and Undo survive a closed Office (${JSON.stringify({ approved, home, edit, undone })})`);
+    const edit = await page.evaluate((s) => document.querySelector(s)?.getAttribute('aria-checked') ?? null, box);
+    if (edit) { await page.raw.click(box); await page.raw.click('#pay-apply'); }
+    const undone = await page.evaluate(() => document.querySelector('#owner-commit-line')?.textContent ?? '');
+    const waits = (await mailRows(page)).find((r) => r.id === `inbox-row-underpaid_${who}`);
+    check(/^inbox-(title|row-)/.test(approved.focus) && approved.stamp === 'Raised' && /Raise approved · Starts when the week runs/.test(home)
+      && edit === 'true' && !/raise/i.test(undone) && waits?.where === 'desk' && waits.due === 'When you’re ready',
+      `a letter sent back signed says so on the spike and at Home, and the raise can be taken back once the Office has closed (${JSON.stringify({ approved, home, edit, undone, waits })})`);
     await load(opening);
     await page.click('#tab-roster');
     await page.click('#talent-tab-roster');
@@ -21941,7 +21994,8 @@ async function webkitOffice(browser) {
     await toWeek(page);
     const stale = !!(await page.raw.$(call));
     await page.click('#tab-inbox');
-    const filed = await page.evaluate(([s, b]) => ({ date: document.querySelector(s + ' .date-line')?.textContent, offer: !!document.querySelector(b + ':enabled') }), [letter, raise]);
+    await openMail(page, `inbox-row-underpaid_${who}`);
+    const filed = await page.evaluate(([s, b]) => ({ date: document.querySelector(s + ' .date-line')?.textContent, offer: !!document.querySelector(b) }), [letter, box]);
     check(!stale && filed.date === hard.date && !filed.offer, `a pending release takes the call off Home and leaves the letter (${stale}, ${JSON.stringify(filed)})`);
     await load(opening);
     await page.click('#delegate-run');
@@ -21949,7 +22003,7 @@ async function webkitOffice(browser) {
     await toWeek(page);
     const waiting = await page.textContent(call);
     await page.raw.click(call);
-    const waited = await page.$eval('#inbox-desk article:not([hidden])', (el) => ({ text: el.textContent, offer: !!el.querySelector('[id^="raise-office-"]') }));
+    const waited = await page.$eval('#inbox-paper > :not([hidden])', (el) => ({ text: el.textContent, offer: !!el.querySelector('[id^="pay-pick-"]') }));
     check(/Renewal in Week 45 · Mon\. Nov\. 3/.test(waiting) && /Read letter/.test(waiting) && !waited.offer && /Renewal in Week 45 · Mon\. Nov\. 3/.test(waited.text)
       && !errors.length, `the waiting call opens the dated renewal notice (${waiting}, ${JSON.stringify(waited)}, ${errors})`);
     await ctx.close();
@@ -23391,8 +23445,10 @@ async function webkitOffice(browser) {
     check(!silent && ready > 0 && !errors.length, `A muted big night loads no audio until Sound on, then reaches the paper (${silent} then ${ready}, ${errors})`);
     await ctx.close();
   }
-  // 350. March 31 playtest (114). Set the three opening guarantees against the Version 245 Week 14 market.
-  // The fourth request is already due for renewal. A closed Office must stay closed until Apply.
+  // 350. Several raises on one letter (I521): a box to tick beside each name, the week's cost under them, and the letter goes
+  // back signed. Nothing reaches the Office before that; sent, it holds just those names with the price untouched; the
+  // raises can be taken back on the letter; and no box is offered to a wrestler being released or up for renewal.
+  // Set as in the March 31 playtest (114): three guarantees against the Version 245 Week 14 market, a fourth up for renewal.
   {
     const { ctx, page, errors } = await fresh(browser);
     await resumeDraft245(page);
@@ -23421,90 +23477,61 @@ async function webkitOffice(browser) {
     await page.click('#confirm-owner');
     await page.raw.waitForSelector('[data-week-button]');
     const closed = await saved(page);
-    const openPay = async () => {
-      await page.click('#tab-inbox');
-      await page.raw.click('#inbox-row-underpaid');
-    };
+    const openPay = async () => { await mailRows(page); await openMail(page, 'inbox-row-underpaid'); };
     await openPay();
     const ready = !!(await page.raw.$('#pay-all'));
-    check(ready, 'The dressing room can select several raises before reopening the Office');
+    check(ready, 'The dressing room can tick several raises before reopening the Office');
     if (ready) {
       const total = () => page.textContent('#pay-total');
       const inspect = () => page.evaluate(() => {
         const letter = document.querySelector('#inbox-underpaid');
-        const dock = document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight;
-        const bar = letter.querySelector(':is(.pay-choices, #pay-sheet):not([hidden]) .action-bar').getBoundingClientRect();
-        const targets = [...letter.querySelectorAll('button')].map(b => b.getBoundingClientRect()).filter(r => r.width);
-        return { fits: document.documentElement.scrollWidth <= window.innerWidth && letter.scrollWidth <= letter.clientWidth,
-          taps: targets.every(r => r.width >= 44 && r.height >= 44), visible: bar.bottom <= dock + 1 && bar.top > 0 && !document.querySelector('[data-week-button]')?.offsetHeight };
+        const targets = [...letter.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).filter((r) => r.width);
+        return { fits: document.documentElement.scrollWidth <= window.innerWidth && letter.scrollWidth <= letter.clientWidth, taps: targets.every((r) => r.width >= 44 && r.height >= 44) };
       });
       const samples = [];
       for (const [width, scheme] of [[1280, 'dark'], [320, 'light'], [390, 'dark'], [430, 'light']]) {
         await page.setViewportSize({ width, height: 680 });
         await page.emulateMedia({ colorScheme: scheme });
-        await page.raw.click('#pay-all');
-        const all = await total();
+        if (width !== 1280) await page.raw.click('#pay-pick-C0018');
+        const all = width === 1280 ? (await page.raw.click('#pay-all'), await total()) : await total();
         await page.locator('#pay-pick-C0018').focus();
         await page.keyboard.press('Space');
-        const two = await total();
-        const place = () => page.evaluate(() => [document.activeElement.id, window.scrollY]);
-        const before = await place();
-        const list = await inspect();
-        await page.raw.click('#pay-review');
-        const sheet = await page.textContent('#pay-sheet');
-        const review = await inspect();
-        await page.raw.click('#pay-back');
-        const after = await place();
-        samples.push({ width, all, two, list, review, before, after, names: /Phantom Terror/.test(sheet) && /Sergeant Stan Yates/.test(sheet)
-          && !/Sailor Elmer Tully|Midnight Condor/.test(sheet) && /\+\$67 a week/.test(sheet), kept: two === await total() });
-        if (width !== 430) {
-          await page.raw.click('#pay-all');
-          await page.raw.click('#pay-all');
-        }
+        const two = await total(), on = await page.$$eval('[id^="pay-pick-"][aria-checked="true"]', (bs) => bs.map((b) => b.id.replace('pay-pick-', '')));
+        samples.push({ width, all, two, on, focus: await page.evaluate(() => document.activeElement.id), send: await page.isDisabled('#pay-apply'), ...await inspect() });
       }
       const untouched = await saved(page);
-      check(samples.every(x => /3 selected.*\+\$87 a week/.test(x.all) && /2 selected.*\+\$67 a week/.test(x.two) && x.names && x.kept
-        && x.before[0] === 'pay-pick-C0018' && x.after[0] === x.before[0] && Math.abs(x.after[1] - x.before[1]) <= 1
-        && [x.list, x.review].every(v => v.fits && v.taps && v.visible))
+      check(samples.every((x) => /^Three raises, for one year: \+\$87 a week on the payroll\./.test(x.all) && /^Two raises, for one year: \+\$67 a week on the payroll\./.test(x.two)
+        && x.on.join() === 'C0016,C0024' && x.focus === 'pay-pick-C0018' && !x.send && x.fits && x.taps)
         && /Renewal in Week 17 · Mon\. April 21/.test(await page.textContent('#inbox-underpaid'))
         && closed.answers.owner && JSON.stringify(untouched.answers) === JSON.stringify(closed.answers),
-      `Three requests cost $87, Undo leaves $67 and Back restores the row without changing the Office (${JSON.stringify(samples)})`);
-      await page.raw.click('#pay-review');
+      `Three raises cost $87, clearing a box leaves $67, and nothing reaches the Office before the letter goes back (${JSON.stringify(samples)})`);
       await page.raw.click('#pay-apply');
-      await page.raw.waitForSelector('#confirm-owner');
       const edited = await saved(page);
+      const spiked = (await mailRows(page)).find((r) => r.id === 'inbox-row-underpaid');
       const due = await page.textContent('#owner-commit-line');
       check(edited.draft.key === 'owner' && edited.draft.value.raises.join() === 'C0016,C0024' && !edited.answers.owner
-        && edited.draft.value.price === closed.answers.owner.ticketPrice && /Phantom Terror/.test(due) && /Sergeant Stan Yates/.test(due) && !/Elmer Tully/.test(due),
-      `Apply brings just the two names to Office confirmation with the ticket price intact (${due})`);
+        && edited.draft.value.price === closed.answers.owner.ticketPrice && /Phantom Terror/.test(due) && /Sergeant Stan Yates/.test(due) && !/Elmer Tully/.test(due)
+        && spiked?.where === 'spike' && spiked.stamp === '2 raised',
+      `The letter brings just the two names to Office confirmation with the ticket price intact, and goes on the spike (${due}, ${JSON.stringify(spiked)})`);
       await page.setViewportSize({ width: 1280, height: 800 });
       await toWeek(page);
       await openPay();
       const pending = await total();
       await page.raw.click('#pay-all');
       await page.raw.click('#pay-all');
-      await page.raw.click('#pay-review');
-      const withdrawn = await page.textContent('#pay-sheet');
+      const withdrawn = { words: await total(), send: await page.textContent('#pay-apply') };
       await page.raw.click('#pay-apply');
-      const cleared = await saved(page);
-      check(/2 selected.*\+\$67 a week/.test(pending) && /Phantom Terror/.test(withdrawn) && /Sergeant Stan Yates/.test(withdrawn)
-        && /withdraw/i.test(withdrawn) && cleared.draft.key === 'owner' && !cleared.draft.value.raises?.length,
-      `Clear all can withdraw outstanding raises together in an open Office (${pending}, ${withdrawn})`);
-      await page.raw.waitForSelector('#confirm-owner');
-      await page.keyboard.press('Escape');
-      const back = await page.evaluate(FOCUS_PAPER);
-      check(back === 'inbox-underpaid', `Closing the open Office after Apply returns focus to the letter (${back})`);
+      const cleared = await saved(page), waits = (await mailRows(page)).find((r) => r.id === 'inbox-row-underpaid');
+      check(/^Two raises.*\+\$67 a week/.test(pending) && /goes back unsigned/.test(withdrawn.words) && withdrawn.send === 'Take the raises back'
+        && cleared.draft.key === 'owner' && !cleared.draft.value.raises?.length && waits?.where === 'desk' && waits.due === 'When you’re ready',
+      `Clearing every box takes the raises back together, and the letter waits on the desk again (${pending}, ${JSON.stringify(withdrawn)}, ${JSON.stringify(waits)})`);
       for (const difficulty of ['standard', 'hard']) {
         await load(closed, difficulty);
         await openPay();
         await page.raw.click('#pay-pick-C0016');
         await page.raw.click('#pay-pick-C0024');
-        const amount = await total();
-        const letter = await page.textContent('#inbox-underpaid');
-        await page.raw.click('#pay-review');
-        const review = await page.textContent('#pay-sheet');
-        check(/2 selected/.test(amount) && (difficulty === 'hard' ? !/\$/.test(letter + review) && /one year/i.test(review)
-          : [amount, review].every(t => /\+\$32–\$102 a week/.test(t))), `The letter and payroll respect ${difficulty} (${amount}, ${review})`);
+        const amount = await total(), letter = await page.textContent('#inbox-underpaid');
+        check(/^Two raises, for one year/.test(amount) && (difficulty === 'hard' ? !/\$/.test(letter) : /\+\$32–\$102 a week/.test(amount)), `The letter respects ${difficulty} (${amount})`);
       }
       const long = JSON.parse(JSON.stringify(closed));
       long.answers.owner.release = 'C0016';
@@ -23517,42 +23544,17 @@ async function webkitOffice(browser) {
       await page.setViewportSize({ width: 320, height: 620 });
       await openPay();
       await page.raw.click('#pay-all');
-      const list = await page.textContent('#underpaid-list');
+      const list = await page.textContent('#underpaid-list'), sum = await total(), picks = await page.$$eval('[id^="pay-pick-"]', (bs) => bs.map((b) => b.id));
+      const names = await page.$$eval('[id^="pay-pick-"]', (bs) => bs.map((b) => b.textContent).join(' '));
       const focus = [];
       for (let i = 0; i < 9; i++) {
         await page.keyboard.press('Tab');
-        focus.push(await page.evaluate(() => {
-          const a = document.activeElement, r = a.getBoundingClientRect(), bar = document.querySelector('#pay-bar').getBoundingClientRect();
-          return { id: a.id, clear: r.top >= 0 && r.bottom <= bar.top && bar.bottom <= document.querySelector('.week-dock').getBoundingClientRect().top + 1 };
-        }));
+        focus.push(await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { id: a.id, clear: r.top >= document.querySelector('header.topbar').getBoundingClientRect().bottom - 1 && r.bottom <= document.querySelector('.week-dock').getBoundingClientRect().top + 1 }; }));
       }
-      await page.raw.click('#pay-review');
-      const longReview = await page.textContent('#pay-sheet');
-      check(/Being released this week/.test(list) && !/Phantom Terror|Midnight Condor/.test(longReview) && /9 selected/.test(longReview)
-        && focus.every(x => x.clear && x.id.startsWith('pay-pick-')) && (await inspect()).visible,
-      `Select all skips releases and renewals and keyboard focus stays clear of the total on a long letter (${JSON.stringify(focus)})`);
-      await page.raw.click('#pay-back');
-      const restored = await page.evaluate(() => {
-        const a = document.activeElement, r = a.getBoundingClientRect();
-        return { id: a.id, visible: r.top >= 0 && r.bottom <= document.querySelector('#pay-bar').getBoundingClientRect().top };
-      });
-      check(restored.id === 'pay-pick-C0031' && restored.visible, `Back restores the last row visited by keyboard on a long letter (${JSON.stringify(restored)})`);
-      // Leave a single request at the foot of the visible list. Undo brings back the week button.
-      await page.raw.click('#pay-all');
-      await page.raw.click('#pay-pick-C0027');
-      await page.evaluate(async () => {
-        await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
-        const row = document.querySelector('#pay-pick-C0027'), bar = document.querySelector('#pay-bar');
-        window.scrollBy(0, row.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 8);
-      });
-      await page.keyboard.press('Space');
-      await page.raw.waitForSelector('[data-week-button]');
-      const clear = await page.evaluate(async () => {
-        await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
-        return document.activeElement.id === 'pay-pick-C0027' && document.activeElement.getBoundingClientRect().bottom <= document.querySelector('#pay-bar').getBoundingClientRect().top;
-      });
-      check(clear, 'Undo keeps the focused name above the returning week button');
-      check(!errors.length, `A pay review runs without page errors (${errors})`);
+      check(/Being released this week/.test(list) && !/Phantom Terror|Midnight Condor/.test(names) && picks.length === 9 && /^Nine raises/.test(sum)
+        && focus.every((x) => x.clear && x.id.startsWith('pay-pick-')),
+      `Tick every box skips releases and renewals, and keyboard focus stays clear of the week button on a long letter (${sum}, ${JSON.stringify(focus)})`);
+      check(!errors.length, `A pay letter runs without page errors (${errors})`);
     }
     await ctx.close();
   }
@@ -23570,19 +23572,19 @@ async function webkitOffice(browser) {
       await page.reload();
       await continueRun(page);
       await page.raw.click('[data-week-button]');
-      await page.raw.waitForSelector('#reply-renewal');
+      await page.raw.waitForSelector('#renewal');
     };
     await resume();
-    const list = '#reply-renewal .contracts-due';
+    const list = '#renewal .contracts-due';
     const order = () => page.$$eval(list + ' li', rows => rows.map(r => r.dataset.id));
     const ids = due.map(w => w.id);
     const ready = (await order()).join() === ids.join();
-    check(ready && /3 left/.test(await page.textContent(list)), 'Contracts due lists all three active deals in order on the first memo');
+    check(ready && /3 left/.test(await page.textContent(list)), 'Contracts due lists all three active deals in order on the first contract');
     if (ready) {
       await page.raw.click('#renewal-accept');
       const second = await page.textContent(list);
-      check(await page.$eval(list, el => el.getBoundingClientRect().top >= document.querySelector('header.topbar').getBoundingClientRect().bottom - 1),
-        'After an answer the group and its running total are visible above the new terms');
+      check(await page.$eval(list, el => { const p = el.closest('article.paper').getBoundingClientRect(); return el.checkVisibility() && p.top >= document.querySelector('header.topbar').getBoundingClientRect().bottom - 1 && p.top < window.innerHeight / 2; }),
+        'After an answer the group and its running total are on the next contract');
       check(/2 left/.test(second) && /Renewed/.test(second) && /a week/.test(second), 'The next memo keeps the first answer and the running payroll change in view');
       await page.raw.click('#renewal-let-go');
       await resume();
@@ -23601,13 +23603,16 @@ async function webkitOffice(browser) {
           [...el.querySelectorAll('button')].every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44));
         check(fits, `Renewal terms and Change fit at ${width}px`);
       }
+      await page.fill('#counter-guarantee', String(Math.max(15, Math.round(Number(await page.inputValue('#counter-guarantee')) * 0.9))));
       await page.raw.click('#renewal-counter');
-      const receipt = '#inbox-desk article:not([hidden]) .contracts-due';
+      const receipt = '#inbox-paper > :not([hidden]) .contracts-due';
+      await openLetterWith(page, '.contracts-due');
       const done = await page.textContent(receipt);
       check(/All answered/.test(done) && /Offered/.test(done), 'The last memo keeps the summary and calls a counter an offer');
       await page.raw.click(receipt + ' li:first-child button');
       await page.raw.click('#renewal-accept');
       const revised = (await saved(page)).answers.renewals;
+      await openLetterWith(page, '.contracts-due');
       check(revised['renewal:' + due[0].deal.key].kind === 'accept' && revised['renewal:' + due[2].deal.key].kind === 'counter' &&
         /All answered/.test(await page.textContent(receipt)), 'A final change keeps the other deals before moving on to the Office');
     }
@@ -23879,7 +23884,7 @@ async function webkitOffice(browser) {
       await page.reload();
       await continueRun(page);
       await page.raw.click('[data-week-button]');
-      await page.raw.waitForSelector('#reply-renewal');
+      await page.raw.waitForSelector('#renewal');
       const room = await page.raw.$('#renewal-room');
       check(room && /1\.00/.test(await room.textContent()) && await page.isDisabled('#renewal-accept'), 'The expiring point is available for renewal and an unaffordable ask is held');
       if (room) {
@@ -26545,9 +26550,9 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner');
     const apron = await delayPictures(page, '**/scenes/clipping-apron.*');
     await page.click('#tab-inbox');
-    const row = await page.evaluate(() => [...document.querySelectorAll('#inbox-rows button.mail-row')]
-      .find(b => document.getElementById(b.getAttribute('aria-controls'))?.querySelector('.clip-photo')).id);
-    await page.raw.click('#' + row);
+    await openLetterWith(page, '.clip-photo');
+    // A clipping rises as it's opened: measured once it lies flat.
+    await page.evaluate(() => Promise.all(document.querySelector('#inbox-paper').getAnimations({ subtree: true }).map((a) => a.finished)));
     const clipping = await waitingPicture(page, '.clip-photo-wrap:visible .clip-photo');
     apron.release();
     await clipping('image[href*="clipping-apron."]');
@@ -30638,9 +30643,9 @@ async function webkitOffice(browser) {
       await townCards(page);
       // As `finishWeek`, stopping on the paper.
       for (let j = 0; j < 14; j++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
         if (await page.$('#results-continue')) break;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         await runCards(page);
@@ -30732,7 +30737,7 @@ async function webkitOffice(browser) {
     await page.click('#plans-strip button[id^="plan-fix-"]:not([id*="-alt-"])');
     const back = mainOf(await saved(page));
     await page.click('#approve-run');
-    const ran = await page.waitForSelector('#refusal-card, #broadcast-air, #results-continue', { timeout: 20000 }).then(() => true, () => false);
+    const ran = await page.waitForSelector('#refusal, #broadcast-air, #results-continue', { timeout: 20000 }).then(() => true, () => false);
     const barred = /can't end in a disqualification/.test(await page.evaluate(() => document.body.innerText));
     const want = { winner: who[0], finish: 'dq', stip: null };
     check(/^No disqualification/.test(his) && /^One fall/.test(call.format) && /^Your plan ends this one by disqualification, so .+'s no disqualification rule is off\.$/.test(call.note)
@@ -31404,8 +31409,8 @@ async function webkitOffice(browser) {
         }
       }
       await raw.click('[data-week-button]');
-      await raw.waitForSelector('#results-continue, #refusal-card, #run-week', { timeout: 10000 });
-      if (await raw.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+      await raw.waitForSelector('#results-continue, #refusal, #run-week', { timeout: 10000 });
+      if (await raw.$('#refusal')) await page.click('button[id^="refusal-"].suggested');
       if (await raw.$('#run-week')) await page.click('#run-week');
       await raw.waitForSelector('#results-continue', { timeout: 10000 });
       const after = await saved(page), log = after.log.at(-1);
@@ -31815,7 +31820,7 @@ async function webkitOffice(browser) {
     const main = (await saved(page)).draft.value.big.matches.at(-1);
     const aligned = await page.textContent(plan);
     await page.click('#approve-run');
-    if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+    if (await page.$('#refusal')) await page.click('button[id^="refusal-"].suggested');
     if (await page.$('#run-week')) await page.click('#run-week');
     await page.raw.waitForSelector('#plan-ask, #sf-continue, #results-screen', { timeout: 60000 });
     const after = await saved(page), feud = after.world.relationships.find(r => r.a === who[0] && r.b === who[1]);
@@ -32493,7 +32498,7 @@ async function webkitOffice(browser) {
     await fit('#venue-then', [320, 390, 430, 1280]);
     const town = await rows('#venue-then');
     const visits = (await saved(page)).reports.flatMap(r => r.nights.filter(n => n.townId === 'T-A'));
-    const paid = list => (list.reduce((sum, n) => sum + n.attendance, 0) / 4).toFixed(1);
+    const paid = list => Math.round(list.reduce((sum, n) => sum + n.attendance, 0) / 4).toLocaleString('en-US');
     check(town.length === 3 && town[0][0] === 'Opening' && town[0][2] === paid(visits.slice(0, 4))
       && town[1][2] === paid(visits.slice(-4)) && town[2][0] === 'Change', 'First and latest houses ' + JSON.stringify(town));
     await page.keyboard.press('Escape');
@@ -32582,11 +32587,11 @@ async function webkitOffice(browser) {
     await page.click('#see-results');
     await page.raw.waitForSelector('#front-page');
     const reloaded = await read();
-    // The former editor's first true thin-house DQ story at this very stop.
+    // This week as an older paper ran it: one of the stories from before I522, which now prints as a plain account.
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
       delete s.briefFrom;
-      s.editions[1].form = 'story/2';
+      s.editions[1] = { town: s.reports[0].nights[0].town, form: 'story/2', repeat: false };
       localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
     });
     await page.reload();
@@ -32608,7 +32613,7 @@ async function webkitOffice(browser) {
     await page.click('#see-results');
     await page.raw.waitForSelector('#front-page');
     const rebuilt = await read();
-    check(first.join() === reloaded.join() && !first[1].includes('pencil') && old[1].includes('pencil') &&
+    check(first.join() === reloaded.join() && old.join() !== first.join() && old[1].includes(after.reports[0].nights[0].town) && after.editions[1].form === 'story/2' &&
       after.rebuilt?.fallbacks === 0 && old.join() === rebuilt.join() && !errors.length,
       '1230. Continue keeps the new front page and a rebuild keeps the earlier editor’s headline and lead');
     await ctx.close();
@@ -32978,7 +32983,7 @@ async function webkitOffice(browser) {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8'));
     data.name = 'Earlier paper';
     data.editions = { 40: { town: 'Millbrook', form: 'clean/0', repeat: false },
-      41: { town: 'Millbrook', form: 'story/99999', repeat: true } };
+      41: { n: 999, v: { a: 'Nobody' } } };
     data.bookerMail = [{ week: 40, from: 'Office', office: 'Office', notes: [{ title: 'Cash', text: 'Payroll', to: 'books' }] },
       { week: 41, from: 'Office', office: 'Office', notes: [null] }];
     await page.click('#load-game');
@@ -33101,7 +33106,7 @@ async function webkitOffice(browser) {
     const accounts = group => {
       const nights = group.flatMap(w => w.nights);
       return [Math.round(group.at(-1).cashAfter / 100), Math.round(nights.reduce((s, n) => s + n.gate, 0) / 400),
-        Number((nights.reduce((s, n) => s + n.attendance, 0) / 4).toFixed(1))];
+        Math.round(nights.reduce((s, n) => s + n.attendance, 0) / 4)];
     };
     const books = await read('#books-then');
     check(g.reports.length === 5 && matches(books, accounts(g.reports.slice(0, 4)), accounts(g.reports.slice(1)))
@@ -33459,7 +33464,7 @@ async function webkitOffice(browser) {
     await takeCall(page);
     const draft = (await saved(page)).draft.value;
     await page.click('#approve-run');
-    if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+    if (await page.$('#refusal')) await page.click('button[id^="refusal-"].suggested');
     if (await page.$('#run-week')) await page.click('#run-week');
     await page.waitForSelector('#plan-ask');
     const ask = await page.textContent('#plan-ask');
@@ -34141,8 +34146,7 @@ async function webkitOffice(browser) {
     r.nights[0].attendance = 50; // A thin house still earns the earlier advice.
     await reload();
     if (await page.raw.$('.ink-findings, .ink-movers') || !await page.raw.$('#lead-take')) issues.push('old paper');
-    const edition = g.editions[r.week];
-    const night = r.nights.find(n => n.town === edition.town);
+    const edition = g.editions[r.week], night = r.nights[edition.at] ?? r.nights.find(n => n.town === edition.town);
     const main = night.matches.at(-1);
     Object.assign(main, { winner: null, finish: 'no_contest', broken: true });
     delete main.winnerId;
@@ -34928,7 +34932,7 @@ async function webkitOffice(browser) {
     await toWeek(page);
     await page.click('#confirm-owner'); await page.waitForSelector('#call-lock', { timeout: 60000 }); await takeCall(page);
     await page.click('#approve-run');
-    await page.waitForSelector('#refusal-card, #run-week, #results-continue, #plan-ask, #ms-canvas', { timeout: 120000 });
+    await page.waitForSelector('#refusal, #run-week, #results-continue, #plan-ask, #ms-canvas', { timeout: 120000 });
     check(!(await page.$('#classic-bare')), 'he says it once: the next week runs without it');
     check(errors.length === 0, 'no page errors after the warning');
     await ctx.close();
@@ -34969,7 +34973,7 @@ async function webkitOffice(browser) {
     check(at === 47 && bouts.every((x) => x.length === 1 && x[0].join() === [beat.winner, beat.finish, false].join()), `November's two cards both follow the plan (${JSON.stringify({ at, beat, bouts })})`);
     const night = (await page.textContent('#plans-strip')).replace(/\s+/g, ' ');
     if (await page.$('#approve-run')) await page.click('#approve-run'); else await page.click('#run-week');
-    await page.waitForSelector('#plan-ask, #refusal-card, #broadcast-air, #results-continue, #ms-canvas', { timeout: 60000 });
+    await page.waitForSelector('#plan-ask, #refusal, #broadcast-air, #results-continue, #ms-canvas', { timeout: 60000 });
     check(/on track ✓/.test(night) && !(await page.$('#plan-ask')), `the big show's week runs without a question (${night})`);
     check(errors.length === 0, `no page errors on the way to the Classic (${errors})`);
     await ctx.close();
@@ -35175,17 +35179,19 @@ async function webkitOffice(browser) {
     await playTo(page, 45);
     await page.waitForSelector('#renewal', { timeout: 60000 });
     await openLetterWith(page, '#renewal');
-    const memo = () => page.evaluate(() => { const a = [...document.querySelectorAll('#inbox-desk article.paper')].find((e) => /^inbox-renewal/.test(e.id)); return { id: a?.id ?? null, body: [...a?.querySelectorAll('.body p') ?? []].map((p) => p.textContent).join(' '), slip: !!a?.querySelector('#renewal') }; });
-    const asked = await memo(), terms = await page.textContent('#deal-terms');
+    // The contract itself since I521: who it's between, the deal that ends, the ask, what goes in and what no deal means.
+    const paper = () => page.evaluate(() => { const a = document.querySelector('#inbox-paper > [id^="inbox-renewal"]:not([hidden])'); return { id: a?.id ?? null, opening: a?.querySelector(':scope > p')?.textContent ?? '', rows: [...a?.querySelectorAll('.ib-terms tbody tr') ?? []].map((r) => [...r.cells].map((c) => c.textContent.trim())), gone: a?.querySelector('#renewal-gone')?.textContent ?? null, stamp: a?.querySelector('.reply-stamp')?.textContent ?? null, slip: !!a?.querySelector('#renewal') }; });
+    const asked = await paper();
     await page.click('#renewal-accept');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const again = async () => { await page.click('#tab-inbox'); await page.raw.click('#' + asked.id.replace('inbox-', 'inbox-row-')); return memo(); };
+    const again = async () => { await mailRows(page); await openMail(page, asked.id.replace('inbox-', 'inbox-row-')); return paper(); };
     const answered = await again();
     await page.reload(); await continueRun(page); await page.waitForTimeout(500);
     const reloaded = await again();
-    const m = /^(.+)'s deal runs out this week\. It pays (\$[\d,]+) a week and ([\d.]+) points\. The ask is (\$[\d,]+) and ([\d.]+) points, for another year\. Without a new deal, this is the last week that name is on the bill(, and the .+ is vacant)?\.$/.exec(asked.body);
-    check(!!m && m.slice(2, 6).every((x) => terms.includes(x)) && asked.slip && !answered.slip && answered.body === asked.body && reloaded.body === asked.body && errors.length === 0,
-      `the contract memo gives the deal, the ask and what no deal means, the slip's own figures, and reads the same once answered and after a reload (${JSON.stringify({ asked, answered: answered.body === asked.body, reloaded: reloaded.body, errors })})`);
+    const [now, ask] = asked.rows, wrote = answered.rows[2];
+    check(/^between .+ and .+ for fifty-two weeks\. \w+ old deal runs out this week\.$/.test(asked.opening) && asked.rows.length === 3 && [now, ask].every((r) => /^\$[\d,]+$/.test(r[1]) && /^\d+\.\d\d$/.test(r[2])) && /^Torn up, .+ and leaves at the end of it\./.test(asked.gone ?? '') && asked.slip
+      && !answered.slip && /^RENEWED · /.test(answered.stamp ?? '') && JSON.stringify(answered.rows.slice(0, 2)) === JSON.stringify([now, ask]) && JSON.stringify(wrote?.slice(1)) === JSON.stringify(ask.slice(1)) && JSON.stringify(reloaded) === JSON.stringify(answered) && errors.length === 0,
+      `the contract gives both names, the deal that ends, the ask and what no deal means, and keeps the same terms once signed and after a reload (${JSON.stringify({ asked, answered, reloaded, errors })})`);
     await ctx.close();
   }
 
@@ -36153,10 +36159,7 @@ async function webkitOffice(browser) {
     await P.click('#results-continue');
     await P.waitForSelector('#home');
     await page.click('#tab-inbox');
-    const letter = await P.$('#belt-play') ?? await (async () => {
-      for (const id of await P.$$eval('[id^="inbox-row-"]', (els) => els.map((e) => e.id))) { await P.click(`#${id}`); if (await P.$('#belt-play')) return P.$('#belt-play'); }
-      return null;
-    })();
+    const letter = await openLetterWith(page, '#belt-play');
     out.letter = !!letter;
     for (const how of ['Escape', 'Back']) {
       if (!letter) break;
@@ -36259,9 +36262,9 @@ async function webkitOffice(browser) {
       if (wk === 50) kept = JSON.stringify(await saved(page));
       await page.click('#confirm-owner');
       for (let k = 0; k < 12; k++) {
-        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        await page.waitForSelector('#refusal, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
         if (await page.$('#results-continue, #end-goals')) break;
-        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested, #refusal-change_finish'); continue; }
+        if (await page.$('#refusal')) { await page.click('button[id^="refusal-"].suggested, #refusal-change_finish'); continue; }
         if (await page.$('#run-week')) { runs.push([wk, await page.evaluate(() => document.querySelector('#week-sub')?.textContent ?? '')]); await page.click('#run-week'); continue; }
         if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
         await runCards(page);
@@ -37047,7 +37050,7 @@ async function webkitOffice(browser) {
     const after = await raw.evaluate(() => ({ report: !!document.querySelector('#report-home'), focus: document.activeElement.hasAttribute('data-week-button'), kids: document.querySelector('.home-strips .strip-notes').children.length }));
     await page.click('#tab-inbox');
     const kept = await page.textContent('#report-archive');
-    check(!bad.length && before === 2 && after.kids === 1 && !after.report && after.focus && /Booker’s reports \(1\)/.test(kept) && !errors.length,
+    check(!bad.length && before === 2 && after.kids === 1 && !after.report && after.focus && /’s reports One, on January 1$/.test(kept) && !errors.length,
       `With the card called the bar keeps one row, the notices one line, and Dismiss leaves the report in the Inbox (${JSON.stringify({ bad, before, after, kept })}, ${errors})`);
     await ctx.close();
   }
@@ -37280,8 +37283,8 @@ async function webkitOffice(browser) {
     check(/office/i.test(changed.top.week ?? '') && changed.home === changed.top.week && changed.again === changed.price && after.answers.owner?.ticketPrice === first.answers.owner.ticketPrice + 25 && pickAfter === 'true',
       `A price changed there waits to be confirmed, and the call's pick comes back ${JSON.stringify({ changed, from: first.answers.owner?.ticketPrice, to: after.answers.owner?.ticketPrice, pickAfter })}`);
   }
-  // 1850. The paper leads with the news (I516): a town's first full house, told from the results, and the same after a
-  // reload. A Saturday is told in sentences. What Worked says what it measures and never has one bout on both sides.
+  // 1850. A Saturday's paper says in sentences who met and who won (I516, I522). What Worked says what it measures and
+  // never has one bout on both sides.
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 3 });
@@ -37292,42 +37295,21 @@ async function webkitOffice(browser) {
       return { title: t('#results-title'), lead: t('#week-headline'), key: key?.textContent ?? null, lists: !!box, wide: !key || key.getBoundingClientRect().width > box.getBoundingClientRect().width * 0.9,
         both: side(false).filter((x) => side(true).includes(x)) };
     });
-    const papers = [], leads = {};
-    let full = null, saturday = null, again = null;
-    for (let k = 0; k < 8 && !(full && saturday); k++) {
+    const papers = [];
+    let saturday = null;
+    for (let k = 0; k < 8 && !saturday; k++) {
       await playOfficeWeek(page);
       await page.click('#see-results').catch(() => {});
       await page.raw.waitForSelector('#front-page');
       const g = await saved(page), r = g.reports.at(-1), paper = await read();
       papers.push({ week: r.week, ...paper });
-      leads[r.week] = paper.title;
       const big = r.nights.find((n) => n.kind !== 'loop');
       if (big) saturday ??= { paper, main: big.matches.at(-1), big };
-      if (g.editions?.[r.week]?.form === 'first-full') {
-        const night = r.nights.find((n) => n.town === g.editions[r.week].town);
-        full = { paper, night, before: g.reports.slice(0, -1).every((x) => x.nights.every((n) => n.townId !== night.townId || n.attendance < n.capacity)) };
-        await page.click('#results-continue');
-        await page.waitForSelector('#confirm-owner');
-        await page.waitForTimeout(500);
-        await page.reload();
-        await continueRun(page);
-        await page.waitForSelector('#confirm-owner');
-        await page.click('#tab-books');
-        await page.click(`#books-week-${r.week}`);
-        await page.waitForSelector('#file-dialog[open]');
-        again = await page.textContent('#file-dialog');
-        await page.keyboard.press('Escape');
-        await page.raw.waitForSelector('#file-dialog', { state: 'hidden' });
-        await page.click('#tab-home');
-      } else await page.click('#results-continue');
+      await page.click('#results-continue');
     }
     await ctx.close();
-    const seats = full?.night.attendance.toLocaleString('en-US');
-    check(!!full && full.before && full.night.attendance === full.night.capacity && full.paper.title.includes(full.night.town) && full.paper.lead.includes(`all ${seats}`)
-      && again?.includes(full.paper.title) && again.includes(full.paper.lead) && errors.length === 0,
-      `A first full house leads the paper and is still there after a reload (${JSON.stringify({ title: full?.paper.title, lead: full?.paper.lead, kept: again?.includes(full?.paper.lead), errors })})`);
     const m = saturday?.main;
-    check(!!saturday && !/ · /.test(saturday.paper.lead) && saturday.paper.lead.includes(`It went ${m.minutes} minute`) && saturday.paper.lead.includes(saturday.big.attendance.toLocaleString('en-US'))
+    check(!!saturday && !/ · /.test(saturday.paper.lead) && [m.a, m.b].every((name) => saturday.paper.lead.includes(name)) && saturday.paper.lead.includes(saturday.big.town) && !errors.length
       && papers.every((p) => !p.lists || /moved a rating or a crowd the most/.test(p.key ?? '') && p.wide && !p.both.length) && papers.some((p) => p.lists),
       `Saturday is told in sentences, and What Worked says what it measures (${JSON.stringify({ lead: saturday?.paper.lead, papers: papers.map((p) => [p.week, p.lists, p.wide, p.both]) })})`);
   }
@@ -37821,6 +37803,360 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     check(bad.length === 0 && errors.length === 0, `The ledger lists the latest ten weeks, adds up the year and notes the full houses (${JSON.stringify({ bad, errors })})`);
+  }
+  // 1920. The promoter's desk (I521). What needs an answer is on top and says by when, no two pieces share a name, nothing
+  // opens itself, and older post is in its month's drawer. A piece read and filed goes on the spike, is still there after a
+  // reload, and can be taken back. The week button opens the paper the week is waiting for.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    const { contract } = await fullDesk(page);
+    const rows = await mailRows(page), desk = rows.filter((r) => r.where === 'desk'), old = rows.filter((r) => r.where !== 'desk');
+    const start = await page.evaluate(() => ({ title: document.querySelector('#inbox-title').textContent, open: document.querySelectorAll('#inbox-paper > *').length }));
+    const kinds = desk.map((r) => r.id.replace(/^inbox-row-/, '').split('_')[0]);
+    check(kinds.slice(0, 3).join() === `renewal,tv-offer,underpaid` && desk.slice(0, 2).every((r) => r.due === 'This week') && desk.length === 4 && desk.slice(2).every((r) => !r.due && !/Needs your answer/.test(r.name))
+      && start.title === 'Two need your answer' && start.open === 0 && new Set(rows.map((r) => r.name)).size === rows.length && rows.every((r) => / from \S.*, \w+ \d+\./.test(r.name)),
+      `the desk puts what needs an answer first and says by when, names every piece apart, and opens none (${JSON.stringify({ start, rows: rows.map((r) => [r.where, r.name, r.due]) })})`);
+    // The drawers: closed, one open at a time, and a paper from one goes back into it.
+    const drawers = await page.$$eval('.ib-front', (bs) => bs.map((b) => [b.id, b.getAttribute('aria-expanded'), b.textContent]));
+    await openMail(page, old[0].id);
+    const drawn = await page.evaluate(() => ({ open: [...document.querySelectorAll('.ib-front[aria-expanded="true"]')].length, back: document.querySelector('.ib-foot .link').textContent, file: !!document.querySelector('#inbox-paper > :not([hidden]) [id^="ib-file-"]') }));
+    await raw.keyboard.press('Escape');
+    const home = await page.evaluate(() => document.activeElement.id);
+    check(drawers.length > 0 && drawers.every((d) => d[1] === 'false' && /\w+ 1952(One piece|\w+ pieces)$/.test(d[2])) && drawn.open === 1 && drawn.back === 'Put it back in the drawer' && !drawn.file && home === old[0].id,
+      `older post is in a drawer for its month, and goes back there (${JSON.stringify({ drawers, drawn, home })})`);
+    // File it, reload, take it back.
+    const piece = desk[3];
+    await openMail(page, piece.id);
+    await raw.click('#inbox-paper > :not([hidden]) [id^="ib-file-"]');
+    const filed = { row: (await mailRows(page)).find((r) => r.id === piece.id), focus: await page.evaluate(() => document.activeElement.id) };
+    await page.reload(); await continueRun(page);
+    const kept = (await mailRows(page)).find((r) => r.id === piece.id);
+    await raw.click(`#${piece.id.replace('inbox-row-', 'ib-undo-')}`);
+    const back = { row: (await mailRows(page)).find((r) => r.id === piece.id), focus: await page.evaluate(() => document.activeElement.id) };
+    check(filed.row?.where === 'spike' && filed.row.stamp === 'Filed' && /^inbox-row-renewal/.test(filed.focus) && kept?.where === 'spike' && back.row?.where === 'desk' && back.focus === piece.id,
+      `a piece filed goes on the spike, stays there after a reload and can be taken back (${JSON.stringify({ filed, kept, back })})`);
+    await raw.click('#tab-home');
+    await raw.click('[data-week-button]');
+    await raw.waitForSelector('#renewal');
+    const led = await openPaperId(page);
+    await raw.click('#tab-books');
+    await raw.click('#tab-inbox');
+    check(led === contract.replace('inbox-row-', 'inbox-') && (await openPaperId(page)) === null && errors.length === 0, `the week button opens the contract the week waits for; the tab opens the desk with nothing on top (${JSON.stringify({ led, errors })})`);
+    await ctx.close();
+  }
+  // 1921. The contract (I521): signed as it lies it takes the ask, a lower figure makes it an offer, tearing it up lets him go.
+  // Each goes on the spike with what was done, can be taken back, and the week's answer in the save is the one on the paper.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    const { contract: row } = await fullDesk(page), slip = row.replace('inbox-row-', ''), key = slip.replace(/^renewal_(.+)_(\d+)$/, 'renewal:$1/$2');
+    const said = async () => ({ answer: (await saved(page)).answers.renewals?.[key] ?? null, row: (await mailRows(page)).find((r) => r.id === row), office: !!(await saved(page)).answers.owner });
+    const buttons = () => page.evaluate(() => ['renewal-accept', 'renewal-counter'].map((id) => { const e = document.getElementById(id); return e.checkVisibility() ? `${e.textContent.replace(/\s+/g, ' ')}${e.disabled ? ' (off)' : ''}` : null; }));
+    await openMail(page, row);
+    const pay = Number(await page.inputValue('#counter-guarantee')), points = Number(await page.inputValue('#counter-points'));
+    const asked = await buttons();
+    await raw.click('#renewal-accept');
+    const signed = await said();
+    await raw.click(`#ib-undo-${slip}`);
+    const back = await said();
+    await openMail(page, row);
+    const low = Math.max(15, Math.floor(pay * 0.9)), problems = [];
+    for (const v of ['', '0', String(pay + 5)]) { await raw.fill('#counter-guarantee', v); problems.push([v, await wordsAt(page, '#counter-problem'), (await buttons())[1]]); }
+    await raw.click('#counter-fix');
+    const fixed = await page.evaluate(() => document.activeElement.id);
+    await raw.fill('#counter-guarantee', String(low));
+    const lower = await buttons(), odds = await wordsAt(page, '#counter-read');
+    await raw.click('#renewal-counter');
+    const offered = await said();
+    await openMail(page, row);
+    const wrote = await page.$$eval('#inbox-paper > :not([hidden]) .ib-terms .you > *', (cs) => cs.map((c) => c.textContent));
+    await raw.keyboard.press('Escape');
+    await raw.click(`#ib-undo-${slip}`);
+    await openMail(page, row);
+    await raw.click('#renewal-let-go');
+    const gone = await said();
+    const usd = (n) => `$${n.toLocaleString('en-US')}`;
+    check(asked[0] === `Sign here: ${usd(pay)} a week and ${points.toFixed(2)} points, his ask` && asked[1] === null && signed.answer?.kind === 'accept' && signed.row?.where === 'spike' && /^Renewed · /.test(signed.row.stamp)
+      && back.answer === null && back.row?.where === 'desk' && back.row.due === 'This week', `a contract signed as it lies takes the ask, and comes back off the spike unanswered (${JSON.stringify({ asked, signed, back })})`);
+    check(problems.every(([, words, button]) => words && /Change the offer$/.test(words) && /\(off\)$/.test(button)) && fixed === 'counter-guarantee' && lower[0] === null && lower[1] === `Sign the offer: ${usd(low)} a week and ${points.toFixed(2)} points` && /^Less than he asks\. .*between \d+% and \d+% of the time\.$/.test(odds)
+      && offered.answer?.kind === 'counter' && offered.answer.guarantee === low * 100 && offered.answer.points === points && offered.row?.where === 'spike' && /^Offered/.test(offered.row.stamp) && wrote.join('|') === `What you wrote|${usd(low)}|${points.toFixed(2)}`,
+      `a lower figure is an offer with its odds, a figure that can't stand says why, and the paper keeps what was written (${JSON.stringify({ problems, fixed, lower, odds, offered, wrote })})`);
+    check(gone.answer?.kind === 'let_go' && gone.row?.stamp === 'Let go' && errors.length === 0, `torn up, he's let go (${JSON.stringify({ gone, errors })})`);
+    await ctx.close();
+  }
+  // 1922. Marks on a paper wait for the paper to be sent (I521): a box ticked, a price ringed or a card crossed is still there
+  // after a look at the Books, and nothing reaches the Office until it goes. The station's card, the pay letter and the
+  // price memo each write what they say, and can be taken back.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    const { contract, short } = await fullDesk(page), office = async () => { const g = await saved(page); return g.draft?.key === 'owner' ? g.draft.value : g.answers.owner ?? null; };
+    const row = async (id) => (await mailRows(page)).find((r) => r.id === id);
+    await openMail(page, 'inbox-row-tv-offer');
+    const first = await page.evaluate(() => ({ said: document.querySelector('#station-first')?.textContent ?? '', send: !!document.querySelector('#station-send') }));
+    await openMail(page, contract);
+    await raw.click('#renewal-accept');
+    await openMail(page, 'inbox-row-tv-offer');
+    const before = await page.isDisabled('#station-send');
+    await raw.click('#station-no'); await raw.click('#station-yes');
+    await openMail(page, 'inbox-row-underpaid');
+    await raw.click(`#pay-pick-${short[1]}`);
+    const quiet = await office();
+    await raw.click('#tab-books'); await raw.click('#tab-inbox');
+    await openMail(page, 'inbox-row-underpaid');
+    const ticks = await page.$$eval('[id^="pay-pick-"][aria-checked="true"]', (bs) => bs.map((b) => b.id));
+    await openMail(page, 'inbox-row-tv-offer');
+    const crossed = await page.$$eval('#station-yes, #station-no', (bs) => bs.map((b) => `${b.getAttribute('aria-checked')} ${b.querySelectorAll('svg').length}`));
+    check(/Answer the contract/.test(first.said) && !first.send && before && !quiet?.television && !quiet?.raises?.length && ticks.join() === `pay-pick-${short[1]}` && crossed.join() === 'true 1,false 0',
+      `the station's card waits for the contract; a tick and a cross are still there after the Books, and the Office has heard neither (${JSON.stringify({ first, before, quiet, ticks, crossed })})`);
+    await raw.click('#station-send');
+    const yes = { office: (await office())?.television, row: await row('inbox-row-tv-offer') };
+    await raw.click('#ib-undo-tv-offer');
+    const again = { office: (await office())?.television, row: await row('inbox-row-tv-offer') };
+    await openMail(page, 'inbox-row-tv-offer');
+    await raw.click('#station-no'); await raw.click('#station-send');
+    const no = { office: (await office())?.television, row: await row('inbox-row-tv-offer') };
+    check(yes.office === 'accept' && yes.row?.stamp === 'Accepted' && !again.office && again.row?.where === 'desk' && no.office === 'decline' && no.row?.stamp === 'Declined', `the card mailed says what was crossed, and can be taken back (${JSON.stringify({ yes, again, no })})`);
+    await openMail(page, 'inbox-row-underpaid');
+    await raw.click('#pay-apply');
+    const raised = { office: (await office())?.raises, row: await row('inbox-row-underpaid') };
+    await raw.click('#ib-undo-underpaid');
+    const none = { office: (await office())?.raises, row: await row('inbox-row-underpaid') };
+    check(raised.office?.join() === short[1] && raised.row?.stamp === '1 raised' && !none.office?.length && none.row?.where === 'desk', `the pay letter gives the raise ticked, and takes it back (${JSON.stringify({ raised, none })})`);
+    // The booker's price memo, with the Office closed on a price of his own.
+    await page.click('#confirm-owner');
+    await page.waitForTimeout(400);
+    const g = await saved(page), was = g.world.promotion.ticketPrice;
+    g.answers.owner.ticketPrice = was + 25; g.draft = null;
+    await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+    await page.reload(); await continueRun(page);
+    await openMail(page, (await mailRows(page)).find((r) => r.id === 'inbox-row-prices')?.id ?? 'inbox-row-prices');
+    const memo = { send: await page.isDisabled('#prices-send'), said: await wordsAt(page, '#prices-said') };
+    await raw.click('#prices-back'); await raw.click('#prices-keep');
+    memo.ringed = await page.$$eval('#prices-keep, #prices-back', (bs) => bs.map((b) => b.getAttribute('aria-checked')).join());
+    await raw.click('#prices-send');
+    const keptPrice = { office: (await office())?.price ?? (await saved(page)).answers.owner?.ticketPrice, row: await row('inbox-row-prices') };
+    await raw.click('#ib-undo-prices');
+    await openMail(page, 'inbox-row-prices');
+    await raw.click('#prices-back'); await raw.click('#prices-send');
+    const returned = { office: (await office())?.price, row: await row('inbox-row-prices') };
+    check(memo.send && /Ring the one you want/.test(memo.said) && memo.ringed === 'true,false' && keptPrice.office === was + 25 && /^Kept/.test(keptPrice.row?.stamp ?? '') && returned.office === was && returned.row?.where === 'spike' && errors.length === 0,
+      `the price memo keeps the booker's price or goes back to last week's (${JSON.stringify({ was, memo, keptPrice, returned, errors })})`);
+    await ctx.close();
+  }
+  // 1923. The desk at every size (I521). From a wide window to a small phone, in standard and Largest type, every paper opened in
+  // turn, first as it comes and again once it's answered: nothing scrolls sideways, no word or figure is broken in two or runs off its paper, every button can be hit, and
+  // the opened paper starts below the pinned bar, and only a clipping long enough for two columns is set in two.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    const { contract } = await fullDesk(page), bad = [], seen = [];
+    // One of each kind of post the prepared desk has none of: a short clipping, a long one, a wire and a phone slip.
+    await page.evaluate(() => {
+      const g = JSON.parse(localStorage.getItem('payoff-road-to-december')), date = 'October 20, 1952', head = 'The Port Quinlan Courier', items = g.reports.at(-1).items;
+      const news = (id, headline, story) => items.push({ id, channel: 'sports_page', subjects: [], masthead: `${head} · ${date}`, headline, body: story, paper: { kind: 'clipping', date, subject: headline, from: head, paper: head, headline, story: [story] } });
+      news('size-short', 'High Desert cuts wrestlers loose', 'More wrestlers are looking for work. The local office has a wider choice of free agents.');
+      news('size-long', 'Ernie Kowalski has the last word', 'It took Kowalski twenty minutes in Port Quinlan, and the referee had nothing to do but count. The man in the third row who had promised to eat his hat was asked about it on the way out. He said he had left it at home, and that he would be back on Saturday with a smaller one.');
+      const wire = { kind: 'wire', date, subject: 'High Desert office', from: 'High Desert office', stamp: '1952 OCT 20 AM 9 14', routing: 'PQ041 DL PD=HIGH DESERT 20 847A', to: 'THE BOSS PORT QUINLAN WRESTLING', strips: ['BARON VON STAHL NO SHOW SATURDAY STOP', 'ADVISE IF YOU WANT HIM BACK STOP'], signed: 'FRANK THORNE HIGH DESERT' };
+      items.push({ id: 'size-wire', channel: 'telegram', subjects: [], paper: wire, masthead: `Telegram · ${date}`, headline: 'High Desert office', body: wire.strips.join(' ') });
+      const slip = { kind: 'slip', date, subject: 'Called about the Baron', from: 'Gene Vronsky, the High Desert office', for: 'The Boss', time: '2:15 P.M.', caller: 'Gene Vronsky', of: 'the High Desert office', phone: 'Garfield 3-1180', boxes: ['telephoned', 'please_call'], message: 'Heard about the trouble. Says the Baron is a reliable hand.', takenBy: 'Dot' };
+      items.push({ id: 'size-slip', channel: 'phone_call', subjects: [], paper: slip, masthead: `While you were out · ${date}`, headline: 'Gene Vronsky, the High Desert office, called', body: slip.message });
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(g));
+    });
+    await page.reload(); await continueRun(page); await mailRows(page);
+    const answer = async () => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await openMail(page, contract); await raw.click('#renewal-accept');
+      await openMail(page, 'inbox-row-tv-offer'); await raw.click('#station-no'); await raw.click('#station-send');
+      await page.click('#confirm-owner'); await page.waitForTimeout(400);
+      const g = await saved(page);
+      g.answers.owner.ticketPrice += 25; g.draft = null;
+      await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload(); await continueRun(page); await mailRows(page);
+    };
+    for (const state of ['waiting', 'answered']) for (const text of ['standard', 'largest']) for (const width of state === 'waiting' ? [1656, 1280, 1024, 800, 700, 390, 360, 320] : [1656, 1024, 700, 390, 320]) {
+      if (state === 'answered' && !seen.includes(state)) { await answer(); seen.push(state); }
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate((t) => { document.documentElement.dataset.text = t; document.getElementById('tab-home').click(); document.getElementById('tab-inbox').click(); }, text);
+      const ids = (await mailRows(page)).map((r) => r.id);
+      seen.push(ids.length);
+      for (const id of [null, ...ids]) {
+        if (id) await openMail(page, id);
+        await raw.evaluate(() => Promise.all(document.querySelector('#view-inbox').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))));
+        bad.push(...(await page.evaluate((opened) => {
+          const out = [], paper = document.querySelector('#inbox-paper > :not([hidden])'), lines = (e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].filter((x) => x.width > 1); };
+          if (document.documentElement.scrollWidth > window.innerWidth) out.push(`page ${document.documentElement.scrollWidth}`);
+          const words = document.createTreeWalker(document.querySelector('#view-inbox'), window.NodeFilter.SHOW_TEXT);
+          while (words.nextNode()) { const n = words.currentNode, e = n.parentElement; if (!n.data.trim() || !e.checkVisibility() || e.closest('.visually-hidden, .ib-dry')) continue;
+            for (const m of n.data.matchAll(/[A-Za-z]{4,}|[+−]?\$?\d[\d,.]*\d/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].filter((x) => x.width > 1).map((x) => Math.round(x.top))).size > 1 && !e.closest('.hand, .ib-obj')) out.push(`split ${m[0]} in ${e.closest('[class]').className}`); }
+            const box = (e.closest('.paper') ?? e.closest('.ib-obj, .ib-listed, .ib-front, .ib-plate, .ib-cal, .ib-spike') ?? document.querySelector('.ib-room')).getBoundingClientRect();
+            if (lines(n).some((r) => r.right > box.right + 2 || r.left < box.left - 2)) out.push(`off ${e.textContent.slice(0, 30)}`); }
+          for (const b of document.querySelectorAll('#view-inbox :is(button, input, summary)')) { if (!b.checkVisibility()) continue; const r = b.getBoundingClientRect(); if (window.innerWidth <= 760 && (r.height < 43.5 || r.width < 43.5)) out.push(`small ${b.id || b.textContent.slice(0, 20)} ${Math.round(r.width)}x${Math.round(r.height)}`); }
+          const story = paper?.querySelector('.story'); if (story && (window.getComputedStyle(story).columnCount !== 'auto') !== (story.textContent.length >= 240 && window.innerWidth > 760)) out.push(`${story.textContent.length} letters of news in ${window.getComputedStyle(story).columnCount} columns`);
+          if (opened) { const top = document.querySelector('header.topbar').getBoundingClientRect(); if (!paper) out.push('nothing opened'); else if (paper.getBoundingClientRect().top < Math.max(0, top.bottom) - 1 || paper.getBoundingClientRect().top > window.innerHeight * 0.6) out.push(`starts at ${Math.round(paper.getBoundingClientRect().top)} under ${Math.round(top.bottom)}`); }
+          return out;
+        }, !!id)).map((x) => `${state} ${text} ${width} ${id ?? 'desk'}: ${x}`));
+      }
+    }
+    await ctx.close();
+    check(seen.join() === `${Array(16).fill(9).join()},answered,${Array(10).fill(10).join()}` && bad.length === 0 && errors.length === 0, `the desk and every paper on it fit from a wide window to a small phone, in both type sizes (${JSON.stringify({ seen: seen.join(), bad: [...new Set(bad)].slice(0, 40), count: bad.length, errors })})`);
+  }
+  // 1924. A paper goes off as it's answered, and leaves nothing behind (I521): the copy that flies can't be read or pressed, and is
+  // gone after; with reduced motion there's none at all. The estimates on a paper follow the level: Champion sees no figure.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    const { contract: row } = await fullDesk(page, 'hard'), slip = row.replace('inbox-row-', '');
+    const ghosts = () => page.evaluate(() => [...document.querySelectorAll('.ib-ghost')].map((g) => ({ how: g.className, off: g.inert && g.getAttribute('aria-hidden') === 'true', ids: g.querySelectorAll('[id]').length })));
+    const flies = [];
+    await openMail(page, 'inbox-row-underpaid');
+    const letter = await wordsAt(page, '#inbox-paper > :not([hidden]) .reply-slip');
+    await openMail(page, row);
+    const pay = Number(await page.inputValue('#counter-guarantee'));
+    await raw.fill('#counter-guarantee', String(Math.max(15, Math.floor(pay * 0.8))));
+    const odds = await wordsAt(page, '#counter-read');
+    for (const [press, how] of [['#renewal-counter', 'signed'], ['#renewal-let-go', 'torn']]) {
+      await openMail(page, row);
+      await raw.click(press);
+      flies.push([how, await ghosts()]);
+      await raw.waitForTimeout(1400);
+      flies.at(-1).push((await ghosts()).length);
+      await raw.click(`#ib-undo-${slip}`);
+    }
+    await raw.emulateMedia({ reducedMotion: 'reduce' });
+    await openMail(page, row);
+    const rise = await page.evaluate(() => document.querySelector('#view-inbox').getAnimations({ subtree: true }).length);
+    await raw.click('#renewal-accept');
+    const still = await ghosts();
+    check(flies.every(([how, during, after]) => during.length === 1 && during[0].how === `ib-ghost ${how}` && during[0].off && during[0].ids === 0 && after === 0) && still.length === 0 && rise === 0,
+      `a paper signed or torn flies off as a copy nobody can press and leaves nothing; with reduced motion nothing moves (${JSON.stringify({ flies, still, rise })})`);
+    check(/“(He'll|He’ll|He might|He won)/.test(odds) && !/\d+%/.test(odds) && !/\$/.test(letter) && errors.length === 0, `on Champion the booker says what he thinks and no paper gives odds or a raise's cost (${JSON.stringify({ odds, letter, errors })})`);
+    await ctx.close();
+  }
+  // 1940. The paper leads with a true story about the week (I522, backlog 129): its numbers are the saved nights' own, its
+  // photograph is of the night it's about, and the same words come back after a reload and in the Books.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#front-page');
+    const read = () => page.evaluate(() => ({ head: document.querySelector('#front-page .fp-banner')?.textContent, story: [...document.querySelectorAll('#week-headline p')].map((e) => e.textContent), under: document.querySelector('#fp-photo figcaption')?.textContent }));
+    const first = await read(), g = await saved(page), w = g.reports.at(-1), told = { v: {}, ...g.editions[w.week] };
+    // The favorite was thrown out: count the towns and the tickets again, straight from the week's nights.
+    const out = w.nights.filter((n) => { const m = n.matches.at(-1); return m.finish === 'dq' && m.winner === told.v.b && [m.a, m.b].includes(told.v.a); });
+    const paid = out.reduce((n, x) => n + x.attendance, 0), last = out.at(-1);
+    check(told.n === 8 && out.length === 4 && first.head === 'Barlow gets thrown out' && first.story.length === 1
+      && first.story[0] === `${told.v.a} was thrown out in four towns this week for what he did to ${told.v.b}. Those towns had bought ${paid.toLocaleString('en-US')} tickets to see him do it.`
+      && first.under.includes(`in ${last.town},`) && [told.v.a, told.v.b].every((x) => first.under.includes(x)), `the paper leads with a story whose numbers are the week's own (${JSON.stringify({ first, told, paid })})`);
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-home');
+    const tile = await wordsAt(page, '#lw-headline');
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const again = await read();
+    await page.click('#tab-books');
+    await everyWeek(page);
+    await page.click(`#books-week-${w.week}`);
+    await page.raw.waitForSelector('#file-dialog[open] #week-headline');
+    const past = await page.evaluate(() => { const d = document.querySelector('#file-dialog'); return { head: d.querySelector('.fp-banner').textContent, story: [...d.querySelectorAll('#week-headline p')].map((e) => e.textContent), under: d.querySelector('#fp-photo figcaption')?.textContent }; });
+    check(tile === first.head && JSON.stringify(again) === JSON.stringify(first) && JSON.stringify(past) === JSON.stringify(first) && !errors.length,
+      `the same story is on Home, on the paper after a reload and in the Books (${JSON.stringify({ tile, again, past, errors })})`);
+    await ctx.close();
+  }
+  // 1941. A big show's paper gives the official result under a story that doesn't say who won, and only then. The Show File's
+  // clipping is about its own night. News the story has told isn't printed again beside it (I522).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const g = await bigSaturday(page), w = g.reports.at(-1), at = w.nights.length - 1, night = w.nights[at], main = night.matches.at(-1);
+    const gone = g.world.wrestlers.C0011 ? 'C0011' : Object.keys(g.world.wrestlers)[0];
+    const show = async (told, events) => {
+      const copy = JSON.parse(JSON.stringify(g));
+      copy.editions[w.week] = told;
+      if (events) copy.reports.at(-1).rosterEvents = events;
+      await promotionRun(page, copy);
+      await page.click('#tab-home');
+      await page.raw.click('#see-results');
+      await page.raw.waitForSelector('#front-page');
+      const paper = await page.evaluate(() => ({ head: document.querySelector('#front-page .fp-banner').textContent, story: [...document.querySelectorAll('#week-headline p')].map((e) => e.textContent),
+        under: document.querySelector('#fp-photo figcaption')?.textContent ?? '', also: document.querySelector('#fp-also')?.textContent ?? '' }));
+      await page.raw.click('#results-bill');
+      await page.raw.waitForSelector('#sf-clip');
+      const clip = await wordsAt(page, '.sf-clip-head');
+      await page.keyboard.press('Escape');
+      return { ...paper, clip };
+    };
+    const full = await show({ n: 35, v: { t: night.town, d: 'Saturday' }, at });
+    check(main.winner && full.head === `Five in a row in ${night.town}` && full.story.length === 2 && /sold out five times running/.test(full.story[0])
+      && /Saturday/.test(full.story[1]) && [main.a, main.b].every((x) => full.story[1].includes(x)) && !/met|meeting/.test(full.story[1]) && full.clip === full.head && full.under.includes(night.town),
+    `the result stands under a story about the house (${JSON.stringify(full)})`);
+    const won = await show({ n: 69, v: { a: main.winner, b: main.winner === main.a ? main.b : main.a, t: night.town, d: 'Saturday', n: night.attendance }, at });
+    check(won.story.length === 1 && won.story[0].includes(main.winner) && won.clip === won.head, `a story that says who won stands alone (${JSON.stringify(won)})`);
+    const road = w.nights[at - 1], other = await show({ n: 39, v: { t: road.town, d: 'Friday', n: road.attendance, m: road.capacity - road.attendance }, at: at - 1 });
+    check(other.story.length === 2 && other.head.includes(road.town) && other.under.includes(road.town) && other.clip !== other.head && other.clip.length > 5,
+      `a story about another night keeps its own photograph and stays off the show's clipping (${JSON.stringify(other)})`);
+    const name = g.world.wrestlers[gone].ringName ?? g.world.wrestlers[gone].name, left = [{ id: gone, kind: 'departure', why: 'not_renewed' }];
+    const said = await show({ n: 110, v: { a: name, n: 40, m: 25, k: 15 } }, left), quiet = await show({ n: 35, v: { t: night.town, d: 'Saturday' }, at }, left);
+    check(said.story[0].includes(name) && !said.also && quiet.also.includes(name) && /is gone/.test(quiet.also) && !errors.length,
+      `somebody's leaving is news once: in the story, or beside it (${JSON.stringify({ said, quiet, errors })})`);
+    await ctx.close();
+  }
+  // 1942. A career from before the stories (I522) keeps its papers: a week that ran one of the older stories prints a plain
+  // account of the same town's night. A saved story the paper can't print is dropped, and the week prints plainly too.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const g = await bigSaturday(page), last = g.reports.at(-1).week;
+    g.editions = Object.fromEntries(g.reports.slice(0, 3).map((r, i) => [r.week, { town: r.nights[i].town, form: ['story/10', 'first-full', 'down'][i], repeat: false }]));
+    const old = Object.entries(g.editions);
+    g.editions[last] = { n: 900, v: { a: 'Nobody' } };
+    await promotionRun(page, g);
+    const kept = (await saved(page)).editions;
+    await page.click('#tab-books');
+    await everyWeek(page);
+    const seen = [];
+    for (const [week, e] of [...old, [last, null]]) {
+      await page.click(`#books-week-${week}`);
+      await page.raw.waitForSelector('#past-week-money');
+      const words = await page.evaluate(() => { const d = document.querySelector('#file-dialog'); return [d.querySelector('.fp-banner').textContent, ...[...d.querySelectorAll('#week-headline p')].map((x) => x.textContent)]; });
+      const r = g.reports.find((x) => x.week === Number(week)), n = e && r.nights.find((x) => x.town === e.town), m = n?.matches.at(-1);
+      seen.push({ week, words, ok: !e ? words.length === 2 && !words.join().includes('Nobody') : words.length === 2 && words.join(' ').includes(e.town) && [m.a, m.b].every((x) => words.join(' ').includes(x.split(' ').at(-1))) && !/[{}]|undefined/.test(words.join()) });
+      await page.keyboard.press('Escape');
+    }
+    check(old.length === 3 && !kept[last] && seen.every((x) => x.ok) && !errors.length, `older papers print plainly (${JSON.stringify({ seen, errors })})`);
+    await ctx.close();
+  }
+  // 1943. The longest headlines and stories fit at every width, in the largest text, without a word cut or the page moving
+  // sideways, and the picture stays beside the words where there's room (I522).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const g = await bigSaturday(page), w = g.reports.at(-1), a = 'Count Gunther von Brandenhoff', b = '"Gentleman" Cornelius Featherstonehaugh', bad = [];
+    const long = [{ n: 103, v: { a, b, t: 'Port Quinlan', d: 'Saturday', m: 30, u: 'Cedar Falls', e: 'Wednesday', k: 10 }, at: 4 }, { n: 108, v: { a, b, n: 74, k: 25, m: 25 }, at: 4 }, { n: 138, v: { n: 5, m: 4000, c: 10100, x: 3900, t: 'Port Quinlan', y: 40, u: 'Cedar Falls' }, at: 4 }];
+    for (const told of long) {
+      g.editions[w.week] = told;
+      await promotionRun(page, g);
+      await page.click('#tab-home');
+      await page.raw.click('#see-results');
+      await page.raw.waitForSelector('#front-page');
+      for (const text of ['standard', 'largest']) for (const width of [320, 390, 768, 1024, 1656]) {
+        await page.setViewportSize({ width, height: 900 });
+        const fit = await page.evaluate(async (size) => {
+          document.documentElement.dataset.text = size;
+          await document.fonts.ready;
+          const paper = document.querySelector('#front-page').getBoundingClientRect(), cut = [];
+          for (const e of document.querySelectorAll('#front-page .fp-banner, #week-headline p, #fp-photo figcaption')) {
+            const r = document.createRange();
+            r.selectNodeContents(e);
+            if ([...r.getClientRects()].some((x) => x.right > paper.right + 0.5 || x.left < paper.left - 0.5)) cut.push(e.textContent.slice(0, 40));
+          }
+          const photo = document.querySelector('#fp-photo').getBoundingClientRect(), story = document.querySelector('#week-headline').getBoundingClientRect();
+          return { cut, wide: document.documentElement.scrollWidth - window.innerWidth, beside: story.left >= photo.right, marks: /[{}]|undefined/.test(document.querySelector('#week-headline').textContent) };
+        }, text);
+        if (fit.cut.length || fit.wide > 0 || fit.marks || (width >= 1024 && !fit.beside)) bad.push([told.n, text, width, fit]);
+      }
+      await page.evaluate(() => { document.documentElement.dataset.text = 'standard'; });
+      await page.setViewportSize({ width: 1100, height: 900 });
+    }
+    check(!bad.length && !errors.length, `long stories fit (${JSON.stringify(bad)})`);
+    await ctx.close();
   }
 
   await browser.close();

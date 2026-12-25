@@ -6,19 +6,19 @@ import type { Paper } from '@payoff/media';
 import type { RefusalResponse, RenewalAnswer, StoryWindow } from '@payoff/engine';
 import { fewWords } from './saturday-lead';
 
-export type LetterKind = 'renewal' | 'refusal' | 'underpaid' | 'prices' | 'belt' | 'proposal';
+export type LetterKind = 'renewal' | 'refusal' | 'underpaid' | 'prices' | 'belt' | 'proposal' | 'station';
 
 export interface DeskLetter {
   key: string;
   kind: LetterKind;
   paper: Paper;
-  /** Sits under "Needs your answer". */
+  /** Lies on the desk until it's answered. */
   waiting: boolean;
   /** The week cannot run until it is answered. */
   owed: boolean;
   /** The answered stamp, or null while open (or when there is nothing to answer). */
   stamp: string | null;
-  /** An invitation (the belt letter, the filed proposal): it sits under Invitations, never under Needs your answer, and never holds the week. */
+  /** An invitation (the belt letter, the filed proposal): it's never counted among what needs an answer, and never holds the week. */
   invite?: boolean;
   /** The belt letter's own words and buttons (Promotion Mode). */
   heading?: string;
@@ -37,7 +37,8 @@ export interface DeskInput {
     /** The deal that ends and what's asked for the next, as printed; and the title that goes with the wrestler (I502). */
     now?: { pay: string; points: string }; ask?: { pay: string; points: string }; title?: string }>;
   refusals: ReadonlyArray<{ key: string; name: string; answer: RefusalResponse | null; pending: boolean }>;
-  underpaid: ReadonlyArray<{ key: string; names: ReadonlyArray<{ id: string; name: string; raisable: boolean; raised: boolean; said?: RaiseFacts }> }>;
+  /** `sent`: the letter went back signed this week, whoever was left out of it. */
+  underpaid: ReadonlyArray<{ key: string; sent?: boolean; names: ReadonlyArray<{ id: string; name: string; raisable: boolean; raised: boolean; said?: RaiseFacts }> }>;
   prices: { key: 'prices'; was: string; now: string; kept: boolean; changed: boolean } | null;
 }
 
@@ -90,8 +91,8 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
   }
   for (const u of x.underpaid) {
     const paper = complaintPaper(x.date, u.names.map((n) => n.name), u.names[0]?.said);
-    const waiting = u.names.some((n) => n.raisable && !n.raised);
     const raised = u.names.filter((n) => n.raised).length;
+    const waiting = u.names.some((n) => n.raisable && !n.raised) && !(u.sent && raised > 0);
     const stamp = waiting || !raised ? null : raised === u.names.length ? replyStamp('underpaid', 'raised') : `${raised} RAISED`;
     out.push({ key: u.key, kind: 'underpaid', paper, waiting, owed: false, stamp });
   }
@@ -131,11 +132,6 @@ export function complaintPaper(date: string, names: readonly string[], said?: Ra
 function listOf(names: readonly string[]): string {
   if (names.length <= 2) return names.join(' and ');
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
-
-/** The Inbox's three groups (Ringside A04): what needs an answer, the invitations (waiting or not), then everything else (the letters first, then the mail as given, newest first). */
-export function inboxGroups<T extends { key: string }>(mail: readonly T[], letters: readonly DeskLetter[]): { waiting: DeskLetter[]; invites: DeskLetter[]; earlier: Array<T | DeskLetter> } {
-  return { waiting: letters.filter((l) => l.waiting && !l.invite), invites: letters.filter((l) => l.invite), earlier: [...letters.filter((l) => !l.waiting && !l.invite), ...mail] };
 }
 
 /** The belt letter's record once the promoter has seen it (Ringside A04): a filed letter stays filed. */

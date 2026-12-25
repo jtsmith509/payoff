@@ -5,8 +5,7 @@
  */
 import { constantsHash, sha256Hex } from '@payoff/constants';
 import { homeNames, promotionName } from './port-quinlan';
-import { readEditions, type Editions } from './courier';
-import { STORIES } from './road-stories';
+import { isTold, readEditions, type Editions } from './paper-choice';
 import { isPaper } from '@payoff/media';
 import { validRosterEvents } from './career-file';
 import { readBookerMail, type Issue } from './booker-reports';
@@ -215,9 +214,10 @@ export function savedEditions(raw: unknown, world: World): Editions {
   const towns = new Set(world.towns.map(t => t.name));
   towns.add('Harbor City');
   return Object.fromEntries(Object.entries(readEditions(raw)).filter(([key, issue]) => {
-    const week = Number(key), form = issue.form;
-    if (!Number.isSafeInteger(week) || String(week) !== key || week < 1 || week > world.week || !towns.has(issue.town)) return false;
-    return /^(?:(clean|dirty|dq|draw)\/[0-3]|first-full|down)$/.test(form) || (/^story\/[1-9]\d*$/.test(form) && Number(form.slice(6)) <= STORIES.length);
+    const week = Number(key);
+    if (!Number.isSafeInteger(week) || String(week) !== key || week < 1 || week > world.week) return false;
+    // Before I522 a paper could also have run one of the older stories, which now prints as a plain account.
+    return isTold(issue) || (towns.has(issue.town) && /^(?:(clean|dirty|dq|draw)\/[0-3]|first-full|down|story\/[1-9]\d*)$/.test(issue.form));
   }));
 }
 

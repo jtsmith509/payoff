@@ -167,9 +167,16 @@ describe('records on the way into Load Game', () => {
   it('keeps only editions with a known town, week and headline', () => {
     const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
     const issue = { town: raw.world.towns[1].name, form: 'story/5', repeat: false };
-    const original = { '039': { ...issue, form: 'missing' }, 38: null, 39: issue, 40: { ...issue, form: 'story/99999' },
+    const original = { '039': { ...issue, form: 'missing' }, 38: null, 39: issue, 40: { ...issue, form: 'story/x' },
       41: { ...issue, town: 'unknown' }, 42: issue, bad: issue };
     expect(savedEditions(original, raw.world)).toEqual({ 39: issue });
+    // A story (I522) is kept with the facts it printed, and only if the paper can still print it.
+    const told = { n: 35, v: { t: 'Port Quinlan', d: 'Saturday' }, at: 5 };
+    for (const good of [told, { ...told, at: undefined }]) expect(savedEditions({ 39: good }, raw.world)).toEqual({ 39: good });
+    for (const bad of [{ ...told, n: 0 }, { ...told, n: 175 }, { ...told, n: 1.5 }, { ...told, v: null }, { ...told, v: { t: ['Port Quinlan'] } }, { ...told, v: { n: null } }, { ...told, at: 'Sat' }]) {
+      expect(savedEditions({ 39: bad }, raw.world), JSON.stringify(bad)).toEqual({});
+    }
+    expect(savedEditions({ 42: told }, raw.world)).toEqual({});
     expect(savedEditions({ 41: { ...issue, form: 'dirty/2' } }, raw.world)).toHaveProperty('41');
     // The week's own news (I516) is a paper like any other, and has to survive a reload.
     for (const form of ['first-full', 'down']) expect(savedEditions({ 39: { ...issue, form } }, raw.world)).toEqual({ 39: { ...issue, form } });

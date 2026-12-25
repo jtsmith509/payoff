@@ -15,6 +15,8 @@ These fill and check [the first stories](../../docs/writing/STORIES.md). They ar
 | `belts.mjs`, `belts-intro.txt` | Pick a real week for each of 35 stories on the belt and television and write [the brief](../../docs/writing/BELTS-BRIEF.md) |
 | `belts.json` | The weeks it picked, for checking what comes back |
 | `check.py` | Checks what comes back: every name and number against its week, the length, and anything left out of brackets |
+| `paper.ts` | Plays careers with the game's own rules and prints every story the paper could truthfully have run each week, beside the week's results |
+| `recount.py` | Recounts every one of those stories from the results alone, and stops if a fact is wrong or a story ran twice in a year |
 | `feud-trial-sealed.txt`, `feud-trial-sealed-2.txt` | The two entries in the [blind trial](../../docs/writing/FEUD-TRIAL-RESULT.md) as they were packed before the owner read them |
 
 To run them, from the top of the project:
@@ -34,6 +36,16 @@ cp design/stories/belts.ts packages/cli/src/zz-belts.ts
 for n in 1 11 21 31; do pnpm exec tsx packages/cli/src/zz-belts.ts $n $((n + 9)) 52 design/stories/b-$n.json; done
 rm packages/cli/src/zz-belts.ts
 node design/stories/belts.mjs docs/writing/BELTS-BRIEF.md
+```
+
+To check the stories as the game now tells them:
+
+```bash
+cp design/stories/paper.ts packages/cli/src/zz-paper.ts
+for n in 1 11 21 31; do pnpm exec tsx packages/cli/src/zz-paper.ts promotion $n $((n + 9)) 104 design/stories/c-paper-$n.json & done; wait
+pnpm exec tsx packages/cli/src/zz-paper.ts road 1 20 12 design/stories/c-paper-road.json
+rm packages/cli/src/zz-paper.ts
+python3 design/stories/recount.py design/stories/c-paper-*.json
 ```
 
 `stories.mjs 3` prints three examples of each story. `run 34 1 13` prints one promotion's paper, week by week.

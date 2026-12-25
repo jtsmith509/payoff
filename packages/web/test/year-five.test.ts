@@ -23,7 +23,7 @@ it('gives four different Saturday notes drawn from the last house and official r
   const notes = [5, 9, 14, 18].map(week => issueReport({
     week, office: 'Port Quinlan', from: 'Pike', takeover: false, cash: 1000, level: 'standard',
     show: { week: week + 3, town: 'Millbrook' },
-    saturday: { town: 'Port Quinlan', attendance: 3960, capacity: 4000, a: 'Varga', b: 'Farrell', stars: 4.75 },
+    saturday: { week: week - 1, town: 'Port Quinlan', attendance: 3960, capacity: 4000, a: 'Varga', b: 'Farrell', stars: 4.75 },
   }).notes.find(n => n.to === 'card')!.text);
   for (const text of notes) {
     expect(text).toContain('3,960');

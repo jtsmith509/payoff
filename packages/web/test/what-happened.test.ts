@@ -5,13 +5,11 @@ import { billOf, type BillSource } from '../src/bill';
 import { biography } from '../src/biography';
 import { issueReport, type Brief } from '../src/booker-reports';
 import { openingAssessment } from '../src/career-file';
-import { chooseEdition, loopLead, roadNews, type RoadEdition } from '../src/courier';
 import { beltLetter, complaintPaper } from '../src/desk-letters';
 import { nightLine } from '../src/night-words';
 import { formOf, premiseHeadline, premiseTaglines } from '../src/premise';
 import { paperPicks } from '../src/recap-notes';
 import { packRating, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
-import { STORIES } from '../src/road-stories';
 import { saturdayLead } from '../src/saturday-lead';
 import { NEW_GAME, PROMOTION } from '../src/scenarios';
 
@@ -103,61 +101,7 @@ describe('the crowd', () => {
   });
 });
 
-describe('the Courier prints the news', () => {
-  const full = [4000, 1500, 900, 500, 200];
-  it('leads with a town\'s first full house, and says where it started', () => {
-    const past = [issue(1, road([2310, 900, 700, 400, 150])), issue(4, road([3900, 1400, 900, 500, 200]))];
-    expect(roadNews(road(full), 5, past)).toEqual({ form: 'first-full', town: 'Port Quinlan' });
-    const history: RoadEdition[] = [{ town: 'Port Quinlan', form: 'story/1', repeat: false }, { town: 'Port Quinlan', form: 'story/2', repeat: false }];
-    const ed = chooseEdition(road(full), 5, history, past.at(-1), history, 3, past)!;
-    expect(ed).toMatchObject({ town: 'Port Quinlan', form: 'first-full' });
-    const said = loopLead(road(full), 5, ed, past)!;
-    expect(said.headline).toBe('Not a seat left in Port Quinlan');
-    expect(said.lead).toBe('Every seat in Port Quinlan Memorial Hall was sold on Monday, all 4,000. The first week there were 2,310. They saw Herb Baker beat Professor Wilder.');
-    expect(roadNews(road(full), 6, [...past, issue(5, road(full))])).toBeNull();
-    expect(roadNews(road(full), 1, [])).toBeNull();
-  });
-  it('knows which towns filled first when the next one does', () => {
-    const past = [issue(1, road([2310, 900, 700, 400, 150])), issue(2, road([4000, 1400, 900, 500, 200])), issue(4, road([4000, 2500, 900, 500, 200]))];
-    const second = road([4000, 2500, 900, 500, 200]), third = road([4000, 2500, 1800, 500, 200]);
-    const lead = (now: ReturnType<typeof road>, week: number, town: string, before: typeof past) => loopLead(now, week, { town, form: 'first-full', repeat: false }, before)!;
-    expect(lead(second, 4, 'Millbrook', past.slice(0, 2))).toEqual({ headline: 'Now Millbrook sells out too',
-      lead: 'Every seat in Millbrook Armory was sold on Tuesday, all 2,500, which until now only Port Quinlan had managed. The first week there were 900. They saw Herb Baker beat Professor Wilder.' });
-    expect(lead(third, 5, 'Fairview', past)).toEqual({ headline: 'Fairview is the latest to sell out',
-      lead: 'Fairview Sports Arena was full on Wednesday, all 1,800 seats. The first week there were 700, and you could pick your row. They saw Herb Baker beat Professor Wilder.' });
-  });
-  it('says so when every town came down, instead of praising the biggest', () => {
-    const before = [issue(2, road([3000, 1500, 1000, 700, 336]))], now = road([2100, 1000, 800, 500, 213]);
-    expect(roadNews(now, 3, before)).toEqual({ form: 'down', town: 'Port Quinlan' });
-    const ed = chooseEdition(now, 3, [], before[0], [], 3, before)!;
-    const said = loopLead(now, 3, ed, before)!;
-    expect(said.headline).toBe('Port Quinlan stays home');
-    expect(said.lead).toBe('Last Monday 3,000 people came to Port Quinlan Memorial Hall. This Monday there were 2,100, and every other town on the road was down too. The ones who came saw Herb Baker beat Professor Wilder.');
-    // One town holding up, or a small slip, is an ordinary week.
-    expect(roadNews(road([2100, 1000, 800, 500, 336]), 3, before)).toBeNull();
-    expect(roadNews(road([2900, 1400, 950, 650, 330]), 3, before)).toBeNull();
-  });
-  it('never calls it the biggest crowd in a week the road drew less', () => {
-    const before = issue(9, road([3000, 1500, 1000, 700, 336])), now = road([2500, 1300, 1000, 600, 300]);
-    for (let seed = 0; seed < 40; seed++) {
-      const ed = chooseEdition(now, 10, [], before, [], seed, [before])!;
-      expect(STORIES[Number(ed.form.slice(6)) - 1]?.fact).not.toBe('biggest');
-    }
-  });
-  it('doesn\'t make the same claim in the next two papers when another is true', () => {
-    const now = road([2500, 1300, 800, 500, 100]).map((n, i) => ({ ...n, matches: [line({ critic: i === 2 ? 4 : 3 })] }));
-    const best = STORIES.findIndex((s) => s.fact === 'best' && s.finish === 'clean') + 1;
-    const history: RoadEdition[] = [{ town: 'Lone Pine', form: `story/${best}`, repeat: false }, { town: 'Cedar Falls', form: 'clean/1', repeat: false }];
-    for (let seed = 0; seed < 20; seed++) {
-      const ed = chooseEdition(now, 10, history, undefined, history, seed)!;
-      expect(STORIES[Number(ed.form.slice(6)) - 1]?.fact, ed.form).not.toBe('best');
-    }
-  });
-  it('doesn\'t review its own sentences in anything new it files', () => {
-    const live = STORIES.filter((s) => !s.retired);
-    expect(live.map((s) => s.lead).join(' ')).not.toMatch(/plain line|flat line/);
-    expect(STORIES.length - live.length).toBe(2);
-  });
+describe('the Courier on a Saturday', () => {
   it('writes up a Saturday in sentences, with how often they have met', () => {
     const at = { town: 'Port Quinlan', day: 'Saturday', attendance: 4000, capacity: 4000 };
     expect(saturdayLead(line({ stip: 'falls', falls: '2-1', minutes: 10, critic: 4.5, blowoff: true }), at, { n: 12, a: 7, b: 5 })).toBe(
@@ -166,6 +110,8 @@ describe('the Courier prints the news', () => {
       'Herb Baker beat Professor Wilder in straight falls in the main event in Port Quinlan on Saturday, before 3,401. It went 30 minutes, and our critic gave it 3.25★.');
     expect(saturdayLead(line({ finish: 'dq' }), { ...at, attendance: 1500 }, { n: 4, a: 3, b: 1 })).toBe(
       'Herb Baker beat Professor Wilder by disqualification in the main event in Port Quinlan on Saturday, before 1,500 in a hall that holds 4,000. It went 24 minutes, and our critic gave it 3.25★. They have met four times, and Herb Baker has won three.');
+    // Under a story that has already said how often they've met, the result doesn't count it again (I522).
+    expect(saturdayLead(line({ finish: 'dq' }), at, null)).not.toMatch(/met|meeting/);
     const draw = saturdayLead(line({ winner: null, winnerId: undefined, finish: 'draw' }), { ...at, classic: 'Lamplight Classic' }, { n: 5, a: 2, b: 2 });
     expect(draw).toMatch(/^Herb Baker and Professor Wilder went to a draw in the main event of the Lamplight Classic, with all 4,000 seats sold\./);
     for (const m of [line({ finish: 'dirty' }), line({ finish: 'no_contest', winner: null, winnerId: undefined, broken: true }), line({ stip: 'cage' }), line({ stip: 'llt', finish: 'dirty' }), line({ critic: null, minutes: 1 })]) {

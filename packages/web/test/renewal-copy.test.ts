@@ -3,11 +3,22 @@
  * renewals work is in the help card.
  */
 import { describe, expect, it } from 'vitest';
-import { payrollLine, renewalAdvice, renewalHelp } from '../src/renewal-copy';
+import { isTheAsk, payrollLine, renewalAdvice, renewalHelp } from '../src/renewal-copy';
 
 const he = { he: 'he', him: 'him', his: 'his', He: 'He', His: 'His' };
 const dollars = (c: number) => `$${Math.round(c / 100)}`;
 const points = (p: number) => p.toFixed(2);
+
+describe('what counts as his ask', () => {
+  it('is the ask as the page shows it, though it was worked out finer', () => {
+    // Road to December, territory 5, week 44: 2.254 points reads 2.25, and writing nothing in takes the ask.
+    const ask = (points: number) => ({ guarantee: 23000, points }) as never;
+    expect(isTheAsk(ask(2.254), { guarantee: 23000, points: 2.25 })).toBe(true);
+    expect(isTheAsk(ask(2.256), { guarantee: 23000, points: 2.26 })).toBe(true);
+    expect(isTheAsk(ask(2.254), { guarantee: 23000, points: 2.24 })).toBe(false);
+    expect(isTheAsk(ask(2.254), { guarantee: 22900, points: 2.25 })).toBe(false);
+  });
+});
 
 describe('the booker\'s advice on a renewal', () => {
   it('lets him go for the office\'s reason: losing money, and he draws less for his pay than most', () => {

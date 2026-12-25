@@ -153,7 +153,7 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 **Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
 
-**Status:** Step 1 of the writing plan is live (Version 320, I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first 55 stories](writing/STORIES.md) are written and edited. The owner picked Gemini in [the blind trial](writing/FEUD-TRIAL-RESULT.md) (D246), and [the brief for the next 84](writing/REST-BRIEF.md) went to the owner on 2026-12-24. All of its answers are in and edited: [the next stories](writing/STORIES-2.md) run from 56 to 174, the belt and television included. **Next:** the paper's memory in code, so each story runs in a week it's true of, then the proof (VOICE-PLAN step 5). Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating. [The last brief](writing/BELTS-BRIEF.md) covered the belt and television.
+**Status:** Steps 1 to 4 of the writing plan are live: all 174 stories, told only when they're true (Version 388, I522, on 2026-12-25; [the proof](writing/PROOF-REPORT.md)). Next: the owner reads eight weeks in a row, then a skeptical reader does. Still repeating: the clippings when a feud ends, and the lines At ringside ([the brief](writing/LAST-LINES-BRIEF.md)). Earlier: step 1 went live in Version 320 (I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first 55 stories](writing/STORIES.md) are written and edited. The owner picked Gemini in [the blind trial](writing/FEUD-TRIAL-RESULT.md) (D246), and [the brief for the next 84](writing/REST-BRIEF.md) went to the owner on 2026-12-24. All of its answers are in and edited: [the next stories](writing/STORIES-2.md) run from 56 to 174, the belt and television included. **Next:** the paper's memory in code, so each story runs in a week it's true of, then the proof (VOICE-PLAN step 5). Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating. [The last brief](writing/BELTS-BRIEF.md) covered the belt and television.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -726,26 +726,6 @@ This is what opens from the round badge beside the promotion's name: *Letterhead
 **Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Drawn in each place as page 8 of `design/next-pages/`; waiting for the owner's yes.
 
 Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
-
-### 219. The Inbox as the promoter's desk (raised 2026-12-25)
-
-**Status:** drawn on 25 December, page 2 of [`design/books-and-inbox/`](../design/books-and-inbox/); the owner said "Build both pages" (D251). Being built as Version 387 (I521, checks 1920–1939). The owner, with a screenshot of the Inbox: "This feels like a modern inbox, almost like an email inbox. Unlikle the Books, where useable books are important, the formatting and presentation of the inbox can be more whimsical or interesting."
-
-**What's wrong today:**
-
-- A column of cards with a date, a subject and a sender, and a reading pane beside it: that's an email program. The letter itself is right (typed, signed in ink), and it's the only thing on the page that is.
-- The pay letter is a sheet of paper with a dark form stuck under it. Its rows run past the bottom of the window.
-- Two letters in the list have the same title from the same sender a week apart, and nothing says which one matters.
-
-**What there is to use:** the station's letterhead, the booker's memo, telegrams, newspaper clippings, contracts and calls are already drawn as different kinds of paper, and the list flattens them all into the same card.
-
-**To draw:**
-
-- **The mail as it lies on a desk:** envelopes with stamps and postmarks from the towns, a yellow telegram, the booker's note held by a pin or a spike, a pink *While you were out* slip for a call. You tell what it is before you read a word.
-- **Opening one** slits the envelope and lays the letter down; the answer is given on the paper itself (tear off the reply, sign the contract, stamp it, drop it in the wastebasket).
-- **A raise letter** has the names on it, each with his figure and a box to tick, in place of the form underneath.
-- **Answered mail goes somewhere:** onto the spike or into a drawer you can open, by month.
-- **Still a game screen:** what needs an answer is on top and says by when; every piece is a button with its name read out; it works with a keyboard and at 320 px; motion can be turned off.
 
 ### 220. Streets in the right season (raised 2026-12-25)
 
@@ -3826,3 +3806,29 @@ The tables, bars and figures stay as they are: modern, and quick to read. The pe
 - **The checkbook:** the week's biggest checks as stubs with the real payee, date and amount, in the bookkeeper's hand. A stub opens what it paid for.
 - **Canceled tickets:** one torn stub for each show of the week, with its town, date and price and the number sold, in the empty third beside the returns. A sold-out house gets its stamp.
 - **Nothing in the way:** no figure appears only on a period piece, nothing has to be opened to read a number, and on a phone they fold away before the tables do.
+
+### 219. The Inbox as the promoter's desk (raised 2026-12-25)
+
+**Shipped:** in Version 387 (I521), on 2026-12-25. Drawn on 25 December, page 2 of [`design/books-and-inbox/`](../design/books-and-inbox/); the owner said "Build both pages" (D251). The owner, with a screenshot of the Inbox: "This feels like a modern inbox, almost like an email inbox. Unlikle the Books, where useable books are important, the formatting and presentation of the inbox can be more whimsical or interesting."
+
+**What's wrong today:**
+
+- A column of cards with a date, a subject and a sender, and a reading pane beside it: that's an email program. The letter itself is right (typed, signed in ink), and it's the only thing on the page that is.
+- The pay letter is a sheet of paper with a dark form stuck under it. Its rows run past the bottom of the window.
+- Two letters in the list have the same title from the same sender a week apart, and nothing says which one matters.
+
+**What there is to use:** the station's letterhead, the booker's memo, telegrams, newspaper clippings, contracts and calls are already drawn as different kinds of paper, and the list flattens them all into the same card.
+
+**To draw:**
+
+- **The mail as it lies on a desk:** envelopes with stamps and postmarks from the towns, a yellow telegram, the booker's note held by a pin or a spike, a pink *While you were out* slip for a call. You tell what it is before you read a word.
+- **Opening one** slits the envelope and lays the letter down; the answer is given on the paper itself (tear off the reply, sign the contract, stamp it, drop it in the wastebasket).
+- **A raise letter** has the names on it, each with his figure and a box to tick, in place of the form underneath.
+- **Answered mail goes somewhere:** onto the spike or into a drawer you can open, by month.
+- **Still a game screen:** what needs an answer is on top and says by when; every piece is a button with its name read out; it works with a keyboard and at 320 px; motion can be turned off.
+
+### 221. Crowds are whole people (raised 2026-12-25)
+
+**Shipped:** in Version 388 (I522), on 2026-12-25. Found while photographing the Books for Version 386 (218).
+
+The "Then and now" tables print an average crowd with a decimal and no comma ("6984.0", "607.0") in the Books, on a feud's page and on a town's page. Print whole people the way every other crowd is printed ("6,984"), and let the change column be the difference of the two printed numbers. The code is `townComparisonRows`, `reading` and `display` in `packages/web/src/then-now.ts`; `then-now.test.ts`, `books-feud-comparison.test.ts` and two browser checks expect the decimal today.
