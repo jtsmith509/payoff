@@ -815,6 +815,21 @@ The owner: *"The voiceovers "This match is scheduled for one fall" sound very ro
 - **A man in a hall, not a reader.** Each prompt says where he's standing, how big the house is and what he's announcing. The owner's prompts have to stay under about 300 characters.
 - **First:** two or three voices reading the same line, for the owner to choose from by ear.
 
+### 230. The promoter's desk, painted (raised 2026-12-25)
+
+**Status:** filed. Next: a painted sample beside today's desk for the owner's yes, then the build.
+
+The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
+
+The layout stays (387): the blotter, the open paper, the spike, the folder, the drawers. What makes it look that way is that every object is a flat shape the browser draws, while the halls and the ring are paintings.
+
+- **The wood** is upright streaks that repeat. It should be one painted desk top with grain that runs along it, worn at the front edge, and never the same streak twice.
+- **The blotter** is flat green with a grid of dots and four plain triangles. It wants felt, ink stains, and leather corners with stitching and thickness.
+- **The nameplate, calendar, spike, folder and drawer** each have their own light and their own kind of shadow. One lamp should light the whole desk from one side.
+- **The paper** is one flat cream. It wants a little tooth, a fold or a curl where it was mailed, and an edge. The words on it stay real text, dark on light and as readable as now.
+- **The empty places** under the drawers and beside an open letter can hold what a promoter has lying around: an ashtray, a telephone, a coffee ring, a ticket roll. Nothing there looks like a button.
+- **It still has to work:** 320 px to a wide window, the largest text, both themes, and pictures that arrive late or not at all. The art loads beside the page, never inside it.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
