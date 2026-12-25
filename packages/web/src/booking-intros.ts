@@ -85,11 +85,16 @@ function stakes({ pair: [a, b], premise, title }: IntroContext, last?: Result, c
     return `${label(newcomer)} could earn a better spot by beating a veteran. ${label(veteran)} has a reputation to protect.`;
   }
   const [big, small] = a.starPower >= b.starPower ? [a, b] : [b, a];
+  // There has to be some shine to take (I517).
+  if (big.starPower < DRAW) return `Neither one sells many tickets yet. A clean win would give ${label(a)} or ${label(b)} somewhere to start.`;
   if (Math.round(big.starPower) !== Math.round(small.starPower)) {
     return `${label(big)} is the bigger draw. ${label(small)} could take some of that shine with a clean win.`;
   }
   return `${label(a)} and ${label(b)} are neck and neck. A clean win could tell us who gets top billing.`;
 }
+
+/** Below this a name isn't selling the show on its own. */
+const DRAW = 200;
 
 /** Marks are a delta. Only the active editor commits them, once the brief is on the page. */
 export function bookingBrief(ctx: IntroContext): BookingBrief | null {

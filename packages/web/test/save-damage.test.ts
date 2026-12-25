@@ -150,6 +150,12 @@ describe('records on the way into Load Game', () => {
     expect(checkSave(raw, id)).toHaveProperty('bookerMail', [note]);
   });
 
+  it('keeps the road price the player set, and drops one that is no price (I517)', () => {
+    const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
+    expect(checkSave({ ...raw, roadMine: 175 }, id)).toHaveProperty('roadMine', 175);
+    for (const bad of [-25, 1.5, '175', null, {}]) expect(checkSave({ ...raw, roadMine: bad }, id)).not.toHaveProperty('roadMine');
+  });
+
   it('keeps only editions with a known town, week and headline', () => {
     const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
     const issue = { town: raw.world.towns[1].name, form: 'story/5', repeat: false };

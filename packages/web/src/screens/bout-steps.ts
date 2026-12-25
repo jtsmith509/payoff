@@ -156,6 +156,9 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
     const change = down ? swing(loser, s.finish ?? 'clean').loser : t;
     const now = sp.get(w) ?? 0;
     const powerLine = down ? `Drawing Power ${spNum(now, easy)} → ${spNum(now + change, easy)}` : spNowAfter(now, change, s.finish ?? 'clean', easy);
+    // What it does to the other one belongs on the same button (I517), before either is picked.
+    const lost = swing(w, s.finish ?? 'clean').loser, was = sp.get(loser) ?? 0;
+    const otherLine = blind() || draw || s.plannedWinner ? null : `${shortName(loser)} ${spNum(was, easy)} → ${spNum(was + lost, easy)}`;
     const profile = page.profileOf(w);
     const bio = [d.view.roster.find(r => r.id === w)?.alignment === 'heel' ? 'Heel' : 'Face', page.styleShort(w), profile?.billedFrom].filter(Boolean).join(' · ');
     const file = page.who(w);
@@ -173,6 +176,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
       h('span', { class: 'winner-caption' },
         h('span', { class: 'winner-bio' }, bio),
         !blind() ? h('span', { class: 'note so-sp' }, powerLine) : null,
+        otherLine ? h('span', { class: 'note so-other' }, otherLine) : null,
         risk ? h('span', { class: 'note so-risk' }, `${name(loser)} may refuse to lose`) : null, alike ? null : mark));
     button.prepend(h('span', { class: `winner-photo${down ? ' down' : ''}`, 'aria-hidden': 'true' }, page.bustOf(w)));
     if (on) button.append(h('span', { class: 'wins', 'aria-hidden': 'true' }, 'Wins'));
@@ -233,7 +237,11 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
   // One line under the table when every finish leaves about the same heat (within 0.05). Two that do show it themselves.
   const level0 = FINS.map((f) => heats.get(f)).filter((x): x is HeatForecast => !!x && !x.ends);
   const sameHeat = level0.length === FINS.length && Math.max(...level0.map((x) => x.after)) - Math.min(...level0.map((x) => x.after)) < 0.05;
-  const tieNote = sameHeat ? 'The finishes have similar heat. Compare Drawing Power and the crowd’s reaction.' : null;
+  // Then say which one is worth more, and to whom (I517), instead of leaving four alike cards to compare.
+  const worth = FINS.map((f, i) => ({ f, by: changes[i]!.winner })).filter((x) => fopts.find((o) => o.finish === x.f)!.enabled && x.f !== 'draw').sort((x, y) => y.by - x.by);
+  const tieNote = !sameHeat ? null : worth.length > 1 && worth[0]!.by - worth[1]!.by >= 0.05
+    ? `They leave about the same heat. ${({ clean: 'A clean win', dirty: 'A dirty win', dq: 'A disqualification', draw: 'A draw' })[worth[0]!.f]} does the most for ${shortName(spWin)}’s Drawing Power${worth[0]!.f === 'clean' ? ', and the crowd likes it best' : ', but the crowd likes a clean one better'}.`
+    : 'They leave about the same heat and Drawing Power. The crowd likes a clean one best.';
   const finishTable = h('div', { class: 'finish-table', role: 'group', 'aria-label': 'Finishes compared', style: `--ft-cols: ${blind() ? 2 : 3}` },
     h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', spHead(shortName(spWin)), 'Crowd']).map((k) => h('span', {}, k))),
     h('div', { class: 'finish-cards', style: `--shots: ${finishOpts.length}` }, finishOpts),
@@ -244,7 +252,9 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
   // The strip follows what's chosen; what isn't yet stands as the booker would have it.
   const chosen = s.finish ?? markFinish ?? recIdea.finish, picked = (!!s.plannedWinner || draw) && !!s.finish;
   const stripOf = (): HTMLElement => {
-    const whose = picked ? null : `If you go with ${planned ? 'your plan' : bookerShort(bookerName())}`;
+    // Half chosen is half his (I517): "If you go with" the booker never stands over the player's own winner.
+    const his = bookerShort(bookerName());
+    const whose = picked ? null : planned ? 'If you go with your plan' : s.plannedWinner || draw ? `Your winner, ${his}’s finish` : s.finish ? `${his}’s winner, your finish` : `If you go with ${his}`;
     const f = forecast(booked ?? hisLength ?? ideal, asBooked), change = swing(spWin, chosen), ends = heats.get(chosen) ?? null;
     if (blind()) return resultStrip(stripFacts({ stars: null, heat: null, power: null, read: f ? slot.read(f) : 'no read yet', reader: bookerShort(bookerName()),
       feud: chosen === 'clean' ? 'settles it' : chosen === 'draw' ? 'keeps them even' : 'leaves it unresolved', crowd: CROWD[chosen]! }), whose);

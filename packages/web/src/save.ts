@@ -103,6 +103,8 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   heldCards?: SavedHeldCards;
   /** The week the Office was taken as it stood (BACKLOG 78), so the Cards show its one line with Change. */
   officeAuto?: number;
+  /** The road price the player set (I517), in cents: it stands until they change it or take the office's. */
+  roadMine?: number;
   /** The main event the player called this week (BACKLOG 78): its card and match. */
   called?: { week: number; which: 'loop' | 'big'; id: string };
   /** Each wrestler's Star Power peak per season (D162), sampled at the takeover and after each committed week. */
@@ -847,6 +849,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       ...(validPayBook(raw.pay) ? { pay: raw.pay } : {}),
       ...(raw.officeOpen === thisWeek ? { officeOpen: thisWeek } : {}),
       ...(answersFit && raw.officeAuto === thisWeek ? { officeAuto: thisWeek } : {}),
+      ...(isInt(raw.roadMine) && raw.roadMine > 0 ? { roadMine: raw.roadMine } : {}),
       ...(isObj(raw.called) && raw.called.week === thisWeek && (raw.called.which === 'loop' || raw.called.which === 'big') && isStr(raw.called.id) ? { called: { week: thisWeek, which: raw.called.which as 'loop' | 'big', id: raw.called.id } } : {}),
       ...(isInt(raw.resultsDue) && (reports as WeekReport[]).some((r) => r.week === raw.resultsDue) ? { resultsDue: raw.resultsDue } : {}),
       ...(reviews?.length ? { reviews } : {}),

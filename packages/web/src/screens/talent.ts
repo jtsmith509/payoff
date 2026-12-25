@@ -140,7 +140,7 @@ function payrollComparison(v: OwnerView, after: ReturnType<typeof rosterFigures>
     line('Points left', pointsText(before.remaining), after.remaining < 0 ? `−${pointsText(-after.remaining)}` : pointsText(after.remaining)),
     before.privateRaise || after.privateRaise ? null : [
       line('Guarantees', before.guarantees, after.guarantees),
-      after.canBook ? line('Est. net a week', before.canBook ? before.net : '—', after.net) : null,
+      after.canBook ? line('Sample week, net', before.canBook ? before.net : '—', after.net) : null,
     ],
     !after.canBook ? h('p', {}, 'No match available. The shows will be cancelled unless two wrestlers in the same division can work.') : after.privateRaise ? null : [
       h('p', {}, `${dollars(v.cash)} in the bank.${after.weeks === null ? '' : ` About ${after.weeks} weeks of cash at ${after.band ? 'the higher cost' : 'that loss'}.`}`),
@@ -176,7 +176,8 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
   const bar = page.actionBar({ where: 'roster', status: figures ? [
     h('b', { class: `num${figures.remaining < 0 ? ' error' : ''}`, id: 'roster-points', role: 'status' }, total),
     !figures.canBook ? h('span', { class: 'warn' }, 'No match available. The shows will be cancelled.') :
-    figures.privateRaise ? null : h('span', { class: 'num' }, `Est. ${figures.net} a week on five gates of ${dollars(figures.risk.gate)}`),
+    // Once weeks have been played the Free agents page says what they kept (I517). A sample beside it is a second answer.
+    figures.privateRaise || office.history.length ? null : h('span', { class: 'num' }, `Est. ${figures.net} a week on five gates of ${dollars(figures.risk.gate)}`),
   ] : [
     hire ? undo('hire', hire) : null, release ? undo('release', release) : null,
     !hire && !release ? h('div', {}, withdrawn.join(' · ')) : null,

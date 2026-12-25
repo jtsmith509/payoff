@@ -1,26 +1,30 @@
 /**
  * The hiring allowance's words (Parking lot 70): the rule said plainly while it's open, a refund said where it happened,
- * and from the week it closes the room to hire, weekly payroll against the weekly gate.
+ * and from the week it closes what the last weeks kept after every cost (I517), beside the gate and the pay.
  */
 import { describe, expect, it } from 'vitest';
 import type { WeekRecord } from '@payoff/engine';
 import { ALLOWANCE_RULE, allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from '../src/allowance-copy';
 
-const week = (wk: number, gates: number[], pay: Record<string, number>): WeekRecord => ({ week: wk, shows: gates.map((gate) => ({ gate })), outflow: 0, net: 0, pay } as unknown as WeekRecord);
+const week = (wk: number, gates: number[], pay: Record<string, number>): WeekRecord => ({ week: wk, shows: gates.map((gate) => ({ gate })), outflow: 0, net: 100_00, pay } as unknown as WeekRecord);
 
 describe('room to hire', () => {
   it('averages the last 4 weeks: the gate is every show\'s, the payroll every man\'s pay', () => {
     const h = [week(5, [900_00], { A: 999_00 }), week(6, [400_00, 600_00], { A: 300_00, B: 200_00 }), week(7, [1_000_00], { A: 500_00 }), week(8, [800_00, 400_00], { A: 600_00 }), week(9, [1_000_00], { A: 400_00, B: 100_00 })];
-    expect(roomToHire(h)).toEqual({ gate: 1_050_00, payroll: 525_00, room: 525_00, weeks: 4 });
+    expect(roomToHire(h)).toEqual({ gate: 1_050_00, payroll: 525_00, room: 525_00, weeks: 4, net: 100_00 });
   });
   it('uses what there is when fewer than 4 weeks are known, and nothing with none', () => {
-    expect(roomToHire([week(9, [700_00], { A: 200_00 })])).toEqual({ gate: 700_00, payroll: 200_00, room: 500_00, weeks: 1 });
+    expect(roomToHire([week(9, [700_00], { A: 200_00 })])).toEqual({ gate: 700_00, payroll: 200_00, room: 500_00, weeks: 1, net: 100_00 });
     expect(roomToHire([])).toBeNull();
   });
-  it('says it as figures, not a sentence, and says plainly when payroll is over the gate', () => {
-    expect(roomLine({ gate: 1_050_00, payroll: 525_00, room: 525_00, weeks: 4 })).toBe('Room to hire: $525 a week · gate $1,050, payroll $525 (the last 4 weeks)');
-    expect(roomLine({ gate: 700_00, payroll: 200_00, room: 500_00, weeks: 1 })).toBe('Room to hire: $500 a week · gate $700, payroll $200 (last week)');
-    expect(roomLine({ gate: 500_00, payroll: 800_00, room: -300_00, weeks: 2 })).toBe('Room to hire: none, $300 a week short · gate $500, payroll $800 (the last 2 weeks)');
+  it('leaves a one-time cost or refund out of what a week kept', () => {
+    expect(roomToHire([{ ...week(9, [700_00], { A: 200_00 }), net: -400_00, oneTime: 500_00 } as WeekRecord])!.net).toBe(100_00);
+    expect(roomToHire([{ ...week(9, [700_00], { A: 200_00 }), net: 400_00, oneTimeIn: 300_00 } as WeekRecord])!.net).toBe(100_00);
+  });
+  it('says what was kept after every cost, not the gate less the pay alone (I517)', () => {
+    expect(roomLine({ gate: 10_050_00, payroll: 5_250_00, room: 4_800_00, weeks: 4, net: 312_00 })).toBe('Kept $312 a week after every cost (the last 4 weeks) · gate $10,050, pay $5,250');
+    expect(roomLine({ gate: 700_00, payroll: 200_00, room: 500_00, weeks: 1, net: 100_00 })).toBe('Kept $100 a week after every cost (last week) · gate $700, pay $200');
+    expect(roomLine({ gate: 10_000_00, payroll: 6_000_00, room: 4_000_00, weeks: 2, net: -750_00 })).toBe('Lost $750 a week after every cost (the last 2 weeks) · gate $10,000, pay $6,000');
   });
 });
 

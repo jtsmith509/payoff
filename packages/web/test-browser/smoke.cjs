@@ -2660,8 +2660,9 @@ async function webkitOffice(browser) {
       const primary = to.id ? await page.$eval(`#${to.id}`, (b) => b.classList.contains('primary') && !b.hidden && !b.disabled) : false;
       reach.push({ w, label: wb?.label, ...to, primary });
     }
-    // Finish card goes where the big panel's Continue went (copy pass release 1, spec §2): the next bout's editor, or the bar's primary.
-    check(reach.every((x) => x.label === 'Finish card' && x.onScreen && ((x.in === 'action-bar' && x.primary) || x.id === 'bout-title')),
+    // Finish card goes where the big panel's Continue went (copy pass release 1, spec §2): the next bout's editor, or the bar's
+    // primary. Pressed from the card itself, it goes to the button that hands the rest over (I517).
+    check(reach.every((x) => x.label === 'Finish card' && x.onScreen && ((x.in === 'action-bar' && x.primary) || (x.id === 'handoff-now' && x.primary) || x.id === 'bout-title')),
       `the week button reading Finish card brings the builder's next step into view with the focus, at 360 and 1280 px (${JSON.stringify(reach)})`);
     await ctx.close();
   }
@@ -2853,7 +2854,7 @@ async function webkitOffice(browser) {
     await openList(page);
     const offered = await page.$$eval('.mu-tile', (els) => els.map((e) => e.textContent));
     const busy = offered.filter((t) => /Bob Zane/.test(t) || /Mikhail Sobolev/.test(t)).length === 0 && offered.length > 0 ? ['is in the main event'] : [];
-    check(/Press Let \w+ book (the other \d+|the last bout) in the bar below/.test(nextStep) && busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await runHeld(page).then((x) => !x)),
+    check(/hand the rest to \w+\.\s*Let \w+ book (the other \d+|the last bout)/.test(nextStep) && busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await runHeld(page).then((x) => !x)),
       `the matchups leave out wrestlers already booked; on a big show, Booker completes the card is the primary action; approval waits (${semi.trim()})`);
     await page.click('#complete-card');
     await page.waitForSelector('#big-card .bout');
@@ -8032,7 +8033,7 @@ async function webkitOffice(browser) {
     };
     const lock = await run('lock'), took = await run('suggest'), booker = await run('booker');
     check(!lock.ways
-      && /^Let \w+ book all 6$/.test(lock.before ?? '') && /^Let \w+ book the other 5$/.test(lock.line ?? '') && /^Press Let \w+ book the other 5 in the bar below, or book the .+ yourself\.$/.test((lock.bar ?? '').trim())
+      && /^Let \w+ book all 6$/.test(lock.before ?? '') && /^Let \w+ book the other 5$/.test(lock.line ?? '') && /^The .+ is next\. Book it yourself, or hand the rest to \w+\.$/.test((lock.bar ?? '').trim())
       && /on top \(you booked it\)/.test(lock.receipt) && /^Your loop main event: /.test(lock.calls[0] ?? '')
       && /on top \(the booker's, approved\)/.test(took.receipt) && took.calls.length === 0 && booker.calls.length === 0
       && [took, booker].every(x => x.approved[0] === 'Stan’s pick' && !/You approved/.test(x.nights)
@@ -11019,7 +11020,7 @@ async function webkitOffice(browser) {
       && steps.gap.held.length === 5 && steps.gap.held.every((x) => x === String(want2)) && /^Sat\. .+ \[this\]$/.test(steps.gap.line17)
       && steps.gap.between.every((n) => n === 0) && steps.gap.w17.big.length === 1 && steps.gap.w17.big[0].price === want2 && steps.gap.w17.loop.length === 1 && steps.gap.w17.loop[0] !== want2
       && Array.isArray(steps.gap.houses) && steps.gap.houses.length <= 2 && steps.gap.houses.at(-1)?.price === want2
-      && /^The office's price \(\$\d+\.\d\d\)$/.test(steps.office.opt) && steps.office.by === 'office' && steps.office.sel === 'office' && errors.length === 0,
+      && /^Let the office set it \(now \$\d+\.\d\d\)$/.test(steps.office.opt) && steps.office.by === 'office' && steps.office.sel === 'office' && errors.length === 0,
       `Saturday's own price over the calendar: set, held through the loop weeks, reset with "Same as the road" and executed, the road raised and followed, a price that survives the five weeks from week 12's Saturday to week 17's, and handed back to the office (${JSON.stringify({ road0, want, road1, want2, steps, errors })})`);
   }
   // 140. The new champion's picture without its files (D200, I494). With the finish art missing (a 404 from the test server)
@@ -11679,7 +11680,7 @@ async function webkitOffice(browser) {
   // 151. The Version 245 hiring allowance (Parking lot 70): a year from scratch on the booker's picks (they spend it all). Through week 8
   // the Free agents say what's left and when it closes, the rule for departures is shown, not hidden in a tooltip, and a
   // Sign the allowance can't cover says why beside it. A drafted man who retires in week 1 returns his charge: the week's
-  // results and an office memo say so, and the Free agents show it. After week 8 they show the room to hire instead.
+  // results and an office memo say so, and the Free agents show it. After week 8 they show what the weeks kept instead (I517).
   {
     const { ctx, page, errors } = await fresh(browser);
     await resumeDraft245(page);
@@ -11772,13 +11773,13 @@ async function webkitOffice(browser) {
       && /A release gives nothing back\. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open\./.test(help.text)
       && why === 'Hiring allowance: $0 left, for signings through week 8'
       && offStep.includes(`Hiring allowance: ${money(pick.left + pick.charge)} left, for signings through week 8`) && canSign
-      && /A release gives nothing back\./.test(offStep) && !/room to hire/.test(offStep)
+      && /A release gives nothing back\./.test(offStep) && !/after every cost/.test(offStep)
       && pick.charge > 0 && line.includes(`the ${money(pick.charge)} charge is back in the hiring allowance, ${money(pick.left + pick.charge)} left through week 8.`)
       && new RegExp(memo).test(inbox)
       && after.includes(`Hiring allowance: ${money(pick.left + pick.charge)} left`)
-      && !rule && /^Room to hire: (\$[\d,]+ a week|none, \$[\d,]+ a week short) · gate \$[\d,]+, payroll \$[\d,]+ \(the last 4 weeks\)$/.test(room ?? '')
+      && !rule && /^(Kept|Lost) \$[\d,]+ a week after every cost \(the last 4 weeks\) · gate \$[\d,]+, pay \$[\d,]+$/.test(room ?? '')
       && !/Hiring allowance:/.test(closed) && at >= 9 && errors.length === 0,
-      `the hiring allowance: said once above the table while open, its rule in the help card, a retirement's charge available after confirmation and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, help: { ...help, text: help.text.slice(0, 60) }, helpAfter, off: offStep.match(/Hiring allowance: \$[\d,]+ left|Room to hire[^(]*/)?.[0], canSign, pick, line, after: after.match(/Hiring allowance: \$[\d,]+ left/)?.[0], room, at, errors })})`);
+      `the hiring allowance: said once above the table while open, its rule in the help card, a retirement's charge available after confirmation and said in the results and a memo, what the weeks kept after week 8 (${JSON.stringify({ why, help: { ...help, text: help.text.slice(0, 60) }, helpAfter, off: offStep.match(/Hiring allowance: \$[\d,]+ left|Room to hire[^(]*/)?.[0], canSign, pick, line, after: after.match(/Hiring allowance: \$[\d,]+ left/)?.[0], room, at, errors })})`);
     await ctx.close();
   }
 
@@ -27588,7 +27589,7 @@ async function webkitOffice(browser) {
     const { ctx, page } = await fresh(browser);
     await tradeDraft(page);
     const terms = await draftPrices(page);
-    check(Object.keys(terms).length === 28 && terms.C0028.includes('$283 a week · 5.63 points') && terms.C0028.includes('Took $95 less for +0.95 points'), 'The draft shows the lower guarantee, higher points and the exchange');
+    check(Object.keys(terms).length === 28 && terms.C0028.includes('$283 a week · 5.63 points') && terms.C0028.includes('$95 less a week, 0.95% more a gate'), 'The draft shows the lower guarantee, higher points and the exchange');
     await page.click('#draft-table button.name[data-wrestler="C0028"]');
     await page.waitForSelector('#file-dialog[open] #card-terms');
     check((await page.textContent('#card-terms')).includes(terms.C0028), 'The draft Talent File quotes the same guarantee, points and trade as the row');
@@ -27599,7 +27600,7 @@ async function webkitOffice(browser) {
     const { ctx, page } = await fresh(browser);
     await tradeDraft(page);
     const terms = await draftPrices(page);
-    check(terms.C0009.includes('$434 a week · 3.56 points') && terms.C0009.includes('Took $87 more, gave up 0.87 points'), 'The draft explains the points surrendered for a higher guarantee');
+    check(terms.C0009.includes('$434 a week · 3.56 points') && terms.C0009.includes('$87 more a week, 0.87% less a gate'), 'The draft explains the points surrendered for a higher guarantee');
     await ctx.close();
   }
   // 642. No exchange, no trade line.
@@ -27675,7 +27676,7 @@ async function webkitOffice(browser) {
     await scratchRun(page);
     await page.click('#tab-roster');
     await page.raw.click('#view-roster [data-wrestler="C0028"]');
-    check((await page.textContent('#file-dialog')).includes('Took $95 less for +0.95 points'), 'The Talent File remembers the opening exchange');
+    check((await page.textContent('#file-dialog')).includes('$95 less a week, 0.95% more a gate'), 'The Talent File remembers the opening exchange');
     await ctx.close();
   }
   // 649. The Roster shows the line and leaves a fair trade unmarked.
@@ -27685,7 +27686,7 @@ async function webkitOffice(browser) {
     await page.click('#tab-roster');
     await contractsView(page);
     const row = '#view-roster tr[data-id="C0028"]';
-    check((await page.textContent(row)).includes('Took $95 less for +0.95 points') && !await page.raw.$('#short-C0028'), 'The Roster explains a lower guarantee without calling the wrestler short');
+    check((await page.textContent(row)).includes('$95 less a week, 0.95% more a gate') && !await page.raw.$('#short-C0028'), 'The Roster explains a lower guarantee without calling the wrestler short');
     await ctx.close();
   }
   // 650. The pay help explains what the gate means.
@@ -32376,7 +32377,7 @@ async function webkitOffice(browser) {
       return { count: document.querySelectorAll('#results-screen .gate-memo').length, closed: note?.open === false,
         figure: note?.querySelector('summary u')?.textContent };
     }, paper);
-    check(clerk?.includes('Ruth Nesbit') && short.length > 0 && folded.count === 1 && folded.closed && folded.figure === cash(night.short) + ' short',
+    check(clerk?.includes('Ruth Nesbit') && short.length > 0 && folded.count === 1 && folded.closed && folded.figure === cash(night.short) + ' short of payoffs and rent',
       '1180. The letterhead names the bookkeeper and the one folded memo shows the largest shortfall ' + JSON.stringify({ clerk, folded, short: short.map(n => [n.town, n.short]) }));
     if (folded.count) {
       await page.raw.click(paper + ' summary');
@@ -37323,6 +37324,77 @@ async function webkitOffice(browser) {
     check(!!saturday && !/ · /.test(saturday.paper.lead) && saturday.paper.lead.includes(`It went ${m.minutes} minute`) && saturday.paper.lead.includes(saturday.big.attendance.toLocaleString('en-US'))
       && papers.every((p) => !p.lists || /moved a rating or a crowd the most/.test(p.key ?? '') && p.wide && !p.both.length) && papers.some((p) => p.lists),
       `Saturday is told in sentences, and What Worked says what it measures (${JSON.stringify({ lead: saturday?.paper.lead, papers: papers.map((p) => [p.week, p.lists, p.wide, p.both]) })})`);
+  }
+  // 1860. A player's road price stays the player's (I517): the office's own is a suggestion with its reason, taken in one press.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 2 });
+    await page.focus('#price');
+    for (let k = 0; k < 2; k++) await page.keyboard.press('ArrowUp');
+    const set = await page.getAttribute('#price', 'aria-valuenow');
+    await page.click('#confirm-owner');
+    await finishWeek(page);
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playAheadTo(page, 'Week 5', '#recap');
+    await page.click('#recap-close').catch(() => {});
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await ctx.pages()[0].click('#tab-office');
+    await page.raw.waitForSelector('#view-office #price');
+    const at = () => page.evaluate(() => ({ now: document.querySelector('#price')?.getAttribute('aria-valuenow'), idea: document.querySelector('#price-idea')?.textContent ?? null }));
+    const opened = await at(), inForce = (await saved(page)).world.promotion.ticketPrice;
+    if (opened.idea) await page.click('#price-idea-use');
+    const used = await at();
+    check(set === '200' && inForce === 200 && opened.now === set && /^\w+ would ask \$\d\.\d\d\. .+\. ?Use it$/.test(opened.idea ?? '') && used.idea === null && opened.idea.includes(`$${(used.now / 100).toFixed(2)}`) && used.now !== set && !errors.length,
+      `the road price the player set stands in the first week of a month, with the office's beside it and its reason; Use it takes it (${JSON.stringify({ set, inForce, opened, used, errors })})`);
+    await ctx.close();
+  }
+  // 1861. The draft says whether a loss is normal, and calls nobody a prospect who isn't (I517).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#draft-table', { timeout: 60000 });
+    await page.click('#draft-booker');
+    const said = await page.evaluate(() => ({ status: document.querySelector('#draft-status').textContent, normal: document.querySelector('#draft-normal')?.textContent ?? '',
+      tiers: [...new Set([...document.querySelectorAll('#draft-table [class*="tier-"]')].map((e) => e.textContent))].sort(), trade: document.querySelector('.trade-line')?.textContent ?? '' }));
+    check(/on five \$2,000 nights/.test(said.status) && /Losing money at first is normal/.test(said.normal) && said.tiers.join() === 'Regular,Star,Undercard' && /^\$\d+ (less|more) a week, [\d.]+% (more|less) a gate$/.test(said.trade) && !errors.length,
+      `the draft names its estimate's gates, says a loss at first is normal, and tags a low name Undercard (${JSON.stringify({ said, errors })})`);
+    await ctx.close();
+  }
+  // 1862. Building a card by hand (I517): each winner button shows what the win does to both, the strip says whose choices it
+  // stands on, the booker's opening line is his own pick, and the button that hands the card over is beside the words about it
+  // and is where the week button's Finish card goes.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await openList(page);
+    await bookMatch(page);
+    await page.raw.waitForSelector('#step-winner [id^="winner-"]');
+    const read = () => page.evaluate(() => ({ sides: [...document.querySelectorAll('#step-winner [id^="winner-"]')].map((b) => [b.id, b.querySelector('.so-sp')?.textContent ?? '', b.querySelector('.so-other')?.textContent ?? '']),
+      strip: document.querySelector('#bout-forecast')?.textContent ?? '', intro: document.querySelector('#booking-intro .intro-stakes')?.textContent ?? null, reason: document.querySelector('#booker-reason')?.textContent ?? '' }));
+    const before = await read();
+    await page.click('#' + before.sides[1][0]);
+    const half = await read();
+    await page.click('#finish-clean');
+    await lengthAtLeast(page, 1);
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.raw.waitForSelector('#handoff-now');
+    const next = await page.evaluate(() => { const b = document.querySelector('#handoff-now').getBoundingClientRect(); return { seen: b.top >= 0 && b.bottom <= window.innerHeight, words: document.querySelector('#handoff-body').textContent }; });
+    await ctx.pages()[0].evaluate(() => window.scrollTo({ top: 0 }));
+    const week = await page.evaluate(() => document.querySelector('[data-week-button]').textContent);
+    await page.raw.click('[data-week-button]');
+    const led = await page.evaluate(() => document.activeElement?.id);
+    await page.raw.click('#handoff-now');
+    await ctx.pages()[0].waitForFunction(() => /^Approve/.test(document.querySelector('[data-week-button]')?.textContent.trim() ?? ''), null, { timeout: 60000 });
+    check(before.sides.length === 2 && before.sides.every(([, a, b]) => /→/.test(a) && / \d+ → \d+$/.test(b)) && /If you go with/.test(before.strip) && /Your winner, .+’s finish/.test(half.strip) && !/If you go with/.test(half.strip)
+      && (before.intro === null || !/shine/.test(before.intro)) && next.seen && /^Finish card/.test(week) && led === 'handoff-now' && /hand the rest to \w+\.$/.test(next.words) && !errors.length,
+      `both wrestlers' changes on each winner, whose choices the strip stands on, one opinion from the booker, and the hand-over beside its words (${JSON.stringify({ before, half: half.strip.slice(0, 80), next, week, led, errors })})`);
+    await ctx.close();
   }
 
   await browser.close();
