@@ -38751,18 +38751,21 @@ async function webkitOffice(browser) {
     await toBroadcast(page);
     const heard = () => page.evaluate(() => window.__soundLog.map((x) => x.id).filter((id) => id.startsWith('tv-')));
     const words = async () => page.waitForFunction(() => document.getElementById('on-air')?.textContent, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
-    const desk = await words();
+    // The line is under three seconds: hold its words on the page while three sizes are measured, each once its panel has slid in.
+    const desk = await page.waitForFunction(() => { const el = document.getElementById('on-air'); if (el) el.remove = () => { el.dataset.said = 'yes'; }; return el?.textContent; }, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
     // Clear of the close button and the panel's own button, on a phone and a desktop.
     const top = [];
     for (const [width, height] of [[1100, 900], [390, 844], [320, 568]]) {
       await page.setViewportSize({ width, height });
+      await page.waitForTimeout(500);
       top.push(await page.evaluate(() => {
         const el = document.getElementById('on-air'), b = el?.getBoundingClientRect(), hits = (sel) => { const x = document.querySelector(sel).getBoundingClientRect(); return !x.width || (x.left < b.right && b.left < x.right && x.top < b.bottom && b.top < x.bottom); };
         return !!b && el.getClientRects().length === 1 && el.matches(':popover-open') && b.left >= 0 && b.right <= window.innerWidth && b.top >= 0 && b.bottom <= window.innerHeight && !hits('dialog[open] .panel-close, dialog[open] header button') && !hits('#broadcast-air');
       }));
     }
     await page.setViewportSize({ width: 1100, height: 900 });
-    await page.waitForFunction(() => !document.getElementById('on-air'), null, { timeout: 8000 });
+    await page.waitForFunction(() => document.getElementById('on-air')?.dataset.said, null, { timeout: 8000 });
+    await page.evaluate(() => { const el = document.getElementById('on-air'); delete el.remove; el.remove(); });
     const first = await heard();
     await airWeek(page);
     await page.waitForTimeout(600);
