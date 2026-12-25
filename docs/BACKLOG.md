@@ -726,7 +726,7 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 
 ### 214. Buttons, numbers and one booker (raised 2026-12-25)
 
-**Status:** built as Version 383 (I517, checks 1860–1862, `build/one-booker-383`), passed every check here; GitHub's are running, then the go-ahead. Second set from the cold review.
+**Status:** built as Version 383 (I517, checks 1860–1862, `build/one-booker-383`), passed every check here and on GitHub; waits for the owner's go-ahead. Second set from the cold review.
 
 - **Buttons:** *Finish card* with an empty slot changes nothing you can see, and "the bar below" is at the end of the page. It should go to the button that fills the card, with that bar in view. (*Confirm office changes* and *Review cards* were fixed by 210.)
 - **The booker argues with himself:** the opening line names whoever has less Drawing Power as the one to gain, with no floor, and doesn't know his own pick in the builder. "If you go with" the booker sometimes shows the player's winner. Give him one opinion, own the repeat when he picks one, and say "Your winner, his finish" when that's what it is.
@@ -737,7 +737,7 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 
 ### 215. Pictures that agree (raised 2026-12-25)
 
-**Status:** built as Version 384 (I518, check 1870, `build/pictures-agree-384`), passed every check here; GitHub's are running, then the go-ahead. Third set from the cold review. The painted streets are what's left.
+**Status:** built as Version 384 (I518, check 1870, `build/pictures-agree-384`), passed every check here and on GitHub; waits for the owner's go-ahead. Third set from the cold review. The painted streets are what's left.
 
 - **The road** is snowy only in December. January and February are winter too.
 - **Two bouts running** can open on the same drawing in the show. The next bout should know what the last one showed.
