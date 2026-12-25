@@ -434,7 +434,7 @@ People assume an AI-made game was made in a weekend and left. Payoff has had mor
 
 ### 170. The sound of show night (raised 2026-12-24)
 
-**Status:** approved by the owner on 2026-12-24 (D249), as proposed below. Being built as Version 372.
+**Status:** approved by the owner on 2026-12-24 (D249), as proposed below. **Built as Version 372** (I506, checks 1750–1752, branch `build/show-sound-372`). It passes GitHub's checks and waits for the owner's go-ahead.
 
 The owner bought credits "to make more songs or sound effects. Ring announcing, etc." The office music (143) stops when a show starts, and the show has only a bell, a crowd and impacts.
 
@@ -3417,7 +3417,7 @@ From [the first playtest of the new broadcast](queue/reports/play-306.md), where
 
 ### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
 
-**Shipped:** in Version 356 (I489, checks 1590 and 1591, [the report](queue/reports/Q117.md)). The owner said yes on 2026-12-24 (D241). With the booker making every choice, the season is won in 65% of territories, up from 46.5%, more than the 15 points the brief allowed. **Still for the owner:** should the story's goals be harder?
+**Shipped:** in Version 356 (I489, checks 1590 and 1591, [the report](queue/reports/Q117.md)). The owner said yes on 2026-12-24 (D241). With the booker making every choice, the season is won in 65% of territories, up from 46.5%, more than the 15 points the brief allowed. The owner then chose to raise the goals to about half (D249). **Built as Version 375** (I509, branch `build/december-goals-375`): the payoff has to rate 3.75★. It passes GitHub's checks and waits for the go-ahead.
 
 In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
 
