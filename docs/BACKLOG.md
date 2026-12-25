@@ -783,6 +783,17 @@ Today the only limit is the game's own 75 points (one point is 1% of the gate on
 
 **To draw:** each feud as a face-off with both portraits large; one line for what it's about and one for what happened last; the heat as something you can feel rising or cooling; where it is on the road from its first match to its payoff, with the dates; and the one thing worth doing about it this week. The hottest feud leads. The table stays one press away, for a career with a dozen of them, with its search and filters. On Champion it must show no forecast.
 
+### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
+
+**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). After the approved pages unless it fits sooner.
+
+The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
+
+- **Measure first,** on Q90's forty territories and forty fresh ones: what's there before the Classic, and what a weak, an ordinary and a full Classic each leave.
+- **Then set the goal for the territory** when the letters come, not one figure for all, so the night decides it in most territories. It's said once, in week 40, and doesn't move afterwards.
+- **Keep** how often each level of play wins the ending today, the other two endings, and what the money plan says about the gap (Version 336).
+- **New stories only.** One under way keeps its $26,500.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.

@@ -508,6 +508,11 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D255. The Classic decides the money ending in Television Bids** (the owner, 2026-12-25). "Make the Classic count."
+
+- **Why it was asked.** The money ending needs $26,500. In Q90's forty runs the December Classic never decided it: in 23 the money was there before the show, and in 17 even a full house couldn't make up the gap.
+- **What changes.** The goal, so a strong Classic can win it and a weak one can lose it. How the goal is set is still to be measured: backlog 226, Version 399. The other two endings and careers already under way stay as they are.
+
 **D254. Nine drawn pages and rules are approved** (the owner, 2026-12-25). Asked about everything that was waiting for a yes, the owner chose:
 
 - **The farewell (192):** build it as drawn, with the booker speaking last. Version 337, with the numbers held for Q91, which it replaces.
