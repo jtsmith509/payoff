@@ -508,6 +508,10 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D257. A raise can be rejected or countered** (the owner, 2026-12-25). On a wrestler's letter asking for a raise: "We need to keep the "leave it for now" option, but also add "reject" and "counter" as options." Asked what they should lead to, the owner chose "Stays, but remembers". A rejected wrestler stays on his deal and stops asking for a while, likes you less, and asks for more when the deal is up. A counter works like the last-price talks (D253): he takes it or names his last price. BACKLOG 236, with Version 389.
+
+**D256. Ship what was approved, then show it** (the owner, 2026-12-25). When a version is built the way the owner approved it and every check passes, it goes live without asking again, and the pictures and a note follow right after. This covers the eight approved in D254 and D255: the ticket logo, the circuit map and the company's file, Start a feud, the Roster, the television studio, the farewell, Drawing Power and the Television Bids ending. Anything that differs from what was approved comes to the owner first, and so does every other version. The Codex queue stays paused, with one job at a time by hand.
+
 **D255. The Classic decides the money ending in Television Bids** (the owner, 2026-12-25). "Make the Classic count."
 
 - **Why it was asked.** The money ending needs $26,500. In Q90's forty runs the December Classic never decided it: in 23 the money was there before the show, and in 17 even a full house couldn't make up the gap.
@@ -6639,6 +6643,19 @@ A station review with no counting shows is an early look. In the deciding week t
 - One clock holds the time left on each drawing, cue and result. A pause stops the mixer. Double speed is silent. A return to 1× resumes the house without catching up on missed sounds. The buttons stay in view in two rows on phones and one on a wide screen.
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
+
+**I528 (2026-12-25). THE FULL CARD, IN PICTURES (Version 394, backlog 200).** Page only. The owner, on the Card tab once the bouts are booked: *"This page needs a UI/UX/visual polish and upgrade."* It was the last booking screen made of text. Built from the approved sketch ([design/next-pages](../design/next-pages/README.md), D254).
+
+- **One match stands large.** It opens on the main event: both faces, both names, and the result in words (*Brandenhoff wins by disqualification*), with its length, how good it should be, its heat and both men's Drawing Power. Before, the main event started halfway down the page and nobody was pictured.
+- **Every other match is a card with its two faces,** the loser's in grey. Pressing one stands it large in the same place. On a phone the page goes up to it. Six matches make two rows of three or one of six, never five and one.
+- **What's said about a match is said beside it.** Its warning, what its feud is sold on and what the towns think of it used to sit together at the top. Now each is with its own match, said once, and a word on the small card (*Rushed*, *Short main event*) says where to look.
+- **A rushed match can be fixed in one press.** The booker says what he'd give it and how many minutes the night has left, and *Give them the 3 minutes* does it.
+- **The night runs as one strip,** first bell to last: each part as wide as its minutes, promos in gold where they happen, the free minutes hatched. The promo row used to stand above the main event and say it came after it.
+- **Everything still changes in place.** *Change this match* opens the winner, finish and minutes; Escape shuts that form and nothing else. *Undo* says what it brings back.
+- **A big show keeps its printed bill,** under the matches, where the poster is a result of the card and doesn't push it down.
+- **Champion still gives no figures:** no stars, no heat, only what the booker says in words.
+- **One typeface fewer.** The last figures set in IBM Plex Mono were here, so it's gone from the download, the credits and the licences. That freed more room than the new page took.
+- **Checks:** 2030–2039 are new; 57, 114, 116, 125, 170, 260, 261, 272 and 388 read the new page. `card-view.test.ts`, `running-order.test.ts`.
 
 **I535 (2026-12-25). TEN MORE TUNES, AND SOMEBODY ON THE AIR (Version 401, backlogs 231 and 233).** Page only. The owner: *"The music is starting to get repetitive. We'll need some more tracks,"* and *"What about recording radio or TV voices to include as sounds? … Let's put voices in now, knowing we'll likely replace them after the new year."*
 

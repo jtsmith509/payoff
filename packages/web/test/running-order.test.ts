@@ -3,9 +3,8 @@
  * words, and warnings grouped once over the rows they cover.
  */
 import { describe, expect, it } from 'vitest';
-import type { BookingWarning } from '@payoff/engine';
 import { insertPromo, orderRows, type OrderRow, type PromoDraft } from '../src/promos';
-import { addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves, withoutFactor } from '../src/running-order';
+import { addIndex, boutResult, displayRows, promoAnchorMissing, promoMoves, withoutFactor } from '../src/running-order';
 
 const bout = (slot: number, id: string): OrderRow => ({ kind: 'bout', slot, id });
 const promo = (id: string): OrderRow => ({ kind: 'promo', id });
@@ -50,36 +49,11 @@ describe('boutResult', () => {
   });
 });
 
-describe('groupWarnings', () => {
-  const w = (text: string): BookingWarning => ({ index: 0, kind: 'same-side', text });
-  it('one text on two rows is one group, rows in display order', () => {
-    const byRow = new Map([['main', [w('Two faces')]], ['opener', [w('Two faces')]]]);
-    expect(groupWarnings(byRow)).toEqual([{ text: 'Two faces', rows: ['main', 'opener'] }]);
-  });
-  it('two texts are two groups in order of their first row', () => {
-    const byRow = new Map([['main', [w('Short main event')]], ['middle', [w('Two faces')]], ['opener', [w('Two faces')]]]);
-    expect(groupWarnings(byRow)).toEqual([
-      { text: 'Short main event', rows: ['main'] },
-      { text: 'Two faces', rows: ['middle', 'opener'] },
-    ]);
-  });
+describe('withoutFactor', () => {
   it('says a same-side warning without its figure for Champion (I488)', () => {
     expect(withoutFactor('Two faces: with nobody to boo, the crowd holds back (×0.85). Put a face against a heel to give them a side.'))
       .toBe('Two faces: with nobody to boo, the crowd holds back. Put a face against a heel to give them a side.');
     expect(withoutFactor('A short main event leaves the crowd wanting more.')).toBe('A short main event leaves the crowd wanting more.');
-  });
-  it('the engine\'s same-side warnings, which name their bout, are said once naming every bout (final review)', () => {
-    const tail = 'with nobody to boo, the crowd holds back (×0.85). Put a face against a heel to give them a side.';
-    const byRow = new Map([
-      ['main', [w(`Two faces in the main event: ${tail}`)]],
-      ['semi', [w('Two heels in the semi-main: with nobody to cheer, the crowd holds back (×0.85). Put a face against a heel to give them a side.')]],
-      ['third', [w(`Two faces in the third bout: ${tail}`)]],
-      ['opener', [w(`Two faces in the opener: ${tail}`)]],
-    ]);
-    expect(groupWarnings(byRow)).toEqual([
-      { text: `Two faces in the main event, the third bout and the opener: ${tail}`, rows: ['main', 'third', 'opener'] },
-      { text: 'Two heels in the semi-main: with nobody to cheer, the crowd holds back (×0.85). Put a face against a heel to give them a side.', rows: ['semi'] },
-    ]);
   });
 });
 
