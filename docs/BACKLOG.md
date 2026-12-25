@@ -755,9 +755,11 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 211. The Office, in pictures (raised 2026-12-25)
 
-**Status:** the owner: "This page needs a UI/UX/visuals refresh. Talent shouldn't be a tiny button, and the layout isn't effective. We don't need the portraits of each wrestler, but maybe the portrait and info on the one it recommends releasing, the one it recommends hiring, and does a better job at using artifacts or images to convey information." A sketch comes first, then the owner's yes. It follows 210.
+**Status:** the owner: "This page needs a UI/UX/visuals refresh. Talent shouldn't be a tiny button, and the layout isn't effective. We don't need the portraits of each wrestler, but maybe the portrait and info on the one it recommends releasing, the one it recommends hiring, and does a better job at using artifacts or images to convey information." **Drawn** as a clickable sketch from four real weeks ([design/office-pictures](../design/office-pictures/README.md)); it waits for the owner's yes.
 
-**What to settle:** what the prices look like as objects (a roll of tickets, the hall filling), how the week's money reads at a glance, and what Talent shows in a week with nobody to sign or release.
+**What to settle:** whether this is the page, and whether "Keep him" should stop the booker asking about the same man for a month unless something changes. Today he has no memory of a no: he asked about one man 11, 18 and 9 weeks running in three careers.
+
+**Found while drawing:** counting the wrestlers' share and the money at the stands, the road price hardly matters between $1.00 and $2.00 (about 4% in week 13). That is a question for the rules, and it goes with Review 25.
 
 ### 212. Salary talks that hold up (raised 2026-12-25)
 
@@ -771,7 +773,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 213. What the game says is what happened (raised 2026-12-25)
 
-**Status:** built as Version 382 (I516, `build/what-happened-382`); every browser check is running here first, then GitHub's, then the go-ahead. First of three sets from the cold review.
+**Status:** built as Version 382 (I516, `build/what-happened-382`), passed every check here and on GitHub, waits for the go-ahead. First of three sets from the cold review.
 
 The owner had a reader who had never seen the game play eight weeks on Veteran and write down everything that felt off: fifteen points, and one line for a forum, "Payoff: nobody in this game knows what happened in this game." Every point was checked against the code before anything was changed. Fourteen hold up in whole or in part.
 
@@ -783,7 +785,7 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 
 ### 214. Buttons, numbers and one booker (raised 2026-12-25)
 
-**Status:** built as Version 383 (I517, checks 1860–1862, `build/one-booker-383`), waits for its checks and the go-ahead. Second set from the cold review.
+**Status:** built as Version 383 (I517, checks 1860–1862, `build/one-booker-383`), passed every check here; GitHub's are running, then the go-ahead. Second set from the cold review.
 
 - **Buttons:** *Finish card* with an empty slot changes nothing you can see, and "the bar below" is at the end of the page. It should go to the button that fills the card, with that bar in view. (*Confirm office changes* and *Review cards* were fixed by 210.)
 - **The booker argues with himself:** the opening line names whoever has less Drawing Power as the one to gain, with no floor, and doesn't know his own pick in the builder. "If you go with" the booker sometimes shows the player's winner. Give him one opinion, own the repeat when he picks one, and say "Your winner, his finish" when that's what it is.
@@ -794,7 +796,7 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 
 ### 215. Pictures that agree (raised 2026-12-25)
 
-**Status:** built as Version 384 (I518, check 1870, `build/pictures-agree-384`), waits for its checks and the go-ahead. Third set from the cold review. The painted streets are what's left.
+**Status:** built as Version 384 (I518, check 1870, `build/pictures-agree-384`), passed every check here; GitHub's are running, then the go-ahead. Third set from the cold review. The painted streets are what's left.
 
 - **The road** is snowy only in December. January and February are winter too.
 - **Two bouts running** can open on the same drawing in the show. The next bout should know what the last one showed.
