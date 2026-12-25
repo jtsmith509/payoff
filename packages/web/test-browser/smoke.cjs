@@ -192,8 +192,10 @@ function shimResults(page) {
     opened = sel;
     // On a touch screen the panel ignores taps for its first 600 ms (A3c): a check's next tap waits that out.
     // ...and a check measuring what it shows waits for its slide (180 ms) to end.
-    // A changed Office is confirmed by the week button itself (I515): a check that wants the sheet goes to its tab.
-    const press = async () => { await shut(); if (await page.evaluate(() => /^Confirm office/.test(document.querySelector('[data-week-button]')?.textContent.trim() ?? ''))) { await click('#tab-office'); await wfs('#view-office', { timeout: 10000 }).catch(() => {}); return; } await click('[data-week-button]'); await wfs('dialog.panel[open], #view-card, #view-inbox', { timeout: 10000 }).catch(() => {});
+    // A changed Office is confirmed by the week button itself (I515): a check that wants the sheet opens it from Home, the
+    // same panel over the same tab at every width (a phone keeps the Office's own tab under More).
+    const office = async () => { if (await $('#tab-home[aria-pressed="false"]')) await click('#tab-home'); const own = await page.evaluate(() => /Office/.test(document.querySelector('#home-first')?.textContent ?? '')); await click(own ? '#home-first' : '#tab-office'); };
+    const press = async () => { await shut(); if (await page.evaluate(() => /^Confirm office/.test(document.querySelector('[data-week-button]')?.textContent.trim() ?? ''))) await office(); else await click('[data-week-button]'); await wfs('dialog.panel[open], #view-card, #view-inbox, #view-office', { timeout: 10000 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('dialog.panel[open]')?.getAnimations().some((a) => a.playState === 'running'), null, { timeout: 2000 }).catch(() => {}); if (await page.evaluate(() => window.navigator.maxTouchPoints > 0)) await page.waitForTimeout(650); };
     if (wb === 'week-answer' && hosted) { await press(); return; }
     if (wb === 'week-call' && hosted && !carded && !(await $('#tab-card[aria-pressed="true"]'))) { await press(); return; }
