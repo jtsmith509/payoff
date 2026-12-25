@@ -1043,33 +1043,33 @@
     "a": {
      "light": {
       "ink": {
-       "file": "lockup-a-light.83b44330.webp",
+       "file": "lockup-a-light.ef95b933.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 549,
-        "h": 327
+        "h": 334
        },
        "at": [
         0,
-        105
+        98
        ]
       },
       "skin": {
-       "file": "lockup-a-light.83b44330.webp",
+       "file": "lockup-a-light.ef95b933.webp",
        "src": {
         "x": 551,
         "y": 0,
         "w": 547,
-        "h": 327
+        "h": 331
        },
        "at": [
         0,
-        105
+        101
        ]
       },
       "trunks": {
-       "file": "lockup-a-light.83b44330.webp",
+       "file": "lockup-a-light.ef95b933.webp",
        "src": {
         "x": 1100,
         "y": 0,
@@ -1083,47 +1083,47 @@
       },
       "head": {
        "chin": [
-        247,
-        130
+        234,
+        141
        ],
        "crown": [
-        247,
-        49
+        233,
+        57
        ],
-       "rotate": 13,
+       "rotate": 9,
        "shade": 0.29,
        "light": "left"
       }
      },
      "heavy": {
       "ink": {
-       "file": "lockup-a-heavy.ad1c6d60.webp",
+       "file": "lockup-a-heavy.919db6f3.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 546,
-        "h": 325
+        "h": 334
        },
        "at": [
         0,
-        107
+        98
        ]
       },
       "skin": {
-       "file": "lockup-a-heavy.ad1c6d60.webp",
+       "file": "lockup-a-heavy.919db6f3.webp",
        "src": {
         "x": 548,
         "y": 0,
         "w": 544,
-        "h": 325
+        "h": 331
        },
        "at": [
         0,
-        107
+        101
        ]
       },
       "trunks": {
-       "file": "lockup-a-heavy.ad1c6d60.webp",
+       "file": "lockup-a-heavy.919db6f3.webp",
        "src": {
         "x": 1094,
         "y": 0,
@@ -1137,47 +1137,47 @@
       },
       "head": {
        "chin": [
-        247,
-        130
+        237,
+        143
        ],
        "crown": [
-        247,
-        47
+        237,
+        56
        ],
-       "rotate": 13,
+       "rotate": 10,
        "shade": 0.29,
        "light": "left"
       }
      },
      "giant": {
       "ink": {
-       "file": "lockup-a-giant.4d5a82ce.webp",
+       "file": "lockup-a-giant.6e3ea00d.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 566,
-        "h": 324
+        "h": 334
        },
        "at": [
         0,
-        108
+        98
        ]
       },
       "skin": {
-       "file": "lockup-a-giant.4d5a82ce.webp",
+       "file": "lockup-a-giant.6e3ea00d.webp",
        "src": {
         "x": 568,
         "y": 0,
         "w": 563,
-        "h": 324
+        "h": 331
        },
        "at": [
         0,
-        108
+        101
        ]
       },
       "trunks": {
-       "file": "lockup-a-giant.4d5a82ce.webp",
+       "file": "lockup-a-giant.6e3ea00d.webp",
        "src": {
         "x": 1133,
         "y": 0,
@@ -1191,47 +1191,47 @@
       },
       "head": {
        "chin": [
-        246,
-        131
+        240,
+        144
        ],
        "crown": [
-        246,
-        43
+        235,
+        51
        ],
-       "rotate": 13,
+       "rotate": 8,
        "shade": 0.29,
        "light": "left"
       }
      },
      "lean": {
       "ink": {
-       "file": "lockup-a-lean.8e659667.webp",
+       "file": "lockup-a-lean.3f2bda96.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 522,
-        "h": 325
+        "h": 334
        },
        "at": [
         20,
-        107
+        98
        ]
       },
       "skin": {
-       "file": "lockup-a-lean.8e659667.webp",
+       "file": "lockup-a-lean.3f2bda96.webp",
        "src": {
         "x": 524,
         "y": 0,
         "w": 514,
-        "h": 324
+        "h": 331
        },
        "at": [
         25,
-        108
+        101
        ]
       },
       "trunks": {
-       "file": "lockup-a-lean.8e659667.webp",
+       "file": "lockup-a-lean.3f2bda96.webp",
        "src": {
         "x": 1040,
         "y": 0,
@@ -1245,47 +1245,47 @@
       },
       "head": {
        "chin": [
-        245,
-        130
+        237,
+        138
        ],
        "crown": [
-        245,
-        51
+        234,
+        57
        ],
-       "rotate": 13,
+       "rotate": 9,
        "shade": 0.29,
        "light": "left"
       }
      },
      "strong": {
       "ink": {
-       "file": "lockup-a-strong.75b45a48.webp",
+       "file": "lockup-a-strong.40df1078.webp",
        "src": {
         "x": 0,
         "y": 0,
         "w": 539,
-        "h": 325
+        "h": 334
        },
        "at": [
         0,
-        107
+        98
        ]
       },
       "skin": {
-       "file": "lockup-a-strong.75b45a48.webp",
+       "file": "lockup-a-strong.40df1078.webp",
        "src": {
         "x": 541,
         "y": 0,
         "w": 536,
-        "h": 325
+        "h": 331
        },
        "at": [
         0,
-        107
+        101
        ]
       },
       "trunks": {
-       "file": "lockup-a-strong.75b45a48.webp",
+       "file": "lockup-a-strong.40df1078.webp",
        "src": {
         "x": 1079,
         "y": 0,
@@ -1299,14 +1299,14 @@
       },
       "head": {
        "chin": [
-        245,
-        130
+        237,
+        139
        ],
        "crown": [
-        245,
-        48
+        235,
+        56
        ],
-       "rotate": 13,
+       "rotate": 9,
        "shade": 0.29,
        "light": "left"
       }
@@ -1315,7 +1315,7 @@
     "b": {
      "light": {
       "ink": {
-       "file": "lockup-b-light.7b154a21.webp",
+       "file": "lockup-b-light.cbdeacb2.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -1328,7 +1328,7 @@
        ]
       },
       "skin": {
-       "file": "lockup-b-light.7b154a21.webp",
+       "file": "lockup-b-light.cbdeacb2.webp",
        "src": {
         "x": 539,
         "y": 0,
@@ -1341,7 +1341,7 @@
        ]
       },
       "trunks": {
-       "file": "lockup-b-light.7b154a21.webp",
+       "file": "lockup-b-light.cbdeacb2.webp",
        "src": {
         "x": 1075,
         "y": 0,
@@ -1354,7 +1354,7 @@
        ]
       },
       "front": {
-       "file": "lockup-b-light.7b154a21.webp",
+       "file": "lockup-b-light.cbdeacb2.webp",
        "src": {
         "x": 1257,
         "y": 0,
@@ -1367,7 +1367,7 @@
        ]
       },
       "frontSkin": {
-       "file": "lockup-b-light.7b154a21.webp",
+       "file": "lockup-b-light.cbdeacb2.webp",
        "src": {
         "x": 1564,
         "y": 0,
@@ -1381,11 +1381,11 @@
       },
       "head": {
        "chin": [
-        457,
-        136
+        471,
+        137
        ],
        "crown": [
-        457,
+        482,
         53
        ],
        "rotate": -14,
@@ -1395,7 +1395,7 @@
      },
      "heavy": {
       "ink": {
-       "file": "lockup-b-heavy.8df88179.webp",
+       "file": "lockup-b-heavy.9a49267f.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -1408,7 +1408,7 @@
        ]
       },
       "skin": {
-       "file": "lockup-b-heavy.8df88179.webp",
+       "file": "lockup-b-heavy.9a49267f.webp",
        "src": {
         "x": 542,
         "y": 0,
@@ -1421,7 +1421,7 @@
        ]
       },
       "trunks": {
-       "file": "lockup-b-heavy.8df88179.webp",
+       "file": "lockup-b-heavy.9a49267f.webp",
        "src": {
         "x": 1081,
         "y": 0,
@@ -1434,7 +1434,7 @@
        ]
       },
       "front": {
-       "file": "lockup-b-heavy.8df88179.webp",
+       "file": "lockup-b-heavy.9a49267f.webp",
        "src": {
         "x": 1553,
         "y": 0,
@@ -1447,7 +1447,7 @@
        ]
       },
       "frontSkin": {
-       "file": "lockup-b-heavy.8df88179.webp",
+       "file": "lockup-b-heavy.9a49267f.webp",
        "src": {
         "x": 1863,
         "y": 0,
@@ -1461,12 +1461,12 @@
       },
       "head": {
        "chin": [
-        457,
-        136
+        470,
+        140
        ],
        "crown": [
-        457,
-        51
+        482,
+        53
        ],
        "rotate": -14,
        "shade": 0.29,
@@ -1475,7 +1475,7 @@
      },
      "giant": {
       "ink": {
-       "file": "lockup-b-giant.81abb19c.webp",
+       "file": "lockup-b-giant.9469615d.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -1488,7 +1488,7 @@
        ]
       },
       "skin": {
-       "file": "lockup-b-giant.81abb19c.webp",
+       "file": "lockup-b-giant.9469615d.webp",
        "src": {
         "x": 551,
         "y": 0,
@@ -1501,7 +1501,7 @@
        ]
       },
       "trunks": {
-       "file": "lockup-b-giant.81abb19c.webp",
+       "file": "lockup-b-giant.9469615d.webp",
        "src": {
         "x": 1099,
         "y": 0,
@@ -1514,7 +1514,7 @@
        ]
       },
       "front": {
-       "file": "lockup-b-giant.81abb19c.webp",
+       "file": "lockup-b-giant.9469615d.webp",
        "src": {
         "x": 1459,
         "y": 0,
@@ -1527,7 +1527,7 @@
        ]
       },
       "frontSkin": {
-       "file": "lockup-b-giant.81abb19c.webp",
+       "file": "lockup-b-giant.9469615d.webp",
        "src": {
         "x": 1772,
         "y": 0,
@@ -1541,12 +1541,12 @@
       },
       "head": {
        "chin": [
-        457,
-        145
+        470,
+        144
        ],
        "crown": [
-        457,
-        55
+        484,
+        52
        ],
        "rotate": -14,
        "shade": 0.29,
@@ -1555,7 +1555,7 @@
      },
      "lean": {
       "ink": {
-       "file": "lockup-b-lean.0b8d7c60.webp",
+       "file": "lockup-b-lean.3b715443.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -1568,7 +1568,7 @@
        ]
       },
       "skin": {
-       "file": "lockup-b-lean.0b8d7c60.webp",
+       "file": "lockup-b-lean.3b715443.webp",
        "src": {
         "x": 533,
         "y": 0,
@@ -1581,7 +1581,7 @@
        ]
       },
       "trunks": {
-       "file": "lockup-b-lean.0b8d7c60.webp",
+       "file": "lockup-b-lean.3b715443.webp",
        "src": {
         "x": 1059,
         "y": 0,
@@ -1594,7 +1594,7 @@
        ]
       },
       "front": {
-       "file": "lockup-b-lean.0b8d7c60.webp",
+       "file": "lockup-b-lean.3b715443.webp",
        "src": {
         "x": 1573,
         "y": 0,
@@ -1607,7 +1607,7 @@
        ]
       },
       "frontSkin": {
-       "file": "lockup-b-lean.0b8d7c60.webp",
+       "file": "lockup-b-lean.3b715443.webp",
        "src": {
         "x": 1878,
         "y": 0,
@@ -1621,21 +1621,21 @@
       },
       "head": {
        "chin": [
-        457,
-        134
+        469,
+        137
        ],
        "crown": [
-        457,
-        54
+        469,
+        55
        ],
-       "rotate": -14,
+       "rotate": -5,
        "shade": 0.29,
        "light": "left"
       }
      },
      "strong": {
       "ink": {
-       "file": "lockup-b-strong.47788355.webp",
+       "file": "lockup-b-strong.78f95ae7.webp",
        "src": {
         "x": 0,
         "y": 0,
@@ -1648,7 +1648,7 @@
        ]
       },
       "skin": {
-       "file": "lockup-b-strong.47788355.webp",
+       "file": "lockup-b-strong.78f95ae7.webp",
        "src": {
         "x": 536,
         "y": 0,
@@ -1661,7 +1661,7 @@
        ]
       },
       "trunks": {
-       "file": "lockup-b-strong.47788355.webp",
+       "file": "lockup-b-strong.78f95ae7.webp",
        "src": {
         "x": 1065,
         "y": 0,
@@ -1674,7 +1674,7 @@
        ]
       },
       "front": {
-       "file": "lockup-b-strong.47788355.webp",
+       "file": "lockup-b-strong.78f95ae7.webp",
        "src": {
         "x": 1558,
         "y": 0,
@@ -1687,7 +1687,7 @@
        ]
       },
       "frontSkin": {
-       "file": "lockup-b-strong.47788355.webp",
+       "file": "lockup-b-strong.78f95ae7.webp",
        "src": {
         "x": 1863,
         "y": 0,
@@ -1701,14 +1701,14 @@
       },
       "head": {
        "chin": [
-        457,
-        134
+        470,
+        139
        ],
        "crown": [
-        457,
-        52
+        469,
+        55
        ],
-       "rotate": -14,
+       "rotate": -5,
        "shade": 0.29,
        "light": "left"
       }
