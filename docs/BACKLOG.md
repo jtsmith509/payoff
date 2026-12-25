@@ -768,6 +768,21 @@ Today the only limit is the game's own 75 points (one point is 1% of the gate on
 - **The booker keeps to it** when he runs the Office for you or plays ahead.
 - It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.
 
+### 225. The Feuds tab, in pictures (raised 2026-12-25)
+
+**Status:** to draw for the owner's yes, as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
+
+**What's wrong today** (week three, four feuds, a wide window):
+
+- The feuds are the best stories in the game, and the page is a table of eight columns. The faces are two overlapping circles about the size of a thumbnail.
+- It never says what a feud is about. One row names its story (*Cut Him Down to Size*); the other three say only who labelled them: *The booker's*, *Grown*.
+- Two columns say the same thing on every row: *First eligible Feb. 23* and *Stale by December*. A column that can't tell two feuds apart isn't helping anybody choose.
+- *Built* is a bar with a green tick and a red tick that nothing on the page explains.
+- *Book this feud* is on every row, including the two that are already on this week's card.
+- The bottom half of the page is empty.
+
+**To draw:** each feud as a face-off with both portraits large; one line for what it's about and one for what happened last; the heat as something you can feel rising or cooling; where it is on the road from its first match to its payoff, with the dates; and the one thing worth doing about it this week. The hottest feud leads. The table stays one press away, for a career with a dozen of them, with its search and filters. On Champion it must show no forecast.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
