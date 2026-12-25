@@ -83,7 +83,8 @@ import { browserSwitch } from './browser-switch';
 import { readingSettings } from './reading';
 import { guardHeldKeys } from './held-keys';
 import { putAway, wasPutAway } from './opening-letter';
-import { officeMusic } from './office-music';
+import { officeMusic, type OnAir } from './office-music';
+import { heardOnAir, radioLine, rememberAir, stationLine as channelLine, stationMoment, type RadioFacts, type StationFacts, type StationMoment } from './airwaves';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { introBase, introDue, readIntroIndex } from './intro';
 import { mountIntro } from './intro-view';
@@ -4044,14 +4045,14 @@ function settingsScreen(): HTMLElement[] {
     h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': note ? `${id}-note` : null, onclick: () => { flip(); focusAfter = id; render(); } },
       h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
   const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
-    sw('sound-toggle', SOUND_SETTING_TEXT, sound.on(), null, () => {
+    sw('sound-toggle', SOUND_SETTING_TEXT, sound.on(), 'The match show, the desk and Channel 6.', () => {
       const on = !sound.on();
       sound.set(on);
       showAudio?.mixer.mute(!on);
       if (musicBack) holdMusic(false);
     }),
     ...(music ? [
-      sw('music-toggle', 'Music', music.on(), null, () => music.set(!music.on())),
+      sw('music-toggle', 'Music', music.on(), 'The office’s tunes, with the radio between them.', () => music.set(!music.on())),
       h('label', { class: 'set-row' }, h('span', { class: 'set-name' }, 'Music volume'),
         h('input', { id: 'music-volume', type: 'range', min: 0, max: 10, step: 1, value: music.volume(), style: 'height:44px;width:min(36vw,160px)',
           oninput: (e: Event) => music.adjust((e.target as HTMLInputElement).valueAsNumber) })),
@@ -7771,7 +7772,7 @@ function showMixer(): Mixer {
 }
 /** Whether the player has clicked or pressed a key in this page life: a browser lets a page sound only after one. */
 let uiClicked = false;
-const music = officeMusic(() => { showMixer(); return showAudio?.ctx ?? null; }, musicNote);
+const music = officeMusic(() => { showMixer(); return showAudio?.ctx ?? null; }, musicNote, radioNext);
 /** A show takes the office music away. It comes back when the show is over and the band has finished (backlog 170). */
 let musicBack: number | undefined;
 function holdMusic(on: boolean): void {
@@ -7803,6 +7804,66 @@ function musicNote(): void {
   document.body.append(note);
 }
 try { for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, () => { uiClicked = true; }, { capture: true }); } catch { /* no document */ }
+/** What's being said on the air, in words, for as long as it's said (I535). It never takes a press, and it stands over an open panel. */
+function airWords(who: string, words: string): () => void {
+  document.getElementById('on-air')?.remove();
+  const el = h('p', { id: 'on-air', popover: 'manual' }, h('b', {}, who), ' ', words);
+  document.body.append(el);
+  try { el.showPopover(); } catch { /* an older browser shows it on the page */ }
+  return () => el.remove();
+}
+/** What the town's radio can talk about this week, or null away from a career on the Tidewater Circuit. */
+function radioFacts(): RadioFacts | null {
+  if (!game || screen !== 'play') return null;
+  const w = game.world, week = w.week + 1, home = 'Port Quinlan';
+  if (w.towns[0]?.name !== home) return null;
+  const nights = weekNights(calendarWeek(week)), sat = nights.find((n) => n.card === 'big');
+  return {
+    big: sat && week <= horizon() ? { town: townAtIndex(w, sat.townIndex)?.name ?? '', classic: sat.cardKind === 'tentpole' } : null,
+    road: nights.some((n) => n.card === 'loop'),
+    classicSoon: classicShort() === 'the Lamplight Classic' && profile().homeTownId === w.towns[0].id && [0, 1, 2, 3].some((n) => week + n <= horizon() && calendarWeek(week + n).isTentpole),
+    lobby: !!game.reports.at(-1)?.nights.some((n) => n.kind !== 'loop' && n.town === home),
+    hour: new Date().getHours(),
+  };
+}
+/** The radio's next line, when the office's music has room for one. */
+function radioNext(): OnAir | null {
+  const f = stationTalks ? null : radioFacts(), line = f && radioLine(f, heardOnAir());
+  if (!line) return null;
+  let shut = () => {};
+  return { url: `${soundBase(location)}${line.id}.mp3`, start: () => { rememberAir(line.id); shut = airWords('Radio', line.words); }, end: () => shut() };
+}
+/** Set while Channel 6 is speaking: the timer that ends it. */
+let stationTalks = 0;
+/** The broadcasts Channel 6 has spoken for in this page life, by game, week and moment. */
+const stationSpoke = new Set<string>();
+/** Channel 6 says one line a broadcast (I535): only the station the recordings name, under the Sound switch, and after a press. */
+async function stationSays(at: StationMoment, week: number, f: StationFacts): Promise<void> {
+  try {
+    if (!sound.on() || !uiClicked || stationTalks || music?.talking() || !firstForWeek(stationSpoke, `${careerOf(game!)}|${at}`, week)) return;
+    const line = channelLine(at, f, heardOnAir()), m = showMixer(), generation = m.generation;
+    if (m.bandLeft()) return;
+    m.mute(false);
+    await m.ready([line.id]);
+    const ms = m.length([line.id]);
+    if (!ms || generation !== m.generation || music?.talking()) return;
+    m.play(line.id);
+    music?.under(ms);
+    rememberAir(line.id);
+    const shut = airWords('Channel 6', line.words);
+    stationTalks = window.setTimeout(() => { stationTalks = 0; shut(); }, ms);
+  } catch { /* silent */ }
+}
+/** Whether this broadcast is Channel 6's to speak for at this moment. */
+function stationsTurn(tv: Save['world']['tv'], at: StationMoment, before: number): boolean {
+  return !!tv && !tv.network && tv.station.name === 'Channel 6' && tv.station.callSign === 'WHCV' && stationMoment(before) === at;
+}
+/** Say it when the player gets to it: the first time `on` is on the screen. */
+function whenSeen(on: Element | null, say: () => void): void {
+  if (!on || typeof IntersectionObserver === 'undefined') return;
+  const eye = new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting)) { eye.disconnect(); say(); } }, { threshold: 0.6 });
+  eye.observe(on);
+}
 /**
  * One of the desk's own sounds (the Regulars): the turnstile on a week's box office, the wire desk on a telegram. Only
  * under the Sound switch and after a click; over the show's mixer, so the sounds decode once. Never in the way.
@@ -15663,6 +15724,14 @@ function stationTurn(week: number): StationTurn {
 }
 /** What the week's broadcast did, first in its results (I439); or what an earlier one's Saturday came to. */
 function airResult(r: WeekReport): HTMLElement | null {
+  const el = airResultPanel(r), tv = game!.world.tv, e = tv?.episodes.at(-1);
+  if (el && e?.week === r.week && stationsTurn(tv, 'result', tv!.episodes.length - 1)) {
+    const minutes = r.nights.flatMap((n) => n.matches).find((m) => m.id !== undefined && m.id === e.bout?.matchId)?.minutes ?? 0;
+    whenSeen(el.querySelector('#air-result-set'), () => void stationSays('result', r.week, { minutes, audience: e.audience, before: tv!.episodes.at(-2)?.audience ?? null, bar: RENEW_BAR }));
+  }
+  return el;
+}
+function airResultPanel(r: WeekReport): HTMLElement | null {
   const t = r.tv, o = t?.offer, late = t?.late ?? [], say = { townName: townNameOf, pro, week: r.week };
   if (!t || (!o && !late.length)) return null;
   const nameOf = airNames([...(o?.names ?? []), ...late.flatMap((x) => x.names)]);
@@ -15683,14 +15752,17 @@ function airPanel(d: AirDecision): HTMLElement {
   const wk = game!.world.week + 1;
   const t = townById(d.offers.find((o) => o.reason === 'town')?.townId ?? '');
   const bv = lastBookerView?.week === wk ? lastBookerView.view : null;
-  return renderOffers(d, {
+  const quiet = { minutes: 0, audience: 0, before: null, bar: RENEW_BAR };
+  const el = renderOffers(d, {
     firstNight, bookerFace, view: bv, nameOf: deskNames(d), head: airHead(d.tv.station.name, wk),
     ...(t ? { town: { name: t.name, popularity: t.popularity, population: t.population, usual: usualNight(t) } } : {}),
     draft: draftFor<AirDraft>(d.key, () => airStart(d.proposal, d.offers, tvFlagged(d)?.id)),
     townName: townNameOf, tasteKnown: (id) => tasteKnown(level(), townNights(id).length), finishOf: (id) => finishIn(d.card, id),
     room: sceneBackground('tv-parlor'), notice: [markedMatchOff(d), airNotice].filter(Boolean).join(' '),
-    air: air => answer(a => ({ ...a, air })),
+    air: air => { if (stationsTurn(d.tv, 'air', d.tv.episodes.length)) void stationSays('air', wk, quiet); answer(a => ({ ...a, air })); },
   });
+  if (stationsTurn(d.tv, 'desk', d.tv.episodes.length)) whenSeen(el.querySelector('#broadcast-head'), () => void stationSays('desk', wk, quiet));
+  return el;
 }
 /** The loop bout the owner marked Consider for TV this week, on the card the station tapes (the Channel 6 review). */
 function tvFlagged(d: BroadcastDecision | AirDecision): MatchBooking | undefined {

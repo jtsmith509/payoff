@@ -26,6 +26,16 @@ Made with ElevenLabs v3 through MegaScenes, voice Brian, 2026-12-24. The owner c
 
 Use the second take of "new champion" and "still champion". The first take of "new champion" falls away.
 
+## The radio and Channel 6
+
+Made with ElevenLabs v3 through MegaScenes, 2026-12-25, from the lines in [the brief](../../docs/MUSIC-BRIEF.md#the-radio-and-channel-6). Placeholders until January, when they're recorded again with the announcer (backlogs 229 and 233). `packages/web/art/derive-air-voices.ts` cuts them, gives them a small speaker's sound and writes them to `packages/web/art/sounds/air/` (Version 401). A speech-to-text check read every line correctly. Each take also reads its own heading aloud, which stays out.
+
+| File | Voice | Lines, in order |
+|---|---|---|
+| `radio-1.mp3` | Bill | Saturday night · Tickets · Out on the road · The Lamplight Classic |
+| `radio-2.mp3` | Bill | The house band · Half past ten · Small craft warning · Found in the lobby · Fair skies in Fairview · Working late |
+| `channel-6.mp3` | Roger | The station's name · Stand by · Good evening · Thirty seconds left · Our sponsor · Trouble with the picture · The switchboard · Good night |
+
 ## The crowd
 
 Made with ElevenLabs Sound Effects through MegaScenes, 2026-12-24.

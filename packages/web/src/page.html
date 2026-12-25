@@ -3504,6 +3504,10 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 /* The first tune's note (D244): under the top bar, clear of the week button and the dock. */
 #music-note { position: fixed; z-index: 24; top: calc(var(--top-h, 0px) + 8px); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: calc(100vw - 32px); padding: 6px 8px 6px 14px; background: var(--raised); color: var(--ink); border: 1px solid var(--ink-line); border-radius: 4px; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); font-weight: 600; }
 #music-note button { min-height: 44px; }
+/* What the radio or the station is saying (I535): the same corner, over an open panel too, and never in the way of a press. */
+#on-air { position: fixed; z-index: 24; inset: calc(var(--top-h, 0px) + 8px) max(16px, env(safe-area-inset-right, 0px)) auto auto; margin: 0; box-sizing: border-box; max-width: min(26rem, calc(100vw - 32px)); padding: 8px 14px; background: var(--raised); color: var(--ink); border: 1px solid var(--ink-line); border-radius: 4px; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); font-style: italic; line-height: 1.35; pointer-events: none; }
+#on-air b { font-style: normal; }
+@media (max-width: 760px) { #on-air { inset: auto 16px calc(max(var(--dock-h, 0px), var(--bar-h, 0px), 72px) + 10px); max-width: none; } }
 /* ---- three degrees of depth (the text pilot, TEXT-PLAN §6): figures flat, controls raised, fields sunk; copper only moves the week ---- */
 :root { --edge-top: rgba(255, 255, 255, .75); --edge-bottom: rgba(20, 16, 10, .28); --field-inset: inset 0 1px 2px rgba(20, 16, 10, .14); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --edge-top: rgba(255, 255, 255, .09); --edge-bottom: rgba(0, 0, 0, .6); --field-inset: inset 0 1px 3px rgba(0, 0, 0, .55); } }
