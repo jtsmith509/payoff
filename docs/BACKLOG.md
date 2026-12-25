@@ -697,11 +697,25 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 
 ### 205. Pages that fit the window (raised 2026-12-24)
 
-**Status:** being built as Version 376 (I510). The owner, on Home in week four: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this."
+**Status:** built as Version 376 (I510, `build/fits-the-window-376`), waits for the go-ahead. The owner, on Home in week four: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this."
 
 **What pushed pages past the bottom:** in a big show's week the top bar wrapped onto a second row; Home stacked three notices over its own panel; and every page ended in up to 88 px of empty paper.
 
 **Left for their own items:** the Card (200), the Roster (202), the Books' week (186) and the finished card on Home (164) hold more than one screen of real content.
+
+### 206. One press picks a wrestler and his opponent (raised 2026-12-24)
+
+**Status:** built as Version 377 (I511, `build/preselected-opponent-377`), waits for the go-ahead. The owner, on *Pick wrestlers*: "Once you select a wrestler here, it should preselect the recommended opponent."
+
+**What changes:** the first press picks the wrestler and puts the booker's opponent across the ring, with the pair's rating, heat and *Book this match* ready. Anyone else takes that place with one press. On Champion the box stays empty, because the booker keeps his opinions to himself there.
+
+### 207. One wrestler, one skin (raised 2026-12-24)
+
+**Status:** being built as Version 378 (I512). The owner, on a lock-up drawing on Home: "Some shading still needs to be reviewed and audited."
+
+**What the audit found:** the lock-up's arms lay on one line with a pale copy of hands pasted over them; the paintings' own orange skin was left above boots, beside a belt and on fingertips; shine showed as white chalk on dark wrestlers; thirty of the show's bodies had specks of trunks colour on the skin; and the moving bodies had pale strips above the boots. All of it came from cutting the paintings up, so nothing needs repainting.
+
+**Left for 182:** the necks on the wide drawings, which do need repainting. The referee's bare arms are a stronger orange than any wrestler's, as they were painted.
 
 ## Long term
 

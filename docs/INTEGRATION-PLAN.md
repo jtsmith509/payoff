@@ -219,7 +219,9 @@ The release owner edits this table. Everyone else reads it.
 | How Payoff was made, in Credits (BACKLOG 165) | 374 | I508 | 1770–1779 |
 | Road to December's goals (BACKLOG 161, D249) | 375 | I509 | 1780–1789 |
 | Pages that fit the window (BACKLOG 205) | 376 | I510 | 1790–1799 |
-| Next free | 376 | I510 | 1790 onward |
+| One press picks a wrestler and his opponent (BACKLOG 206) | 377 | I511 | 1800–1809 |
+| One wrestler, one skin (BACKLOG 207) | 378 | I512 | 1810–1819 |
+| Next free | 379 | I513 | 1820 onward |
 
 ## Shared files
 
