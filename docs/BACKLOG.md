@@ -527,7 +527,7 @@ Measured on 774 pairs from twelve territories, a plain main event in the middle 
 
 ### 182. The heads look pasted on (raised 2026-12-24)
 
-**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md). Its trial, the lock-up's necks and sixteen straining faces, has the owner's yes (2026-12-25): "I'm happy with the sixteen trial faces." Codex paints the rest on the same branch; the release owner then puts them in the game.
+**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md). Its trial, the lock-up's necks and sixteen straining faces, has the owner's yes (2026-12-25): "I'm happy with the sixteen trial faces." Codex painted the rest on 2026-12-25. Being put in the game as Version 402 (I536, checks 2110–2119): the man in trouble or beaten strains, the man on top keeps his own face.
 
 **What's wrong,** from the owner's picture and the bare drawing:
 
@@ -832,6 +832,42 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 - **Announcements:** the advertisement in the Courier, a title match called as one, a telegram from a visiting star, a *Change of bill* slip when somebody can't appear.
 - **Not the same as the Card tab.** That page (200, Version 394) is where you change the card. This is where you see what you've made before you run it.
 - **Keep:** *Approve & Run* as the one main button, *Change the card*, *Undo*, Saturday and the road apart, every figure from a forecast the game already makes, and nothing hidden from Champion showing on it. Reads at 320 px. It reuses the printed pieces the game has, so the page barely grows.
+
+### 234. The show opens in another style (raised 2026-12-25)
+
+**Status:** being built as Version 403 (I537, checks 2120–2129), with Version 402. The owner, on the hall before the first bell: *"The painting here doesn't seem to be the correct style."*
+
+The empty hall was redrawn in ink on 23 December (I421), but the people laid over it are still the flat, faceless cut-outs of 12 December. The file is 800 × 360 and the show stretches it about three times, so it's soft. Its floor is mustard, while every match after it has a navy house and a cream mat. The white dots are meant to be camera flashes.
+
+**The fix needs no new painting.** The match drawings already have the same hall drawn empty, with a full house, a thin house, the front rows on their feet and the ropes. The show opens on that: the same ink, size and light as the first match. A thin night looks thin and a sellout stands up.
+
+Home's big-night panel and Load Game keep the older painting behind their words, where it's dim and small. A wider view of the same hall would be a painting job, if the owner wants one.
+
+### 235. The referee looks like he's from another picture (raised 2026-12-25)
+
+**Status:** being built in Version 402 (I536), with the faces and necks (182). The owner, on the picture in the Courier: *"The wrestler and the referee look very different, espeically in terms of sheen and skin tone."*
+
+The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.
+
+### 236. Reject a raise, or counter it (raised 2026-12-25)
+
+**Status:** approved (D257), to be built with the salary talks (212, Version 389). The owner, on a wrestler's letter asking for a raise: *"We need to keep the "leave it for now" option, but also add "reject" and "counter" as options."*
+
+- **Send it back signed** and **Leave it for now** stay as they are.
+- **Reject:** he stays on his deal and stops asking for a while. He likes you less for it, and he asks for more when the deal is up.
+- **Counter:** you name a smaller raise. He takes it, or he names his last price, the same however you got there, as in the new talks. Then you pay it or leave him on his deal.
+- The letter says what each answer costs before it's sent. The office has the same three answers when it's writing the letters.
+- Engine change, new careers only, measured with 212's study: no way of answering these letters may beat paying what's fair.
+
+### 237. The paper, the radio and Channel 6 as places with people in them (raised 2026-12-25)
+
+**Status:** the owner: *"We need to make sure the local TV, radio station and newspaper feel like they have an identity."* One design covering all three, for the owner's yes before anything is built.
+
+**Today:** the Courier's editor has a written voice (VOICES.md, 129) and no name or face. Channel 6's manager counts telephone calls and worries about the sponsor. The radio has a few lines between songs and nothing else.
+
+**To settle for each one:** its look (masthead, call letters, mark), its sound, two or three people you'd recognize, what it cares about, what it thinks of wrestling and of you, and how that opinion moves with what you do. They should also know about each other: the paper reviews the broadcast, the radio reads the paper's headline.
+
+It joins three things already planned: the television studio's page (204, Version 397), the voices to be recorded again in January (229) and the sounds that belong to a place (223). The writing rules hold: every line rests on something that happened.
 
 ## Long term
 

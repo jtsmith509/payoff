@@ -508,6 +508,10 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D257. A raise can be rejected or countered** (the owner, 2026-12-25). On a wrestler's letter asking for a raise: "We need to keep the "leave it for now" option, but also add "reject" and "counter" as options." Asked what they should lead to, the owner chose "Stays, but remembers". A rejected wrestler stays on his deal and stops asking for a while, likes you less, and asks for more when the deal is up. A counter works like the last-price talks (D253): he takes it or names his last price. BACKLOG 236, with Version 389.
+
+**D256. Ship what was approved, then show it** (the owner, 2026-12-25). When a version is built the way the owner approved it and every check passes, it goes live without asking again, and the pictures and a note follow right after. This covers the eight approved in D254 and D255: the ticket logo, the circuit map and the company's file, Start a feud, the Roster, the television studio, the farewell, Drawing Power and the Television Bids ending. Anything that differs from what was approved comes to the owner first, and so does every other version. The Codex queue stays paused, with one job at a time by hand.
+
 **D255. The Classic decides the money ending in Television Bids** (the owner, 2026-12-25). "Make the Classic count."
 
 - **Why it was asked.** The money ending needs $26,500. In Q90's forty runs the December Classic never decided it: in 23 the money was there before the show, and in 17 even a full house couldn't make up the gap.
