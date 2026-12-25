@@ -704,7 +704,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 212. Salary talks that hold up (raised 2026-12-25)
 
-**Status:** the study is [Q120](queue/Q120-break-the-negotiations.md); a proposal with numbers follows it, then the owner's yes. The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
+**Status:** studied ([Q120's report](PAY-TRICKS-REPORT.md), 738 careers, and 80 fresh territories played for the review). [The proposal](SALARY-TALKS-PROPOSAL.md) waits for the owner's yes: he names his last price, and haggling costs goodwill. The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
 
 **Already visible in the rules, before any study:**
 
