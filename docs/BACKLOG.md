@@ -582,7 +582,7 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 ### 200. The full card, in pictures (raised 2026-12-24)
 
-**Status:** the owner, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 394 (I528, checks 2030–2039).
+**Status:** next of the approved pages: the owner raised it again on 2026-12-25 with a new screenshot ("This page needs a UI/UX/visual polish and upgrade."). First, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 394 (I528, checks 2030–2039).
 
 This is the Card tab once the bouts are booked, the last look before *Approve & Run*. It's the one booking screen still made of text.
 
@@ -595,6 +595,8 @@ This is the Card tab once the bouts are booked, the last look before *Approve & 
 - **Small faults to fix with it:** a warning says "in the third bout" and then "(third)"; it has a bullet and a triangle; the main event's forecast begins with a stray dot; the undo button floats alone in the middle.
 
 **To draw:** the main event large with both faces, every other bout with its faces, each warning and premise on its own match, the promos where they happen in the night, and the minutes as one strip. Reads at 320 px.
+
+**Seen on the newer screenshot** (1,000 px wide, main event open), to keep working in the new page: the winner, finish and minutes can be changed in place; *Promo before* and *Promo after*; the two wrestlers' files; the three premises to choose from with the fit of each; *Undo*; *Forecast details*. The undo button there named a match (*Stranger vs Talbot*) that isn't on the page in view, so it should say what it brings back.
 
 Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter first screens) asks for a Card tab that opens on the match.
 
@@ -743,21 +745,6 @@ The owner: *"Could the game use background sound effects during page or screen t
 - Two or three takes of each, so none of them wears thin. As easy to turn off as the music.
 - Some can be cut from the recordings we have; the others need a short recording prompt for the owner.
 
-### 224. Set your own cap on what you promise the wrestlers (raised 2026-12-25)
-
-**Status:** next after Version 390, as Version 391 (I525).
-
-The owner: *"I want the booker to be able to set a maximum percentage of the gate available to promise wrestlers, and I want the drafting and roster screens to show scheduled expenditure against that cap, and flag an error if the player tries to spend above the cap. This has nothing to do with revenue or profit, just to guide the player so that if they want to set a global salary cap for promotion, they can."*
-
-Today the only limit is the game's own 75 points (one point is 1% of the gate on a night worked).
-
-- **Setting it.** On the draft and on the Roster, beside the figure it governs. Anything from what the smallest legal roster costs up to 75. Off until the player sets it, and theirs to change in any week.
-- **What it shows.** What's promised, what the changes waiting for review would add, and what's left under the cap, with the game's 75 still marked. On the Roster, also what comes free as deals end.
-- **Going over.** A signing, a raise or a renewal that would pass the cap is stopped, and the message says by how much. It offers both ways out: promise less, or raise the cap there.
-- **A cap set below what's already promised** cancels nobody's deal. The screens say how far over it is, and nothing more can be promised until it's back under.
-- **The booker keeps to it** when he runs the Office for you or plays ahead.
-- It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.
-
 ### 225. The Feuds tab, in pictures (raised 2026-12-25)
 
 **Status:** to draw for the owner's yes, as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
@@ -802,6 +789,19 @@ The lowest cap finished richer in all twelve careers. The crowd hardly notices t
 - **Then find out why the gate barely moves:** how much a card's draw rests on its top two or three wrestlers, what the men underneath add, and whether towns tire of seeing the same nine.
 - **Judge it against** what the owner wants from pay: a roster that costs more should be able to earn it back.
 - **Goes with** the salary talks (212, Version 389) and the share of the gate (139), which both change what a point costs.
+
+### 228. What the Safari playtest found (raised 2026-12-25)
+
+**Status:** building as Version 400 (I534, checks 2090–2099). From [play-388](queue/reports/play-388.md): three careers, forty weeks played by hand. Each finding was checked against the code, and all six hold.
+
+- **The Books rank only the rows on show.** *Open the Books* from the paper lists the towns under a third full, and the line above them then calls the best of those "the fullest house" of the week. Ranking always covers the whole circuit.
+- **The paper forgets who won.** When the little man beats the big man clean before the big night, the feud stalls because the question was answered too early. The clipping says the opposite: his fans "went home doubting it will ever happen." It has to say what happened.
+- **Space pauses the show from any button.** It should press the button that has the outline, and pause only from Pause or from the show itself.
+- **Every clean finish ends on the same sentence.** "Keene signals for the bell and raises his hand" closed six bouts of six. The line should say something true about that match.
+- **The same jokes in every career.** The paper rests a story for a year inside one career and remembers nothing of the one before. A story read in one career should rest in the next on the same computer.
+- **A losing streak reads as a winning one.** "Fifteen straight for Pike" was fifteen losses. And *Two records in Fairview* counts one record twice: the biggest crowd in a hall always leaves the fewest empty seats.
+
+From the paper's own table: in the last week of *Road to December* the lead was Cassidy's four disqualifications on the road, above the Classic he won clean that decided the season.
 
 ## Long term
 
@@ -3912,3 +3912,18 @@ Three messages from the owner, each with a picture of the live game:
 - *"The Office can't be a sliding page like this. It needs to be a full page."* Home's week button, its rows, the guide's link and the Roster's Apply opened the Office in a panel over Home. Only the Office tab opened the page.
 - *"A button isn't visible on a white background."* "Not yet" on the championship letter. In dark mode the letter set its own dark ink and left the button the page's dark navy: a contrast of 1.2 to 1.
 - *"Layout problems."* The Roster's "All" view in Safari. Safari ignores a table cell's own minimum width, so the name column gave way to every other column and names broke in the middle of a word.
+
+### 224. Set your own cap on what you promise the wrestlers (raised 2026-12-25)
+
+**Shipped:** in Version 391 (I525), on 2026-12-25.
+
+The owner: *"I want the booker to be able to set a maximum percentage of the gate available to promise wrestlers, and I want the drafting and roster screens to show scheduled expenditure against that cap, and flag an error if the player tries to spend above the cap. This has nothing to do with revenue or profit, just to guide the player so that if they want to set a global salary cap for promotion, they can."*
+
+Today the only limit is the game's own 75 points (one point is 1% of the gate on a night worked).
+
+- **Setting it.** On the draft and on the Roster, beside the figure it governs. Anything from what the smallest legal roster costs up to 75. Off until the player sets it, and theirs to change in any week.
+- **What it shows.** What's promised, what the changes waiting for review would add, and what's left under the cap, with the game's 75 still marked. On the Roster, also what comes free as deals end.
+- **Going over.** A signing, a raise or a renewal that would pass the cap is stopped, and the message says by how much. It offers both ways out: promise less, or raise the cap there.
+- **A cap set below what's already promised** cancels nobody's deal. The screens say how far over it is, and nothing more can be promised until it's back under.
+- **The booker keeps to it** when he runs the Office for you or plays ahead.
+- It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.

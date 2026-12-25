@@ -111,11 +111,11 @@ export function fileCard(f: OfficeFile, act: FileActions): HTMLElement {
       button('open', 'plain', `${page.pro(f.id).His} file`, () => act.open(f.id, at('open')))));
 }
 
-/** How much of each gate dollar is promised to the wrestlers, against the most that can be. */
-export function promisedBar(points: number, limit: number): HTMLElement {
-  const left = limit - points, cents = (x: number) => Math.floor(x + 1e-6);
+/** How much of each gate dollar is promised to the wrestlers, against the most that can be: the owner's own cap (I525), or the game's limit. */
+export function promisedBar(points: number, limit: number, cap: number | null = null): HTMLElement {
+  const most = Math.min(limit, cap ?? limit), left = most - points, cents = (x: number) => Math.floor(x + 1e-6);
   return h('div', { class: `of-promised${left < 0 ? ' over' : ''}`, id: 'office-promised', 'data-points': points },
-    h('p', {}, h('b', {}, `${Math.round(points)}¢ of each gate dollar is promised to them.`), left < 0 ? ` That’s ${Math.ceil(-left)}¢ more than you can promise.` : ` You can promise ${cents(left)}¢ more.`),
-    h('div', { class: 'of-scale', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, points)}%` }), h('u', { style: `width:${Math.max(0, left)}%` }), h('s', { style: `left:${limit}%` })),
-    h('p', { class: 'of-ends', 'aria-hidden': 'true' }, h('span', {}, 'promised'), h('span', {}, `the most you can promise: ${limit}¢`)));
+    h('p', {}, h('b', {}, `${Math.round(points)}¢ of each gate dollar is promised to them.`), left < 0 ? ` That’s ${Math.ceil(-left)}¢ ${most < limit ? 'over your cap' : 'more than you can promise'}.` : most < limit && !cents(left) ? ' That’s all your cap allows.' : ` You can promise ${cents(left)}¢ more${most < limit ? ' under your cap' : ''}.`),
+    h('div', { class: 'of-scale', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.min(100, points)}%` }), h('u', { style: `width:${Math.max(0, left)}%` }), h('s', { style: `left:${most}%` })),
+    h('p', { class: 'of-ends', 'aria-hidden': 'true' }, h('span', {}, 'promised'), h('span', {}, `${most < limit ? 'your cap' : 'the most you can promise'}: ${most}¢`)));
 }

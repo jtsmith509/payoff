@@ -2,6 +2,7 @@ import { shownAllowance, roomToHire } from '../allowance-copy';
 import { namesFor, type RosterMoves, type MoveKind, batch, sampleWeek, choices, rosterImpact, samePicks, changePick } from '../contracts';
 import { h, type Child } from '../dom';
 import { reasonLine, partedIn, leavingLine } from '../free-agents';
+import { capNow, comingFree, rosterCap } from '../points-cap';
 import { talentHelp } from '../help-copy';
 import { TALENT_SORT_DEFAULTS } from '../list-sort';
 import { contractDue } from '../marks';
@@ -21,8 +22,9 @@ import { listNames, slotTitle, pointsText, dollars, grade, Cap, cellText } from 
 import { freeAgents } from './free-agents';
 import { phoneNow, type SimCol, listStateOf, simTable } from './table';
 import { type OwnerDraft } from './television-bids';
-import { type OwnerView, nextSaturdayPrice, type Cents, sumPoints, type OwnerRosterEntry, chargeFor, DRAFT, canTurn } from '@payoff/engine';
+import { type OwnerView, nextSaturdayPrice, type Cents, type OwnerRosterEntry, capFloor, chargeFor, DRAFT, canTurn } from '@payoff/engine';
 import { board as page } from './board-page';
+import { capStrip, capWay } from './cap-strip';
 import { stillAsked } from './office-asks';
 
 /** Talent's view (audit pass 3): which columns the table shows, remembered across visits where the browser allows. */
@@ -114,9 +116,10 @@ function lostBookings(ids: string[]): string[] {
 
 export function rosterFigures(v: OwnerView, moves: RosterMoves & { raises?: readonly string[] }) {
   const roster = batch(v.roster, v.pool, moves);
-  const remaining = sumPoints([v.pointLimit!, -roster.points]);
+  // The owner's own cap (I525) when there is one, else the game's limit. `stopped` is what holds the page's buttons.
+  const cap = rosterCap(v, moves, page.game?.answers.owner), { most, left: remaining, stopped, raiseTo } = capNow(cap), own = cap.cap === null || stopped === 'limit' ? '' : ' your cap';
   const risk = sampleWeek(roster.paid, v.cash);
-  const room = remaining < 0 ? `${pointsText(-remaining)} points over` : `${pointsText(remaining)} left`;
+  const room = remaining < 0 ? `${pointsText(-remaining)} points over${own}` : `${pointsText(remaining)} left${own && ' under' + own}`;
   // A subtotal or a cash estimate must not reveal the precise price of a pending raise.
   const range = raiseRange(page.level(), roster.raises);
   const exact = roster.raises.reduce((sum, x) => sum + x.worth - x.guarantee, 0);
@@ -124,9 +127,9 @@ export function rosterFigures(v: OwnerView, moves: RosterMoves & { raises?: read
   const guarantees = dollars(roster.guarantees + low) + (low === high ? '' : '–' + dollars(roster.guarantees + high));
   const net = signedDollars(risk.net - high) + (low === high ? '' : ' to ' + signedDollars(risk.net - low));
   const weeks = range && risk.net < high ? Math.floor(v.cash / (high - risk.net)) : null;
-  const summary = `${roster.count} on roster · ${pointsText(roster.points)}/${v.pointLimit} points · ${room}`
+  const summary = `${roster.count} on roster · ${pointsText(roster.points)}/${most} points · ${room}`
     + (range ? ` · ${guarantees} a week in guarantees` : ' · Raises pending');
-  return { count: roster.count, points: roster.points, canBook: roster.canBook, remaining, risk, room, summary, privateRaise: !range, guarantees, net, weeks, band: low !== high };
+  return { count: roster.count, points: roster.points, canBook: roster.canBook, remaining, most, stopped, raiseTo, own: cap.cap, risk, room, summary, privateRaise: !range, guarantees, net, weeks, band: low !== high };
 }
 
 function payrollComparison(v: OwnerView, after: ReturnType<typeof rosterFigures>): HTMLElement {
@@ -137,7 +140,7 @@ function payrollComparison(v: OwnerView, after: ReturnType<typeof rosterFigures>
   return h('div', {},
     line('', 'Now', 'Proposed'),
     line('Roster', before.count, after.count),
-    line(`Points of ${v.pointLimit}`, pointsText(before.points), pointsText(after.points)),
+    line(`Points of ${after.own === null ? '' : 'your '}${after.most}`, pointsText(before.points), pointsText(after.points)),
     line('Points left', pointsText(before.remaining), after.remaining < 0 ? `−${pointsText(-after.remaining)}` : pointsText(after.remaining)),
     before.privateRaise || after.privateRaise ? null : [
       line('Guarantees', before.guarantees, after.guarantees),
@@ -175,7 +178,8 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
   const withdrawn = [...retired.map(id => `Withdraw signing · ${page.nameOf(id)}`),
     ...namesFor(before, 'release').filter(id => !cuts.includes(id)).map(id => `Withdraw release · ${page.nameOf(id)}`)];
   const bar = page.actionBar({ where: 'roster', status: figures ? [
-    h('b', { class: `num${figures.remaining < 0 ? ' error' : ''}`, id: 'roster-points', role: 'status' }, total),
+    h('b', { class: `num${figures.stopped ? ' error' : ''}`, id: 'roster-points', role: 'status' }, total),
+    capWay(figures.raiseTo, office.pointLimit!, page.setPointsCap, 'roster-review'),
     !figures.canBook ? h('span', { class: 'warn' }, 'No match available. The shows will be cancelled.') :
     // Once weeks have been played the Free agents page says what they kept (I517). A sample beside it is a second answer.
     figures.privateRaise || office.history.length ? null : h('span', { class: 'num' }, `Est. ${figures.net} a week on five gates of ${dollars(figures.risk.gate)}`),
@@ -241,6 +245,8 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
       oncancel: (e: Event) => { e.preventDefault(); back(); } },
       h('div', { class: 'roster-paper' },
         h('h2', { id: 'roster-heading', tabindex: -1 }, 'Roster changes'),
+        figures?.stopped ? h('p', { class: 'msg bad', role: 'alert' }, h('b', {}, `${figures.room}. Release a wrestler or undo a signing.`), ' ',
+          capWay(figures.raiseTo, office.pointLimit!, (points) => { dlg.close(); dlg.remove(); page.setPointsCap(points, 'roster-review'); document.getElementById('roster-review')?.click(); }, 'roster-review', 'cap-raise-review')) : null,
         h('ul', {}, withdrawn.map(text => h('li', {}, text)),
           hires.map(id => line('hire', id)), cuts.map(id => line('release', id))),
         figures ? payrollComparison(office, figures) : h('p', { class: 'num' }, h('b', {}, total)),
@@ -250,11 +256,10 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
         belt?.holder && cuts.includes(belt.holder) ? h('p', {}, `The ${belt.name} will be vacant.`) : null,
         feuds.map(r => h('p', {}, `Feud ends · ${page.nameOf(r.a)} vs ${page.nameOf(r.b)}`)),
         lost.length ? [h('h3', {}, 'Bookings to change'), h('ul', {}, lost.map(text => h('li', {}, text)))] : null,
-        h('p', {}, figures ? `Confirm in the Office for ${page.spanOf(office.calendar.week)}.` : 'Takes effect when you confirm the Office.'),
-        figures && figures.remaining < 0 ? h('b', { role: 'alert' }, `${figures.room}. Release a wrestler or undo a signing.`) : null),
+        h('p', {}, figures ? `Confirm in the Office for ${page.spanOf(office.calendar.week)}.` : 'Takes effect when you confirm the Office.')),
       page.actionBar({ where: 'roster', status: null, actions: [
         h('button', { id: 'roster-back', onclick: back }, 'Back'),
-        h('button', { class: 'primary', id: 'roster-apply', disabled: !dirty || !!(figures && figures.remaining < 0), onclick: apply }, 'Apply changes'),
+        h('button', { class: 'primary', id: 'roster-apply', disabled: !dirty || !!figures?.stopped, onclick: apply }, 'Apply changes'),
       ] }, 'roster-review-bar')) as HTMLDialogElement;
     bar.after(dlg);
     dlg.showModal();
@@ -540,6 +545,9 @@ export function talentScreen(): HTMLElement {
     d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, moves && base && !samePicks(moves, base) ? 'For review: ' : 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(stillAsked(d.view, d.proposal), o, page.nameOf)))
       : base ? null : page.stepBefore('owner') ? page.stepElsewhere('office', 'talent') : h('p', { class: 'note', id: 'talent-week' }, 'The Office is closed.'),
+    office?.pointLimit && page.talentTab !== 'other' && !verdict ? capStrip(rosterCap(office, moves && base ? withMoves(base, moves) : approved ?? choices([], []), approved), {
+      floor: capFloor([...office.roster.flatMap((r) => (r.deal ? [r.deal.points] : [])), ...office.pool.flatMap((r) => (r.ask ? [r.ask.points] : []))], DRAFT.MIN), set: page.setPointsCap,
+      free: comingFree(office.roster, office.calendar.week), weekNo: page.wkNo }) : null,
     page.talentTab === 'roster' && rows ? h('p', { class: 'note talent-week', id: 'talent-panel-summary' }, rosterTotals(rows)) : null,
     page.talentTab !== 'other' && rosterHistory && reading ? profilePanel(
       rosterHistory, scenario.startWeek, page.openDate(rosterHistory.first.week), reading,

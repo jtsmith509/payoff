@@ -100,14 +100,14 @@ export function dressingRoom(d: OwnerStep, o: OwnerDraft, x: RoomParts): HTMLEle
   // What he still wants an answer to: not a no this week or before, and not done already.
   const asked = ([[d.proposal.release, 'release'], [d.proposal.hire, 'hire']] as const).filter(([id, kind]) => id && saidNo(v, id, kind) !== 'before');
   const asks = asked.filter(([id, kind]) => !saidNo(v, id!, kind) && !namesFor(o, kind).includes(id!)).length, moves = asks === 1 ? 'one move' : `${asks} moves`;
-  const over = !!x.figures && x.figures.remaining < 0;
+  const over = !!x.figures?.stopped;
   return h('section', { class: 'of-men', id: 'office-men', 'aria-labelledby': 'men-title' },
     h('header', { class: 'of-men-head', id: 'talent-row' }, h('h3', { id: 'men-title' }, 'The dressing room'),
       h('span', { id: 'office-asks' }, x.letters.length ? (asks ? `A letter, and ${moves}` : 'A letter to answer') : asks ? `${asks === 1 ? 'One move' : moves} to suggest` : asked.length ? 'Answered' : 'No move to suggest'),
       h('button', { type: 'button', class: 'link tap44', id: 'open-roster', onclick: () => x.open('roster') }, `Your ${v.roster.length}`),
       h('button', { type: 'button', class: 'link tap44', id: 'open-talent', onclick: () => x.open('free') }, v.pool.length ? `${v.pool.length} looking for work` : 'Nobody looking for work')),
     x.letters, desk.files.map(file), slim, deal,
-    h('div', { class: 'of-left' }, x.figures && v.pointLimit ? promisedBar(x.figures.points, v.pointLimit) : null,
+    h('div', { class: 'of-left' }, x.figures && v.pointLimit ? promisedBar(x.figures.points, v.pointLimit, x.figures.own) : null,
       x.changes.length || over ? h('p', { class: 'note', id: 'talent-summary' }, x.changes.join(' · '), x.figures ? [x.changes.length ? ' · ' : null, h('span', { class: over ? 'error' : '' }, `Proposed roster · ${x.figures.count} on roster · ${x.figures.privateRaise ? 'raises pending' : `${x.figures.guarantees} a week in guarantees`}`)] : null) : null,
       x.status),
     x.foot);

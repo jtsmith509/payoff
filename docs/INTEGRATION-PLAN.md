@@ -233,7 +233,7 @@ The release owner edits this table. Everyone else reads it.
 | The paper remembers: the approved stories in the game (BACKLOG 129), with whole crowds (BACKLOG 221) · **shipped** | 388 | I522 | 1940–1959 |
 | Salary talks: he names his last price (BACKLOG 212) | 389 | I523 | 1960–1979 |
 | The Office as a page, buttons on paper, the Roster's names (BACKLOG 222) · **shipped** | 390 | I524 | 1980–1989 |
-| Your own cap on points (BACKLOG 224) | 391 | I525 | 1990–1999 |
+| Your own cap on points (BACKLOG 224) · **shipped** | 391 | I525 | 1990–1999 |
 | The ticket logo in the game (BACKLOG 217) | 392 | I526 | 2000–2009 |
 | The circuit's map and the company's file (BACKLOG 203 and 216) | 393 | I527 | 2010–2029 |
 | The full card, in pictures (BACKLOG 200) | 394 | I528 | 2030–2039 |
@@ -242,7 +242,8 @@ The release owner edits this table. Everyone else reads it.
 | The television studio (BACKLOG 204) | 397 | I531 | 2060–2069 |
 | The Feuds tab, in pictures (BACKLOG 225), to be drawn for the owner's yes | 398 | I532 | 2070–2079 |
 | The Classic decides the money ending in Television Bids (BACKLOG 226) | 399 | I533 | 2080–2089 |
-| Next free | 400 | I534 | 2090 onward |
+| What the Safari playtest found (BACKLOG 228) | 400 | I534 | 2090–2099 |
+| Next free | 401 | I535 | 2100 onward |
 
 ## Shared files
 

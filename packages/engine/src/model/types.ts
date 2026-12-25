@@ -292,6 +292,8 @@ export interface Promotion {
   readonly rosterStyle?: RosterStyle;
   /** The town the booker is winning over (I418), under the town rules, and the wrestlers in the owner's own plans he leaves alone. */
   readonly winOver?: { readonly town: string; readonly keep?: readonly string[] };
+  /** The owner's own cap on points (I525), below the game's limit; absent is none. */
+  readonly pointsCap?: number;
   /** Organization Prestige, a standing rating ≥ 0 (spec §6.7; updated from step 7). */
   readonly prestige: number;
   /** Roster-wide refusal precedent from story angles (spec §4.12–4.13), added to every wrestler's p_i; decays 50%/year. */

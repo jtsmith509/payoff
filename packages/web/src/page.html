@@ -2176,6 +2176,37 @@ body:has(.settings) { background: #142337; }
 #draft-help > summary { min-height: 44px; margin-left: 0; padding: 11px 0; font-weight: 600; }
 #draft-help .draft-meters { margin-block: 10px; }
 .draft-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+/* The points promised, against the owner's own cap and the game's limit (I525): on the draft and on the Roster. */
+.cap-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 22px; padding: 9px 14px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); }
+.cap-strip.over { border-color: var(--bad); }
+.cap-strip p { margin: 0; }
+.cap-line b { font-size: calc(17px * var(--type-scale)); }
+.cap-bar { grid-column: 1; position: relative; display: flex; height: 12px; margin: 5px 0; background: var(--sunken); }
+.cap-bar i { background: var(--of-sure); }
+.cap-bar u { background: repeating-linear-gradient(135deg, var(--of-sure) 0 4px, transparent 4px 7px); }
+.cap-strip.over .cap-bar u { background: repeating-linear-gradient(135deg, var(--bad) 0 4px, transparent 4px 7px); }
+.cap-bar s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--muted); }
+.cap-bar s.mine { top: -5px; bottom: -5px; width: 4px; margin-left: -2px; background: var(--accent-text); }
+.cap-set { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.cap-set label { font-weight: 600; }
+.cap-steps { display: inline-flex; }
+.cap-steps > button { width: 40px; min-height: 40px; padding: 0; font-size: 20px; line-height: 1; }
+.cap-steps > input[type="number"] { width: calc(58px * var(--type-scale)); min-height: 40px; margin: 0 -1px; border-radius: 0; text-align: center; appearance: textfield; }
+.cap-steps > input::-webkit-inner-spin-button, .cap-steps > input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+#cap-free { grid-column: 1 / -1; }
+@media (max-width: 760px), (pointer: coarse) { .cap-strip .link { min-width: 44px; min-height: 44px; } .cap-steps > button { width: 44px; } .cap-steps > input[type="number"] { min-height: 44px; } }
+.cap-steps > :focus-visible { position: relative; }
+.draft-tools > .cap-strip { flex: 1 0 100%; }
+@media (max-width: 760px) {
+  .cap-strip { grid-template-columns: minmax(0, 1fr); padding: 7px 10px; }
+  .cap-set { grid-column: 1; grid-row: auto; }
+  .cap-unit { display: none; }
+  /* With no cap set, a phone's draft keeps its room for the first pick: the foot already says how many points are left. */
+  .draft-tools > .cap-strip.off { flex: none; order: 1; padding: 0; border: 0; background: none; }
+  .draft-tools > .cap-strip.off :is(.cap-line, .cap-bar, .note) { display: none; }
+  .draft-tools > .draft-actions { order: 2; }
+  .draft-tools > .cap-strip:not(.off) { order: 3; }
+}
 .meter-box { border: 1px solid var(--line-2); border-radius: 6px; padding: 10px 12px; background: var(--surface); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; }
 .meter-box .label { width: 100%; }
 .meter { width: 100%; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 4px 0 6px; }
