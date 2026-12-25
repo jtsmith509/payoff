@@ -582,7 +582,7 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 ### 200. The full card, in pictures (raised 2026-12-24)
 
-**Status:** next of the approved pages: the owner raised it again on 2026-12-25 with a new screenshot ("This page needs a UI/UX/visual polish and upgrade."). First, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 394 (I528, checks 2030–2039).
+**Status:** built in Version 394 (I528), waiting for the owner's go-ahead. The owner raised it again on 2026-12-25 with a new screenshot ("This page needs a UI/UX/visual polish and upgrade."). First, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 394 (I528, checks 2030–2039).
 
 This is the Card tab once the bouts are booked, the last look before *Approve & Run*. It's the one booking screen still made of text.
 
