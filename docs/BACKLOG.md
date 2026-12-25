@@ -552,7 +552,7 @@ Measured on 774 pairs from twelve territories, a plain main event in the middle 
 
 ### 182. The heads look pasted on (raised 2026-12-24)
 
-**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step is approved (D249) and built for Version 373 (I507, check 1760, branch `build/portraits-373`), 8/8 on GitHub, waiting for the go-ahead: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, waits for the Art lane.
+**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step is approved (D249) and built for Version 373 (I507, check 1760, branch `build/portraits-373`), 8/8 on GitHub, waiting for the go-ahead: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md), a trial first.
 
 **What's wrong,** from the owner's picture and the bare drawing:
 
@@ -607,7 +607,7 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 ### 200. The full card, in pictures (raised 2026-12-24)
 
-**Status:** the owner, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." A sketch comes first, then the owner's yes, then the build.
+**Status:** the owner, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
 
 This is the Card tab once the bouts are booked, the last look before *Approve & Run*. It's the one booking screen still made of text.
 
@@ -625,7 +625,7 @@ Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter fir
 
 ### 201. Start a feud, in pictures (raised 2026-12-24)
 
-**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." A sketch comes first with 200's, then the owner's yes, then the build.
+**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
 
 **What's wrong with it, from the owner's screen:**
 
@@ -640,7 +640,7 @@ It should share its parts with *Pick wrestlers* and Matchups, which already work
 
 ### 202. A roster page as good as the best (raised 2026-12-24)
 
-**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. A sketch comes first, then the owner's yes.
+**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
 
 **What the best do:**
 
@@ -663,7 +663,7 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 203. The circuit as a map you can walk (raised 2026-12-24)
 
-**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." A sketch comes first, then the owner's yes.
+**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
 
 **What's wrong today:** the Circuit tab is a list of five links on an empty page. Each hall's page goes back to the list and nowhere else, so looking at all five takes ten presses. On the list, every town says "no shows yet" in week one, and the hall paintings aren't there at all.
 
@@ -679,7 +679,7 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 204. The television studio (raised 2026-12-24)
 
-**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). A sketch comes first with 203's, then the owner's yes.
+**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes. It asks one question: whether the station films in the halls, with a studio you visit, or runs a studio with its own ring.
 
 **What's wrong today:** a broadcast is a choice at a desk and a letter from the station. The only picture is a couple at home watching a set. Nobody sees a camera, the lights, the man in the booth, or a wrestler finding out the red light is on.
 
@@ -711,11 +711,63 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 
 ### 207. One wrestler, one skin (raised 2026-12-24)
 
-**Status:** being built as Version 378 (I512). The owner, on a lock-up drawing on Home: "Some shading still needs to be reviewed and audited."
+**Status:** built as Version 378 (I512, `build/one-skin-378`), waits for GitHub's checks and the go-ahead. The owner, on a lock-up drawing on Home: "Some shading still needs to be reviewed and audited."
 
 **What the audit found:** the lock-up's arms lay on one line with a pale copy of hands pasted over them; the paintings' own orange skin was left above boots, beside a belt and on fingertips; shine showed as white chalk on dark wrestlers; thirty of the show's bodies had specks of trunks colour on the skin; and the moving bodies had pale strips above the boots. All of it came from cutting the paintings up, so nothing needs repainting.
 
 **Left for 182:** the necks on the wide drawings, which do need repainting. The referee's bare arms are a stronger orange than any wrestler's, as they were painted.
+
+### 208. What a loss does to Drawing Power (raised 2026-12-24)
+
+**Status:** studied, with a proposal; waits for the owner's yes. The owner: "Does it make sense that Drawing Power is always an inverse relationship between winner and loser? … In real life, it seems like most matches will increase the drawing power of the loser, even at least a little. … There are circumstances, like a monster heel getting beaten cleanly by a low ranked face, that should result in lower star power. But it needs to be dynamic across a range of variables."
+
+**What happens now** (24 careers, two years each, 52,605 losses):
+
+- 57% of losers go up that night: 38% after a clean loss, 80% after a dirty one, 96% after a disqualification. The usual move is tiny.
+- The page says otherwise. It shows a plus for only 22% of losers, and 11% after a clean loss, because it averages in a 1 or 2% chance that the crowd turns on him, which costs an eighth of his power.
+- The rules barely ask who beat him. A star beaten by somebody with less than 70% of his power still goes up 37% of the time. A small man who loses clean to somebody with twice his power goes up 53% of the time, against 38% for clean losses overall.
+
+**The proposal.** A good loss to a bigger name lifts him toward that name. A clean loss to a smaller name costs more, most of all at a big show. A crowd rarely turns on a man who lost a great match, and does so more easily on one who was shown up. Finish, crowd, heat and the match itself count as they do now.
+
+| | Now | Proposed |
+|---|---|---|
+| Losers who go up | 57% | 67% |
+| After a clean loss | 38% | 63% |
+| The page shows a plus | 22% | 59% |
+| Small man, beaten by somebody with twice his power | 53% go up, no gain on average | 67%, +1.8% |
+| Star, clean loss to somebody half his size | 15% go up, −0.2% | 1%, −0.7% |
+| Star who loses a match of 4★ or better | Not split out | 83% go up |
+| Average roster power after two years | 499 | 496 |
+
+It changes the engine, so new careers only, with a full calibration (Version 380, I514, checks 1830–1839).
+
+### 209. The wrong picture for an instant (raised 2026-12-24)
+
+**Status:** being built as Version 379 (I513, checks 1820–1829). The owner: "The game will occasionally hiccup and upload the wrong photo for an instant, or otherwise the screen just takes a second to refresh. Consider whether we want to add a short, even 1-2 second, loading screen in between each screen."
+
+**The cause.** Every ringside drawing showed two portraits first and then became the drawing. It did so again on each press of the booking page, even when the drawing was already made: up to 0.3 seconds here, and 0.4 to 0.7 on a processor four times slower.
+
+**No loading screen.** On that slow processor nearly every page opens in 0.1 to 0.4 seconds, so a fixed wait would make each one slower. A drawing that's made stays on the page, the next ones are made while Home is up, and a first picture waits as a plain frame.
+
+### 210. The Office opens as the Office (raised 2026-12-25)
+
+**Status:** being built as Version 381 (I515, checks 1840–1849). The owner: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen." The tab opens on the full Office. Looking and leaving changes nothing: the card in progress stays as it was, with nothing to confirm.
+
+### 211. The Office, in pictures (raised 2026-12-25)
+
+**Status:** the owner: "This page needs a UI/UX/visuals refresh. Talent shouldn't be a tiny button, and the layout isn't effective. We don't need the portraits of each wrestler, but maybe the portrait and info on the one it recommends releasing, the one it recommends hiring, and does a better job at using artifacts or images to convey information." A sketch comes first, then the owner's yes. It follows 210.
+
+**What to settle:** what the prices look like as objects (a roll of tickets, the hall filling), how the week's money reads at a glance, and what Talent shows in a week with nobody to sign or release.
+
+### 212. Salary talks that hold up (raised 2026-12-25)
+
+**Status:** the study is [Q120](queue/Q120-break-the-negotiations.md); a proposal with numbers follows it, then the owner's yes. The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
+
+**Already visible in the rules, before any study:**
+
+- One offer, one answer. A refusal ends the talks and he leaves.
+- By the formula, an average man refuses a counter a dollar under his ask about 12 times in 100.
+- His ask is his Drawing Power, the town gates and his temper. It doesn't know about his place on the card, a title, a rival office or what the man beside him earns.
 
 ## Long term
 

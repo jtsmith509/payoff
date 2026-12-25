@@ -221,7 +221,10 @@ The release owner edits this table. Everyone else reads it.
 | Pages that fit the window (BACKLOG 205) | 376 | I510 | 1790–1799 |
 | One press picks a wrestler and his opponent (BACKLOG 206) | 377 | I511 | 1800–1809 |
 | One wrestler, one skin (BACKLOG 207) | 378 | I512 | 1810–1819 |
-| Next free | 379 | I513 | 1820 onward |
+| Pictures that stay put (BACKLOG 209) | 379 | I513 | 1820–1829 |
+| What a loss does to Drawing Power (BACKLOG 208), waits for the owner's yes | 380 | I514 | 1830–1839 |
+| The Office opens as the Office (BACKLOG 210) | 381 | I515 | 1840–1849 |
+| Next free | 382 | I516 | 1850 onward |
 
 ## Shared files
 
