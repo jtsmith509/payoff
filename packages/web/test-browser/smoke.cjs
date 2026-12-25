@@ -1574,7 +1574,6 @@ async function wallPick(page, side, id) {
   const other = await page.locator('#wrestler-wall').getAttribute('data-second');
   if (await page.raw.$('#wall-reset')) await click('#wall-reset');
   await click('#wall-face-' + id);
-  await click('#wall-pick');
   if (side === 'replace' && other) await wallPick(page, 'b', other);
 }
 
@@ -23099,7 +23098,7 @@ async function webkitOffice(browser) {
       const reserved = page.locator('#wall-face-' + a);
       if (!await reserved.getAttribute('data-reason')) issues.push('reserved opponent');
       await reserved.click();
-      if (await page.$('#wall-pick') || !await page.$('.ww-left .ww-stat')) issues.push('reserved stats');
+      if (await page.$('#wall-book') || !await page.$('.ww-left .ww-stat')) issues.push('reserved stats');
       await page.click('#wall-change');
       if (!await page.$('#slot-0-edit:focus')) issues.push('reserved link');
       await page.click('#pick-feuds');
@@ -29533,7 +29532,7 @@ async function webkitOffice(browser) {
       await ctx.close();
     }
   }
-  // 940. Compare the very same row, including the booker's length, with a four-click booking from the wall.
+  // 940. Compare the very same row, including the booker's length, with a three-click booking from the wall.
   for (const difficulty of ['easy', 'normal', 'hard']) {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -29552,7 +29551,6 @@ async function webkitOffice(browser) {
     await page.click('#pick-wrestlers');
     const issues = [];
     await page.click('#wall-face-' + b);
-    await page.click('#wall-pick');
     const other = page.locator('#wall-face-' + a);
     const label = await other.getAttribute('aria-label');
     if (!label.includes('Drawing Power') || !/Face|Heel/.test(label)) issues.push('label');
@@ -29560,14 +29558,14 @@ async function webkitOffice(browser) {
     if (difficulty === 'hard') {
       if (await page.$('#wall-stars, .ww-choice') || await page.$eval('#wrestler-wall', el => el.outerHTML.includes('★'))) issues.push('projection on Champion');
     } else if (!stars || !label.includes(stars) || await other.locator('.ww-mark').textContent() !== stars
-      || await page.textContent('#wall-stars') !== stars || await page.locator('.ww-choice').count() !== 1) issues.push(['projection', label, stars]);
+      || await page.textContent('#wall-stars') !== stars || await page.locator('.ww-face .ww-choice').count() !== 1) issues.push(['projection', label, stars]);
     await page.click('#wall-book');
     const names = await page.$$eval('.face-off [data-wrestler]', els => els.map(el => el.dataset.wrestler));
     if (names.join() !== [b, a].join() || await page.$('#wrestler-wall') || !await page.$('#step-winner')) issues.push('booking');
     await page.click('#change-feud');
     await page.click('#wall-reset');
-    if (await page.$('#wall-pick, #wall-book, .ww-info')) issues.push('reset');
-    check(!issues.length && !errors.length, difficulty + ' shows exactly the Matchups rating, books the chosen order in four clicks and reopens (' + JSON.stringify(issues) + ', ' + errors + ')');
+    if (await page.$('#wall-book, .ww-info')) issues.push('reset');
+    check(!issues.length && !errors.length, difficulty + ' shows exactly the Matchups rating, books the chosen order in three clicks and reopens (' + JSON.stringify(issues) + ', ' + errors + ')');
     await ctx.close();
   }
 
@@ -29591,7 +29589,7 @@ async function webkitOffice(browser) {
     await page.click('#pick-wrestlers');
     await page.click('#wall-face-' + away);
     const issues = [];
-    if (!/away/i.test(await page.textContent('#wall-unavailable')) || !await page.$('.ww-left .ww-stat') || await page.$('#wall-pick')) issues.push('away');
+    if (!/away/i.test(await page.textContent('#wall-unavailable')) || !await page.$('.ww-left .ww-stat') || await page.$('#wall-book')) issues.push('away');
     await page.click('#wall-reset');
     const ids = await page.$$eval('.ww-face', els => els.map(el => el.value));
     const key = k => page.keyboard.press(k);
@@ -29604,7 +29602,7 @@ async function webkitOffice(browser) {
     if (ids[1] === away) await key('ArrowRight');
     const first = await focused();
     await key('Enter');
-    await key('Enter');
+    if (await focused() !== first) issues.push('pick focus');
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#bout-title');
@@ -29672,7 +29670,7 @@ async function webkitOffice(browser) {
         tile.click();
         return tile.getAttribute('aria-label').includes('Hurt') && tile.dataset.reason === 'Hurt' &&
           wall.querySelector('#wall-unavailable').textContent === 'Hurt' && wall.querySelector(first ? '.ww-right .ww-stat' : '.ww-left .ww-stat')
-          && !wall.querySelector('#wall-pick, #wall-book') && !picks;
+          && !wall.querySelector('#wall-book') && !picks;
       });
     });
     check(inspect, 'A hurt wrestler can be inspected on either side and cannot be picked even on a second click');
@@ -32240,7 +32238,6 @@ async function webkitOffice(browser) {
     for (const { ids: [a, b], heat } of [feud, fresher].filter(Boolean)) {
       if (await page.$('#wall-reset')) await page.click('#wall-reset');
       await page.click('#wall-face-' + a);
-      await page.click('#wall-pick');
       const tile = page.locator('#wall-face-' + b), said = await tile.getAttribute('aria-label');
       const shown = await tile.locator('.ww-heat').allTextContents();
       await tile.click();
@@ -37047,6 +37044,52 @@ async function webkitOffice(browser) {
     const kept = await page.textContent('#report-archive');
     check(!bad.length && before === 2 && after.kids === 1 && !after.report && after.focus && /Booker’s reports \(1\)/.test(kept) && !errors.length,
       `With the card called the bar keeps one row, the notices one line, and Dismiss leaves the report in the Inbox (${JSON.stringify({ bad, before, after, kept })}, ${errors})`);
+    await ctx.close();
+  }
+  // 1800. One press picks a wrestler, and the booker's opponent for him stands across the ring, ready to book (I511).
+  for (const level of ['standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3, ...(level === 'standard' ? {} : { level }), guide: false });
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#pick-wrestlers');
+    const bad = [], read = () => page.evaluate(() => {
+      const t = s => document.querySelector(s)?.textContent ?? null;
+      return { left: t('.ww-left .ww-info strong'), right: t('.ww-right .ww-info strong'), pick: t('#wall-choice'), book: t('#wall-book'), tile: document.querySelector('.ww-face:has(.ww-choice)')?.dataset.name ?? null,
+        held: document.querySelector('.ww-face[data-held]')?.dataset.name ?? null, focus: document.activeElement?.id };
+    });
+    const [a, b] = await wallIds(page);
+    await page.raw.click('#wall-face-' + a);
+    const first = await read();
+    if (!first.left || first.left !== first.held || first.focus !== 'wall-face-' + a) bad.push(['one press', first]);
+    if (level === 'hard') {
+      if (first.right || first.pick || first.book || first.tile) bad.push(['advice on Champion', first]);
+    } else {
+      if (!first.right || first.right !== first.tile || first.right === first.left || !/’s pick$/.test(first.pick ?? '') || first.book !== 'Book this match') bad.push(['no opponent', first]);
+      // Another face takes his place, without the booker's name on it; the picked man's own face brings the booker's choice back.
+      const other = (await wallIds(page)).find(id => id !== b && id !== a);
+      const free = await page.evaluate(([x, y]) => [x, y].find(id => !document.querySelector(`#wall-face-${id} .ww-choice`)), [b, other]);
+      await page.raw.click('#wall-face-' + free);
+      const swap = await read();
+      if (!swap.right || swap.right === first.right || swap.pick || swap.left !== first.left) bad.push(['swap', swap]);
+      await page.raw.click('#wall-face-' + a);
+      const back = await read();
+      if (back.right !== first.right || back.pick !== first.pick) bad.push(['back', back]);
+      // The pair on the wall is the pair that's booked, and a wrestler already on the card is never put forward again.
+      await page.raw.click('#wall-book');
+      const pair = await page.$$eval('.face-off [data-wrestler]', els => els.map(e => e.dataset.wrestler));
+      if (pair[0] !== a || !pair[1]) bad.push(['booked', pair]);
+      await page.click('#suggest-bout'); await page.click('#lock-bout');
+      if (await page.$('#book-next')) await page.click('#book-next');
+      if (!await page.$('#wrestler-wall')) await page.click('#pick-wrestlers');
+      for (const id of (await wallIds(page)).slice(0, 4)) {
+        if (await page.raw.$('#wall-reset')) await page.raw.click('#wall-reset');
+        await page.raw.click('#wall-face-' + id);
+        const foe = await page.evaluate(() => document.querySelector('.ww-face:has(.ww-choice)')?.value ?? null);
+        if (!foe || pair.includes(foe) || !(await read()).book) bad.push(['next bout', id, foe]);
+      }
+    }
+    check(!bad.length && !errors.length, `${level === 'hard' ? 'On Champion one press picks a wrestler and the booker keeps his opinion to himself' : 'One press picks a wrestler and puts the booker\'s opponent across from him'} (${JSON.stringify(bad)}, ${errors})`);
     await ctx.close();
   }
 

@@ -77,7 +77,11 @@ export function pickWrestlers(picker: PairPicker, set: (patch: BoutPlan | null) 
     pick: id => {
       page.focusAfter = `wall-face-${id}`;
       set({ one: id });
-      requestAnimationFrame(() => document.querySelector('.ww-ring')?.scrollIntoView({ block: 'nearest', behavior: page.motionOn() ? 'smooth' : 'instant' }));
+      requestAnimationFrame(() => {
+        document.querySelector('.ww-ring')?.scrollIntoView({ block: 'nearest', behavior: page.motionOn() ? 'smooth' : 'instant' });
+        const foe = document.querySelector('#wall-choice') && document.querySelector('.ww-right .ww-info strong')?.textContent;
+        if (foe) page.announce(`${page.nameOf(id)} against ${foe}, the booker’s pick.`);
+      });
     },
     reset: () => { page.focusAfter = 'wrestler-wall'; set(null); },
     book: pickPair, wear: picker.wear, file: (a, id) => picker.file([a, id]),

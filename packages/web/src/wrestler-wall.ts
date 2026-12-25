@@ -58,11 +58,12 @@ export function corner(p: Face | undefined, side: 'left' | 'right', bust: Wall['
 export const heatMark = ({ change }: HeatWords) => change
   && h('span', { class: `heat-by${change.good === null ? '' : change.good ? ' good' : ' bad'}` }, ` ${change.text}`);
 
-/** A preview lives only here. The parent owns the kept wrestler and the booked pair. */
+/** A preview lives only here. The parent owns the kept wrestler and the booked pair. One press picks the first wrestler, and the booker's opponent for him stands across the ring at once (I511). */
 export function wrestlerWall(w: Wall): HTMLElement {
   const groups = faceGroups(w.people);
   const first = w.people.find(p => p.id === w.first);
-  let preview = w.people.find(p => p.id === w.second);
+  const best = first && w.people.find(p => p.match?.choice);
+  let preview = w.people.find(p => p.id === w.second) ?? best;
   const buttons: HTMLElement[] = [];
   const corners = h('div', { class: 'ww-ring', 'aria-live': 'polite', 'aria-atomic': 'true' });
   const heading = h('strong', { id: 'wall-heading' });
@@ -75,8 +76,8 @@ export function wrestlerWall(w: Wall): HTMLElement {
         h('strong', { class: 'ww-vs', 'aria-hidden': 'true' }, 'VS'),
         p?.unavailable ? [h('b', { id: 'wall-unavailable' }, p.unavailable),
           p.change && action('wall-change', 'Change that bout', p.change)]
-          : !first && p ? action('wall-pick', `Pick ${p.name}`, () => w.pick(p.id))
           : first && p && m ? [
+            m.choice && h('div', { id: 'wall-choice', class: 'ww-choice' }, `${m.choice}’s pick`),
             m.stars && h('strong', { id: 'wall-stars' }, m.stars),
             m.heat && h('div', { id: 'wall-heat', title: 'The booker’s estimate after the week, with a clean finish' }, 'Heat ',
               h('b', {}, m.heat.line, heatMark(m.heat))),
@@ -101,9 +102,9 @@ export function wrestlerWall(w: Wall): HTMLElement {
       'aria-label': label, 'data-name': p.name, 'data-reason': p.unavailable, 'data-held': held && 'true',
       onfocus: () => focusAt(el),
       onclick: (e: MouseEvent) => {
-        if (!first && preview === p && !p.unavailable) { w.pick(p.id); return; }
+        if (!first && !p.unavailable) { w.pick(p.id); return; }
         focusAt(el);
-        preview = held ? undefined : p;
+        preview = held ? best : p; // his own face brings the booker's opponent back
         show();
         const action = corners.querySelector<HTMLElement>('#wall-book, #wall-change');
         if (!e.detail && action) action.focus({ preventScroll: true });

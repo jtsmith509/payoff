@@ -6604,6 +6604,16 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I511 (2026-12-25). One press picks a wrestler and his opponent (Version 377, backlog 206).** Page only. The engine, the save format and the booker's judgment stay the same.
+
+- **Why.** The owner, on *Pick wrestlers* with Vern Wade picked and an empty box beside him: "Once you select a wrestler here, it should preselect the recommended opponent." The booker already had an opponent in mind for whoever was picked. The page only marked him in the grid and left the player to find the mark.
+- **The first press picks.** A face used to need two presses, one to look and one on *Pick*. One press picks him now and shows his grades. A wrestler who's hurt, away or already on the card can still be looked at, and still can't be picked.
+- **The booker's opponent stands across the ring at once.** The pair's rating, heat, warnings and *Book this match* come with him, under a gold line that says whose pick he is. It's a suggestion: nothing is booked until *Book this match*.
+- **Anyone else takes his place with one press.** The gold line goes when it isn't the booker's pick any more. Pressing the picked wrestler's own face brings the booker's opponent back.
+- **On Champion the box stays empty.** The booker keeps his opinions to himself there, as he does in the grid.
+- **Nobody free, nobody shown.** With no legal opponent left, the box reads *Opponent*, as before.
+- **Checks:** 1800 presses a face on Veteran and Champion, swaps the opponent, brings the booker's back, books the pair and then asks for the next bout, where nobody already booked may be offered. It fails on the old build. The wall's own checks (940, 941, 943, 1210) now use one press.
+
 **I510 (2026-12-24). Pages fit the window (Version 376, backlog 205).** Page only. The engine, the save format and the words stay the same, apart from one shorter notice.
 
 - **Why.** The owner, on Home in a big show's week: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this." At their window (about 1656 × 930) Home ran 95 px past the bottom, and nothing under the line was worth the scroll.
