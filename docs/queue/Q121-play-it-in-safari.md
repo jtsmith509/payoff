@@ -6,7 +6,7 @@
 
 Four pages are new since the last playtest ([play-331](reports/play-331.md)): the Office with its tickets and folders (Version 385), the Books as a ledger and checkbook (386), the Inbox as a desk of paper (387), and a newspaper that tells the week's own story (388). The ring pictures, the show's sound and the results cards changed too.
 
-They were tested in Chrome, on the release owner's machine, one at a time. The owner plays in Safari on a Mac, and on 2026-12-25 found a fault there in ten minutes that no Chrome test could see. So play in Safari, and play long enough to grow tired of things.
+They were tested in Chrome only, because the release owner's machine has nothing else. The owner plays in Safari on a Mac, and on 2026-12-25 found a fault there that every Chrome test had missed. So play in Safari, and play long enough to grow tired of things.
 
 ## What to do
 
