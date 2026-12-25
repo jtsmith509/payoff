@@ -1,6 +1,6 @@
 # Salary talks that hold up: the proposal
 
-Written 2026-12-25 for backlog 212, from [the study](PAY-TRICKS-REPORT.md) and its review. **Nothing here is built. It waits for the owner's yes.** It changes the engine, so it would apply to new careers only and need the full calibration.
+Written 2026-12-25 for backlog 212, from [the study](PAY-TRICKS-REPORT.md) and its review. **The owner approved it on 2026-12-25 (D253)**, and it's being built as Version 389. It changes the engine, so it would apply to new careers only and need the full calibration.
 
 ## What's wrong today
 

@@ -173,7 +173,7 @@ interface TalentPage {
   actionBar(spec: { where: 'roster'; status: Child; actions: Child[] }, id?: string): HTMLElement;
   changeAnswer(key: string, reviewOrder?: boolean): void;
   reopenOffice(): void;
-  landOn(to: 'desk' | 'office'): void;
+  landOn(): void;
   stepBefore(mine: StepKind): boolean;
   pro(id: string): Pronouns;
   bandRank(v: number): number;

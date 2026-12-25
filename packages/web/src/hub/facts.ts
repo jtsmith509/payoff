@@ -13,6 +13,7 @@ export type OfficeReason = 'opening' | 'budget' | 'tv' | 'commission' | 'visitor
 export interface WeekFacts {
   step: StepKind;
   office: OfficeReason | null;          // non-null only when the Office is owed now
+  officeShown?: boolean;                // its page is open and nothing on it still needs an answer (I524)
   who: string | null;                   // the renewal's or refusal's wrestler, by name
   /** The main event at the cards step and after it; 'mine' = the player's own card (a draft or answer that differs from the proposal, or bouts of their own) without a call. */
   call: 'open' | 'building' | 'called' | 'mine' | 'booker';
@@ -64,7 +65,7 @@ export interface NextAction {
   label: string;
   /** The second line: what pressing does, or where it stops. */
   sub: string | null;
-  id: 'week-answer' | 'week-call' | 'week-card' | 'approve-run' | 'run-week' | 'results-continue' | 'review-continue';
+  id: 'week-answer' | 'week-confirm' | 'week-call' | 'week-card' | 'approve-run' | 'run-week' | 'results-continue' | 'review-continue';
   act: 'panel' | 'card' | 'approve' | 'run' | 'continue' | 'review' | 'letter';
   panel?: PanelKey;
   /** The Inbox letter it opens (act 'letter'). */

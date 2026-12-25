@@ -168,8 +168,17 @@ function shimResults(page) {
   const HOME_ONLY = new RegExp(`${IN_GOALS.source}|^#week-turn`);
   const wbId = () => page.evaluate(() => document.querySelector('[data-week-button]')?.id ?? null);
   const shut = async () => { if (await $('dialog.panel[open]')) { await click('#panel-close'); await wfs('dialog.panel[open]', { state: 'detached' }).catch(() => {}); } };
-  // What a step's panel was last opened for: the takeover's Dismiss sits on Home under it, and the panel comes back after.
+  // What a step was last opened for: the takeover's Dismiss sits on Home, and the step comes back after.
   let opened = null;
+  // The Office is a page (I524). Where this shim opened it, a control of Home's is one press of Home away, as it was
+  // under the panel; a check that opened the Office itself stays there.
+  let atOffice = false, left = false;
+  const homeAgain = async (sel) => {
+    if (!atOffice || !(await $('#view-office')) || !(await $('#tab-home'))) return;
+    await click('#tab-home');
+    if (!(await $(sel).catch(() => null))) { await click('#tab-office').catch(() => {}); return; }
+    atOffice = false; left = sel === '#intro-close';
+  };
   const toStep = async (sel, wait = true) => {
     // The belt letter's own buttons: the letter lies closed on the desk, or in its month's drawer once filed (I521).
     if (typeof sel === 'string' && /^#belt-(actions|play|carry|again|new-promotion)$/.test(sel) && (await $('#view-inbox')) && !(await $(`#inbox-paper > :not([hidden]) ${sel}`))) { await openLetterWith(page, sel); return; }
@@ -183,14 +192,14 @@ function shimResults(page) {
       return;
     }
     const hosted = parts.some((x) => HOSTED.test(x)), carded = parts.some((x) => CARDED.test(x));
-    if (!hosted && !carded) return;
+    if (!hosted && !carded) { await homeAgain(sel); return; }
     // A game still starting (New Game, a reload's Continue): the frame first.
     let wb = await wbId();
     if (!wb && wait) { await wfs(`[data-week-button], ${sel}`, { timeout: 60000 }).catch(() => {}); if (await $(sel).catch(() => null)) return; wb = await wbId(); }
     const cards = wb === 'week-call' || wb === 'week-card' || wb === 'approve-run';
     // A step's panel already open is the step's: what isn't in it yet is still to come.
     // (Not Home's own: a goals or headliner panel open from a tile (hub T6) is shut for the step's.)
-    if (hosted && !carded && (await $('dialog.panel[open]:not([data-kind="goals"]):not([data-kind="headliner"])'))) return;
+    if (hosted && !carded && (await $('dialog.panel[open]:not([data-kind="goals"]):not([data-kind="headliner"]), #view-office #confirm-owner'))) return;
     opened = sel;
     // On a touch screen the panel ignores taps for its first 600 ms (A3c): a check's next tap waits that out.
     // ...and a check measuring what it shows waits for its slide (180 ms) to end.
@@ -198,6 +207,7 @@ function shimResults(page) {
     // same panel over the same tab at every width (a phone keeps the Office's own tab under More).
     const office = async () => { if (await $('#tab-home[aria-pressed="false"]')) await click('#tab-home'); const own = await page.evaluate(() => /Office/.test(document.querySelector('#home-first')?.textContent ?? '')); await click(own ? '#home-first' : '#tab-office'); };
     const press = async () => { await shut(); if (await page.evaluate(() => /^Confirm office/.test(document.querySelector('[data-week-button]')?.textContent.trim() ?? ''))) await office(); else await click('[data-week-button]'); await wfs('dialog.panel[open], #view-card, #view-inbox, #view-office', { timeout: 10000 }).catch(() => {});
+      atOffice = !!(await $('#view-office'));
       await page.waitForFunction(() => !document.querySelector('dialog.panel[open]')?.getAnimations().some((a) => a.playState === 'running'), null, { timeout: 2000 }).catch(() => {}); if (await page.evaluate(() => window.navigator.maxTouchPoints > 0)) await page.waitForTimeout(650); };
     if (wb === 'week-answer' && hosted) { await press(); return; }
     if (wb === 'week-call' && hosted && !carded && !(await $('#tab-card[aria-pressed="true"]'))) { await press(); return; }
@@ -372,13 +382,18 @@ function shimResults(page) {
       if (await $('#call-lock')) await takeCall(page);
       return click('#approve-run', opts);
     }
-    if (sel === '#intro-close' && opened && (await $('dialog.panel[open]'))) { const was = opened; await shut(); await click(sel, opts); await toStep(was); return; }
+    const tab = typeof sel === 'string' && /^#tab-/.test(sel), was = tab || !!(await $('#view-office'));
+    if (tab) atOffice = false;
+    if (sel === '#intro-close' && opened && (left || (await $('dialog.panel[open]')))) { const was = opened; left = false; await shut(); await click(sel, opts); await toStep(was); return; }
     await panelLast(sel); await openMenu(sel); await openRowFor(sel);
     // An answer to a refusal is a cross in its box, and then word is sent (I521).
     if (typeof sel === 'string' && /^#refusal-(pay|change_finish|threaten|call_bluff)$|^button\[id\^="refusal-"\]/.test(sel)) { await click(sel, opts); return click('#refusal-send', opts); }
     // A Lock that stays grey says why under it: the reason belongs in the failure, with the last presses the page saw
     // (Version 368: check 305 stuck once on GitHub and never again; Version 370: the call's Lock did, in check 94).
-    return click(sel, opts).catch(async (e) => { throw sel === '#lock-bout' || sel === '#call-lock' ? new Error(`${e.message}\n${await stuckLock(page)}`) : e; });
+    const done = await click(sel, opts).catch(async (e) => { throw sel === '#lock-bout' || sel === '#call-lock' ? new Error(`${e.message}\n${await stuckLock(page)}`) : e; });
+    // A door on another page led to the Office (the card's Change, a letter's link): Home is one press away again.
+    if (!was && (await $('#view-office'))) atOffice = true;
+    return done;
   };
   // A tap on a panel's control waits out the panel's first 600 ms, when it ignores taps (A3c), however it came to be open.
   const tap = page.tap.bind(page);
@@ -506,7 +521,7 @@ async function openPortraitGame(page) {
 async function openFaceOff(page) {
   await page.raw.click('#tab-home');
   await page.raw.click('[data-week-button]');
-  await page.raw.click('dialog.panel[open] #confirm-owner');
+  await page.raw.click('#view-office #confirm-owner');
   await page.raw.waitForSelector('#home .face-off');
 }
 
@@ -1109,6 +1124,17 @@ async function openLetterWith(page, sel) {
     if (await lies()) return true;
   }
   return false;
+}
+/** What Home and the Office say together, once each (I524: the Office is a page, so nothing shows both). Leaves Home up. */
+async function glance(page, fn, arg) {
+  const none = (v) => v === undefined || v === null || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length);
+  await page.raw.click('#tab-office');
+  await page.raw.waitForSelector('#view-office');
+  const office = await page.evaluate(fn, arg);
+  await page.raw.click('#tab-home');
+  await page.raw.waitForSelector('#home');
+  const home = await page.evaluate(fn, arg);
+  return Object.fromEntries(Object.keys({ ...home, ...office }).map((k) => [k, none(office[k]) && !none(home[k]) ? home[k] : office[k]]));
 }
 async function toWeek(page) { if (await page.$('#tab-home[aria-pressed="false"]')) await page.click('#tab-home'); else if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close'); }
 /** The week's desk, opened where it is (hub T5): the step's panel, the call's, or the Card tab. */
@@ -4102,7 +4128,7 @@ async function webkitOffice(browser) {
     const noWhy = !/draws fewer people/.test(await page.innerText('#guide-coach'));
     await page.focus('#guide-skip');
     await page.keyboard.press('Enter');
-    const gone = !(await page.raw.$('#guide-coach, .coach-target')) && await page.evaluate(() => document.activeElement?.id === 'panel-title');
+    const gone = !(await page.raw.$('#guide-coach, .coach-target')) && await page.evaluate(() => document.activeElement?.id === 'desk-title');
     await page.click('#confirm-owner');
     await page.waitForSelector('#call-lock, #run-booker, #approve-run');
     const stillGone = !(await page.$('#guide-coach'));
@@ -4661,7 +4687,6 @@ async function webkitOffice(browser) {
     await talentRow(page, 'C0017');
     await page.click('#release-C0017');
     await applyRoster(page);
-    await page.raw.click('#panel-close');
     // A feud's Pin a plan is in its row's fold (D209), on a feud the booker runs.
     await page.click('#tab-feuds');
     for (const pair of ['C0013-C0015', 'C0006-C0017']) {
@@ -8348,7 +8373,7 @@ async function webkitOffice(browser) {
     await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const goals0 = await goalsRead(page, () => document.querySelectorAll('#champion-goals .goal').length, '#champion-goals');
-    const start = await page.evaluate((goals) => ({ intro: document.querySelector('#intro-champion')?.textContent ?? '', goals,
+    const start = await glance(page, (goals) => ({ intro: document.querySelector('#intro-champion')?.textContent ?? '', goals,
       form: !!document.querySelector('#commission'), on: document.querySelector('#commission-on')?.checked, prio: document.querySelector('#office-priority')?.dataset.kind ?? null, week: document.querySelector('#mast-week')?.textContent }), goals0);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await toWeek(page);
@@ -8464,7 +8489,7 @@ async function webkitOffice(browser) {
     await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const goals0 = await goalsRead(page, () => [...document.querySelectorAll('#tv-goals .goal')].map((g) => g.textContent), '#tv-goals');
-    const start = await page.evaluate((goals) => ({ intro: document.querySelector('#intro-tv')?.textContent ?? '', goals, mast: document.querySelector('#mast-tv')?.textContent ?? '' }), goals0);
+    const start = await glance(page, (goals) => ({ intro: document.querySelector('#intro-tv')?.textContent ?? '', goals, mast: document.querySelector('#mast-tv')?.textContent ?? '' }), goals0);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const ahead = async () => {
       await page.click('#tab-home');
@@ -9498,7 +9523,7 @@ async function webkitOffice(browser) {
     await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const goals0 = await goalsRead(page, () => [...document.querySelectorAll('#belt-goals .goal')].map((g) => g.textContent), '#belt-goals');
-    const start = await page.evaluate((goals) => ({ belt: document.querySelector('#intro-belt')?.textContent ?? '', vet: document.querySelector('#intro-veteran')?.textContent ?? '', pro: document.querySelector('#intro-prospect')?.textContent ?? '',
+    const start = await glance(page, (goals) => ({ belt: document.querySelector('#intro-belt')?.textContent ?? '', vet: document.querySelector('#intro-veteran')?.textContent ?? '', pro: document.querySelector('#intro-prospect')?.textContent ?? '',
       goals, mast: document.querySelector('#mast-belt')?.textContent ?? '', style: document.querySelector('#mast-style')?.textContent ?? '',
       line: document.querySelector('#office-priority, .office-priority, [class*="priority"]')?.textContent ?? '' }), goals0);
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -10198,7 +10223,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const sat0 = await goalsRead(page, () => ({ goals: [...document.querySelectorAll('#sat-goals .goal')].map((g) => g.textContent),
       goalBases: [...document.querySelectorAll('#sat-goals .goal > span')].map((g) => { const c = g.cloneNode(true); c.querySelector('.goal-progress')?.remove(); return c.textContent; }) }), '#sat-goals');
-    const start = await page.evaluate((sat) => ({ ...sat, wire: document.querySelector('#intro-telegram')?.textContent ?? '', terms: document.querySelector('#intro-terms')?.textContent ?? '',
+    const start = await glance(page, (sat) => ({ ...sat, wire: document.querySelector('#intro-telegram')?.textContent ?? '', terms: document.querySelector('#intro-terms')?.textContent ?? '',
       endings: document.querySelectorAll('#intro-endings li').length, endingTexts: [...document.querySelectorAll('#intro-endings li')].map((e) => e.textContent), intro: document.querySelector('#intro')?.textContent ?? '',
       accountant: !!document.querySelector('#intro-accountant'), champ: !!document.querySelector('#intro-champ'), booker: document.querySelector('#intro-booker')?.textContent ?? '',
       mast: document.querySelector('#mast-sat')?.textContent ?? '',
@@ -10503,6 +10528,7 @@ async function webkitOffice(browser) {
       await page.click('#scenario-tv-bids');
       await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.raw.click('#tab-home');
       const intro = await page.evaluate(() => ({ offers: document.querySelectorAll('#intro-offers li').length, endings: document.querySelectorAll('#intro-endings li').length,
         classic: document.querySelector('#intro-classic')?.textContent ?? '', booker: !!document.querySelector('#intro-booker') }));
       if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -11653,6 +11679,7 @@ async function webkitOffice(browser) {
     await sat.page.click('#scenario-three-saturdays');
     await sat.page.click('#start-scenario, #start-promotion');
     await sat.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await sat.page.raw.click('#tab-home');
     const open = await sat.page.evaluate(() => { const t = document.querySelector('#intro-terms'), b = document.querySelector('#intro-see-terms');
       return { terms: t?.textContent ?? '', samePanel: !!t && !!b && !!t.closest('.panel') && t.closest('.panel') === b.closest('.panel'), endings: document.querySelectorAll('#intro-endings li').length, intro: document.querySelector('#intro')?.textContent ?? '' }; });
     await sat.page.click('#mast-crest');
@@ -13892,6 +13919,9 @@ async function webkitOffice(browser) {
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
+    // The Office's own action bar stays in the page; the rest is read on Home.
+    const officeBars = await page.evaluate(() => [...document.querySelectorAll('.action-bar')].map((e) => window.getComputedStyle(e).position));
+    await page.raw.click('#tab-home');
     const prestige = (await saved(page)).world.promotion.prestige;
     const want = `Prestige ${Math.max(0, Math.round(prestige)).toLocaleString('en-US')}`;
     const read = () => page.evaluate(() => {
@@ -13926,7 +13956,7 @@ async function webkitOffice(browser) {
     }));
     const ok = (x) => !!x && x.brand.length === 5 && x.prestige === want && /^Before the .*Classic \d+ cards?$/.test(x.countdown) && x.menu.length === 4
       && x.tabs.join() === 'tab-home,tab-card,tab-roster,tab-feuds,tab-circuit,tab-books,tab-inbox,tab-office' && x.home === 'true'
-      && x.primaries.length === 1 && x.primaries[0] && x.fits && x.out.length === 0 && x.bars.length > 0 && x.bars.every((p) => !/sticky|fixed/.test(p));
+      && x.primaries.length === 1 && x.primaries[0] && x.fits && x.out.length === 0 && officeBars.length > 0 && [...officeBars, ...x.bars].every((p) => !/sticky|fixed/.test(p));
     const phoneOk = phone.bottombar && !phone.circuit && phone.page <= 700;
     check(ok(wide) && ok(narrow) && narrow.below && phoneOk && errors.length === 0,
       `the frame on a desktop: top bar, ${want}, the menu, the tabs and the week button at 1100 and 800 px; the phone layout at 700 (${JSON.stringify({ wide, narrow, phone, errors }).slice(0, 900)})`);
@@ -13974,6 +14004,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const wb = () => weekButton(page);
+    await page.raw.click('#tab-home');
     const labels = [await wb()];
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#call-lock', { timeout: 60000 });
@@ -14153,12 +14184,12 @@ async function webkitOffice(browser) {
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errs.length === 0,
       `the week button tells the truth: broadcast ${ok1}, plans ${ok2}, fix ${ok3}, verdict and fold ${ok4}, refused ${ok5} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
-  // 193. An owed call in a panel (hub T5, spec §2, §3): a new game's week 1 has the Office's Opening prices as Your
-  // decision, the big panel's Open the Office › (audit pass 3), and the Home tab's count is 1. The week button opens it in a panel over Home, the desk's
-  // head and Confirm inside, the focus on the panel's title, no id on the page twice. Escape returns to the
-  // week button; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
-  // from a panel (the call's) stacks above it and closes back into it. On a phone, a double tap on the week button opens the panel
-  // once: the second tap, 120 ms on, lands on nothing in it (the 600 ms guard, A3c), and the draft is untouched.
+  // 193. An owed call opens where it's answered (hub T5, spec §2, §3; I524): a new game's week 1 has the Office's Opening prices as Your
+  // decision, the big panel's Open the Office › (audit pass 3), and the Home tab's count is 1. The week button opens the Office's own page, nothing
+  // over it, the focus on its heading, no id on the page twice. Back returns to the
+  // week button; Confirm goes Home, the commit line said, the week button on to the call. A wrestler's card opened
+  // from a panel (the call's) stacks above it and closes back into it. On a phone, a double tap on the week button opens the Office
+  // and confirms nothing: the second tap, 120 ms on, lands on nothing in it (the 600 ms guard, A3c), and the draft is untouched.
   {
     const { ctx, page, errors } = await fresh(browser);
     const R = page.raw;
@@ -14168,16 +14199,16 @@ async function webkitOffice(browser) {
     const cards = await callCards(page), badge = await homeBadge(page), wb0 = await weekButton(page);
     const office = cards.find((c) => c.kind === 'office');
     await R.click('[data-week-button]');
-    await R.waitForSelector('dialog.panel[open]', { timeout: 10000 }).catch(() => {});
+    await R.waitForSelector('#view-office #confirm-owner', { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(250);
-    const opened = await page.evaluate(() => { const d = document.querySelector('dialog.panel[open]'); return { title: !!d?.querySelector('#desk-title'), confirm: !!d?.querySelector('#confirm-owner'), focus: document.activeElement?.id ?? null }; });
+    const opened = await page.evaluate(() => { const d = document.querySelector('#view-office'); return { over: !!document.querySelector('dialog[open]'), title: !!d?.querySelector('#desk-title'), confirm: !!d?.querySelector('#confirm-owner'), focus: document.activeElement?.id ?? null }; });
     opened.dup = await dupIds(page);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(250);
+    await page.goBack().catch(() => {});
+    await page.waitForTimeout(400);
     const escaped = await page.evaluate(() => ({ panel: !!document.querySelector('dialog.panel[open]'), focus: document.activeElement?.id ?? null }));
     await R.click('#home-first').catch(() => {});
-    await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 }).catch(() => {});
-    await R.click('dialog.panel[open] #confirm-owner').catch(() => {});
+    await R.waitForSelector('#view-office #confirm-owner', { timeout: 10000 }).catch(() => {});
+    await R.click('#view-office #confirm-owner').catch(() => {});
     await page.waitForTimeout(400);
     const answered = await page.evaluate(() => ({ panel: !!document.querySelector('dialog.panel[open]'), home: !!document.querySelector('#tab-home[aria-pressed="true"]'),
       said: document.getElementById('announcer')?.textContent ?? '', line: document.getElementById('home-commit')?.textContent ?? '', focus: document.activeElement?.id ?? null }));
@@ -14211,18 +14242,18 @@ async function webkitOffice(browser) {
       await tp.waitForTimeout(120);
       await tp.touchscreen.tap(x, y);
       await tp.waitForTimeout(500);
-      file.tap = { panel: !!(await tp.raw.$('dialog.panel[open]')), same: JSON.stringify((await saved(tp)).draft ?? null) === d0, sheet: await tp.evaluate(() => { const d = document.querySelector('dialog.panel[open]'); if (!d) return null; const r = d.getBoundingClientRect(); return { bottom: Math.round(r.bottom), width: Math.round(r.width) }; }) };
+      file.tap = { office: !!(await tp.raw.$('#view-office #confirm-owner')), panel: !!(await tp.raw.$('dialog.panel[open]')), unanswered: !(await saved(tp)).answers?.owner, same: JSON.stringify((await saved(tp)).draft ?? null) === d0 };
       await t.ctx.close();
       return t.errors;
     })()));
     const ok1 = office?.stamp === 'owed' && office.title === 'Opening prices' && office.says === 'Open the Office ›' && office.open === 'home-first' && badge === '1' && wb0?.label === 'Answer Opening prices';
-    const ok2 = opened.title && opened.confirm && opened.focus === 'panel-title' && opened.dup.length === 0;
+    const ok2 = opened.title && opened.confirm && !opened.over && opened.focus === 'desk-title' && opened.dup.length === 0;
     const ok3 = file.name && file.shown && file.panel && file.inside;
     const ok4 = !escaped.panel && escaped.focus === 'week-answer';
     const ok5 = !answered.panel && answered.home && answered.said.length > 0 && answered.line.includes(answered.said.trim()) && answered.wb?.label === 'Call the main event' && answered.focus === 'home-title';
-    const ok6 = file.tap?.panel && file.tap.same && file.tap.sheet?.width === 390 && file.tap.sheet.bottom === 844;
+    const ok6 = file.tap?.office && !file.tap.panel && file.tap.same && file.tap.unanswered;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && errors.length === 0,
-      `an owed call opens in a panel: listed ${ok1}, opened ${ok2}, a card from inside ${ok3}, Escape ${ok4}, answered ${ok5}, a phone's double tap ${ok6} (${JSON.stringify({ cards, badge, wb0, opened, file, escaped, answered, errors }).slice(0, 1600)})`);
+      `an owed call opens where it's answered: listed ${ok1}, opened ${ok2}, a card from inside ${ok3}, Back ${ok4}, answered ${ok5}, a phone's double tap ${ok6} (${JSON.stringify({ cards, badge, wb0, opened, file, escaped, answered, errors }).slice(0, 1600)})`);
     await ctx.close();
   }
   // 194. The kinds of call (hub T5, spec §2): a contract renewal is owed and its panel holds Accept; the sandbox
@@ -14315,8 +14346,8 @@ async function webkitOffice(browser) {
     check(ok1 && ok2 && ok3 && ok4 && errs.length === 0,
       `the kinds of call: a renewal ${ok1}, the station's offer ${ok2}, the broadcast waiting ${ok3}, the December headliner ${ok4} (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
-  // 195. Panels keep the work (hub T5, A2, A3): in the Office panel the road price's ArrowUp re-renders the page but the
-  // panel stays open, unreplayed (its data-opened), at its scroll, the focus on the stepper. Closed with ✕ unconfirmed,
+  // 195. The Office and the panels keep the work (hub T5, A2, A3; I524): the road price's ArrowUp re-renders the page but the
+  // price stays where it was on the screen, the focus on it. Left for Home unconfirmed,
   // the Office's call reads not confirmed, and reopened it has the changed price. Past the Office, the Office tab is
   // read-only, its Change saying the week waits until you confirm, and Change reopens the Office as owed. At 1100 px no
   // panel the check opens overflows its body, and no id is on the page twice. A bout built to slot 3's finish step: the
@@ -14329,24 +14360,24 @@ async function webkitOffice(browser) {
     if (await R.$('#intro-close')) await R.click('#intro-close');
     const fits = [];
     await R.click('[data-week-button]');
-    await R.waitForSelector('dialog.panel[open] #price', { timeout: 10000 }).catch(() => {});
+    await R.waitForSelector('#view-office #price', { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(250);
-    fits.push({ ...(await panelFit(page)), dup: await dupIds(page) });
-    const p0 = await page.evaluate(() => { const d = document.querySelector('dialog.panel[open]'), b = d?.querySelector('.panel-body'), p = document.getElementById('price');
-      p?.scrollIntoView({ block: 'center' }); p?.focus(); return { opened: d?.dataset.opened ?? null, top: b?.scrollTop ?? null, value: p?.getAttribute('aria-valuenow') ?? null }; });
-    p0.top = await page.evaluate(() => document.querySelector('dialog.panel[open] .panel-body')?.scrollTop ?? null);
+    fits.push({ fits: await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), dup: await dupIds(page) });
+    const p0 = await page.evaluate(() => { const p = document.getElementById('price');
+      p?.scrollIntoView({ block: 'start' }); p?.focus({ preventScroll: true }); return { value: p?.getAttribute('aria-valuenow') ?? null }; });
+    p0.top = await page.evaluate(() => Math.round(document.getElementById('price').getBoundingClientRect().top));
     await page.keyboard.press('ArrowUp');
     await page.waitForTimeout(300);
-    const p1 = await page.evaluate(() => { const d = document.querySelector('dialog.panel[open]'); return { open: !!d, opened: d?.dataset.opened ?? null, top: d?.querySelector('.panel-body')?.scrollTop ?? null,
+    const p1 = await page.evaluate(() => { return { open: !!document.querySelector('#view-office #confirm-owner'), over: !!document.querySelector('dialog[open]'), top: Math.round(document.getElementById('price')?.getBoundingClientRect().top ?? -1),
       focus: document.activeElement?.id ?? null, value: document.getElementById('price')?.getAttribute('aria-valuenow') ?? null }; });
-    await R.click('#panel-close').catch(() => {});
+    await R.click('#tab-home').catch(() => {});
     await page.waitForTimeout(250);
-    const closed = { open: !!(await R.$('dialog.panel[open]')), card: (await callCards(page)).find((c) => c.kind === 'office') };
+    const closed = { open: !!(await R.$('#view-office')), card: (await callCards(page)).find((c) => c.kind === 'office') };
     await R.click('#home-first').catch(() => {});
-    await R.waitForSelector('dialog.panel[open] #price', { timeout: 10000 }).catch(() => {});
+    await R.waitForSelector('#view-office #price', { timeout: 10000 }).catch(() => {});
     closed.again = await page.evaluate(() => document.getElementById('price')?.getAttribute('aria-valuenow') ?? null);
     // Past the Office: the Office tab, read-only, and its Change.
-    await R.click('dialog.panel[open] #confirm-owner').catch(() => {});
+    await R.click('#view-office #confirm-owner').catch(() => {});
     await page.waitForTimeout(400);
     await R.click('[data-week-button]');
     await R.waitForSelector('dialog.panel[open][data-kind="call"]', { timeout: 10000 }).catch(() => {});
@@ -14371,8 +14402,8 @@ async function webkitOffice(browser) {
     tab.card = (await callCards(page)).find((c) => c.kind === 'office');
     // Slot 3's finish step on the Card tab.
     await R.click('#home-first').catch(() => {});
-    await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 }).catch(() => {});
-    await R.click('dialog.panel[open] #confirm-owner').catch(() => {});
+    await R.waitForSelector('#view-office #confirm-owner', { timeout: 10000 }).catch(() => {});
+    await R.click('#view-office #confirm-owner').catch(() => {});
     await page.waitForTimeout(400);
     await R.click('[data-week-button]');
     await R.waitForSelector('dialog.panel[open] #call-book-all', { timeout: 10000 }).catch(() => {});
@@ -14398,14 +14429,14 @@ async function webkitOffice(browser) {
         slot: document.querySelector('#view-card .slot-row[aria-current="step"]')?.id ?? null, focus: document.activeElement?.id ?? null }), go));
     }
     const build1 = JSON.stringify((await saved(page)).build ?? null);
-    const ok1 = p0.opened && p1.open && p1.opened === p0.opened && p1.top === p0.top && p1.focus === 'price' && p1.value !== p0.value;
+    const ok1 = p1.open && !p1.over && Math.abs(p1.top - p0.top) <= 1 && p1.focus === 'price' && p1.value !== p0.value;
     const ok2 = !closed.open && /not confirmed/.test(closed.card?.title ?? '') && closed.again === p1.value;
     const ok3 = tab.looked.confirm && tab.looked.price && !/^Confirm office/.test(tab.looked.wb?.label ?? '') && tab.reopened.confirm && tab.reopened.price && /^Confirm office/.test(tab.wb?.label ?? '') && /not confirmed/.test(tab.card?.title ?? '') && tab.card?.stamp === 'owed';
     const ok4 = fits.length === 3 && fits.every((f) => f.fits && f.dup.length === 0);
     // The Card tab keeps focus on itself, as a tab does; it opens the card at slot 3.
     const ok5 = lands.length === 2 && lands.every((l) => l.card && l.slot === 'slot-2' && (l.go === '#tab-card' || l.step === 'step-finish')) && build1 === build0 && build0 !== 'null' && (await dupIds(page)).length === 0;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && errors.length === 0,
-      `panels keep the work: a re-render ${ok1}, closed unconfirmed ${ok2}, the Office tab past its step ${ok3}, every panel fits with unique ids ${ok4}, slot 3's finish step ${ok5} (${JSON.stringify({ p0, p1, closed, tab, fits, lands, errors }).slice(0, 1800)})`);
+      `the Office and the panels keep the work: a re-render ${ok1}, left unconfirmed ${ok2}, the Office tab past its step ${ok3}, every panel fits with unique ids ${ok4}, slot 3's finish step ${ok5} (${JSON.stringify({ p0, p1, closed, tab, fits, lands, errors }).slice(0, 1800)})`);
     await ctx.close();
   }
   // 208. Changing the Office keeps the call and the card (hub T5, A1): the call locked with a dirty finish, the Office
@@ -14425,8 +14456,8 @@ async function webkitOffice(browser) {
       await page.raw.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
       if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
       await page.raw.click('[data-week-button]');
-      await page.raw.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
-      await page.raw.click('dialog.panel[open] #confirm-owner');
+      await page.raw.waitForSelector('#view-office #confirm-owner', { timeout: 10000 });
+      await page.raw.click('#view-office #confirm-owner');
       await page.waitForTimeout(400);
       await page.raw.click('[data-week-button]');
       await page.raw.waitForSelector('dialog.panel[open] #call-lock', { timeout: 10000 });
@@ -14523,8 +14554,8 @@ async function webkitOffice(browser) {
     };
     const office = async (page) => {
       await page.raw.click('[data-week-button]');
-      await page.raw.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
-      await page.raw.click('dialog.panel[open] #confirm-owner');
+      await page.raw.waitForSelector('#view-office #confirm-owner', { timeout: 10000 });
+      await page.raw.click('#view-office #confirm-owner');
       await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 10000 }).catch(() => {});
       await page.waitForTimeout(300);
     };
@@ -14559,8 +14590,8 @@ async function webkitOffice(browser) {
       // The panel names the owed call, and its own button opens it (audit pass 3: Open the Office ›).
       await page.raw.click(before.buttons.length ? '#home-first' : '[data-week-button]');
       await page.waitForTimeout(300);
-      before.opens = await page.evaluate(() => !!document.querySelector('dialog.panel[open] #confirm-owner'));
-      if (await page.raw.$('dialog.panel[open] #confirm-owner')) { await page.raw.click('dialog.panel[open] #confirm-owner'); await page.waitForTimeout(400); }
+      before.opens = await page.evaluate(() => !!document.querySelector('#view-office #confirm-owner'));
+      if (await page.raw.$('#view-office #confirm-owner')) { await page.raw.click('#view-office #confirm-owner'); await page.waitForTimeout(400); }
       const after = await bigOf(page);
       await page.raw.click('#home-call');
       await page.waitForTimeout(300);
@@ -14942,7 +14973,7 @@ async function webkitOffice(browser) {
       `through the night and home: the results in the frame ${ok1}, On to Home ${ok2}, a big show's Show File then Home ${ok3}, Play ahead and Escape land Home with no earlier week's notice ${ok4} (${JSON.stringify({ night, links, home, sf, afterFile, bigHome, ahead, escaped, errors })})`);
   }
   // 199. The newcomer's first week on the hub (hub T7, spec §10): the guide outlines the week button at Answer: Opening
-  // prices, then the price inside the Office's panel; the week button at Call the main event, then the winner step inside
+  // prices, then the price on the Office's page; the week button at Call the main event, then the winner step inside
   // the call's panel; the week button at Run the week ▶. The guided week's results are its own (the guide's result, in
   // place of the results screen): Run lands on Home with the week's review, its headline outlined and the last step's
   // coach line beside it, where Done ends the guide, the focus on Home's heading (hub T8).
@@ -14950,7 +14981,7 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
     const at = () => page.evaluate(() => ({
       wb: document.querySelector('[data-week-button] .week-label')?.textContent.trim() ?? null, wbId: document.querySelector('[data-week-button]')?.id ?? null,
-      target: [...document.querySelectorAll('.coach-target')].map((e) => e.id), coach: document.getElementById('guide-coach')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) ?? null,
+      inOffice: !!document.querySelector('#view-office #guide-coach'), target: [...document.querySelectorAll('.coach-target')].map((e) => e.id), coach: document.getElementById('guide-coach')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) ?? null,
       inPanel: !!document.querySelector('dialog.panel[open] #guide-coach'), panel: !!document.querySelector('dialog.panel[open]'),
       results: !!document.querySelector('#results-screen'), home: !!document.querySelector('#home'), review: !!document.querySelector('#week-review') }));
     await page.click('#new-game');
@@ -14963,7 +14994,7 @@ async function webkitOffice(browser) {
     await page.waitForTimeout(200);
     const s = [await at()];
     await page.raw.click('[data-week-button]');
-    await page.raw.waitForSelector('dialog.panel[open] #price', { timeout: 10000 });
+    await page.raw.waitForSelector('#view-office #price', { timeout: 10000 });
     s.push(await at());
     await page.raw.click('#confirm-owner');
     await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 60000 }).catch(() => {});
@@ -14989,7 +15020,7 @@ async function webkitOffice(browser) {
     await ctx.close();
     const [a, b, c, d, e, f] = s;
     const ok = a.wb === 'Answer Opening prices' && a.target.join() === a.wbId && !a.panel
-      && b.target.join() === 'price' && b.inPanel && /^Step 1 of 4/.test(b.coach ?? '')
+      && b.target.join() === 'price' && b.inOffice && !b.panel && /^Step 1 of 4/.test(b.coach ?? '')
       && c.wb === 'Call the main event' && !c.panel && c.target.join() === c.wbId
       && d.target.join() === 'step-winner' && d.inPanel && /^Step 2 of 4/.test(d.coach ?? '')
       && e.coach?.includes('Card ready · Approve & run ▶') && e.wb === 'Approve & run ▶' && e.wbId === 'approve-run' && e.target.join() === 'approve-run'
@@ -15074,9 +15105,9 @@ async function webkitOffice(browser) {
     await R.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
     if (await R.$('#intro-close')) await R.click('#intro-close');
     await R.click('[data-week-button]');
-    await R.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
+    await R.waitForSelector('#view-office #confirm-owner', { timeout: 10000 });
     await page.waitForTimeout(700);
-    await R.click('dialog.panel[open] #confirm-owner');
+    await R.click('#view-office #confirm-owner');
     await R.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 10000 }).catch(() => {});
     await R.waitForSelector('#home .face-off', { timeout: 10000 }).catch(() => {});
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -15155,8 +15186,8 @@ async function webkitOffice(browser) {
     const order = { kinds, between, tabs: ids('tab').join() === want.tabs.join(), calls: want.calls.every((x) => ids('call').includes(x)) && want.calls.length > 0,
       tiles: want.tiles.every((x) => ids('tile').includes(x)) && want.tiles.length >= 3 };
     // A panel by the keyboard, from a call that isn't the main event's (whose panel opens on the call's own heading,
-    // hub T6), nor one answered on its letter in the Inbox (D232): its title, Tab inside it, Escape back to the Open.
-    const open = want.calls.find((x) => /^call-open-/.test(x) && !/^call-open-(call|underpaid|prices|renewal|refusal)/.test(x)) ?? want.calls[0];
+    // hub T6), nor the Office's, a page of its own (I524), nor one answered on its letter in the Inbox (D232): its title, Tab inside it, Escape back to the Open.
+    const open = want.calls.find((x) => /^call-open-/.test(x) && !/^call-open-(call|office|underpaid|prices|renewal|refusal)/.test(x)) ?? want.calls[0];
     await page.evaluate((id) => document.getElementById(id)?.focus(), open);
     await page.keyboard.press('Enter');
     await R.waitForSelector('dialog.panel[open]', { timeout: 10000 }).catch(() => {});
@@ -15223,8 +15254,8 @@ async function webkitOffice(browser) {
       await page.raw.waitForSelector(callSel('office'), { timeout: 60000 }).catch(() => {});
       if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
       await page.raw.click('[data-week-button]');
-      await page.raw.waitForSelector('dialog.panel[open] #confirm-owner', { timeout: 10000 });
-      await page.raw.click('dialog.panel[open] #confirm-owner');
+      await page.raw.waitForSelector('#view-office #confirm-owner', { timeout: 10000 });
+      await page.raw.click('#view-office #confirm-owner');
       await page.waitForTimeout(400);
       await page.raw.click('[data-week-button]');
       await page.raw.waitForSelector('dialog.panel[open] #call-lock', { timeout: 10000 });
@@ -17044,7 +17075,10 @@ async function webkitOffice(browser) {
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    await page.waitForSelector('dialog.panel[open] #confirm-owner');
+    await page.click('#confirm-owner');
+    await page.waitForTimeout(700);
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('dialog.panel[open][data-kind="call"] #call-lock');
     await page.waitForFunction(() => !document.querySelector('dialog.panel[open]')?.getAnimations().some((a) => a.playState === 'running'), null, { timeout: 2000 }).catch(() => {});
     const read = () => page.evaluate(() => { const b = document.querySelector('dialog.panel[open] .panel-body');
       return { y: window.scrollY, top: b ? Math.round(b.scrollTop) : null, room: b ? b.scrollHeight - b.clientHeight : null, page: document.documentElement.scrollHeight - window.innerHeight }; });
@@ -18696,7 +18730,7 @@ async function webkitOffice(browser) {
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
     if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
     await page.raw.click('[data-week-button]');
-    await page.raw.waitForSelector('dialog.panel[open] #price', { timeout: 10000 });
+    await page.raw.waitForSelector('#view-office #price', { timeout: 10000 });
     await page.raw.click('#confirm-owner');
     await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(300);
@@ -20827,6 +20861,7 @@ async function webkitOffice(browser) {
     const saveAs = async (name) => { await page.click('#save-as'); await page.fill('#save-name', name); await page.click('#save-confirm'); await page.waitForTimeout(300); };
     const notice = () => page.evaluate(() => { const n = document.getElementById('start-notice'); return n ? { text: n.textContent, kind: n.dataset.kind, role: n.getAttribute('role'), live: n.getAttribute('aria-live') } : null; });
     const saidSaved = () => page.evaluate(() => window.__said.filter((t) => /Saved as “A03 save”/.test(t)).length);
+    await page.raw.click('#tab-home');
     await saveAs('A03 save');
     const first = await notice(), said1 = await saidSaved();
     // A re-render on the same screen: the top star's file opens over Home and closes.
@@ -21001,10 +21036,10 @@ async function webkitOffice(browser) {
       `the painted road sign names day, town and hall inside the picture at every width, under its caption and one primary action, the longest night line whole at 320 px (${JSON.stringify({ kind, at, long, errors })})`);
   }
   // 312. Tap areas, focus and zoom on Home and the card (Ringside A06). On a phone (320, 390 and 430 px, with touch),
-  // every control on Home, in the Office panel and on the card being built answers a tap anywhere in the 44×44 square
+  // every control on Home, in the Office and on the card being built answers a tap anywhere in the 44×44 square
   // centred on it (a 5×5 grid of elementFromPoint, a label counting for its own input), with no horizontal scroll; at
   // 1100 px each of the first 20 Tab stops shows a focus ring; at 200% zoom Home has no horizontal scroll, the road or
-  // program caption isn't clipped and no two controls overlap; and the wrestler file, the Office panel and a date or goal
+  // program caption isn't clipped and no two controls overlap; and the wrestler file, the Office and a date or goal
   // tile each hand the focus back to the control that opened them.
   {
     const TAPS = (scopes) => {
@@ -21051,8 +21086,8 @@ async function webkitOffice(browser) {
     await sweep('elsewhere', HOME);
     await toWeek(page);
     await page.raw.click('#home-first');
-    await page.raw.waitForSelector('dialog.panel[open]');
-    await sweep('office', ['dialog.panel[open]']);
+    await page.raw.waitForSelector('#view-office #confirm-owner');
+    await sweep('office', ['#view-office', '#action-bar']);
     // The Office's Delegate… menu with Play ahead open: its select and its pause box (the final review's I2).
     await page.evaluate(() => { const m = document.getElementById('delegate-menu'); if (m) m.open = true; });
     await page.waitForTimeout(250);
@@ -21077,15 +21112,17 @@ async function webkitOffice(browser) {
     await sweep('review', HOME);
     await page.raw.click('#take-price-lead');
     const price = await page.evaluate(() => document.activeElement?.id);
-    if (await page.raw.$('dialog.panel[open]')) await page.keyboard.press('Escape');
+    await page.goBack();
+    await page.waitForTimeout(300);
     const priceBack = await page.evaluate(() => document.activeElement?.id);
-    check(price === 'price' && priceBack === 'take-price-lead', `the guided review opens the Office at Ticket price and Escape returns to its link (${price}, ${priceBack})`);
+    check(price === 'price' && priceBack === 'take-price-lead', `the guided review opens the Office at Ticket price and Back returns to its link (${price}, ${priceBack})`);
     await page.raw.click('#week-details > summary');
     await page.raw.click('#take-price-t0');
     const fromNumbers = await page.evaluate(() => document.activeElement?.id);
-    await page.keyboard.press('Escape');
+    await page.goBack();
+    await page.waitForTimeout(300);
     const numbersBack = await page.evaluate(() => document.activeElement?.id);
-    check(fromNumbers === 'price' && numbersBack === 'take-price-t0', `Escape reopens the week's numbers and returns to its own Ticket price link (${fromNumbers}, ${numbersBack})`);
+    check(fromNumbers === 'price' && numbersBack === 'take-price-t0', `Back reopens the week's numbers and returns to its own Ticket price link (${fromNumbers}, ${numbersBack})`);
     await ctx.close();
     // An unguided Road run: the Office with Play ahead open, the results and Home after Continue.
     const r = await fresh(browser, undefined, { touch: true });
@@ -21093,8 +21130,8 @@ async function webkitOffice(browser) {
     await newRun(page2);
     await page2.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page2.evaluate(() => document.getElementById('intro-close')?.click());
-    if (!(await page2.raw.$('dialog.panel[open]'))) { await toWeek(page2); await page2.raw.click('#home-first'); }
-    await page2.raw.waitForSelector('dialog.panel[open] #play-ahead', { timeout: 30000 }).catch(() => {});
+    if (!(await page2.raw.$('#view-office #confirm-owner'))) { await toWeek(page2); await page2.raw.click('#home-first'); }
+    await page2.raw.waitForSelector('#view-office #play-ahead', { timeout: 30000 }).catch(() => {});
     await page2.evaluate(() => { const d = document.getElementById('play-ahead'); if (d) d.open = true; });
     const sweepOn = async (pg, name, scopes) => {
       states[name] = {};
@@ -21104,7 +21141,7 @@ async function webkitOffice(browser) {
         states[name][w] = await pg.evaluate(TAPS, scopes);
       }
     };
-    await sweepOn(page2, 'road-office', ['dialog.panel[open]']);
+    await sweepOn(page2, 'road-office', ['#view-office', '#action-bar']);
     await page2.click('#confirm-owner');
     // Review 35: the locked card has its own controls. Try them between the phone and desktop breakpoints too.
     await lineup(page2);
@@ -21171,12 +21208,12 @@ async function webkitOffice(browser) {
     }
     const ringless = rings.filter((x) => x && !x.ring).map((x) => x.id);
     const opened = {};
-    for (const [id, close] of [['tile-star', 'Escape'], ['home-first', '#panel-close'], ['tile-date', '#panel-close'], ['tile-goal', '#panel-close']]) {
+    for (const [id, close] of [['tile-star', 'Escape'], ['home-first', 'Back'], ['tile-date', '#panel-close'], ['tile-goal', '#panel-close']]) {
       if (!(await d.page.raw.$(`#${id}`))) continue;
       if (id === 'tile-goal' && 'tile-date' in opened) continue;
       await d.page.raw.click(`#${id}`);
       await d.page.waitForTimeout(400);
-      if (close === 'Escape') await d.page.keyboard.press('Escape'); else await d.page.raw.click(close);
+      if (close === 'Escape') await d.page.keyboard.press('Escape'); else if (close === 'Back') await d.page.goBack(); else await d.page.raw.click(close);
       await d.page.waitForTimeout(400);
       opened[id] = await d.page.evaluate(() => document.activeElement?.id ?? null);
     }
@@ -21201,7 +21238,7 @@ async function webkitOffice(browser) {
     const dErrors = d.errors;
     await d.ctx.close();
     check(rings.filter(Boolean).length >= 10 && ringless.length === 0 && back && zoom.scroll <= 0 && zoom.clipped !== true && zoom.hits.length === 0 && dErrors.length === 0,
-      `at 1100 px each Tab stop on Home shows a focus ring, 200% zoom keeps Home whole, and closing a file or panel gives the focus back (${JSON.stringify({ ringless, rings: rings.filter(Boolean).length, opened, zoom, dErrors })})`);
+      `at 1100 px each Tab stop on Home shows a focus ring, 200% zoom keeps Home whole, and closing a file or a panel, or going Back from the Office, gives the focus back (${JSON.stringify({ ringless, rings: rings.filter(Boolean).length, opened, zoom, dErrors })})`);
   }
 
   // 313. Saturday's private review beside Run, after the assisted call and a reload. A DQ run opens its first bout.
@@ -22017,8 +22054,8 @@ async function webkitOffice(browser) {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
         await page.setViewportSize({ width, height: 850 });
         const issues = await page.evaluate(sel => {
-          const section = document.querySelector(sel), dialog = section?.closest('dialog');
-          if (!dialog) return ['panel missing'];
+          const section = document.querySelector(sel), dialog = section?.closest('dialog') ?? section?.closest('#view-office');
+          if (!dialog) return ['page missing'];
           const clipped = [document.documentElement, dialog, section, ...section.querySelectorAll('.scroll, fieldset, .bid-letter, .bc-option')].filter(e =>
             e.clientWidth && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className);
           const small = window.innerWidth > 430 ? [] : [...section.querySelectorAll('button, select, summary, label.check-row, label.bc-row')].filter(e => {
@@ -23723,9 +23760,14 @@ async function webkitOffice(browser) {
       await page.raw.waitForSelector('#confirm-owner');
       const applied = await saved(page);
       check(!applied.answers.owner && applied.draft.value.release === pick.slice('row-release-'.length) && applied.draft.value.price === before.answers.owner.ticketPrice, 'Only Apply reopens the Office with the same admission price');
+      // The Office is a page (I524): Escape goes Home, as on every tab, and the Roster tab returns to the roster he came from.
       await page.keyboard.press('Escape');
       await page.waitForTimeout(120);
-      check(await page.evaluate(() => document.activeElement.id === 'talent-tab-roster'), 'Closing the reopened Office comes back to the roster');
+      const home = await page.evaluate(() => !!document.querySelector('#tab-home[aria-pressed="true"]') && !document.querySelector('dialog[open]'));
+      // The page takes a second press this soon after Apply for a stray one.
+      await page.waitForTimeout(700);
+      await page.raw.click('#tab-roster');
+      check(home && await page.evaluate(() => !!document.querySelector('#talent-tab-roster.on, #talent-tab-roster[aria-pressed="true"], #talent-tab-roster[aria-selected="true"], #talent-tab-roster[aria-current]')), 'Escape leaves the reopened Office for Home, and the Roster tab returns to the roster');
     }
     check(!errors.length, `The review of booked wrestlers runs without page errors (${errors})`);
     await ctx.close();
@@ -24706,7 +24748,7 @@ async function webkitOffice(browser) {
     await r.waitForSelector('#home .big-panel', { timeout: 60000 });
     if (await r.$('#intro-close')) await r.click('#intro-close');
     await r.click('[data-week-button]');
-    await r.click('dialog.panel[open] #confirm-owner');
+    await r.click('#view-office #confirm-owner');
     await r.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 60000 });
     await r.click('[data-week-button]');
     await r.waitForSelector('dialog.panel[open] #step-winner');
@@ -24824,7 +24866,7 @@ async function webkitOffice(browser) {
     await r.waitForSelector('#home .big-panel', { timeout: 60000 });
     if (await r.$('#intro-close')) await r.click('#intro-close');
     await r.click('[data-week-button]');
-    await r.click('dialog.panel[open] #confirm-owner');
+    await r.click('#view-office #confirm-owner');
     await r.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 60000 });
     const before = await saved(page);
     await call();
@@ -26913,7 +26955,7 @@ async function webkitOffice(browser) {
     const plain = await page.$eval('#home .big-panel', el => [document.body, el].every(e => getComputedStyle(e).backgroundImage === 'none'));
     if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
     await page.raw.click('[data-week-button]');
-    await page.raw.waitForSelector('dialog.panel[open] #confirm-owner');
+    await page.raw.waitForSelector('#view-office #confirm-owner');
     check(title === 1 && venue && plain && !errors.length, 'The lite game plays from disk with a painted title, a flat marquee and no script errors (' + errors.join(', ') + ')');
   });
   // 506. A failed standing row does not prevent a smaller crowd from appearing.
@@ -26950,7 +26992,7 @@ async function webkitOffice(browser) {
     await sweep('nav .tab', 8, 'all eight views including Inbox');
     await tap('#week-answer', 670);
     await sweep('#price-down, #price-up, #sat-down, #sat-up', 4, 'Road and Saturday prices');
-    await sweep('dialog.panel [id^="sat-by-"]', 3, 'the three ways to set Saturday\'s price');
+    await sweep('#view-office [id^="sat-by-"]', 3, 'the three ways to set Saturday\'s price');
     await roadPaper(tap);
     await tap(800, '#results-continue', '#tab-roster');
     await page.locator('#roster-board-search').fill('Logan');
@@ -27180,23 +27222,37 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
   }
-  // 485. Escape from opening prices returns to the control actually used, without scrolling Home.
+  // 485. Back from opening prices returns to the control actually used, without scrolling Home (I524: the Office is a
+  // page, so it's Back, where it was Escape). Escape from the call, a panel, does the same.
   {
     const { ctx, page, errors, road, tap, settle } = await auditPhone(browser, 390, 844, 'dark');
     await road();
     await tap('#home-first');
-    await page.keyboard.press('Escape');
+    await page.waitForSelector('#view-office #desk-title');
+    await page.goBack();
     await settle();
-    check(await page.evaluate(() => document.activeElement.id === 'home-first'), 'Escape returns to Open the Office');
-    for (let i = 0; i < 24 && !await page.evaluate(() => document.activeElement.id === 'week-answer'); i++) await page.keyboard.press('Tab');
-    await settle();
+    check(await page.evaluate(() => document.activeElement.id === 'home-first'), 'Back returns to Open the Office');
+    const toDock = async id => { for (let i = 0; i < 40 && !await page.evaluate(id => document.activeElement.id === id, id); i++) await page.keyboard.press('Tab'); await settle(); };
+    await toDock('week-answer');
     const y = await page.evaluate(() => window.scrollY);
     await page.keyboard.press('Enter');
-    await page.waitForSelector('#panel-title');
-    await page.keyboard.press('Escape');
+    await page.waitForSelector('#view-office #desk-title');
+    await page.goBack();
     await settle();
     check(y > 0 && await page.evaluate(y => document.activeElement.id === 'week-answer' && window.scrollY === y, y) && !errors.length,
-      'Escape returns to Answer opening prices in the dock without moving the page');
+      'Back returns to Answer opening prices in the dock without moving the page');
+    await tap('#home-first');
+    await page.waitForSelector('#view-office #confirm-owner');
+    await tap(670, '#view-office #confirm-owner');
+    await settle();
+    await toDock('week-call');
+    const y2 = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#call-title');
+    await page.keyboard.press('Escape');
+    await settle();
+    check(await page.evaluate(y => document.activeElement.id === 'week-call' && window.scrollY === y, y2) && !errors.length,
+      'Escape returns to Call the main event in the dock without moving the page');
     await ctx.close();
   }
   // 486. Rotate Feuds after the first Road paper. Match each visible outlook, result and booking action to its pair.
@@ -29339,7 +29395,7 @@ async function webkitOffice(browser) {
         `${label} keeps every focus clear of the bars at 640 × 360 both ways (${counts}, ${JSON.stringify(bad.slice(0, 6))})`);
     };
     await scratchRun(page);
-    await tour('Office', 'dialog.panel[open]');
+    await tour('Office', '#view-office');
     await page.focus('#delegate-summary');
     await page.keyboard.press('Enter');
     await r.waitForSelector('#play-ahead summary');
@@ -30927,7 +30983,7 @@ async function webkitOffice(browser) {
       check(clear, 'The dock leaves the last Home button in view and keeps its tap areas at ' + width);
     }
     await r.click('[data-week-button]');
-    await r.waitForSelector('dialog.panel[open] #confirm-owner');
+    await r.waitForSelector('#view-office #confirm-owner');
     await inspect('Office panel');
     await page.click('#confirm-owner');
     await page.waitForSelector('#call-lock');
@@ -32838,8 +32894,17 @@ async function webkitOffice(browser) {
     await playAheadTo(page, null, '#recap-accept');
     await toWeek(page);
     await takeRenewals(page);
+    // On the Office's own page the week button waits for the station's answer, then confirms the Office (I524).
+    await page.waitForSelector('#tv-accept');
+    const label = () => page.evaluate(() => document.querySelector('[data-week-button] .week-label')?.textContent ?? '');
+    const asked = await label();
     await page.click('#tv-accept');
-    await page.click('#confirm-owner');
+    const answered = await label();
+    check(/^Answer /.test(asked) && answered === 'Confirm office changes', `the week button waits for Channel 6's answer, then confirms the Office (${JSON.stringify({ asked, answered })})`);
+    await page.waitForTimeout(700);
+    await page.raw.click('[data-week-button]');
+    await page.waitForTimeout(400);
+    check(await page.evaluate(() => !document.querySelector('#view-office') && !document.querySelector('dialog[open]')), 'and pressing it confirms them');
     await playAheadTo(page, 'Week 14 ', '#recap');
     await page.reload();
     await continueRun(page);
@@ -33772,7 +33837,10 @@ async function webkitOffice(browser) {
     deployment = null;
     await listenForMusic(page);
     await newRun(page);
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    // The goals slide over Home; the Office is a page of its own (I524).
+    await page.waitForSelector('#goals-open', { timeout: 60000 });
+    await page.raw.click('#goals-open');
+    await page.waitForSelector('#campaign-goals[open]');
     await page.waitForSelector('#music-note');
     const under = await page.evaluate(() => !!document.querySelector('dialog[open]'));
     await page.waitForTimeout(16500);
@@ -36211,7 +36279,8 @@ async function webkitOffice(browser) {
     const start = async () => {
       await page.click('#new-game'); await page.click('#scenario-promotion-1952'); await page.click('#start-promotion');
       await page.waitForSelector('#draft-start', { timeout: 60000 }); await page.click('#draft-start');
-      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      // Home, where the letter lies: waiting for the Office's own button would open the Office (I524).
+      await page.waitForSelector('#home', { timeout: 60000 });
     };
     const again = async () => { await page.reload(); await continueRun(page); await page.waitForSelector('#home, #confirm-owner'); };
     await start();
@@ -38156,6 +38225,138 @@ async function webkitOffice(browser) {
       await page.setViewportSize({ width: 1100, height: 900 });
     }
     check(!bad.length && !errors.length, `long stories fit (${JSON.stringify(bad)})`);
+    await ctx.close();
+  }
+  // 1980. The Office is a page from every door (I524): Home's week button and its row open #view-office with nothing over
+  // Home; the button there is its Confirm; a double-click on Home's button never confirms an Office nobody has read.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const raw = ctx.pages()[0], out = {};
+    const at = () => page.evaluate(() => ({ office: !!document.querySelector('#view-office #confirm-owner'), over: !!document.querySelector('dialog[open]'), tab: document.querySelector('[id^="tab-"][aria-pressed="true"]')?.id ?? null,
+      focus: document.activeElement?.id ?? null, top: Math.round(window.scrollY), button: document.querySelector('[data-week-button] .week-label')?.textContent ?? null }));
+    const home = async () => { await raw.keyboard.press('Escape'); if (!(await raw.$('#tab-home[aria-pressed="true"]'))) await raw.click('#tab-home'); await raw.waitForTimeout(700); };
+    await home();
+    await raw.click('[data-week-button]'); await raw.waitForTimeout(400); out.button = await at();
+    await home();
+    if (await raw.$('#home-first')) { await raw.click('#home-first'); await raw.waitForTimeout(400); out.row = await at(); }
+    await home();
+    await raw.dblclick('[data-week-button]'); await raw.waitForTimeout(400); out.twice = await at();
+    out.answered = await page.evaluate(() => !!JSON.parse(localStorage.getItem('payoff-road-to-december')).answers.owner);
+    await home(); await raw.click('[data-week-button]'); await raw.waitForTimeout(700);
+    await raw.click('[data-week-button]').catch(() => {}); await raw.waitForTimeout(500); out.done = await at();
+    const page1 = (x, focus = 'desk-title') => x && x.office && !x.over && x.tab === 'tab-office' && x.focus === focus && x.top === 0 && x.button === 'Confirm office';
+    check(page1(out.button) && (!out.row || page1(out.row)) && page1(out.twice, 'week-confirm') && !out.answered && out.done.tab === 'tab-home' && !out.done.over && /^Call the main event/.test(out.done.button ?? '') && errors.length === 0,
+      `the Office opens as its own page, and its week button confirms it (${JSON.stringify({ out, errors })})`);
+    await ctx.close();
+  }
+  // 1981. The championship letter (I524): "Not yet" and every other control on the Office's papers read at 4.5 to 1 or
+  // better in both themes, and a note under an answer runs across the sheet, never one word to a line.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await firstChampionWin(page); await page.reload(); await page.waitForSelector('#new-game');
+    await scratchRun(page, { seed: 3 });
+    await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const raw = ctx.pages()[0], bad = [];
+    if (await raw.$('dialog.panel[open]')) await raw.click('#panel-close');
+    await raw.click('#tab-office'); await page.raw.waitForSelector('#view-office #commission-later');
+    for (const [w, h] of [[1656, 930], [1100, 900], [820, 1180], [390, 844]]) for (const theme of ['dark', 'light']) for (const text of ['standard', 'largest']) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate(([t, x]) => { document.documentElement.dataset.theme = t; document.documentElement.dataset.text = x; }, [theme, text]);
+      const m = await page.evaluate(() => [...document.querySelectorAll('#commission .help')].map((e) => { const r = e.getBoundingClientRect(); return { across: r.width / e.closest('#commission').clientWidth, cut: e.scrollHeight > e.clientHeight + 1 }; }));
+      for (const x of m) if (x.across < 0.6 || x.cut) bad.push([w, theme, text, 'note', x]);
+      if (m.length !== 2) bad.push([w, 'notes', m.length]);
+      const low = await lowContrast(page, '#view-office :is(.of-letter, .of-file) :is(button, select, label, .note, .help)');
+      if (low.length) bad.push([w, theme, text, low.slice(0, 3)]);
+    }
+    check(bad.length === 0 && errors.length === 0, `every answer on the Office's papers can be read, and the letter's notes run across it (${JSON.stringify({ bad: bad.slice(0, 6), errors })})`);
+    await ctx.close();
+  }
+  // 1982. The Roster keeps its names whole (I524). Safari ignores a table cell's own minimum width, so the check takes the
+  // minimum away here: in every view of both lists no word in a wrestler's cell is cut in two and no row runs tall.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const raw = ctx.pages()[0], bad = [];
+    let read = 0;
+    await raw.keyboard.press('Escape');
+    await raw.addStyleTag({ content: 'table :is(td, th) { min-width: 0 !important; }' });
+    for (const [w, h] of [[2000, 1100], [1656, 930], [1024, 768], [820, 1180], [700, 900], [390, 844]]) for (const text of ['standard', 'largest']) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate((x) => { document.documentElement.dataset.text = x; }, text);
+      await raw.click('#tab-roster');
+      for (const tab of ['roster', 'free']) {
+        await raw.click(`#talent-tab-${tab}`);
+        const compare = await raw.$('[id$="-view-compare"]'); // a phone opens on rows; Compare is the table
+        if (compare && await compare.isVisible()) await compare.click();
+        for (const v of ['booking', 'scouting', 'contracts', 'performance', 'all']) {
+          if (!(await raw.isVisible(`#talent-view-${v}`))) continue; // a narrow window lists rows, not columns
+          await raw.click(`#talent-view-${v}`);
+          const m = await page.evaluate(() => {
+            const cut = [], cells = [...document.querySelectorAll('.talent .tw-cell > .stack')];
+            for (const c of cells) {
+              const walk = document.createTreeWalker(c, 4);
+              for (let n = walk.nextNode(); n; n = walk.nextNode()) for (const k of n.data.matchAll(/[^\s-]+/g)) {
+                const r = document.createRange(); r.setStart(n, k.index); r.setEnd(n, k.index + k[0].length);
+                if (new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1) cut.push(k[0]);
+              }
+            }
+            const scale = Number(window.getComputedStyle(document.documentElement).getPropertyValue('--type-scale')) || 1;
+            return { cells: cells.length, cut, tall: Math.round(Math.max(0, ...[...document.querySelectorAll('.talent .sim-table tbody tr')].map((r) => r.getBoundingClientRect().height)) / scale) };
+          });
+          read += m.cells;
+          if (m.cut.length || m.tall > (w < 641 ? 260 : 150)) bad.push([w, text, tab, v, m.tall, m.cut.slice(0, 3)]);
+        }
+      }
+    }
+    check(read > 500 && bad.length === 0 && errors.length === 0, `no name on the Roster is cut in two at six widths (${JSON.stringify({ read, bad: bad.length, first: bad.slice(0, 5), errors })})`);
+    await ctx.close();
+  }
+  // 1983. Back leaves the Office for the door on Home it was opened by, where Home stood, with the price changed and
+  // nothing confirmed (I524). Before, the Office was a panel and Back closed it; as a page, Back would leave the game.
+  // A file opened over the Office closes first. Confirmed, the Office leaves no step behind it in the browser's history.
+  for (const touch of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch });
+    const r = page.raw;
+    if (touch) await page.setViewportSize({ width: 390, height: 844 });
+    await newRun(page, 2);
+    await r.waitForSelector('#home .big-panel', { timeout: 60000 });
+    if (await r.$('#intro-close')) await r.click('#intro-close');
+    await page.waitForTimeout(300);
+    const at = () => page.evaluate(() => ({ home: !!document.querySelector('#home'), office: !!document.querySelector('#view-office'), focus: document.activeElement?.id ?? null, y: Math.round(window.scrollY),
+      depth: window.history.state?.payoffDepth ?? 0, price: document.getElementById('price')?.getAttribute('aria-valuenow') ?? null, file: !!document.querySelector('#file-dialog[open]') }));
+    await page.evaluate(() => { document.getElementById('home-first').scrollIntoView({ block: 'center' }); });
+    const from = await at();
+    await r.click('#home-first');
+    await r.waitForSelector('#view-office #price');
+    const opened = await at();
+    await page.focus('#price');
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(200);
+    const changed = await at();
+    await r.click('#mast-crest');
+    await r.waitForSelector('#file-dialog[open]');
+    const file = await at();
+    await page.goBack();
+    await page.waitForTimeout(300);
+    const under = await at();
+    await page.goBack().catch(() => {});
+    await page.waitForTimeout(400);
+    const back = await at().catch(() => null);
+    const door = back?.home ? await page.evaluate(() => document.getElementById('home-first')?.textContent ?? '') : null;
+    let kept = null, done = null;
+    if (back?.home) {
+      await r.click('#home-first');
+      await r.waitForSelector('#view-office #price');
+      kept = (await at()).price;
+      await page.waitForTimeout(700);
+      await r.click('#view-office #confirm-owner');
+      await page.waitForTimeout(600);
+      done = await at();
+    }
+    check(!opened.file && opened.office && file.file && under.office && !under.file && !!back?.home && back.focus === 'home-first' && Math.abs(back.y - from.y) <= 2
+      && changed.price !== opened.price && kept === changed.price && done?.home && done.depth === from.depth && !errors.length,
+      `Back leaves the Office for the door it was opened by, the price kept (${touch ? 'phone' : 'desk'}: ${JSON.stringify({ from, opened, changed, file, under, back, door, kept, done, errors })})`);
     await ctx.close();
   }
 

@@ -570,7 +570,7 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). It waits for the owner's yes; nothing is built before it. It takes in 98 and Q91's part of 59.
+**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). **Approved** (D254): built as drawn, with the booker speaking last, as Version 337 (I470, checks 1400–1409). It takes in 98 and Q91's part of 59.
 
 The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
 
@@ -582,7 +582,7 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 ### 200. The full card, in pictures (raised 2026-12-24)
 
-**Status:** the owner, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+**Status:** the owner, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 394 (I528, checks 2030–2039).
 
 This is the Card tab once the bouts are booked, the last look before *Approve & Run*. It's the one booking screen still made of text.
 
@@ -600,7 +600,7 @@ Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter fir
 
 ### 201. Start a feud, in pictures (raised 2026-12-24)
 
-**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 395 (I529, checks 2040–2049).
 
 **What's wrong with it, from the owner's screen:**
 
@@ -615,7 +615,7 @@ It should share its parts with *Pick wrestlers* and Matchups, which already work
 
 ### 202. A roster page as good as the best (raised 2026-12-24)
 
-**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059).
 
 **What the best do:**
 
@@ -638,7 +638,7 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 203. The circuit as a map you can walk (raised 2026-12-24)
 
-**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 393, with 216 (I527, checks 2010–2029).
 
 **What's wrong today:** the Circuit tab is a list of five links on an empty page. Each hall's page goes back to the list and nowhere else, so looking at all five takes ten presses. On the list, every town says "no shows yet" in week one, and the hall paintings aren't there at all.
 
@@ -654,7 +654,7 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 204. The television studio (raised 2026-12-24)
 
-**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes. It asks one question: whether the station films in the halls, with a studio you visit, or runs a studio with its own ring.
+**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): a place you visit, with the cameras still going to the halls. Version 397 (I531, checks 2060–2069).
 
 **What's wrong today:** a broadcast is a choice at a desk and a letter from the station. The only picture is a couple at home watching a set. Nobody sees a camera, the lights, the man in the booth, or a wrestler finding out the red light is on.
 
@@ -672,7 +672,7 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 
 ### 208. What a loss does to Drawing Power (raised 2026-12-24)
 
-**Status:** studied, with a proposal; waits for the owner's yes. The owner: "Does it make sense that Drawing Power is always an inverse relationship between winner and loser? … In real life, it seems like most matches will increase the drawing power of the loser, even at least a little. … There are circumstances, like a monster heel getting beaten cleanly by a low ranked face, that should result in lower star power. But it needs to be dynamic across a range of variables."
+**Status:** studied, and the proposal is **approved** (D254): Version 380 (I514, checks 1830–1839). The owner: "Does it make sense that Drawing Power is always an inverse relationship between winner and loser? … In real life, it seems like most matches will increase the drawing power of the loser, even at least a little. … There are circumstances, like a monster heel getting beaten cleanly by a low ranked face, that should result in lower star power. But it needs to be dynamic across a range of variables."
 
 **What happens now** (24 careers, two years each, 52,605 losses):
 
@@ -696,7 +696,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 212. Salary talks that hold up (raised 2026-12-25)
 
-**Status:** studied ([Q120's report](PAY-TRICKS-REPORT.md), 738 careers, and 80 fresh territories played for the review). [The proposal](SALARY-TALKS-PROPOSAL.md) waits for the owner's yes: he names his last price, and haggling costs goodwill. The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
+**Status:** studied ([Q120's report](PAY-TRICKS-REPORT.md), 738 careers, and 80 fresh territories played for the review). The owner approved [the proposal](SALARY-TALKS-PROPOSAL.md) on 2026-12-25 (D253): he names his last price, and haggling costs goodwill. Being built as Version 389 (I523). The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
 
 **Already visible in the rules, before any study:**
 
@@ -706,7 +706,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
 
-**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; waiting for the owner's yes before anything is built. The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
+**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; **approved** (D254): Version 393, with the map (I527, checks 2010–2029). The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
 
 This is what opens from the round badge beside the promotion's name: *Letterhead*, with a button at the bottom to *Itinerary*, the circuit's own file.
 
@@ -723,7 +723,7 @@ This is what opens from the round badge beside the promotion's name: *Letterhead
 
 ### 217. The ticket goes into the game (raised 2026-12-25)
 
-**Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Drawn in each place as page 8 of `design/next-pages/`; waiting for the owner's yes.
+**Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Drawn in each place as page 8 of `design/next-pages/`; **approved** (D254): Version 392 (I526, checks 2000–2009).
 
 Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
 
@@ -732,6 +732,76 @@ Today the browser tab shows an orange square with a P, the picture sent with a l
 **Status:** an art job, not started. What Version 384 (215) left.
 
 Each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Paint winter streets for Fairview and Cedar Falls and a bare one for Millbrook, matched to the [five streets](../design/five-streets/README.md), and let the page pick by the month the way the road already does.
+
+### 223. Sounds that belong to the place (raised 2026-12-25)
+
+**Status:** filed. Next: a short list of sounds, then the owner's word on it.
+
+The owner: *"Could the game use background sound effects during page or screen transitions or movement? The music is great, but it feels like of one dimensional."*
+
+- Short and quiet, and from the place you're in: a drawer opening on the Books, a letter sliding out in the Inbox, a rubber stamp when you sign somebody, tires on the road between towns, a low room tone under the music.
+- Two or three takes of each, so none of them wears thin. As easy to turn off as the music.
+- Some can be cut from the recordings we have; the others need a short recording prompt for the owner.
+
+### 224. Set your own cap on what you promise the wrestlers (raised 2026-12-25)
+
+**Status:** next after Version 390, as Version 391 (I525).
+
+The owner: *"I want the booker to be able to set a maximum percentage of the gate available to promise wrestlers, and I want the drafting and roster screens to show scheduled expenditure against that cap, and flag an error if the player tries to spend above the cap. This has nothing to do with revenue or profit, just to guide the player so that if they want to set a global salary cap for promotion, they can."*
+
+Today the only limit is the game's own 75 points (one point is 1% of the gate on a night worked).
+
+- **Setting it.** On the draft and on the Roster, beside the figure it governs. Anything from what the smallest legal roster costs up to 75. Off until the player sets it, and theirs to change in any week.
+- **What it shows.** What's promised, what the changes waiting for review would add, and what's left under the cap, with the game's 75 still marked. On the Roster, also what comes free as deals end.
+- **Going over.** A signing, a raise or a renewal that would pass the cap is stopped, and the message says by how much. It offers both ways out: promise less, or raise the cap there.
+- **A cap set below what's already promised** cancels nobody's deal. The screens say how far over it is, and nothing more can be promised until it's back under.
+- **The booker keeps to it** when he runs the Office for you or plays ahead.
+- It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.
+
+### 225. The Feuds tab, in pictures (raised 2026-12-25)
+
+**Status:** to draw for the owner's yes, as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
+
+**What's wrong today** (week three, four feuds, a wide window):
+
+- The feuds are the best stories in the game, and the page is a table of eight columns. The faces are two overlapping circles about the size of a thumbnail.
+- It never says what a feud is about. One row names its story (*Cut Him Down to Size*); the other three say only who labelled them: *The booker's*, *Grown*.
+- Two columns say the same thing on every row: *First eligible Feb. 23* and *Stale by December*. A column that can't tell two feuds apart isn't helping anybody choose.
+- *Built* is a bar with a green tick and a red tick that nothing on the page explains.
+- *Book this feud* is on every row, including the two that are already on this week's card.
+- The bottom half of the page is empty.
+
+**To draw:** each feud as a face-off with both portraits large; one line for what it's about and one for what happened last; the heat as something you can feel rising or cooling; where it is on the road from its first match to its payoff, with the dates; and the one thing worth doing about it this week. The hottest feud leads. The table stays one press away, for a career with a dozen of them, with its search and filters. On Champion it must show no forecast.
+
+### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
+
+**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). After the approved pages unless it fits sooner.
+
+The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
+
+- **Measure first,** on Q90's forty territories and forty fresh ones: what's there before the Classic, and what a weak, an ordinary and a full Classic each leave.
+- **Then set the goal for the territory** when the letters come, not one figure for all, so the night decides it in most territories. It's said once, in week 40, and doesn't move afterwards.
+- **Keep** how often each level of play wins the ending today, the other two endings, and what the money plan says about the gap (Version 336).
+- **New stories only.** One under way keeps its $26,500.
+
+### 227. A small, cheap roster makes too much money (raised 2026-12-25)
+
+**Status:** found while building the owner's cap (224). Needs a study, then a design with the owner.
+
+Twelve new careers (seeds 1–12) run by the booker for two years, each played three ways: no cap, a cap of 45 points, and the lowest cap the page allows (32 to 43 points).
+
+| | No cap | 45 points | Lowest cap |
+|---|---|---|---|
+| Cash after two years, median | $97,835 | $190,937 | $332,480 |
+| Gate and refreshments, against no cap | | 1% lower | 5% lower |
+| Wrestlers at the end, median | 11 | 11 | 9 |
+
+The lowest cap finished richer in all twelve careers. The crowd hardly notices the smaller, cheaper roster, so nearly everything saved on pay is kept. The cap only made it easy to see: anybody can sign that roster by hand today.
+
+- **Check first** that it holds over more territories and a longer career, and when a player, not the booker, runs the cards.
+- **Then find out why the gate barely moves:** how much a card's draw rests on its top two or three wrestlers, what the men underneath add, and whether towns tire of seeing the same nine.
+- **Judge it against** what the owner wants from pay: a roster that costs more should be able to earn it back.
+- **Goes with** the salary talks (212, Version 389) and the share of the gate (139), which both change what a point costs.
 
 ## Long term
 
@@ -3832,3 +3902,13 @@ The tables, bars and figures stay as they are: modern, and quick to read. The pe
 **Shipped:** in Version 388 (I522), on 2026-12-25. Found while photographing the Books for Version 386 (218).
 
 The "Then and now" tables print an average crowd with a decimal and no comma ("6984.0", "607.0") in the Books, on a feud's page and on a town's page. Print whole people the way every other crowd is printed ("6,984"), and let the change column be the difference of the two printed numbers. The code is `townComparisonRows`, `reading` and `display` in `packages/web/src/then-now.ts`; `then-now.test.ts`, `books-feud-comparison.test.ts` and two browser checks expect the decimal today.
+
+### 222. The Office is a page, every button can be read, the Roster keeps its names whole (raised 2026-12-25)
+
+**Shipped:** in Version 390 (I524), on 2026-12-25.
+
+Three messages from the owner, each with a picture of the live game:
+
+- *"The Office can't be a sliding page like this. It needs to be a full page."* Home's week button, its rows, the guide's link and the Roster's Apply opened the Office in a panel over Home. Only the Office tab opened the page.
+- *"A button isn't visible on a white background."* "Not yet" on the championship letter. In dark mode the letter set its own dark ink and left the button the page's dark navy: a contrast of 1.2 to 1.
+- *"Layout problems."* The Roster's "All" view in Safari. Safari ignores a table cell's own minimum width, so the name column gave way to every other column and names broke in the middle of a word.

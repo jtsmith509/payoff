@@ -508,6 +508,26 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D255. The Classic decides the money ending in Television Bids** (the owner, 2026-12-25). "Make the Classic count."
+
+- **Why it was asked.** The money ending needs $26,500. In Q90's forty runs the December Classic never decided it: in 23 the money was there before the show, and in 17 even a full house couldn't make up the gap.
+- **What changes.** The goal, so a strong Classic can win it and a weak one can lose it. How the goal is set is still to be measured: backlog 226, Version 399. The other two endings and careers already under way stay as they are.
+
+**D254. Nine drawn pages and rules are approved** (the owner, 2026-12-25). Asked about everything that was waiting for a yes, the owner chose:
+
+- **The farewell (192):** build it as drawn, with the booker speaking last. Version 337, with the numbers held for Q91, which it replaces.
+- **Drawing Power (208):** build the proposal. New careers only, with the full calibration. Version 380.
+- **The ticket logo (217):** Version 392.
+- **The circuit map and the company's file (203, 216):** Version 393.
+- **The full card (200):** Version 394.
+- **Start a feud (201):** Version 395.
+- **The Roster (202):** build it as drawn. The table stays, and the Release button moves to the wrestler's own panel. Version 396.
+- **The television studio (204):** a place you visit. The cameras keep going to the halls, so the money and the schedule don't change. Version 397.
+
+These come after the page fixes (390), the cap on points (391) and the salary talks (389). Each ships only after the owner's go-ahead for that version.
+
+**D253. A wrestler names his last price, and haggling is paid for in goodwill** (the owner, 2026-12-25). Asked whether to build [the proposal](SALARY-TALKS-PROPOSAL.md), the owner said: "Build last-price talks." All five parts are in: his last price, what the gate is worth to him, reasons for his ask, an office that keeps its stars, and shorter deals for men on the way down. New careers only, as Version 389 (I523), with the full calibration.
+
 **D252. The straining faces are right, so the rest get painted** (the owner, 2026-12-25). Shown the eight pairs from [Q119's trial](../design/ringside-necks/README.md), the owner said: "I'm happy with the sixteen trial faces." Codex paints the other 87 heads on the same branch, the grinning ones first, then the necks for the other five drawings. The calm faces stay in the game until the straining ones are wired in, as their own version.
 
 **D251. The Books and the Inbox are built as drawn** (the owner, 2026-12-25). Shown [the clickable sketch](../design/books-and-inbox/README.md), the owner said: "Build both pages." That settles 218 and 219. The Books come first, as Version 386: today's tables and figures inside a cloth-bound ledger, with a torn ticket for each show, an adding-machine slip for any night, and the week's biggest checks in a checkbook. The Inbox follows as Version 387: the promoter's desk, where the mail looks like what it is and is answered on the paper itself.
@@ -6619,6 +6639,17 @@ A station review with no counting shows is an early look. In the deciding week t
 - One clock holds the time left on each drawing, cue and result. A pause stops the mixer. Double speed is silent. A return to 1× resumes the house without catching up on missed sounds. The buttons stay in view in two rows on phones and one on a wide screen.
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
+
+**I524 (2026-12-25). THE OFFICE IS A PAGE, EVERY ANSWER ON ITS PAPERS CAN BE READ, AND THE ROSTER KEEPS ITS NAMES WHOLE (Version 390, backlog 222).** Page only. Three reports from the owner in one evening: "The Office can't be a sliding page like this. It needs to be a full page."; "A button isn't visible on a white background."; and, of the Roster's *All* view, "Layout problems."
+
+- **The Office opens as its own page from every door**: the week button, Home's rows, the guide's *Ticket price* link and the Roster's *Apply*. Nothing slides over Home. The other calls (the main event, a goal, the headliner, a plan, a broken finish) are one question each and still open over it.
+- **On that page the week button reads *Confirm office***, and it has an id of its own, so the second half of a double-click on Home's button never confirms an Office nobody has read. Until Channel 6's letter is answered it still says so.
+- **Back returns to the door on Home** with the changes kept and Home where it was scrolled. As a panel, Back closed it; as a page it would have left the game.
+- **"Not yet" was cream on cream.** The Office's papers set their own ink and forgot the colour a button sits on, so in the dark theme its words read at 1.2 to 1. They now carry every colour a control needs, and the letter's notes run across the sheet instead of down a column one word wide.
+- **The Roster's names were cut in Safari**, which ignores a table cell's own minimum width; the largest view squeezed them to a letter a line. The width now sits on what's inside the cell, and words in a table break only when a whole one can't fit. On a phone the *Booked* mark goes under the name, so the name has the whole column.
+- **On a short window** the phone's bottom bar no longer lies over the end of the Delegate sheet when it's opened from the keyboard. The Office tab always had this; the panel hid it.
+- **On a phone** the visitor's, the station's and the belt's choices in the Office are 44 px tall on its page too. Only the panel gave them that.
+- **Checks:** 1980–1983, each watched failing first. 1982 takes the minimum width away as Safari does: across six widths and both text sizes, 38 views had cut names on the build before and none do now. iPhones had it too (*Not drafted* as *drafte-d*). 132, 150, 190, 192, 193, 195, 199, 229, 309, 312, 325, 353, 485 and 890 follow the Office to its page, and the suite's helper goes back to it as the panel did.
 
 **I522 (2026-12-25). The paper remembers, and tells the week's own story (Version 388, backlog 129 and 221).** Page only. No rule, price or result changed. The owner: "it's still feeling very mechanical, wooden, rote and formulaic", then "go ahead with this plan, in the voice of these samples". The plan is [Writing that knows the story](writing/VOICE-PLAN.md); this is its steps 2 and 4.
 
