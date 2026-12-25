@@ -179,7 +179,7 @@ The release owner edits this table. Everyone else reads it.
 | [The booker and the paper remember](queue/Q88-booker-remembers.md) (BACKLOG 59, 52 and 57) · **shipped** | 334 | I467 | 1370–1379 |
 | [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (BACKLOG 29 and 78) · **shipped** | 335 | I468 | 1380–1389 |
 | [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (BACKLOG 69 and 58) · **shipped** | 336 | I469 | 1390–1399 |
-| [A career's last edition](queue/Q91-last-edition.md) (BACKLOG 98 and 59) | 337 | I470 | 1400–1409 |
+| The farewell (BACKLOG 192, 98 and part of 59), in place of [Q91](queue/Q91-last-edition.md) | 337 | I470 | 1400–1409 |
 | [The town's card](queue/Q92-town-card-grades.md) (BACKLOG 65) · **shipped** | 338 | I471 | 1410–1419 |
 | [Two more picture cards](queue/Q93-two-more-cards.md) (BACKLOG 63) · **shipped** | 339 | I472 | 1420–1429 |
 | [Three small leftovers](queue/Q94-three-leftovers.md) (BACKLOG 52, 60 and 94) · **shipped** | 340 | I473 | 1430–1439 |
@@ -222,7 +222,7 @@ The release owner edits this table. Everyone else reads it.
 | One press picks a wrestler and his opponent (BACKLOG 206) · **shipped** | 377 | I511 | 1800–1809 |
 | One wrestler, one skin (BACKLOG 207) · **shipped** | 378 | I512 | 1810–1819 |
 | Pictures that stay put (BACKLOG 209) · **shipped** | 379 | I513 | 1820–1829 |
-| What a loss does to Drawing Power (BACKLOG 208), waits for the owner's yes | 380 | I514 | 1830–1839 |
+| What a loss does to Drawing Power (BACKLOG 208) | 380 | I514 | 1830–1839 |
 | The Office opens as the Office (BACKLOG 210) · **shipped** | 381 | I515 | 1840–1849 |
 | What the game says is what happened (BACKLOG 213) · **shipped** | 382 | I516 | 1850–1859 |
 | Buttons, numbers and one booker (BACKLOG 214) · **shipped** | 383 | I517 | 1860–1869 |
@@ -234,7 +234,13 @@ The release owner edits this table. Everyone else reads it.
 | Salary talks: he names his last price (BACKLOG 212) | 389 | I523 | 1960–1979 |
 | The Office as a page, buttons on paper, the Roster's names (BACKLOG 222) | 390 | I524 | 1980–1989 |
 | Your own cap on points (BACKLOG 224) | 391 | I525 | 1990–1999 |
-| Next free | 392 | I526 | 2000 onward |
+| The ticket logo in the game (BACKLOG 217) | 392 | I526 | 2000–2009 |
+| The circuit's map and the company's file (BACKLOG 203 and 216) | 393 | I527 | 2010–2029 |
+| The full card, in pictures (BACKLOG 200) | 394 | I528 | 2030–2039 |
+| Start a feud, in pictures (BACKLOG 201) | 395 | I529 | 2040–2049 |
+| The Roster (BACKLOG 202) | 396 | I530 | 2050–2059 |
+| The television studio (BACKLOG 204) | 397 | I531 | 2060–2069 |
+| Next free | 398 | I532 | 2070 onward |
 
 ## Shared files
 

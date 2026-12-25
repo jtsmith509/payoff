@@ -508,6 +508,19 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D254. Nine drawn pages and rules are approved** (the owner, 2026-12-25). Asked about everything that was waiting for a yes, the owner chose:
+
+- **The farewell (192):** build it as drawn, with the booker speaking last. Version 337, with the numbers held for Q91, which it replaces.
+- **Drawing Power (208):** build the proposal. New careers only, with the full calibration. Version 380.
+- **The ticket logo (217):** Version 392.
+- **The circuit map and the company's file (203, 216):** Version 393.
+- **The full card (200):** Version 394.
+- **Start a feud (201):** Version 395.
+- **The Roster (202):** build it as drawn. The table stays, and the Release button moves to the wrestler's own panel. Version 396.
+- **The television studio (204):** a place you visit. The cameras keep going to the halls, so the money and the schedule don't change. Version 397.
+
+These come after the page fixes (390), the cap on points (391) and the salary talks (389). Each ships only after the owner's go-ahead for that version.
+
 **D253. A wrestler names his last price, and haggling is paid for in goodwill** (the owner, 2026-12-25). Asked whether to build [the proposal](SALARY-TALKS-PROPOSAL.md), the owner said: "Build last-price talks." All five parts are in: his last price, what the gate is worth to him, reasons for his ask, an office that keeps its stars, and shorter deals for men on the way down. New careers only, as Version 389 (I523), with the full calibration.
 
 **D252. The straining faces are right, so the rest get painted** (the owner, 2026-12-25). Shown the eight pairs from [Q119's trial](../design/ringside-necks/README.md), the owner said: "I'm happy with the sixteen trial faces." Codex paints the other 87 heads on the same branch, the grinning ones first, then the necks for the other five drawings. The calm faces stay in the game until the straining ones are wired in, as their own version.

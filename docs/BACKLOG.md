@@ -570,7 +570,7 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). It waits for the owner's yes; nothing is built before it. It takes in 98 and Q91's part of 59.
+**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). **Approved** (D254): built as drawn, with the booker speaking last, as Version 337 (I470, checks 1400–1409). It takes in 98 and Q91's part of 59.
 
 The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
 
@@ -582,7 +582,7 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 ### 200. The full card, in pictures (raised 2026-12-24)
 
-**Status:** the owner, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+**Status:** the owner, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 394 (I528, checks 2030–2039).
 
 This is the Card tab once the bouts are booked, the last look before *Approve & Run*. It's the one booking screen still made of text.
 
@@ -600,7 +600,7 @@ Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter fir
 
 ### 201. Start a feud, in pictures (raised 2026-12-24)
 
-**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 395 (I529, checks 2040–2049).
 
 **What's wrong with it, from the owner's screen:**
 
@@ -615,7 +615,7 @@ It should share its parts with *Pick wrestlers* and Matchups, which already work
 
 ### 202. A roster page as good as the best (raised 2026-12-24)
 
-**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059).
 
 **What the best do:**
 
@@ -638,7 +638,7 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 203. The circuit as a map you can walk (raised 2026-12-24)
 
-**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes.
+**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 393, with 216 (I527, checks 2010–2029).
 
 **What's wrong today:** the Circuit tab is a list of five links on an empty page. Each hall's page goes back to the list and nowhere else, so looking at all five takes ten presses. On the list, every town says "no shows yet" in week one, and the hall paintings aren't there at all.
 
@@ -654,7 +654,7 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 204. The television studio (raised 2026-12-24)
 
-**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and waits for the owner's yes. It asks one question: whether the station films in the halls, with a studio you visit, or runs a studio with its own ring.
+**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): a place you visit, with the cameras still going to the halls. Version 397 (I531, checks 2060–2069).
 
 **What's wrong today:** a broadcast is a choice at a desk and a letter from the station. The only picture is a couple at home watching a set. Nobody sees a camera, the lights, the man in the booth, or a wrestler finding out the red light is on.
 
@@ -672,7 +672,7 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 
 ### 208. What a loss does to Drawing Power (raised 2026-12-24)
 
-**Status:** studied, with a proposal; waits for the owner's yes. The owner: "Does it make sense that Drawing Power is always an inverse relationship between winner and loser? … In real life, it seems like most matches will increase the drawing power of the loser, even at least a little. … There are circumstances, like a monster heel getting beaten cleanly by a low ranked face, that should result in lower star power. But it needs to be dynamic across a range of variables."
+**Status:** studied, and the proposal is **approved** (D254): Version 380 (I514, checks 1830–1839). The owner: "Does it make sense that Drawing Power is always an inverse relationship between winner and loser? … In real life, it seems like most matches will increase the drawing power of the loser, even at least a little. … There are circumstances, like a monster heel getting beaten cleanly by a low ranked face, that should result in lower star power. But it needs to be dynamic across a range of variables."
 
 **What happens now** (24 careers, two years each, 52,605 losses):
 
@@ -706,7 +706,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
 
-**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; waiting for the owner's yes before anything is built. The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
+**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; **approved** (D254): Version 393, with the map (I527, checks 2010–2029). The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
 
 This is what opens from the round badge beside the promotion's name: *Letterhead*, with a button at the bottom to *Itinerary*, the circuit's own file.
 
@@ -723,7 +723,7 @@ This is what opens from the round badge beside the promotion's name: *Letterhead
 
 ### 217. The ticket goes into the game (raised 2026-12-25)
 
-**Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Drawn in each place as page 8 of `design/next-pages/`; waiting for the owner's yes.
+**Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Drawn in each place as page 8 of `design/next-pages/`; **approved** (D254): Version 392 (I526, checks 2000–2009).
 
 Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
 

@@ -2,6 +2,8 @@
 
 **Lane** Build · **Branch** `queue/q91-last-edition` · **Version** 337 · **Decision** I470 · **Browser checks** 1400–1409
 
+**Closed on 2026-12-25.** The owner approved [the farewell](../../design/farewell/README.md) (D254), which replaces this job. Its facts still stand.
+
 ## Why
 
 Promotion Mode runs eight years and then stops at a dated card. [backlog 98](../BACKLOG.md) asked for a last newspaper and an account of the eight years. 59 asked for the same kind of keepsake each December. The facts are already saved.

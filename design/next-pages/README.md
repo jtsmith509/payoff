@@ -1,6 +1,6 @@
 # Eight pages, drawn
 
-A clickable sketch for backlog 200 to 204, 216 and 217, drawn on 24 and 25 December 2026. Nothing here is built: it waits for the owner's yes. Open `index.html` through any small web server.
+A clickable sketch for backlog 200 to 204, 216 and 217, drawn on 24 and 25 December 2026. The owner approved all eight on 25 December 2026 (D254). Nothing here is built yet. Open `index.html` through any small web server.
 
 | Step | Backlog | What it proposes |
 |---|---|---|
@@ -19,4 +19,4 @@ A clickable sketch for backlog 200 to 204, 216 and 217, drawn on 24 and 25 Decem
 
 **Two marks, two jobs (216, 217).** The ticket is Payoff, the game. The round seal is Port Quinlan Wrestling, the company in it, and it replaces both the badge and the two-color flag. It is drawn from the promotion's own letters and two colors, so any company can have one. This career has no champion yet; once there is a belt, its holder takes the first frame. The picture sent with a link still needs a check that the ticket reads at the size a chat app shows it.
 
-**Open question (204).** The cameras go to the halls, as they do now, and the studio is the place you visit. The other way is a ring at the station and a sixth night of work, which changes the money.
+**Settled (204, D254).** The cameras go to the halls, as they do now, and the studio is the place you visit. A ring at the station, with a sixth night of work, was the other choice.

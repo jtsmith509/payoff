@@ -14,7 +14,6 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q91 · A career's last edition](Q91-last-edition.md) | Build | `queue/q91-last-edition` | 337 · I470 · 1400–1409 |
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
 | [Q121 · Play the live game in Safari](Q121-play-it-in-safari.md) | Test | `queue/play-388` | None |
 | [Q119 · Heads that belong to their bodies](Q119-necks-and-strain.md) | Art | `queue/q119-necks-and-strain` | None |
