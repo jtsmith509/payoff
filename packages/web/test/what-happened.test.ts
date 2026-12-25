@@ -9,7 +9,7 @@ import { beltLetter, complaintPaper } from '../src/desk-letters';
 import { nightLine } from '../src/night-words';
 import { formOf, premiseHeadline, premiseTaglines } from '../src/premise';
 import { paperPicks } from '../src/recap-notes';
-import { packRating, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
+import { packRating, premisesOf, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
 import { saturdayLead } from '../src/saturday-lead';
 import { NEW_GAME, PROMOTION } from '../src/scenarios';
 
@@ -81,6 +81,29 @@ describe('the mail', () => {
       }
     }
     expect(premiseHeadline({ kind: 'size', favoured: 'K' }, 'G', 'K', { paidOff: true, winner: 'K' }, name, { ...at, variant: 0 }).body).toContain('18 minutes');
+  });
+  it('says who won when a feud is answered before its big night', () => {
+    const size = { kind: 'size' as const, favoured: 'K' }, at = { town: 'Millbrook', minutes: 11 };
+    for (const wins of [1, 5]) {
+      const said = [0, 1, 2].map((variant) => premiseHeadline(size, 'G', 'K', 'early', name, { ...at, variant, wins }));
+      expect(new Set(said.map((s) => s.body)).size).toBe(3);
+      for (const s of said) {
+        expect(s.headline).toBe('Kid Nolan has already cut the Giant down to size');
+        expect(`${s.headline} ${s.body}`).not.toMatch(/ever happen|anyone left|undefined|null/);
+      }
+      expect(said[0]!.body).toContain(wins === 1 ? 'Millbrook' : 'five times');
+    }
+  });
+  it('reads the winner from the week’s own results, not from the plan', () => {
+    const before = { relationships: [{ key: 'G|K', program: { premise: { kind: 'size', favoured: 'K', fit: 'strong', streak: 0, routes: 2, stalls: 0 } } }], towns: [], wrestlers: {}, characters: {} };
+    const after = { ...before, towns: [{ id: 'T-A', name: 'Port Quinlan' }, { id: 'T-B', name: 'Millbrook' }], wrestlers: { G: { ringName: 'the Giant' }, K: { ringName: 'Kid Nolan' } } };
+    const heat = { type: 'heat', week: 41, participants: ['G', 'K'], payload: { premise: 'size', verdict: 'stall' } };
+    const bout = (winnerId: string, finish = 'clean') => ({ type: 'match_result', week: 41, participants: ['G', 'K'], payload: { winnerId, finish, minutes: 11, townId: 'T-B', booked: { blowoff: false } } });
+    const clip = (...bouts: object[]) => premisesOf(before as never, [...bouts, heat] as never, after as never).clips[0]!;
+    expect(clip(bout('G'), bout('K')).headline).toBe('Kid Nolan has already cut the Giant down to size');
+    expect(clip(...Array.from({ length: 5 }, () => bout('K'))).body).not.toMatch(/ever happen|will be asked to buy another/);
+    // The big man winning fair again and again is the other way a feud like this stalls.
+    expect(clip(bout('G'), bout('G')).headline).toBe('Is anyone left to cut the Giant down to size?');
   });
   it('rotates the booker\'s word on the books by the month', () => {
     const brief = (week: number, level: Brief['level'], change: number): Brief => ({ week, office: 'P', from: 'Stan', takeover: false, cash: 4_000_000, change, costs: 900_000, level });

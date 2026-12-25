@@ -34331,7 +34331,6 @@ async function webkitOffice(browser) {
     await page.keyboard.press('ArrowRight');
     const result = await page.textContent('#ms-result');
     await p.click('#ms-speed');
-    await page.keyboard.press('Space');
     await p.click('#ms-skip');
     const top = await resultsTop(page);
     // Compare the actual stored string, including packing and metadata.
@@ -34349,7 +34348,7 @@ async function webkitOffice(browser) {
     const focused = await page.evaluate(() => document.activeElement.id);
     const same = !!before && before === await bytes();
     await ctx.close();
-    check(paused.join() === 'ms-next,Play' && /Main event/.test(main) && prev !== main && result && topOk(top) && fast === '2×'
+    check(paused.join() === 'ms-pause,Play' && /Main event/.test(main) && prev !== main && result && topOk(top) && fast === '2×'
       && result === repeated && focused === 'watch-again' && same && !errors.length,
       `Space holds focus, the arrows step, Watch again keeps speed, the decision and every saved byte (${JSON.stringify({ paused, main, prev, result, top, fast, repeated, focused, same, errors })})`);
   }
@@ -38586,6 +38585,128 @@ async function webkitOffice(browser) {
     const { free, ...capped } = played, all = Object.values(capped);
     check(all.length === 2 && all.every((x) => x.week >= 20 && x.points <= x.cap && x.men >= 10) && all.some((x) => x.deals > 0) && free.cap === null && free.points > 40 && !errors.length, `1996. The booker keeps to the cap when he plays ahead (${JSON.stringify({ played, errors })})`);
     await ctx.close();
+  }
+  // 2090. One thin house on the road (Safari playtest, I534): the paper opens the Books at that town alone, and listing the
+  // rest of the road never changes what the Books said about the week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await playOfficeWeek(page);
+    const save = await saved(page), road = save.reports.at(-1).nights.filter((n) => n.kind === 'loop');
+    road.forEach((n, i) => { const people = Math.round(n.capacity * (i === road.length - 1 ? 0.22 : 0.4 + 0.1 * i)); n.gate = Math.round(n.gate / n.attendance) * people; n.attendance = people; });
+    await promotionRun(page, save);
+    await page.click('#tab-home');
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#results-books');
+    await page.raw.click('#results-books');
+    await page.raw.waitForSelector('#books-visits');
+    const read = () => page.evaluate(() => ({ said: document.querySelector('#books-visits-said')?.textContent, towns: document.querySelectorAll('#books-visits tr.town-row').length }));
+    const one = await read();
+    await page.raw.click('#books-visits-all');
+    const all = await read(), thin = road.at(-1).town;
+    await ctx.close();
+    check(one.towns === 1 && all.towns === road.length && road.length > 2 && !!one.said && one.said === all.said && new RegExp(`${thin}[^.]* lightest`).test(one.said) && !errors.length,
+      `2090. Listing the rest of the road never changes what the Books said about it (${JSON.stringify({ thin, one, all, errors })})`);
+  }
+  // 2091. In the match show Space presses the button in focus and pauses from anywhere else, and the referee ends each match
+  // of the night in different words (I534).
+  {
+    const { ctx, page, errors } = await toShowRun(browser);
+    await showUp(page);
+    const p = page.raw;
+    await p.waitForSelector('#ms-canvas[data-frame]');
+    const at = () => page.evaluate(() => ({ focus: document.activeElement.id, pause: document.querySelector('#ms-pause')?.textContent, speed: document.querySelector('#ms-speed')?.textContent }));
+    const opens = await at();
+    // A press on the show itself, off its buttons: Safari leaves the focus there after any press.
+    await p.click('#ms-bout');
+    await page.keyboard.press('Space');
+    const away = await at();
+    await ctx.pages()[0].focus('#ms-speed');
+    await page.keyboard.press('Space');
+    const speed = await at();
+    const lines = [];
+    for (let k = 0; k < 12; k++) {
+      const live = await page.textContent('#ms-live');
+      if (/Keene/.test(live) && lines.at(-1) !== live) lines.push(live);
+      if (/^Main event/.test(await page.textContent('#ms-bout'))) break;
+      await p.click('#ms-next');
+      await page.waitForTimeout(120);
+    }
+    await ctx.pages()[0].focus('#ms-skip');
+    await page.keyboard.press('Space');
+    const results = await p.waitForSelector('#results-continue, #front-page', { timeout: 5000 }).then(() => true, () => false);
+    await ctx.close();
+    // The words with every name taken out.
+    const hands = lines.map((x) => x.slice(0, x.search(/ [^.]* beat /)).replace(/"[^"]*"|\b[A-Z][a-z]+\b/g, '').replace(/\s+/g, ' '));
+    check(opens.focus === 'ms-pause' && opens.pause === 'Pause' && away.pause === 'Play' && speed.pause === 'Play' && speed.speed !== away.speed && speed.focus === 'ms-speed'
+      && results && new Set(hands).size === hands.length && hands.length > 3 && !errors.length,
+      `2091. Space presses the show's focused button and otherwise pauses; the referee never ends two matches of a night the same way (${JSON.stringify({ opens, away, speed, results, hands, errors })})`);
+  }
+  // 2092. A new career's paper leads with stories its player hasn't read in the last one, a story counts as read only once its
+  // front page has been on the screen, and a paper already printed keeps its story (I534).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-paper-read') ?? '[]'));
+    const weeks = async (n) => {
+      const out = [];
+      for (let k = 0; k < n; k++) {
+        await page.click('#delegate-run');
+        await page.raw.waitForSelector('#front-page');
+        out.push({ told: (await saved(page)).editions?.[k + 1]?.n ?? null, banner: await page.textContent('#front-page .fp-banner') });
+        await page.click('#results-continue');
+        await page.waitForSelector('#confirm-owner');
+      }
+      return out;
+    };
+    await scratchRun(page, { seed: 5 });
+    const one = await weeks(3), kept = await read();
+    await page.reload();
+    await scratchRun(page, { seed: 5 });
+    const two = await weeks(3), both = await read();
+    await page.click('#tab-home');
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const again = await page.textContent('#front-page .fp-banner');
+    await ctx.close();
+    const n = (xs) => xs.map((x) => x.told).filter((x) => x !== null);
+    check(kept.length === 1 && n(one).length === 3 && JSON.stringify(kept[0][1]) === JSON.stringify([...new Set(n(one))])
+      && both.length === 2 && JSON.stringify(both[1][1]) === JSON.stringify([...new Set(n(two))]) && n(two).filter((x) => n(one).includes(x)).length <= 1 && again === two.at(-1).banner && !errors.length,
+      `2092. The same territory played twice doesn't read the same paper twice (${JSON.stringify({ one, two, kept, both, again, errors })})`);
+  }
+  // 2093. The desk's small papers say what they are in letters a browser's smallest type size can't break: the memo's heading
+  // stays on its slip while another paper is being read (Safari playtest, I534).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await scratchRun(page, { seed: 3 });
+    let slip = null;
+    for (let k = 0; k < 8 && !slip; k++) {
+      await page.click('#tab-inbox');
+      await page.raw.waitForSelector('#inbox-rows, #inbox-title');
+      const first = await page.raw.$('#inbox-rows .ib-piece:not(:has(.ib-memo))');
+      if (first && await page.raw.$('#inbox-rows .ib-memo')) {
+        await first.click();
+        await page.waitForTimeout(400);
+        slip = await page.evaluate(() => {
+          const m = document.querySelector('.reading .ib-piece:not([hidden]) .ib-memo'), b = m?.querySelector('b');
+          if (!b) return null;
+          const zoom = Number(window.getComputedStyle(m.closest('.ib-obj')).zoom), size = parseFloat(window.getComputedStyle(b).fontSize) * zoom;
+          // The smallest type some browsers will draw is 9 px: the heading is set as if every letter had to be that big.
+          b.style.fontSize = Math.max(parseFloat(window.getComputedStyle(b).fontSize), 9 / zoom) + 'px';
+          const range = document.createRange(); range.selectNodeContents(b);
+          const t = range.getBoundingClientRect(), p = m.getBoundingClientRect();
+          return { words: b.textContent, size: Math.round(size * 10) / 10, inside: t.left >= p.left && t.right <= p.right, lines: range.getClientRects().length };
+        });
+      }
+      if (slip) break;
+      await page.click('#tab-office');
+      await playOfficeWeek(page);
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner');
+      await takeRenewals(page);
+    }
+    await ctx.close();
+    check(!!slip && slip.size >= 9 && slip.inside && slip.lines === 1 && !errors.length, `2093. A memo on the desk reads as one at a glance (${JSON.stringify({ slip, errors })})`);
   }
 
   await browser.close();

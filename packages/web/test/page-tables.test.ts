@@ -4,21 +4,23 @@ import * as blocked from '../../engine/src/gen/naming/blocked-names';
 import { CULTURES } from '../../engine/src/gen/naming/cultures';
 import { tiered } from '../../engine/src/gen/naming/random';
 import { liftNames, packTables, standIn, tableText } from '../art/page-tables';
+import * as booker from '../src/booker-line-list';
 import * as cast from '../src/cast-biographies';
 import * as lives from '../src/lives';
 import * as cards from '../src/office-card-list';
 import * as paper from '../src/paper-stories';
+import * as station from '../src/station-line-list';
 
 // The page carries its longest lists squeezed (I505). What it reads back has to be what the files say.
 describe('the page’s long lists, squeezed', () => {
   it('come back word for word, key for key', async () => {
     const { text, standIns } = await packTables();
     const back = (JSON.parse(text) as unknown[]).slice(0, -1);
-    expect(back).toEqual([lives, paper, cast, schema, cards, blocked].map((m) => ({ ...m })));
+    expect(back).toEqual([lives, paper, cast, schema, cards, station, booker, blocked].map((m) => ({ ...m })));
     // The order of a list's keys is kept too: the constants are read in it.
-    expect(JSON.stringify(back)).toBe(JSON.stringify([lives, paper, cast, schema, cards, blocked]));
+    expect(JSON.stringify(back)).toBe(JSON.stringify([lives, paper, cast, schema, cards, station, booker, blocked]));
     expect([...standIns.keys()].map((f) => f.split('/').slice(-3).join('/')))
-      .toEqual(['web/src/lives.ts', 'web/src/paper-stories.ts', 'web/src/cast-biographies.ts', 'constants/src/schema.ts', 'web/src/office-card-list.ts', 'gen/naming/blocked-names.ts']);
+      .toEqual(['web/src/lives.ts', 'web/src/paper-stories.ts', 'web/src/cast-biographies.ts', 'constants/src/schema.ts', 'web/src/office-card-list.ts', 'web/src/station-line-list.ts', 'web/src/booker-line-list.ts', 'gen/naming/blocked-names.ts']);
   });
 
   it('gives everybody the same names to be born with (I522)', async () => {

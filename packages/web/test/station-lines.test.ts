@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AirReason, AirResult } from '@payoff/engine';
-import { STATION_LINES, stationLine } from '../src/station-lines';
+import { STATION_LINES } from '../src/station-line-list';
+import { stationLine } from '../src/station-lines';
 
 const REASONS: AirReason[] = ['audience', 'feud', 'star', 'show', 'town'], RESULTS: AirResult[] = ['flop', 'fair', 'good', 'fire'];
 const cells = REASONS.flatMap((reason) => RESULTS.map((result) => ({ reason, result }))), all = cells.flatMap((x) => STATION_LINES[x.reason][x.result]);

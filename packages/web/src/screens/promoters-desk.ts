@@ -40,7 +40,7 @@ function drawn(look: Look, p: Paper, party?: Party): Child {
     case 'letter': return look === 'hand' ? h('span', { class: 'ib-env by-hand' }, h('i', { class: 'ib-flap' }), words('span', 'hand to', 'The Boss'), words('span', 'hand by', 'by hand'))
       : h('span', { class: 'ib-env' }, h('i', { class: 'ib-flap' }), h('span', { class: 'ib-corner' }, h('b', {}, p.letterhead.name), p.letterhead.sub, h('br'), p.letterhead.address.split(' · ')[0]),
         h('span', { class: 'ib-addr' }, p.inside.flatMap((x, k) => (k ? [h('br'), x] : [x]))), h('span', { class: 'ib-stamp3' }, h('b', {}, '3¢')), postmark(p));
-    case 'memo': return h('span', { class: 'ib-memo' }, h('i', { class: 'ib-pin' }), h('b', {}, 'Inter-office memorandum'), h('em', {}, `RE: ${p.re}`), lines(3), words('span', 'hand s-in', p.initial));
+    case 'memo': return h('span', { class: 'ib-memo' }, h('i', { class: 'ib-pin' }), h('b', {}, 'Memo'), h('em', {}, `RE: ${p.re}`), lines(3), words('span', 'hand s-in', p.initial));
     case 'slip': return h('span', { class: 'ib-pink' }, h('b', {}, 'While you were out'), words('span', 'hand', p.caller), h('em', {}, p.boxes.includes('called') ? '☒ Called to see you' : '☒ Telephoned'), lines(2));
     case 'wire': return h('span', { class: 'ib-wire' }, h('b', {}, 'Telegram'), h('i', {}, `=${p.to}=`), h('i', {}, p.strips[0]));
     case 'clipping': return h('span', { class: 'ib-news' }, h('b', {}, p.headline), lines(4));

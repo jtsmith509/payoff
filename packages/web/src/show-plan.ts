@@ -2,7 +2,7 @@
 // choice comes from a stream keyed by the bout's key, never Math.random. It only reads the report; the result always wins.
 import { fallOrder, isFallsBout } from './fall-slip';
 import type { FlashId } from './flash-index';
-import { actionCaption, sceneFor } from './official';
+import { decisionLines, sceneFor } from './official';
 import { winnerIdOf } from './moment';
 import { callsFor, endingFor, RESPONSE_MS, type Calls, type Ending, type Sides } from './show-cues';
 import type { MatchLine, NightLine } from './report';
@@ -304,7 +304,14 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
 export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resultLine: (m: MatchLine) => string, noteLine?: (m: MatchLine) => string | null): ShowPlan {
   const { night, nightIndex, week } = input;
   const last = night.matches.length - 1;
-  const bouts: ShowBout[] = [];
+  const bouts: ShowBout[] = [], said = new Set<string>();
+  /** What the front row saw at the finish, never in words the night has already used while there are others (I534). */
+  const witness = (m: MatchLine, crowd: Ending['reaction'], index: number): string | undefined => {
+    const all = decisionLines(m, crowd === 'pop' || crowd === 'boos' ? crowd : null), fresh = all.filter((x) => !said.has(x.id)), from = fresh.length ? fresh : all;
+    const line = from[fnv1a(`${week}:${nightIndex}:${index}:hand`) % from.length];
+    if (line) said.add(line.id);
+    return line?.text;
+  };
   night.matches.forEach((m, index) => {
     if (!m.ids) return;
     const ids: [string, string] = [m.ids[0], m.ids[1]];
@@ -340,7 +347,7 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
       index, ids, ending,
       title: index === last ? 'Main event' : `Bout ${index + 1} of ${night.matches.length}`,
       frames: coverPass(plain, { m, ids, W, tier, crowdOk, finish, input, sounds }),
-      finish, result: resultLine(m), ...(note ? { note } : {}), calls, ...(index === last || calls.crowned ? { big: true as const } : {}), caption: actionCaption(m), captionAtBell: m.scene === 'decision-1',
+      finish, result: resultLine(m), ...(note ? { note } : {}), calls, ...(index === last || calls.crowned ? { big: true as const } : {}), caption: witness(m, ending.reaction, index), captionAtBell: m.scene === 'decision-1',
       slip: isFallsBout(m) && !m.broken ? { order: fallOrder(m), time: m.falls === '1-1' } : null,
     });
   });

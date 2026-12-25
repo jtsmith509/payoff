@@ -193,18 +193,22 @@ const ledgerSection = (id: string, title: string, aside: Child, ...body: Child[]
 /**
  * The circuit's returns for the towns the Books were opened for (I207, I208): one lead observation, then one table, a
  * row a town at its last visit; a town with earlier visits opens them under its row. The lead (the review after I218)
- * says the one thing worth reading first and leaves the rest to the table: the biggest move on the visit before (the
+ * says the one thing worth reading first and leaves the rest to the table. With only some of the week's towns listed it still
+ * speaks for the whole road, so opening the rest never changes what it says (I534): the biggest move on the visit before (the
  * towns that share it, at what price), else how the houses met the office's forecast, then the lightest house.
  */
 function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement | null {
-  const per = towns.map((t) => ({ t, visits: townVisits(t) })).filter((x) => x.visits.length);
+  const read = (ts: readonly string[]) => {
+    const per = ts.map((t) => ({ t, visits: townVisits(t) })).filter((x) => x.visits.length);
+    return { per, latest: per.map((x) => ({ t: x.t, ...x.visits[0]! })), forecasts: per.some((x) => x.visits.some((v) => townVerdict(v.r, x.t, v.n) !== null)) };
+  };
+  const shown = read(towns), { per, latest, forecasts } = shown;
   if (!per.length) return null;
-  const forecasts = per.some((x) => x.visits.some((v) => townVerdict(v.r, x.t, v.n) !== null));
-  const latest = per.map((x) => ({ t: x.t, ...x.visits[0]! })), week = latest[0]!.r;
+  const week = latest[0]!.r, road = weekTowns(), about = picked && towns.every((t) => road.includes(t)) ? read(road) : shown;
   const memo = page.booksMemoNight;
   const said = memo
     ? `Bookkeeper’s memo · ${page.weekLabel(latest[0]!.r.week, false)} · ${memo.town} drew ${memo.attendance.toLocaleString('en-US')} of ${memo.capacity.toLocaleString('en-US')}.`
-    : circuitLead(per, latest, forecasts);
+    : circuitLead(about.per, about.latest, about.forecasts);
   // One main event over every night shown is said once, under the table; otherwise each row names its own.
   const mainOf = (n: WeekReport['nights'][number]) => { const m = n.matches.find((x) => x.slot === 'main'); return m ? `${m.a} vs ${m.b}` : ''; };
   const mains = latest.map((v) => mainOf(v.n));
@@ -333,6 +337,8 @@ function payrollSection(week: number): HTMLElement | null {
         h('div', { class: 'check-page', id: 'checkbook-page' }, page.payCheck(on, 'book-'), page.paySlip(on, 'book-', `${page.nameOf(on.id)}: what it paid for`))) : null,
       table));
 }
+/** Last week's road, town by town: what the returns open on, and what their first sentence is about. */
+const weekTowns = (): string[] => [...new Set(page.game!.reports.at(-1)!.nights.filter((n) => n.kind === 'loop').map((n) => n.town))];
 type TownVisit = { r: WeekReport; n: WeekReport['nights'][number] };
 /**
  * The Circuit returns' lead (the review after I218), without claiming a cause (I208): "Cedar Falls and Lone Pine each
@@ -422,7 +428,7 @@ export function booksFile(): HTMLElement {
   const lineage = lineageTable(), compared = comparePeriods(), then = comparisonBlock('books-then', 'Weekly accounts then and now', booksComparison(g.reports, g.scenario.startWeek));
   const sections = [
     // The towns the Books were opened for, or else last week's whole circuit (I208).
-    page.booksTowns?.length ? circuitReturns(page.booksTowns, !!page.booksMemoNight || last.nights.some((n) => n.kind === 'loop' && !page.booksTowns!.includes(n.town))) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
+    page.booksTowns?.length ? circuitReturns(page.booksTowns, !!page.booksMemoNight || weekTowns().some((t) => !page.booksTowns!.includes(t))) : circuitReturns(weekTowns(), false),
     ledgerSection('books-money', 'Weekly accounts', null,
       // An open ledger (I520): the weeks on one page, what they come to on the other.
       h('div', { class: `spread${two ? '' : ' one'}`, id: 'books-spread' },

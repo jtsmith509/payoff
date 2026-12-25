@@ -151,6 +151,38 @@ describe('which story leads (I522)', () => {
     expect(chooseStory(all.slice(0, 2), past(), 10, 1, big)!.n).toBe(156);
   });
 
+  it('keeps the year’s biggest night for itself (I534)', () => {
+    const nights = [...loop(bout('Mack', 'Tully', 'Mack')), { ...saturday([bout('Cole', 'Drake', 'Cole')]), kind: 'tentpole' as const }], big = bigShowOf({ nights })!;
+    expect(big).toMatchObject({ at: 4, names: ['Cole', 'Drake'], classic: true });
+    // Nothing the paper could say about the show itself: the result leads in plain words, never somebody's week on the road.
+    const road = fit(156, { a: 'Mack' });
+    expect(chooseStory([road], past(), 51, 1, big)).toBeNull();
+    // A story about the show leads even when the paper told that kind of news a week ago.
+    const own = fit(133, { a: 'Cole', b: 'Drake' }, 4);
+    expect(chooseStory([road, own], past([50, { n: 133, v: { a: 'Cole' } }]), 51, 1, big)).toBeNull();
+    expect(chooseStory([road, own], past([10, { n: 133, v: { a: 'X' } }], [50, { n: 30, v: { a: 'Cole' } }]), 63, 1, big)!.n).toBe(133);
+  });
+
+  it('leads with a story you haven’t read in another career (I534)', () => {
+    const rare = fit(3, { a: 'A' }), common = fit(133, { a: 'C' }), read = (...n: number[]) => new Map(n.map((x) => [x, 1]));
+    expect(chooseStory([rare, common], past(), 10, 1)!.n).toBe(3);
+    expect(chooseStory([rare, common], past(), 10, 1, undefined, read(3))!.n).toBe(133);
+    // Both read once: back to the rarest. One read twice waits for the other.
+    expect(chooseStory([rare, common], past(), 10, 1, undefined, read(3, 133))!.n).toBe(3);
+    expect(chooseStory([rare, common], past(), 10, 1, undefined, new Map([[3, 2], [133, 1]]))!.n).toBe(133);
+    // A big show still leads its own paper, and news that must lead isn't up for a vote.
+    const nights = [...loop(bout('Mack', 'Tully', 'Mack')), saturday([bout('Cole', 'Drake', 'Cole')])], big = bigShowOf({ nights })!;
+    expect(chooseStory([rare, fit(133, { a: 'Cole' }, 4)], past(), 10, 1, big, read(133))!.n).toBe(133);
+  });
+
+  it('says a losing streak is one, and that a full-ish house is one record', () => {
+    const lost = tell(125, { a: 'Rex Pike', n: 15, g: 'February' });
+    expect(lost.headline).toBe('Pike loses fifteen straight');
+    const house = tell(39, { t: 'Fairview', d: 'Wednesday', n: 1667, m: 133 });
+    expect(`${house.headline} ${house.story}`).not.toMatch(/two records|fewest/i);
+    expect(house.story).toContain('1,667'); expect(house.story).toContain('133');
+  });
+
   it('knows when a story has already given the big show’s result', () => {
     const big = { at: 4, names: ['Cole', 'Drake'] };
     expect(saysWho({ n: 9, v: { a: 'Drake', b: 'Cole' }, at: 4 }, big)).toBe(true);

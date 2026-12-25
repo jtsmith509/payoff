@@ -16,10 +16,10 @@ export function truths(rep: WeekReport, earlier: readonly WeekReport[], { world:
   });
 }
 
-/** `changed`: the advertised main event didn't run. `classic` is the December show's name, without its article. */
-export function weekStory(rep: WeekReport, earlier: readonly WeekReport[], result: Pick<TickResult, 'world' | 'events'>, classic: string, editions: Editions, changed: boolean): Told | null {
+/** `changed`: the advertised main event didn't run. `classic` is the December show's name, without its article. `read`: stories other careers have shown this player. */
+export function weekStory(rep: WeekReport, earlier: readonly WeekReport[], result: Pick<TickResult, 'world' | 'events'>, classic: string, editions: Editions, changed: boolean, read?: ReadonlyMap<number, number>): Told | null {
   const must = mustLead(rep, changed);
   if (must?.length === 0) return null;
   const fits = truths(rep, earlier, result, classic), past = new Map(Object.entries(editions).flatMap(([week, e]) => isTold(e) ? [[Number(week), e] as const] : []));
-  return chooseStory(must ? fits.filter((f) => must.includes(f.n)) : fits, past, rep.week, result.world.identity.seed, must ? undefined : bigShowOf(rep));
+  return chooseStory(must ? fits.filter((f) => must.includes(f.n)) : fits, past, rep.week, result.world.identity.seed, must ? undefined : bigShowOf(rep), read);
 }
