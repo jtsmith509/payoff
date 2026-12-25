@@ -34,11 +34,20 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 | 5 | 2:29 | 60 beats a minute with a slow swing, F major. The lead waits 24 seconds. It's the furthest from the others in sound, and it grows: the middle is about 6 dB louder than the opening | 12 |
 | 6 | 2:31 | 86 beats a minute, F major, the piano alone. By far the most different from the rest: hardly any bass and almost nothing above the middle, like an old record. It thins out for the last 45 seconds | 11 |
 | 7 | 2:28 | 81 beats a minute, D minor, the guitar trio with no drums. Even all the way through and it doesn't clip. The guitar plays the melody through, then again a minute later. Closest in sound to tune 1 | 7 |
-
 | 8 | 2:37 | 74 beats a minute, E major, the organ blues. The steadiest of the set. Closest in sound to tune 1 | 10 |
 | 9 | 2:28 | 108 beats a minute, D, a light swing with a clarinet. The quickest of the nine, and very quiet for its first eight seconds. Closest in sound to tune 1 | 6 |
+| 10 | 2:24 | About 123 beats a minute, G major, muted horns together | The second set, 1 |
+| 11 | 2:29 | About 81, A major, a lap steel guitar | The second set, 2 |
+| 12 | 2:27 | About 89, B flat major, the waltz. Among the closest in sound to the first nine | The second set, 3 |
+| 13 | 2:16 | 112, F major, a harmonica | The second set, 4 |
+| 14 | 2:30 | 99, D minor, the rumba | The second set, 5 |
+| 15 | 2:27 | About 117, F major, a vibraphone. The closest in sound to the first nine | The second set, 6 |
+| 16 | 2:28 | About 91, C major, an accordion | The second set, 7 |
+| 17 | 2:28 | 129, E flat major, boogie piano alone. By far the least like the others | The second set, 8 |
+| 18 | 2:28 | 70, D minor, the bass has the tune | The second set, 9 |
+| 19 | 2:17 | About 60, F major, a tenor saxophone. The slowest | The second set, 10 |
 
-**Nine office tunes, 21 minutes of music.** Three seconds apart, about 22 minutes pass before a repeat. All nine are in the repository for Version 354, trimmed and brought to one loudness. Most are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+**Nineteen office tunes, 45 minutes of music** (the second ten came on 2026-12-25, for Version 401). Three seconds apart, about 46 minutes pass before a repeat. All are in the repository, trimmed and brought to one loudness. Most are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
 
 **Show night (backlog 170).** Three pieces and the ring announcer are in hand. The originals are in [design/show-sounds](../design/show-sounds/README.md). Nothing plays them yet.
 

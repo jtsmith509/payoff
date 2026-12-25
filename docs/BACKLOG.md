@@ -818,17 +818,6 @@ The layout stays (387): the blotter, the open paper, the spike, the folder, the 
 - **The empty places** under the drawers and beside an open letter can hold what a promoter has lying around: an ashtray, a telephone, a coffee ring, a ticket roll. Nothing there looks like a button.
 - **It still has to work:** 320 px to a wide window, the largest text, both themes, and pictures that arrive late or not at all. The art loads beside the page, never inside it.
 
-### 231. More office tunes (raised 2026-12-25)
-
-**Status:** all ten takes arrived on 2026-12-25 and match their prompts. They're built into Version 401 with the voices (233). Next: GitHub's checks, then the owner's yes.
-
-The owner: *"The music is starting to get repetitive. We'll need some more tracks."*
-
-- **Why it wears thin:** nine tunes last about 22 minutes, and most measured closest in sound to the first. The same small band, mostly between 60 and 90 beats a minute.
-- **Ten more, each unlike the others:** a new lead instrument, speed and mood every time, in the same room and year. With all ten, about 47 minutes pass before a repeat.
-- **Add them as they come.** Four are enough for a version, at about 32 minutes. Match the loudness, and check each one against the nine for how close it sounds.
-- **The order should help too.** Two tunes with the same lead or nearly the same speed shouldn't follow each other.
-
 ### 232. Your card, as the town sees it (raised 2026-12-25)
 
 **Status:** to be drawn for the owner's yes, together with the Feuds tab (225).
@@ -843,19 +832,6 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 - **Announcements:** the advertisement in the Courier, a title match called as one, a telegram from a visiting star, a *Change of bill* slip when somebody can't appear.
 - **Not the same as the Card tab.** That page (200, Version 394) is where you change the card. This is where you see what you've made before you run it.
 - **Keep:** *Approve & Run* as the one main button, *Change the card*, *Undo*, Saturday and the road apart, every figure from a forecast the game already makes, and nothing hidden from Champion showing on it. Reads at 320 px. It reuses the printed pieces the game has, so the page barely grows.
-
-### 233. Voices on the radio and on Channel 6 (raised 2026-12-25)
-
-**Status:** all three recordings arrived on 2026-12-25 with every line spoken. They're built into Version 401 with the new tunes (231). Next: GitHub's checks, then the owner's yes.
-
-The owner: *"What about recording radio or TV voices to include as sounds? I know we have announcers, but we'll need to fix him. Let's put voices in now, knowing we'll likely replace them after the new year."*
-
-- **The radio is on in the office.** The tunes are already what's playing. Now and then a man talks between two of them: a plug for Saturday, a notice from the harbor, the time. It also breaks up the music (231).
-- **Never often.** One line after every third or fourth tune at the most, the least recently heard first, and only when it's true that week: the Saturday lines in a big-show week, the road line in the others, the Classic line in December.
-- **Channel 6 has a man in the booth:** the station's name, *stand by*, the sponsor, running out of time, good night. Only for a career that's on television.
-- **Through a small speaker.** The recordings come in clean and the game's copies get the narrow sound of a 1952 set.
-- **The words are on the screen too,** in one short line, for anybody playing with the sound off. The radio goes quiet with Music and Channel 6 with Sound.
-- **For now.** They're recorded again with the announcer (229) in January, in voices that will still be there.
 
 ## Long term
 
@@ -3994,3 +3970,27 @@ Today the only limit is the game's own 75 points (one point is 1% of the gate on
 - **A losing streak reads as a winning one.** "Fifteen straight for Pike" was fifteen losses. And *Two records in Fairview* counts one record twice: the biggest crowd in a hall always leaves the fewest empty seats.
 
 From the paper's own table: in the last week of *Road to December* the lead was Cassidy's four disqualifications on the road, above the Classic he won clean that decided the season.
+
+### 231. More office tunes (raised 2026-12-25)
+
+**Shipped:** in Version 401 (I535), on 2026-12-25.
+
+The owner: *"The music is starting to get repetitive. We'll need some more tracks."*
+
+- **Why it wears thin:** nine tunes last about 22 minutes, and most measured closest in sound to the first. The same small band, mostly between 60 and 90 beats a minute.
+- **Ten more, each unlike the others:** a new lead instrument, speed and mood every time, in the same room and year. With all ten, about 47 minutes pass before a repeat.
+- **Add them as they come.** Four are enough for a version, at about 32 minutes. Match the loudness, and check each one against the nine for how close it sounds.
+- **The order should help too.** Two tunes with the same lead or nearly the same speed shouldn't follow each other.
+
+### 233. Voices on the radio and on Channel 6 (raised 2026-12-25)
+
+**Shipped:** in Version 401 (I535), on 2026-12-25.
+
+The owner: *"What about recording radio or TV voices to include as sounds? I know we have announcers, but we'll need to fix him. Let's put voices in now, knowing we'll likely replace them after the new year."*
+
+- **The radio is on in the office.** The tunes are already what's playing. Now and then a man talks between two of them: a plug for Saturday, a notice from the harbor, the time. It also breaks up the music (231).
+- **Never often.** One line after every third or fourth tune at the most, the least recently heard first, and only when it's true that week: the Saturday lines in a big-show week, the road line in the others, the Classic line in December.
+- **Channel 6 has a man in the booth:** the station's name, *stand by*, the sponsor, running out of time, good night. Only for a career that's on television.
+- **Through a small speaker.** The recordings come in clean and the game's copies get the narrow sound of a 1952 set.
+- **The words are on the screen too,** in one short line, for anybody playing with the sound off. The radio goes quiet with Music and Channel 6 with Sound.
+- **For now.** They're recorded again with the announcer (229) in January, in voices that will still be there.

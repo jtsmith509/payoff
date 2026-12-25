@@ -1,0 +1,6 @@
+The radio and Channel 6 (backlog 233). Cut from the originals in design/show-sounds/ by art/derive-air-voices.ts.
+
+radio-*: ElevenLabs v3 through MegaScenes, voice Bill, 2026-12-25.
+tv-*: ElevenLabs v3 through MegaScenes, voice Roger, 2026-12-25.
+
+Written prompts only. The owner confirmed on 2026-12-24 that the game can use these voices (docs/DECISIONS.md, D245).

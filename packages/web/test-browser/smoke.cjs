@@ -36874,7 +36874,7 @@ async function webkitOffice(browser) {
     await titleInfo(page, 'credits');
     const said = await page.evaluate(() => ({ first: document.querySelector('#credits p').textContent, all: document.querySelector('#credits').textContent,
       size: parseFloat(window.getComputedStyle(document.querySelector('#how-made')).fontSize), fits: document.documentElement.scrollWidth <= 320 }));
-    const words = "AI wrote Payoff's code, painted its pictures and made its music, its announcer and its crowd. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented.";
+    const words = "AI wrote Payoff's code, painted its pictures and made its music, its announcers and its crowd. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented.";
     check(said.first === words && /SIL Open Font License/.test(said.all) && said.size >= 16 && said.fits && !(await lowContrast(page, '#how-made')).length && !errors.length,
       `Credits say how the game was made, first and in full (${JSON.stringify(said.first)}, ${said.size} px)`);
     await ctx.close();
@@ -36965,7 +36965,7 @@ async function webkitOffice(browser) {
     const s = await fresh(browser);
     await titleInfo(s.page);
     const says = await s.page.evaluate(() => document.querySelector('#sound-toggle-name')?.textContent ?? '');
-    check(says === 'Sound on show night' && !(await s.page.$('#sound-toggle-note')), `the Sound setting's name says what it covers, with no second line: ${says.slice(0, 80)}`);
+    check(says === 'Sound: shows, the desk and Channel 6' && !(await s.page.$('#sound-toggle-note')), `the Sound setting's name says what it covers, with no second line: ${says.slice(0, 80)}`);
     await s.ctx.close();
   }
   // 1752. A new champion gets the band's piece once, it carries on over the results, and the office's music waits for it.
@@ -38707,6 +38707,95 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     check(!!slip && slip.size >= 9 && slip.inside && slip.lines === 1 && !errors.length, `2093. A memo on the desk reads as one at a glance (${JSON.stringify({ slip, errors })})`);
+  }
+  // 2100. The town's radio talks between two tunes (I535): after the second and then every third, one true line in his
+  // own words on the screen, over an open panel and never in the way. Silent on the title page and with Music off.
+  {
+    deployment = musicSite('one.mp3 two.mp3 three.mp3 four.mp3');
+    const { ctx, page, errors } = await fresh(browser, () => { if (!localStorage.getItem('payoff-music')) localStorage.setItem('payoff-music', 'off'); });
+    deployment = null;
+    await scratchRun(page, { seed: 3 });
+    const tunes = await listenForMusic(page), lines = [];
+    page.on('request', (r) => { const m = /\/sounds\/(radio-[a-z]+)\.mp3$/.exec(r.url()); if (m) lines.push({ id: m[1], after: tunes.length }); });
+    await page.evaluate(() => localStorage.setItem('payoff-music', 'on'));
+    await page.keyboard.press('Shift');
+    const over = async (starts) => {
+      await page.waitForFunction((n) => window.musicTrace.starts.length === n && window.tone.currentTime > .05, starts, { timeout: 15000 });
+      const words = await page.evaluate(() => { const el = document.getElementById('on-air'); return el ? el.textContent : null; });
+      return words;
+    };
+    const skip = () => page.evaluate(() => { window.tone.currentTime = window.tone.duration - .1; });
+    const said = [];
+    let place = null;
+    for (let n = 1; n <= 7; n++) {
+      said.push(await over(n));
+      if (n === 3) place = await page.evaluate(() => {
+        const el = document.getElementById('on-air'), b = el.getBoundingClientRect(), top = document.querySelector('.topbar, header')?.getBoundingClientRect();
+        return { in: b.left >= 0 && b.right <= window.innerWidth + .5 && b.top >= (top?.bottom ?? 0) - 1, lets: window.getComputedStyle(el).pointerEvents === 'none', w: Math.round(b.width), h: Math.round(b.height) };
+      });
+      await skip();
+    }
+    await page.evaluate(() => { window.tone.pause(); });
+    const files = lines.map((x) => x.id), said3 = said[2], said7 = said[6];
+    // Music off ends the voice and takes the words away.
+    await page.evaluate(() => localStorage.setItem('payoff-on-air', '{}'));
+    await ctx.close();
+    check(files.length === 2 && files[0] !== files[1] && lines[0].after === 2 && lines[1].after === 5 && said.every((w, i) => (i === 2 || i === 6 ? /^Radio .{20}/.test(w ?? '') : w === null))
+      && said3 !== said7 && files.every((id) => id === 'radio-road' || id === 'radio-house' || id === 'radio-ten' || id === 'radio-late') && place.in && place.lets && !errors.length,
+    'The radio speaks after the second tune and every third, a different line that is true this week, in words on the screen ' + JSON.stringify({ lines, said, place, tunes: tunes.length, errors }));
+  }
+  // 2101. Channel 6 speaks once a broadcast (I535): at the desk, then going on the air, then with the result, each in
+  // words on the screen while it's said. With Sound off it says nothing.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => { window.__soundLog = []; });
+    await toBroadcast(page);
+    const heard = () => page.evaluate(() => window.__soundLog.map((x) => x.id).filter((id) => id.startsWith('tv-')));
+    const words = async () => page.waitForFunction(() => document.getElementById('on-air')?.textContent, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
+    // The line is under three seconds: hold its words on the page while three sizes are measured, each once its panel has slid in.
+    const desk = await page.waitForFunction(() => { const el = document.getElementById('on-air'); if (el) el.remove = () => { el.dataset.said = 'yes'; }; return el?.textContent; }, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
+    // Clear of the close button and the panel's own button, on a phone and a desktop.
+    const top = [];
+    for (const [width, height] of [[1100, 900], [390, 844], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(500);
+      top.push(await page.evaluate(() => {
+        const el = document.getElementById('on-air'), b = el?.getBoundingClientRect(), hits = (sel) => { const x = document.querySelector(sel).getBoundingClientRect(); return !x.width || (x.left < b.right && b.left < x.right && x.top < b.bottom && b.top < x.bottom); };
+        return !!b && el.getClientRects().length === 1 && el.matches(':popover-open') && b.left >= 0 && b.right <= window.innerWidth && b.top >= 0 && b.bottom <= window.innerHeight && !hits('dialog[open] .panel-close, dialog[open] header button') && !hits('#broadcast-air');
+      }));
+    }
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForFunction(() => document.getElementById('on-air')?.dataset.said, null, { timeout: 8000 });
+    await page.evaluate(() => { const el = document.getElementById('on-air'); delete el.remove; el.remove(); });
+    const first = await heard();
+    await airWeek(page);
+    await page.waitForTimeout(600);
+    const quietResult = (await heard()).length === first.length;
+    await nextAir(page);
+    await page.waitForTimeout(600);
+    const quietDesk = (await heard()).length === first.length;
+    await page.click('#broadcast-air');
+    const going = await words();
+    await page.waitForFunction(() => !document.getElementById('on-air'), null, { timeout: 9000 });
+    await page.waitForSelector('#moment-safe, #run-week');
+    if (await page.$('#moment-safe')) await page.click('#moment-safe');
+    await page.waitForSelector('#run-week');
+    await page.click('#run-week');
+    await page.waitForSelector('#results-continue', { timeout: 120000 });
+    await nextAir(page);
+    await airWeek(page);
+    await page.evaluate(() => document.querySelector('#air-result-set').scrollIntoView({ block: 'center' }));
+    const result = await words();
+    const third = await heard();
+    // Off is off: the fourth broadcast is the desk's turn, and it stays quiet.
+    await page.waitForFunction(() => !document.getElementById('on-air'), null, { timeout: 8000 });
+    await page.evaluate(() => localStorage.setItem('payoff-sound', 'off'));
+    await nextAir(page);
+    await page.waitForTimeout(1200);
+    const off = (await heard()).length === third.length && !(await page.$('#on-air'));
+    await ctx.close();
+    check(desk === 'Channel 6 This is WHCV, Channel 6.' && top.every(Boolean) && first.join() === 'tv-ident' && quietResult && quietDesk && /^Channel 6 Good evening, everybody\./.test(going ?? '')
+      && /^Channel 6 (Our switchboard|We have thirty|We’re having|That’s our time)/.test(result ?? '') && third.length === 3 && off && !errors.length,
+    'Channel 6 speaks once a broadcast: at the desk, going on the air and with the result ' + JSON.stringify({ desk, top, first, quietResult, quietDesk, going, result, third, off, errors }));
   }
 
   await browser.close();

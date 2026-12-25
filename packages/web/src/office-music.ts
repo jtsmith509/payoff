@@ -3,10 +3,16 @@ import { browserSwitch } from './browser-switch';
 
 // On for a new player, and one press turns it off (D244).
 const DEFAULT_ON = true;
-/** The silence between two tunes. */
-const BREATH = 3000;
+/** The silence between two tunes, and the shorter one either side of the radio. */
+const BREATH = 3000, CUE = 1500;
+/** The radio speaks after every third tune, and once after the first two of a visit. */
+const TUNES_APART = 3;
+/** The music's level while the station speaks over it. */
+const UNDER = .25;
 const ROUND = 'payoff-music-round', VOLUME = 'payoff-music-volume', TOLD = 'payoff-music-told';
 export interface Round { order: string[]; index: number }
+/** Something said between two tunes (I535). `start` as it's first heard, `end` when it's over or cut off. */
+export interface OnAir { readonly url: string; start(): void; end(): void }
 
 /** Independent of the territory. Keep the two halves apart across the boundary,
  * then each name has at least floor(n / 2) other names before it returns. */
@@ -42,8 +48,9 @@ function write(key: string, value: unknown) {
 /** Only the hosted page carries the list. The tunes play through the browser's own audio player, which reads well ahead
  * and so keeps going while the page is busy drawing. One player serves every tune: once a press has started it, Safari
  * lets it go on to the next by itself. An iPhone fixes a player's volume, so there the page's mixer sets the level.
- * `first` runs once in a browser, as the first tune starts, unless the player has already used the switch. */
-export function officeMusic(context: () => AudioContext | null, first: () => void = () => {}) {
+ * `first` runs once in a browser, as the first tune starts, unless the player has already used the switch. `between` is
+ * asked for a line on the radio when one is due, and may have none. */
+export function officeMusic(context: () => AudioContext | null, first: () => void = () => {}, between: () => OnAir | null = () => null) {
   const files = document.querySelector<HTMLMetaElement>('meta[name="office-music"]')?.content.split(' ').filter(x => /^[a-z0-9-]+\.mp3$/.test(x));
   if (!files?.length || location.protocol === 'file:') return null;
   const library = files;
@@ -61,13 +68,22 @@ export function officeMusic(context: () => AudioContext | null, first: () => voi
   let loaded = false, url = '';
   let request: AbortController | undefined, timer = 0, fading = 0, failures = 0;
   let held = false, quiet = 0, pressed = false;
+  let line: OnAir | null = null, speaking = false, since = TUNES_APART - 2, under = 0;
   let told = !!read(TOLD);
   const tell = () => { told = true; write(TOLD, true); };
-  const level = () => volume / 10;
+  const level = () => volume / 10 * (under ? UNDER : 1);
   const loud = (x: number) => { if (gain) gain.gain.value = x; else if (audio) audio.volume = x; };
   const eligible = () => pressed && !held && !document.hidden && setting.on();
 
+  /** The radio's line is over, however it ended. */
+  function hush() {
+    const l = speaking ? line : null;
+    line = null;
+    speaking = false;
+    l?.end();
+  }
   function unload() {
+    hush();
     clearInterval(fading);
     fading = 0;
     audio?.pause();
@@ -97,8 +113,8 @@ export function officeMusic(context: () => AudioContext | null, first: () => voi
     const controller = request = new AbortController();
     try {
       if (!loaded) {
-        const next = pending ??= nextTrack(library, round);
-        const response = await fetch('/music/' + next.order[next.index], { signal: controller.signal });
+        const next = line ? null : pending ??= nextTrack(library, round);
+        const response = await fetch(line ? line.url : '/music/' + next!.order[next!.index], { signal: controller.signal });
         if (!response.ok) throw Error();
         // Safari's player asks a server for part of a file, which ours doesn't serve. It reads a local copy happily.
         const tune = await response.blob();
@@ -113,18 +129,25 @@ export function officeMusic(context: () => AudioContext | null, first: () => voi
       loud(level());
       await audio.play();
       if (controller.signal.aborted) return;
+      if (line) {
+        since = 0;
+        if (!speaking) { speaking = true; line.start(); }
+        return;
+      }
+      if (pending) since++;
       advance();
       failures = 0;
       if (!told) { tell(); first(); }
     } catch (e) {
       // Not allowed yet: the tune stays loaded for the next press.
       if (controller.signal.aborted || (e as Error).name === 'NotAllowedError') return;
-      advance();
       // A missing file skips that file, never the breath between tunes.
-      const until = quiet;
+      const until = quiet, radio = !!line;
+      if (radio) since = 0;
+      else advance();
       unload();
       quiet = until;
-      if (++failures < library.length) timer = window.setTimeout(play, 0);
+      if (radio || ++failures < library.length) timer = window.setTimeout(play, 0);
     } finally {
       if (request === controller) request = undefined;
     }
@@ -136,8 +159,11 @@ export function officeMusic(context: () => AudioContext | null, first: () => voi
     } catch { /* older browsers */ }
     const el = new Audio();
     el.addEventListener('ended', () => {
+      const spoke = speaking;
+      hush();
       loaded = false;
-      quiet = Date.now() + BREATH;
+      if (!spoke && since >= TUNES_APART) line = between();
+      quiet = Date.now() + (spoke || line ? CUE : BREATH);
       void play();
     });
     el.load();
@@ -179,6 +205,15 @@ export function officeMusic(context: () => AudioContext | null, first: () => voi
       write(VOLUME, n);
       if (!fading) loud(level());
     },
+    /** Steps back for a voice over it, and comes up again. */
+    under(ms: number) {
+      if (!loaded || !audio || audio.paused || fading) return;
+      clearTimeout(under);
+      under = window.setTimeout(() => { under = 0; if (!fading) loud(level()); }, ms);
+      loud(level());
+    },
+    /** The radio is speaking. */
+    talking: () => speaking,
     hold(on: boolean) {
       held = on;
       if (on) stop(true);
