@@ -698,11 +698,14 @@ export function premisesOf(before: World, events: readonly SimEvent[], after: Wo
     if (!favoured || (paidOff === undefined && verdict !== 'stall')) continue;
     const won = events.find((x) => x.type === 'match_result' && x.participants.length === 2 && pairKey(x.participants[0]!, x.participants[1]!) === k && (x.payload.booked as { blowoff?: boolean } | undefined)?.blowoff === true);
     const winner = typeof won?.payload.winnerId === 'string' ? won.payload.winnerId : null;
+    // A feud about a man nobody can beat stalls two ways, and the paper has to know which: he was beaten clean, or he won clean again (I534).
+    const met = paidOff === undefined && kind === 'size' ? events.filter((x) => x.type === 'match_result' && x.participants.length === 2 && pairKey(x.participants[0]!, x.participants[1]!) === k && (x.payload.booked as { blowoff?: boolean } | undefined)?.blowoff !== true) : [];
+    const beaten = met.filter((x) => x.payload.winnerId === favoured && x.payload.finish === 'clean'), early = beaten.length > 0 && beaten.at(-1) === met.at(-1), last = early ? beaten.at(-1) : won;
     // Three wordings, and the next one along when two feuds of a kind end the same week (I516).
-    const sort = `${kind}/${paidOff ?? 'stall'}`, again = told.get(sort) ?? 0;
+    const sort = `${kind}/${early ? 'early' : paidOff ?? 'stall'}`, again = told.get(sort) ?? 0;
     told.set(sort, again + 1);
-    const text = premiseHeadline({ kind, favoured }, a, b, paidOff === undefined ? 'stall' : { paidOff, winner }, (id) => nameIn(after, id), {
-      town: after.towns.find((t) => t.id === won?.payload.townId)?.name ?? masthead, minutes: Number(won?.payload.minutes ?? 0), variant: pickIndex(`clipping/${e.week}/${sort}`, 3) + again });
+    const text = premiseHeadline({ kind, favoured }, a, b, early ? 'early' : paidOff === undefined ? 'stall' : { paidOff, winner }, (id) => nameIn(after, id), {
+      town: after.towns.find((t) => t.id === last?.payload.townId)?.name ?? masthead, minutes: Number(last?.payload.minutes ?? 0), wins: beaten.length, variant: pickIndex(`clipping/${e.week}/${sort}`, 3) + again });
     const read = mentions([nameIn(after, a), nameIn(after, b)]);
     text.headline = read(text.headline); text.body = read(text.body);
     clips.push(asMail(`premise-${e.week}-${k}`, 'sports_page', [a, b], { kind: 'clipping', date: dateFull(morningAfter(e.week)), subject: text.headline, from: masthead, paper: masthead, headline: text.headline, story: [text.body] }));

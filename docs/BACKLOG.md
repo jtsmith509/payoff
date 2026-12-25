@@ -790,18 +790,48 @@ The lowest cap finished richer in all twelve careers. The crowd hardly notices t
 - **Judge it against** what the owner wants from pay: a roster that costs more should be able to earn it back.
 - **Goes with** the salary talks (212, Version 389) and the share of the gate (139), which both change what a point costs.
 
-### 228. What the Safari playtest found (raised 2026-12-25)
+### 229. The announcer's lines, recorded again (raised 2026-12-25)
 
-**Status:** building as Version 400 (I534, checks 2090–2099). From [play-388](queue/reports/play-388.md): three careers, forty weeks played by hand. Each finding was checked against the code, and all six hold.
+**Status:** waiting for January 2027, on the owner's word. Today's recordings stay in the game until then.
 
-- **The Books rank only the rows on show.** *Open the Books* from the paper lists the towns under a third full, and the line above them then calls the best of those "the fullest house" of the week. Ranking always covers the whole circuit.
-- **The paper forgets who won.** When the little man beats the big man clean before the big night, the feud stalls because the question was answered too early. The clipping says the opposite: his fans "went home doubting it will ever happen." It has to say what happened.
-- **Space pauses the show from any button.** It should press the button that has the outline, and pause only from Pause or from the show itself.
-- **Every clean finish ends on the same sentence.** "Keene signals for the bell and raises his hand" closed six bouts of six. The line should say something true about that match.
-- **The same jokes in every career.** The paper rests a story for a year inside one career and remembers nothing of the one before. A story read in one career should rest in the next on the same computer.
-- **A losing streak reads as a winning one.** "Fifteen straight for Pike" was fifteen losses. And *Two records in Fairview* counts one record twice: the biggest crowd in a hall always leaves the fewest empty seats.
+The owner: *"The voiceovers "This match is scheduled for one fall" sound very robotic. We'll need to do another pass on them in the future."* Then: *"let's keep them as they are for now, and add re-recording on the list for after the new year."*
 
-From the paper's own table: in the last week of *Road to December* the lead was Cassidy's four disqualifications on the road, above the Classic he won clean that decided the season.
+- **What there is:** nineteen spoken lines (I506), one take of each, all in one voice. On a six-match card "This contest is scheduled for one fall" is heard up to five times, the same reading every time.
+- **All nineteen together, in one new voice.** The voice used now is one of ElevenLabs' default voices, which expire on December 31, 2026, so a new take of one line wouldn't match the other eighteen. The recordings we have keep working.
+- **Several takes of the line heard most,** and two or three of the calls for the main event, the winner and a draw. The show picks a different one each time.
+- **A man in a hall, not a reader.** Each prompt says where he's standing, how big the house is and what he's announcing. The owner's prompts have to stay under about 300 characters.
+- **First:** two or three voices reading the same line, for the owner to choose from by ear.
+- **With them:** the radio and Channel 6 (233), recorded in December as placeholders.
+
+### 230. The promoter's desk, painted (raised 2026-12-25)
+
+**Status:** filed. Next: a painted sample beside today's desk for the owner's yes, then the build.
+
+The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
+
+The layout stays (387): the blotter, the open paper, the spike, the folder, the drawers. What makes it look that way is that every object is a flat shape the browser draws, while the halls and the ring are paintings.
+
+- **The wood** is upright streaks that repeat. It should be one painted desk top with grain that runs along it, worn at the front edge, and never the same streak twice.
+- **The blotter** is flat green with a grid of dots and four plain triangles. It wants felt, ink stains, and leather corners with stitching and thickness.
+- **The nameplate, calendar, spike, folder and drawer** each have their own light and their own kind of shadow. One lamp should light the whole desk from one side.
+- **The paper** is one flat cream. It wants a little tooth, a fold or a curl where it was mailed, and an edge. The words on it stay real text, dark on light and as readable as now.
+- **The empty places** under the drawers and beside an open letter can hold what a promoter has lying around: an ashtray, a telephone, a coffee ring, a ticket roll. Nothing there looks like a button.
+- **It still has to work:** 320 px to a wide window, the largest text, both themes, and pictures that arrive late or not at all. The art loads beside the page, never inside it.
+
+### 232. Your card, as the town sees it (raised 2026-12-25)
+
+**Status:** to be drawn for the owner's yes, together with the Feuds tab (225).
+
+The owner, on Home in a big-show week with the card set and not yet run: *"Shouldn't we be using in universe artifacts like posters, announcements, etc. here?"*
+
+The page (347) has the right facts and good portraits, in the same dark panels as everything else. The game already prints a wall poster, a handbill, a ticket, a program and a newspaper advertisement for every big show. They sit in the Show File, where a player sees them after pressing for them.
+
+- **A big show:** the wall poster goes up on Home, with the main event's faces, the names, the hall, the date and the price. The rest of the card is printed under it in order. It's what a promoter would be looking at that week.
+- **On the road:** a window card for each town, in that town's own stock, with its date. The town's sheet is one press away.
+- **What it's worth to you** stays beside the print: the expected rating, the heat before and after, Drawing Power, the gate. It looks like your own notes and never like part of the poster, since no poster would say who wins.
+- **Announcements:** the advertisement in the Courier, a title match called as one, a telegram from a visiting star, a *Change of bill* slip when somebody can't appear.
+- **Not the same as the Card tab.** That page (200, Version 394) is where you change the card. This is where you see what you've made before you run it.
+- **Keep:** *Approve & Run* as the one main button, *Change the card*, *Undo*, Saturday and the road apart, every figure from a forecast the game already makes, and nothing hidden from Champion showing on it. Reads at 320 px. It reuses the printed pieces the game has, so the page barely grows.
 
 ## Long term
 
@@ -3927,3 +3957,40 @@ Today the only limit is the game's own 75 points (one point is 1% of the gate on
 - **A cap set below what's already promised** cancels nobody's deal. The screens say how far over it is, and nothing more can be promised until it's back under.
 - **The booker keeps to it** when he runs the Office for you or plays ahead.
 - It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.
+
+### 228. What the Safari playtest found (raised 2026-12-25)
+
+**Shipped:** in Version 400 (I534), on 2026-12-25.
+
+- **The Books rank only the rows on show.** *Open the Books* from the paper lists the towns under a third full, and the line above them then calls the best of those "the fullest house" of the week. Ranking always covers the whole circuit.
+- **The paper forgets who won.** When the little man beats the big man clean before the big night, the feud stalls because the question was answered too early. The clipping says the opposite: his fans "went home doubting it will ever happen." It has to say what happened.
+- **Space pauses the show from any button.** It should press the button that has the outline, and pause only from Pause or from the show itself.
+- **Every clean finish ends on the same sentence.** "Keene signals for the bell and raises his hand" closed six bouts of six. The line should say something true about that match.
+- **The same jokes in every career.** The paper rests a story for a year inside one career and remembers nothing of the one before. A story read in one career should rest in the next on the same computer.
+- **A losing streak reads as a winning one.** "Fifteen straight for Pike" was fifteen losses. And *Two records in Fairview* counts one record twice: the biggest crowd in a hall always leaves the fewest empty seats.
+
+From the paper's own table: in the last week of *Road to December* the lead was Cassidy's four disqualifications on the road, above the Classic he won clean that decided the season.
+
+### 231. More office tunes (raised 2026-12-25)
+
+**Shipped:** in Version 401 (I535), on 2026-12-25.
+
+The owner: *"The music is starting to get repetitive. We'll need some more tracks."*
+
+- **Why it wears thin:** nine tunes last about 22 minutes, and most measured closest in sound to the first. The same small band, mostly between 60 and 90 beats a minute.
+- **Ten more, each unlike the others:** a new lead instrument, speed and mood every time, in the same room and year. With all ten, about 47 minutes pass before a repeat.
+- **Add them as they come.** Four are enough for a version, at about 32 minutes. Match the loudness, and check each one against the nine for how close it sounds.
+- **The order should help too.** Two tunes with the same lead or nearly the same speed shouldn't follow each other.
+
+### 233. Voices on the radio and on Channel 6 (raised 2026-12-25)
+
+**Shipped:** in Version 401 (I535), on 2026-12-25.
+
+The owner: *"What about recording radio or TV voices to include as sounds? I know we have announcers, but we'll need to fix him. Let's put voices in now, knowing we'll likely replace them after the new year."*
+
+- **The radio is on in the office.** The tunes are already what's playing. Now and then a man talks between two of them: a plug for Saturday, a notice from the harbor, the time. It also breaks up the music (231).
+- **Never often.** One line after every third or fourth tune at the most, the least recently heard first, and only when it's true that week: the Saturday lines in a big-show week, the road line in the others, the Classic line in December.
+- **Channel 6 has a man in the booth:** the station's name, *stand by*, the sponsor, running out of time, good night. Only for a career that's on television.
+- **Through a small speaker.** The recordings come in clean and the game's copies get the narrow sound of a 1952 set.
+- **The words are on the screen too,** in one short line, for anybody playing with the sound off. The radio goes quiet with Music and Channel 6 with Sound.
+- **For now.** They're recorded again with the announcer (229) in January, in voices that will still be there.

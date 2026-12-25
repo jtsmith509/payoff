@@ -145,6 +145,82 @@ describe('the office between shows', () => {
       expect(d.asked.length, 'the tune it already had').toBe(1);
     } finally { done(); }
   });
+  it('lets the radio speak between two tunes, and never twice in three', async () => {
+    clock();
+    try {
+      const d = desk(), said: string[] = [];
+      let n = 0;
+      officeMusic(() => null, () => {}, () => { const id = `line-${++n}`; return { url: `sounds/${id}.mp3`, start: () => { said.push('on ' + id); }, end: () => { said.push('off ' + id); } }; });
+      d.press();
+      await d.settle();
+      const player = d.players[0]!, played = [d.asked[0]!];
+      for (let k = 0; k < 11; k++) {
+        player.finish();
+        await d.settle();
+        vi.advanceTimersByTime(3100);
+        await d.settle();
+        played.push(d.asked.at(-1)!);
+      }
+      expect(played.map((x) => (x.startsWith('sounds/') ? 'R' : 't')).join('')).toBe('ttRtttRtttRt');
+      expect(said).toEqual(['on line-1', 'off line-1', 'on line-2', 'off line-2', 'on line-3', 'off line-3']);
+      expect(d.players.length, 'the same player, which Safari has already let play').toBe(1);
+      const tunes = played.filter((x) => !x.startsWith('sounds/'));
+      for (let i = 1; i < tunes.length; i++) expect(tunes[i]).not.toBe(tunes[i - 1]);
+    } finally { done(); }
+  });
+  it('goes on with the music when the radio has nothing to say, can’t load, or a show takes the sound', async () => {
+    clock();
+    try {
+      const d = desk({ missing: ['sounds/lost.mp3'] }), said: string[] = [];
+      let next: string | null = null;
+      const music = officeMusic(() => null, () => {}, () => (next ? { url: `sounds/${next}.mp3`, start: () => { said.push('on'); }, end: () => { said.push('off'); } } : null))!;
+      d.press();
+      await d.settle();
+      const player = d.players[0]!, on = async () => { player.finish(); await d.settle(); for (let i = 0; i < 3; i++) { vi.advanceTimersByTime(1600); await d.settle(); } };
+      await on(); await on();
+      expect(d.asked.every((x) => x.startsWith('/music/'))).toBe(true);
+      expect(player.plays).toBe(3);
+      next = 'lost';
+      await on();
+      expect(d.asked.at(-2)).toBe('sounds/lost.mp3');
+      expect(d.asked.at(-1)).toMatch(/^\/music\//);
+      expect([player.plays, said]).toEqual([4, []]);
+      next = 'line';
+      await on(); await on(); await on();
+      expect(said).toEqual(['on']);
+      // A show takes the radio off with the music. The words go with it, and a tune comes back.
+      music.hold(true);
+      vi.advanceTimersByTime(2100);
+      expect(said).toEqual(['on', 'off']);
+      next = null;
+      music.hold(false);
+      await d.settle();
+      vi.advanceTimersByTime(1600);
+      await d.settle();
+      expect(d.asked.at(-1)).toMatch(/^\/music\//);
+    } finally { done(); }
+  });
+  it('steps back while the station speaks, and comes up again', async () => {
+    clock();
+    try {
+      const d = desk();
+      const music = officeMusic(() => null)!;
+      music.under(500);
+      d.press();
+      await d.settle();
+      const player = d.players[0]!;
+      expect(player.volume).toBe(.4);
+      music.under(3000);
+      expect(player.volume).toBeCloseTo(.1);
+      vi.advanceTimersByTime(3100);
+      expect(player.volume).toBe(.4);
+      // A show's fade isn't undone by it.
+      music.under(3000);
+      music.hold(true);
+      vi.advanceTimersByTime(3100);
+      expect(player.paused).toBe(true);
+    } finally { done(); }
+  });
   it('fades for a show over two seconds, and keeps its place while the page is hidden', async () => {
     clock();
     try {

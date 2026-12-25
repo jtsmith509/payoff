@@ -1,0 +1,110 @@
+[
+ {
+  "id": "radio-saturday",
+  "from": "radio-1.mp3",
+  "seconds": 8.9,
+  "bytes": 62764
+ },
+ {
+  "id": "radio-tickets",
+  "from": "radio-1.mp3",
+  "seconds": 6.86,
+  "bytes": 48501
+ },
+ {
+  "id": "radio-road",
+  "from": "radio-1.mp3",
+  "seconds": 7.33,
+  "bytes": 51792
+ },
+ {
+  "id": "radio-classic",
+  "from": "radio-1.mp3",
+  "seconds": 8.07,
+  "bytes": 56912
+ },
+ {
+  "id": "radio-house",
+  "from": "radio-2.mp3",
+  "seconds": 7.25,
+  "bytes": 51244
+ },
+ {
+  "id": "radio-ten",
+  "from": "radio-2.mp3",
+  "seconds": 6.46,
+  "bytes": 45758
+ },
+ {
+  "id": "radio-craft",
+  "from": "radio-2.mp3",
+  "seconds": 6.08,
+  "bytes": 43015
+ },
+ {
+  "id": "radio-lobby",
+  "from": "radio-2.mp3",
+  "seconds": 9.54,
+  "bytes": 67335
+ },
+ {
+  "id": "radio-fair",
+  "from": "radio-2.mp3",
+  "seconds": 4.87,
+  "bytes": 34604
+ },
+ {
+  "id": "radio-late",
+  "from": "radio-2.mp3",
+  "seconds": 3.62,
+  "bytes": 25827
+ },
+ {
+  "id": "tv-ident",
+  "from": "channel-6.mp3",
+  "seconds": 2.89,
+  "bytes": 20707
+ },
+ {
+  "id": "tv-standby",
+  "from": "channel-6.mp3",
+  "seconds": 2.45,
+  "bytes": 17598
+ },
+ {
+  "id": "tv-evening",
+  "from": "channel-6.mp3",
+  "seconds": 6.41,
+  "bytes": 45392
+ },
+ {
+  "id": "tv-thirty",
+  "from": "channel-6.mp3",
+  "seconds": 3.7,
+  "bytes": 26375
+ },
+ {
+  "id": "tv-sponsor",
+  "from": "channel-6.mp3",
+  "seconds": 2.44,
+  "bytes": 17598
+ },
+ {
+  "id": "tv-picture",
+  "from": "channel-6.mp3",
+  "seconds": 3.89,
+  "bytes": 27655
+ },
+ {
+  "id": "tv-switchboard",
+  "from": "channel-6.mp3",
+  "seconds": 4.72,
+  "bytes": 33507
+ },
+ {
+  "id": "tv-night",
+  "from": "channel-6.mp3",
+  "seconds": 4.26,
+  "bytes": 30398
+ }
+]

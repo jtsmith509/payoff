@@ -491,10 +491,11 @@ describe('the closing action and the decision', () => {
       const [clean, dirty, dq] = plan({ week, night: staged() }).bouts;
       expect(dq!.frames.some((f) => f.frame === 'cheat')).toBe(false);
       expect(dq!.frames.at(-1)).toMatchObject({ frame: 'hold', a: 'b2' });
-      expect(dq!.caption).toMatch(/Keene.*B2.*break/);
+      expect(dq!.caption).toMatch(/Keene.*B2.*(break|let go)/);
       expect(dirty!.frames.at(-1)).toMatchObject({ frame: 'cheat', a: 'a1' });
-      expect(dirty!.caption).toMatch(/A1.*rope.*Keene.*away/);
-      expect(clean!.caption).toMatch(/Keene.*A0/);
+      expect(dirty!.caption).toMatch(/(?=.*A1)(?=.*B1)(?=.*rope)(?=.*Keene)/);
+      expect(clean!.caption).toMatch(/Keene/);
+      expect(clean!.caption).toMatch(/A0/);
       for (const b of [dirty!, clean!]) expect(b.frames.some((f) => f.frame === 'count')).toBe(false);
     }
   });
@@ -506,6 +507,47 @@ describe('the closing action and the decision', () => {
     const old = plan({ night: night([{ finish: 'dq' }]) }).bouts.at(-1)!;
     expect(old.caption).toBeUndefined();
     expect(old.frames.some((f) => f.frame === 'cheat')).toBe(false);
+  });
+});
+
+describe('the referee’s last line (I534)', () => {
+  const told = (matches: Partial<MatchLine>[], week = 3) => {
+    const n = { ...night(), matches: matches.map((m, i) => bout(i, { scene: 'decision-1', ...m })) };
+    return plan({ week, night: n }).bouts.map((b) => b.caption!);
+  };
+  it('never says the same thing twice in a night of clean wins', () => {
+    const shape = (s: string) => s.replace(/[AB]\d/g, '*');
+    const openers = new Set<string>();
+    for (let week = 1; week <= 40; week++) {
+      const said = told(Array.from({ length: 7 }, () => ({})), week);
+      expect(new Set(said.map(shape)).size, `week ${week}: ${said.join(' | ')}`).toBe(7);
+      said.forEach((s, i) => { expect(s).toContain('Keene'); expect(s).toContain(`A${i}`); expect(s).not.toMatch(/pin|submi|count|undefined|\{/i); });
+      openers.add(shape(said[0]!));
+    }
+    expect(openers.size).toBeGreaterThanOrEqual(6);
+    expect(told([{}, {}, {}])).toEqual(told([{}, {}, {}]));
+  });
+  it('knows the match it was', () => {
+    for (let week = 1; week <= 12; week++) {
+      const [cage, open, away, two, three] = told([{ stip: 'cage' }, { stip: 'nodq' }, { stip: 'llt' }, { stip: 'falls', falls: '2-0', firstFall: 'A3' }, { stip: 'falls', falls: '2-1', firstFall: 'B4' }], week);
+      expect(cage).toMatch(/cage/);
+      expect(open).toMatch(/rule|anything|disqualif/i);
+      expect(away).toMatch(/B2.*(leave|train|town)/);
+      expect(two).toMatch(/straight falls/);
+      expect(three).toMatch(/third fall/);
+    }
+  });
+  it('tells three cheats, or three men who wouldn’t break, three ways', () => {
+    for (let week = 1; week <= 20; week++) {
+      const cheats = told(Array.from({ length: 3 }, () => ({ finish: 'dirty', scene: 'blind-1' })), week), holds = told(Array.from({ length: 3 }, () => ({ finish: 'dq', scene: 'break-1' })), week);
+      for (const said of [cheats, holds]) {
+        expect(new Set(said.map((s) => s.replace(/[AB]\d/g, '*'))).size, said.join(' | ')).toBe(3);
+        said.forEach((s, i) => { expect(s).toContain('Keene'); expect(s).toContain(`B${i}`); });
+      }
+      // The picture shows the rope and the referee's back; the words say no more than that.
+      cheats.forEach((s, i) => { expect(s).toMatch(/rope/); expect(s).toContain(`A${i}`); });
+      holds.forEach((s) => expect(s).toMatch(/break|hold|let go/));
+    }
   });
 });
 

@@ -10,8 +10,8 @@ import { flashBase } from './flash-index';
 export const SOUND_KEY = 'payoff-sound';
 export const sound = browserSwitch(SOUND_KEY, () => true);
 
-/** The single switch for both the match show and the desk. */
-export const SOUND_SETTING_TEXT = 'Sound on show night';
+/** The one switch for the match show, the desk and the station (I535): its name says so, with no second line under it. */
+export const SOUND_SETTING_TEXT = 'Sound: shows, the desk and Channel 6';
 
 /** A desk sound once a week's file, per game (Small fixes 224): true the first time this run and week are seen. */
 export function firstForWeek(seen: Set<string>, run: string, week: number): boolean {

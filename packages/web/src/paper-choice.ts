@@ -32,24 +32,30 @@ export function mustLead(rep: Pick<WeekReport, 'champ' | 'cancelled' | 'injured'
   return changed ? [] : null;
 }
 
-/** A week's big show: its night in the report, and the two in its main event. */
-export interface BigNight { at: number; names: readonly string[] }
+/** A week's big show: its night in the report, the two in its main event, and whether it's the year's biggest. */
+export interface BigNight { at: number; names: readonly string[]; classic?: true }
 export function bigShowOf(rep: Pick<WeekReport, 'nights'>): BigNight | undefined {
   const at = rep.nights.findLastIndex((n) => n.kind !== 'loop'), main = rep.nights[at]?.matches.at(-1);
-  return main && { at, names: [main.a, main.b] };
+  return main && { at, names: [main.a, main.b], ...(rep.nights[at]!.kind === 'tentpole' ? { classic: true as const } : {}) };
 }
 
-/** `past` is what each earlier week's paper told, by week. A big show's paper leads with the show whenever it has a story. */
-export function chooseStory(fits: readonly Fit[], past: ReadonlyMap<number, Told>, week: number, seed: number, big?: BigNight): Told | null {
+/**
+ * `past` is what each earlier week's paper told, by week. A big show's paper leads with the show whenever it has a story,
+ * and the Classic's leads with nothing else: with no story of its own its result does (null). `read` counts the player's
+ * other careers that ran each story: the least read go first, then the rarest news (I534).
+ */
+export function chooseStory(fits: readonly Fit[], past: ReadonlyMap<number, Told>, week: number, seed: number, big?: BigNight, read: ReadonlyMap<number, number> = new Map()): Told | null {
   const told = [...past].filter(([w]) => w < week), ago = (is: (t: Told) => boolean) => week - Math.max(-Infinity, ...told.filter(([, t]) => is(t)).map(([w]) => w));
   const free = fits.filter((f) => ago((t) => t.n === f.n) >= STORY_REST);
   const rested = free.filter((f) => ago((t) => KIND.get(t.n) === KIND.get(f.n)) >= KIND_REST);
   const fresh = rested.filter((f) => ago((t) => subjects(t.v).some((s) => subjects(f.v).includes(s))) >= SUBJECT_REST);
   const show = (f: Fit) => { const who = peopleIn(f.v); return f.at === big!.at && (!who.length || who.some((s) => big!.names.includes(s))); };
-  const pool = [...(big ? [fresh.filter(show), rested.filter(show)] : []), fresh, rested].find((p) => p.length) ?? free, used = (n: number) => told.filter(([, t]) => t.n === n).length;
+  const shows = big ? [fresh, rested, ...(big.classic ? [free] : [])].map((p) => p.filter(show)) : [], met = (n: number) => read.get(n) ?? 0;
+  const all = [...shows, ...(big?.classic ? [] : [fresh, rested, free])].find((p) => p.length) ?? [], least = Math.min(...all.map((f) => met(f.n)));
+  const pool = all.filter((f) => met(f.n) === least), used = (n: number) => told.filter(([, t]) => t.n === n).length;
   // The same seed always picks the same story; another career with the same choices may pick another.
   const draw = (n: number) => ((seed + 1) * 7919 + week * 104729 + n * 1299709) % 1009;
-  const best = [...pool].sort((a, b) => KINDS[KIND.get(a.n)!]![0] - KINDS[KIND.get(b.n)!]![0] || used(a.n) - used(b.n) || draw(a.n) - draw(b.n))[0];
+  const best = pool.sort((a, b) => KINDS[KIND.get(a.n)!]![0] - KINDS[KIND.get(b.n)!]![0] || used(a.n) - used(b.n) || draw(a.n) - draw(b.n))[0];
   return best ? { n: best.n, v: best.v, ...(best.at !== undefined ? { at: best.at } : {}) } : null;
 }
 

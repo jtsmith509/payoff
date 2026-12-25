@@ -122,7 +122,7 @@ The note after each says when it runs.
 
 ### The biggest house yet, and not full
 
-39. **Two records in Fairview.** Fairview set two records on Wednesday. 1,667 people came, which is the most yet, and 133 seats were empty, which is the fewest. *(Any time.)*
+39. **The most yet in Fairview.** Fairview has never had a bigger house. 1,667 people came on Wednesday, and that left 133 empty seats for their coats. *(Any time.)*
 
 ### The house falls away
 

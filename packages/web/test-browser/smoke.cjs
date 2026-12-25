@@ -34331,7 +34331,6 @@ async function webkitOffice(browser) {
     await page.keyboard.press('ArrowRight');
     const result = await page.textContent('#ms-result');
     await p.click('#ms-speed');
-    await page.keyboard.press('Space');
     await p.click('#ms-skip');
     const top = await resultsTop(page);
     // Compare the actual stored string, including packing and metadata.
@@ -34349,7 +34348,7 @@ async function webkitOffice(browser) {
     const focused = await page.evaluate(() => document.activeElement.id);
     const same = !!before && before === await bytes();
     await ctx.close();
-    check(paused.join() === 'ms-next,Play' && /Main event/.test(main) && prev !== main && result && topOk(top) && fast === '2×'
+    check(paused.join() === 'ms-pause,Play' && /Main event/.test(main) && prev !== main && result && topOk(top) && fast === '2×'
       && result === repeated && focused === 'watch-again' && same && !errors.length,
       `Space holds focus, the arrows step, Watch again keeps speed, the decision and every saved byte (${JSON.stringify({ paused, main, prev, result, top, fast, repeated, focused, same, errors })})`);
   }
@@ -36875,7 +36874,7 @@ async function webkitOffice(browser) {
     await titleInfo(page, 'credits');
     const said = await page.evaluate(() => ({ first: document.querySelector('#credits p').textContent, all: document.querySelector('#credits').textContent,
       size: parseFloat(window.getComputedStyle(document.querySelector('#how-made')).fontSize), fits: document.documentElement.scrollWidth <= 320 }));
-    const words = "AI wrote Payoff's code, painted its pictures and made its music, its announcer and its crowd. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented.";
+    const words = "AI wrote Payoff's code, painted its pictures and made its music, its announcers and its crowd. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented.";
     check(said.first === words && /SIL Open Font License/.test(said.all) && said.size >= 16 && said.fits && !(await lowContrast(page, '#how-made')).length && !errors.length,
       `Credits say how the game was made, first and in full (${JSON.stringify(said.first)}, ${said.size} px)`);
     await ctx.close();
@@ -36966,7 +36965,7 @@ async function webkitOffice(browser) {
     const s = await fresh(browser);
     await titleInfo(s.page);
     const says = await s.page.evaluate(() => document.querySelector('#sound-toggle-name')?.textContent ?? '');
-    check(says === 'Sound on show night' && !(await s.page.$('#sound-toggle-note')), `the Sound setting's name says what it covers, with no second line: ${says.slice(0, 80)}`);
+    check(says === 'Sound: shows, the desk and Channel 6' && !(await s.page.$('#sound-toggle-note')), `the Sound setting's name says what it covers, with no second line: ${says.slice(0, 80)}`);
     await s.ctx.close();
   }
   // 1752. A new champion gets the band's piece once, it carries on over the results, and the office's music waits for it.
@@ -38586,6 +38585,217 @@ async function webkitOffice(browser) {
     const { free, ...capped } = played, all = Object.values(capped);
     check(all.length === 2 && all.every((x) => x.week >= 20 && x.points <= x.cap && x.men >= 10) && all.some((x) => x.deals > 0) && free.cap === null && free.points > 40 && !errors.length, `1996. The booker keeps to the cap when he plays ahead (${JSON.stringify({ played, errors })})`);
     await ctx.close();
+  }
+  // 2090. One thin house on the road (Safari playtest, I534): the paper opens the Books at that town alone, and listing the
+  // rest of the road never changes what the Books said about the week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await playOfficeWeek(page);
+    const save = await saved(page), road = save.reports.at(-1).nights.filter((n) => n.kind === 'loop');
+    road.forEach((n, i) => { const people = Math.round(n.capacity * (i === road.length - 1 ? 0.22 : 0.4 + 0.1 * i)); n.gate = Math.round(n.gate / n.attendance) * people; n.attendance = people; });
+    await promotionRun(page, save);
+    await page.click('#tab-home');
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#results-books');
+    await page.raw.click('#results-books');
+    await page.raw.waitForSelector('#books-visits');
+    const read = () => page.evaluate(() => ({ said: document.querySelector('#books-visits-said')?.textContent, towns: document.querySelectorAll('#books-visits tr.town-row').length }));
+    const one = await read();
+    await page.raw.click('#books-visits-all');
+    const all = await read(), thin = road.at(-1).town;
+    await ctx.close();
+    check(one.towns === 1 && all.towns === road.length && road.length > 2 && !!one.said && one.said === all.said && new RegExp(`${thin}[^.]* lightest`).test(one.said) && !errors.length,
+      `2090. Listing the rest of the road never changes what the Books said about it (${JSON.stringify({ thin, one, all, errors })})`);
+  }
+  // 2091. In the match show Space presses the button in focus and pauses from anywhere else, and the referee ends each match
+  // of the night in different words (I534).
+  {
+    const { ctx, page, errors } = await toShowRun(browser);
+    await showUp(page);
+    const p = page.raw;
+    await p.waitForSelector('#ms-canvas[data-frame]');
+    const at = () => page.evaluate(() => ({ focus: document.activeElement.id, pause: document.querySelector('#ms-pause')?.textContent, speed: document.querySelector('#ms-speed')?.textContent }));
+    const opens = await at();
+    // A press on the show itself, off its buttons: Safari leaves the focus there after any press.
+    await p.click('#ms-bout');
+    await page.keyboard.press('Space');
+    const away = await at();
+    await ctx.pages()[0].focus('#ms-speed');
+    await page.keyboard.press('Space');
+    const speed = await at();
+    const lines = [];
+    for (let k = 0; k < 12; k++) {
+      const live = await page.textContent('#ms-live');
+      if (/Keene/.test(live) && lines.at(-1) !== live) lines.push(live);
+      if (/^Main event/.test(await page.textContent('#ms-bout'))) break;
+      await p.click('#ms-next');
+      await page.waitForTimeout(120);
+    }
+    await ctx.pages()[0].focus('#ms-skip');
+    await page.keyboard.press('Space');
+    const results = await p.waitForSelector('#results-continue, #front-page', { timeout: 5000 }).then(() => true, () => false);
+    await ctx.close();
+    // The words with every name taken out.
+    const hands = lines.map((x) => x.slice(0, x.search(/ [^.]* beat /)).replace(/"[^"]*"|\b[A-Z][a-z]+\b/g, '').replace(/\s+/g, ' '));
+    check(opens.focus === 'ms-pause' && opens.pause === 'Pause' && away.pause === 'Play' && speed.pause === 'Play' && speed.speed !== away.speed && speed.focus === 'ms-speed'
+      && results && new Set(hands).size === hands.length && hands.length > 3 && !errors.length,
+      `2091. Space presses the show's focused button and otherwise pauses; the referee never ends two matches of a night the same way (${JSON.stringify({ opens, away, speed, results, hands, errors })})`);
+  }
+  // 2092. A new career's paper leads with stories its player hasn't read in the last one, a story counts as read only once its
+  // front page has been on the screen, and a paper already printed keeps its story (I534).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-paper-read') ?? '[]'));
+    const weeks = async (n) => {
+      const out = [];
+      for (let k = 0; k < n; k++) {
+        await page.click('#delegate-run');
+        await page.raw.waitForSelector('#front-page');
+        out.push({ told: (await saved(page)).editions?.[k + 1]?.n ?? null, banner: await page.textContent('#front-page .fp-banner') });
+        await page.click('#results-continue');
+        await page.waitForSelector('#confirm-owner');
+      }
+      return out;
+    };
+    await scratchRun(page, { seed: 5 });
+    const one = await weeks(3), kept = await read();
+    await page.reload();
+    await scratchRun(page, { seed: 5 });
+    const two = await weeks(3), both = await read();
+    await page.click('#tab-home');
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const again = await page.textContent('#front-page .fp-banner');
+    await ctx.close();
+    const n = (xs) => xs.map((x) => x.told).filter((x) => x !== null);
+    check(kept.length === 1 && n(one).length === 3 && JSON.stringify(kept[0][1]) === JSON.stringify([...new Set(n(one))])
+      && both.length === 2 && JSON.stringify(both[1][1]) === JSON.stringify([...new Set(n(two))]) && n(two).filter((x) => n(one).includes(x)).length <= 1 && again === two.at(-1).banner && !errors.length,
+      `2092. The same territory played twice doesn't read the same paper twice (${JSON.stringify({ one, two, kept, both, again, errors })})`);
+  }
+  // 2093. The desk's small papers say what they are in letters a browser's smallest type size can't break: the memo's heading
+  // stays on its slip while another paper is being read (Safari playtest, I534).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await scratchRun(page, { seed: 3 });
+    let slip = null;
+    for (let k = 0; k < 8 && !slip; k++) {
+      await page.click('#tab-inbox');
+      await page.raw.waitForSelector('#inbox-rows, #inbox-title');
+      const first = await page.raw.$('#inbox-rows .ib-piece:not(:has(.ib-memo))');
+      if (first && await page.raw.$('#inbox-rows .ib-memo')) {
+        await first.click();
+        await page.waitForTimeout(400);
+        slip = await page.evaluate(() => {
+          const m = document.querySelector('.reading .ib-piece:not([hidden]) .ib-memo'), b = m?.querySelector('b');
+          if (!b) return null;
+          const zoom = Number(window.getComputedStyle(m.closest('.ib-obj')).zoom), size = parseFloat(window.getComputedStyle(b).fontSize) * zoom;
+          // The smallest type some browsers will draw is 9 px: the heading is set as if every letter had to be that big.
+          b.style.fontSize = Math.max(parseFloat(window.getComputedStyle(b).fontSize), 9 / zoom) + 'px';
+          const range = document.createRange(); range.selectNodeContents(b);
+          const t = range.getBoundingClientRect(), p = m.getBoundingClientRect();
+          return { words: b.textContent, size: Math.round(size * 10) / 10, inside: t.left >= p.left && t.right <= p.right, lines: range.getClientRects().length };
+        });
+      }
+      if (slip) break;
+      await page.click('#tab-office');
+      await playOfficeWeek(page);
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner');
+      await takeRenewals(page);
+    }
+    await ctx.close();
+    check(!!slip && slip.size >= 9 && slip.inside && slip.lines === 1 && !errors.length, `2093. A memo on the desk reads as one at a glance (${JSON.stringify({ slip, errors })})`);
+  }
+  // 2100. The town's radio talks between two tunes (I535): after the second and then every third, one true line in his
+  // own words on the screen, over an open panel and never in the way. Silent on the title page and with Music off.
+  {
+    deployment = musicSite('one.mp3 two.mp3 three.mp3 four.mp3');
+    const { ctx, page, errors } = await fresh(browser, () => { if (!localStorage.getItem('payoff-music')) localStorage.setItem('payoff-music', 'off'); });
+    deployment = null;
+    await scratchRun(page, { seed: 3 });
+    const tunes = await listenForMusic(page), lines = [];
+    page.on('request', (r) => { const m = /\/sounds\/(radio-[a-z]+)\.mp3$/.exec(r.url()); if (m) lines.push({ id: m[1], after: tunes.length }); });
+    await page.evaluate(() => localStorage.setItem('payoff-music', 'on'));
+    await page.keyboard.press('Shift');
+    const over = async (starts) => {
+      await page.waitForFunction((n) => window.musicTrace.starts.length === n && window.tone.currentTime > .05, starts, { timeout: 15000 });
+      const words = await page.evaluate(() => { const el = document.getElementById('on-air'); return el ? el.textContent : null; });
+      return words;
+    };
+    const skip = () => page.evaluate(() => { window.tone.currentTime = window.tone.duration - .1; });
+    const said = [];
+    let place = null;
+    for (let n = 1; n <= 7; n++) {
+      said.push(await over(n));
+      if (n === 3) place = await page.evaluate(() => {
+        const el = document.getElementById('on-air'), b = el.getBoundingClientRect(), top = document.querySelector('.topbar, header')?.getBoundingClientRect();
+        return { in: b.left >= 0 && b.right <= window.innerWidth + .5 && b.top >= (top?.bottom ?? 0) - 1, lets: window.getComputedStyle(el).pointerEvents === 'none', w: Math.round(b.width), h: Math.round(b.height) };
+      });
+      await skip();
+    }
+    await page.evaluate(() => { window.tone.pause(); });
+    const files = lines.map((x) => x.id), said3 = said[2], said7 = said[6];
+    // Music off ends the voice and takes the words away.
+    await page.evaluate(() => localStorage.setItem('payoff-on-air', '{}'));
+    await ctx.close();
+    check(files.length === 2 && files[0] !== files[1] && lines[0].after === 2 && lines[1].after === 5 && said.every((w, i) => (i === 2 || i === 6 ? /^Radio .{20}/.test(w ?? '') : w === null))
+      && said3 !== said7 && files.every((id) => id === 'radio-road' || id === 'radio-house' || id === 'radio-ten' || id === 'radio-late') && place.in && place.lets && !errors.length,
+    'The radio speaks after the second tune and every third, a different line that is true this week, in words on the screen ' + JSON.stringify({ lines, said, place, tunes: tunes.length, errors }));
+  }
+  // 2101. Channel 6 speaks once a broadcast (I535): at the desk, then going on the air, then with the result, each in
+  // words on the screen while it's said. With Sound off it says nothing.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => { window.__soundLog = []; });
+    await toBroadcast(page);
+    const heard = () => page.evaluate(() => window.__soundLog.map((x) => x.id).filter((id) => id.startsWith('tv-')));
+    const words = async () => page.waitForFunction(() => document.getElementById('on-air')?.textContent, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
+    // The line is under three seconds: hold its words on the page while three sizes are measured, each once its panel has slid in.
+    const desk = await page.waitForFunction(() => { const el = document.getElementById('on-air'); if (el) el.remove = () => { el.dataset.said = 'yes'; }; return el?.textContent; }, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
+    // Clear of the close button and the panel's own button, on a phone and a desktop.
+    const top = [];
+    for (const [width, height] of [[1100, 900], [390, 844], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(500);
+      top.push(await page.evaluate(() => {
+        const el = document.getElementById('on-air'), b = el?.getBoundingClientRect(), hits = (sel) => { const x = document.querySelector(sel).getBoundingClientRect(); return !x.width || (x.left < b.right && b.left < x.right && x.top < b.bottom && b.top < x.bottom); };
+        return !!b && el.getClientRects().length === 1 && el.matches(':popover-open') && b.left >= 0 && b.right <= window.innerWidth && b.top >= 0 && b.bottom <= window.innerHeight && !hits('dialog[open] .panel-close, dialog[open] header button') && !hits('#broadcast-air');
+      }));
+    }
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForFunction(() => document.getElementById('on-air')?.dataset.said, null, { timeout: 8000 });
+    await page.evaluate(() => { const el = document.getElementById('on-air'); delete el.remove; el.remove(); });
+    const first = await heard();
+    await airWeek(page);
+    await page.waitForTimeout(600);
+    const quietResult = (await heard()).length === first.length;
+    await nextAir(page);
+    await page.waitForTimeout(600);
+    const quietDesk = (await heard()).length === first.length;
+    await page.click('#broadcast-air');
+    const going = await words();
+    await page.waitForFunction(() => !document.getElementById('on-air'), null, { timeout: 9000 });
+    await page.waitForSelector('#moment-safe, #run-week');
+    if (await page.$('#moment-safe')) await page.click('#moment-safe');
+    await page.waitForSelector('#run-week');
+    await page.click('#run-week');
+    await page.waitForSelector('#results-continue', { timeout: 120000 });
+    await nextAir(page);
+    await airWeek(page);
+    await page.evaluate(() => document.querySelector('#air-result-set').scrollIntoView({ block: 'center' }));
+    const result = await words();
+    const third = await heard();
+    // Off is off: the fourth broadcast is the desk's turn, and it stays quiet.
+    await page.waitForFunction(() => !document.getElementById('on-air'), null, { timeout: 8000 });
+    await page.evaluate(() => localStorage.setItem('payoff-sound', 'off'));
+    await nextAir(page);
+    await page.waitForTimeout(1200);
+    const off = (await heard()).length === third.length && !(await page.$('#on-air'));
+    await ctx.close();
+    check(desk === 'Channel 6 This is WHCV, Channel 6.' && top.every(Boolean) && first.join() === 'tv-ident' && quietResult && quietDesk && /^Channel 6 Good evening, everybody\./.test(going ?? '')
+      && /^Channel 6 (Our switchboard|We have thirty|We’re having|That’s our time)/.test(result ?? '') && third.length === 3 && off && !errors.length,
+    'Channel 6 speaks once a broadcast: at the desk, going on the air and with the result ' + JSON.stringify({ desk, top, first, quietResult, quietDesk, going, result, third, off, errors }));
   }
 
   await browser.close();

@@ -34,11 +34,20 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 | 5 | 2:29 | 60 beats a minute with a slow swing, F major. The lead waits 24 seconds. It's the furthest from the others in sound, and it grows: the middle is about 6 dB louder than the opening | 12 |
 | 6 | 2:31 | 86 beats a minute, F major, the piano alone. By far the most different from the rest: hardly any bass and almost nothing above the middle, like an old record. It thins out for the last 45 seconds | 11 |
 | 7 | 2:28 | 81 beats a minute, D minor, the guitar trio with no drums. Even all the way through and it doesn't clip. The guitar plays the melody through, then again a minute later. Closest in sound to tune 1 | 7 |
-
 | 8 | 2:37 | 74 beats a minute, E major, the organ blues. The steadiest of the set. Closest in sound to tune 1 | 10 |
 | 9 | 2:28 | 108 beats a minute, D, a light swing with a clarinet. The quickest of the nine, and very quiet for its first eight seconds. Closest in sound to tune 1 | 6 |
+| 10 | 2:24 | About 123 beats a minute, G major, muted horns together | The second set, 1 |
+| 11 | 2:29 | About 81, A major, a lap steel guitar | The second set, 2 |
+| 12 | 2:27 | About 89, B flat major, the waltz. Among the closest in sound to the first nine | The second set, 3 |
+| 13 | 2:16 | 112, F major, a harmonica | The second set, 4 |
+| 14 | 2:30 | 99, D minor, the rumba | The second set, 5 |
+| 15 | 2:27 | About 117, F major, a vibraphone. The closest in sound to the first nine | The second set, 6 |
+| 16 | 2:28 | About 91, C major, an accordion | The second set, 7 |
+| 17 | 2:28 | 129, E flat major, boogie piano alone. By far the least like the others | The second set, 8 |
+| 18 | 2:28 | 70, D minor, the bass has the tune | The second set, 9 |
+| 19 | 2:17 | About 60, F major, a tenor saxophone. The slowest | The second set, 10 |
 
-**Nine office tunes, 21 minutes of music.** Three seconds apart, about 22 minutes pass before a repeat. All nine are in the repository for Version 354, trimmed and brought to one loudness. Most are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+**Nineteen office tunes, 45 minutes of music** (the second ten came on 2026-12-25, for Version 401). Three seconds apart, about 46 minutes pass before a repeat. All are in the repository, trimmed and brought to one loudness. Most are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
 
 **Show night (backlog 170).** Three pieces and the ring announcer are in hand. The originals are in [design/show-sounds](../design/show-sounds/README.md). Nothing plays them yet.
 
@@ -54,6 +63,150 @@ The owner bought 1,000 credits on 2026-12-24. Lyria 3 Pro costs 23 a tune, so th
 **The voice is Brian.** The owner tried George first, whom ElevenLabs' help pages suggest is British. Brian is one of ElevenLabs' [default voices](https://elevenlabs.io/docs/voices/default-voices), and those [expire on December 31, 2026](https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices), so his calls need to be recorded before then. The voice settles as a take goes on, so put the biggest line first.
 
 The owner confirmed on 2026-12-24 that the voices can be used in the game (D245).
+
+## The second set
+
+The owner, 2026-12-25: *"The music is starting to get repetitive. We'll need some more tracks."* Backlog 231.
+
+Nine tunes last about 22 minutes, and five of the later eight measured closest in sound to the first. One small band at nearly one speed was the aim of the first set (D240). It holds together, and it's also why it wears thin. These ten keep the room, the year and the even loudness, and change the rest: horns together, lap steel, harmonica, accordion, vibraphone, tenor saxophone, a bass that carries the tune, a waltz and a rumba, from 60 to 128 beats a minute. Each prompt stands alone and is under 400 characters. Don't start them from the first tune.
+
+### 1. Swing with muted horns
+
+Quick and cheerful. Horns playing together, which none of the nine has.
+
+```text
+Instrumental, early 1950s small swing band, 124 BPM, F major. Three muted horns play a short riff together and leave gaps for the upright piano to answer. Walking bass, brushes. Cheerful, light on its feet, never loud. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no solos that show off.
+```
+
+### 2. Steel guitar on the porch
+
+Lazy and sunny.
+
+```text
+Instrumental, early 1950s, 78 BPM, G major. A sliding lap steel guitar leads, with a soft strummed guitar and upright bass. No drums, no piano. Lazy and sunny, like a radio on a porch. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals.
+```
+
+### 3. The waltz
+
+In three, which none of the nine is.
+
+```text
+Instrumental, slow jazz waltz in 3/4 time, 88 BPM, C major, early 1950s. Upright piano leads, with upright bass and brushes. A little old-fashioned, like the last dance at a lodge hall. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no horns.
+```
+
+### 4. The road at night
+
+For driving between towns.
+
+```text
+Instrumental, early 1950s road tune, 112 BPM, A major. Harmonica leads softly over a strummed acoustic guitar, upright bass and a shuffle on brushes. No piano. Two-lane highway at night, windows down, in no hurry. Warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no wailing.
+```
+
+### 5. Rumba
+
+Warm, with a hand drum in place of the brushes.
+
+```text
+Instrumental, soft early 1950s rumba, 98 BPM, F minor. Upright piano leads over a hand drum, quiet maracas and upright bass. A warm night with the windows open. Small room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no horns, no big finish.
+```
+
+### 6. Monday morning
+
+Bright and busy.
+
+```text
+Instrumental, early 1950s vibraphone quartet, 116 BPM, E flat major. Vibraphone leads, with light piano, walking bass and brushes. Bright and busy, like an office on a Monday morning. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no horns.
+```
+
+### 7. The harbor cafe
+
+Port Quinlan is a harbor town.
+
+```text
+Instrumental, early 1950s, 92 BPM, D minor. Accordion leads, played gently, with a plucked acoustic guitar and upright bass. No drums, no piano. A cafe by the harbor late at night, a little wistful. Warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals.
+```
+
+### 8. Boogie in the next room
+
+The quickest, and piano alone.
+
+```text
+Instrumental, solo upright piano, light boogie-woogie, 128 BPM, C major, early 1950s. Rolling left hand, played softly, as if somebody is practicing in the next room. Slightly worn piano. No bass, no drums. Even volume, plain ending, about two and a half minutes. No vocals, no showing off.
+```
+
+### 9. The bass has the tune
+
+Slow and a little sly.
+
+```text
+Instrumental, early 1950s trio, 70 BPM, A flat major. The upright bass plays the tune and the piano answers it in a few notes. Brushes. Dry and a little sly, with lots of space. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no horns.
+```
+
+### 10. Last call
+
+The slowest. A tenor saxophone, which none of the nine has.
+
+```text
+Instrumental, last-call ballad, 60 BPM, B flat major, early 1950s. Tenor saxophone, low and breathy, with a few piano chords, upright bass and brushes. The chairs are going up on the tables. Small wooden room, warm old microphone. Even volume, plain ending, about two and a half minutes. No vocals, no showing off.
+```
+
+## The radio and Channel 6
+
+Three recordings, ElevenLabs v3 through MegaScenes (backlog 233). Every line holds in any career, whoever is on the roster. Placeholders until January 2027.
+
+### 1. The radio, selling the show
+
+Voice: **Bill**. In a big-show week the Saturday lines play, the road line in the other weeks, the Classic line in December.
+
+```text
+[warm, unhurried, a small-town radio man] Wrestling, this Saturday night, at Memorial Hall in Port Quinlan. Doors open at seven thirty. Bring a cushion.
+
+Tickets for Saturday's wrestling are on sale at the box office. The good ones face the ring.
+
+[dry] The wrestlers are out on the road again this week. If one of them stops you for directions, he wants Route Nine.
+
+[quietly proud] The Lamplight Classic. Memorial Hall, one night only. Dress warm, and get there early.
+```
+
+### 2. The radio, late at night
+
+Voice: **Bill**. Heard now and then between two tunes while you're at the desk.
+
+```text
+[relaxed, late at night, close to the microphone] That was the house band. They'll play something else if you ask them. They'd rather you didn't.
+
+It's half past ten in Port Quinlan. If you're still at your desk... go home.
+
+[reading a notice] Small craft warning on the harbor tonight. Large craft, use your judgment.
+
+Found in the lobby at Memorial Hall: one brown hat, one black glove, and a set of teeth. Call the station.
+
+[amused] Fair skies tomorrow in Fairview. We'll never hear the end of it.
+
+[softly] This next one goes out to everybody working late.
+```
+
+### 3. Channel 6
+
+Voice: **Roger**. Before, during and after your broadcast.
+
+```text
+[bright, clear, live on the air] This is WHCV, Channel 6.
+
+Wrestling is next. Stand by.
+
+Good evening, everybody. It's half an hour of wrestling, and we'll do our best to keep them out of the front row.
+
+[quickly, off balance] We have thirty seconds left, and nobody has told THEM.
+
+And now, a word from our sponsor.
+
+[apologetic] We're having some trouble with the picture. Please don't hit the set.
+
+[pleased] Our switchboard is lit up like a tree. One at a time, please.
+
+That's our time. Good night, and go easy on the furniture.
+```
 
 ## License
 
