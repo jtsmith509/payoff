@@ -33837,7 +33837,10 @@ async function webkitOffice(browser) {
     deployment = null;
     await listenForMusic(page);
     await newRun(page);
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    // The goals slide over Home; the Office is a page of its own (I524).
+    await page.waitForSelector('#goals-open', { timeout: 60000 });
+    await page.raw.click('#goals-open');
+    await page.waitForSelector('#campaign-goals[open]');
     await page.waitForSelector('#music-note');
     const under = await page.evaluate(() => !!document.querySelector('dialog[open]'));
     await page.waitForTimeout(16500);
@@ -36276,7 +36279,8 @@ async function webkitOffice(browser) {
     const start = async () => {
       await page.click('#new-game'); await page.click('#scenario-promotion-1952'); await page.click('#start-promotion');
       await page.waitForSelector('#draft-start', { timeout: 60000 }); await page.click('#draft-start');
-      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      // Home, where the letter lies: waiting for the Office's own button would open the Office (I524).
+      await page.waitForSelector('#home', { timeout: 60000 });
     };
     const again = async () => { await page.reload(); await continueRun(page); await page.waitForSelector('#home, #confirm-owner'); };
     await start();
