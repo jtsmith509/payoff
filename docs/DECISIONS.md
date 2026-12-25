@@ -508,6 +508,8 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D250. The Office is built as drawn** (the owner, 2026-12-25). Shown [the clickable sketch](../design/office-pictures/README.md), the owner said: "build the Office page the way it's drawn in the sketch." That settles 211: one ticket shows where each dollar went, the halls fill beside the price, and two files replace the small Talent button. "Keep him" stops the booker asking about the same man for a month unless something changes. The parts the sketch didn't draw (a commission, a visiting star, Television Bids, December's budget) are fitted in the same style as they're built.
+
 **D249. The owner's answers of 24 December 2026.** Asked "What else are you waiting on me for? Let's resolve them.", the owner settled these:
 - **The fifteen finished versions ship** (335, 336, 338 to 341, 355, 358 and 365 to 371). The Channel 6 manager's 180 lines went out unread; the owner may strike any of them later.
 - **The sound of show night** is built as backlog 170 proposes. The announcer never says a wrestler's name, and double speed stays silent.
