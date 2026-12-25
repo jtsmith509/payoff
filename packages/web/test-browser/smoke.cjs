@@ -17824,7 +17824,8 @@ async function webkitOffice(browser) {
           if (parts.some((part) => !part.length) || lines.some(outside)) return row.id + ' clipped';
           const overlaps = (r, s) => r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom;
           if (lines.some((r, i) => lines.slice(i + 1).some((s) => overlaps(r, s)))) return row.id + ' overlap';
-          if ([...a, ...b].some((r) => r.top < slot.at(-1).bottom || r.bottom > result[0].top)) return row.id + ' order';
+          // The slot is a tag on the picture: the names come under it, or beside the picture in a short window.
+          if ([...a, ...b].some((r) => (r.top < slot.at(-1).bottom && r.left < slot.at(-1).right) || r.bottom > result[0].top)) return row.id + ' order';
           if (new Set(result.map((r) => Math.round(r.top))).size > (large ? 3 : 2)) return row.id + ' stacked finish';
           if (facts.some((x) => x.getBoundingClientRect().height > 1.6 * parseFloat(getComputedStyle(x).fontSize) * 1.5)) return row.id + ' broken fact';
         }
@@ -39020,7 +39021,7 @@ async function webkitOffice(browser) {
     const up = await cardSeen(page), clear = await page.evaluate(() => { const a = document.querySelector('#loop-hero .fk-corners')?.getBoundingClientRect(), b = document.querySelector('#loop-hero .fk-bill')?.getBoundingClientRect(); return !!a && !!b && b.top >= a.bottom - 1; });
     const bar = await page.evaluate(() => document.querySelector('.fk-bar')?.innerText.replace(/\s+/g, ' ').trim() ?? null);
     check(up.hero?.title.startsWith('Opener: ') && up.hero.y >= 0 && up.hero.y < 200 && up.focus === 'loop-hero-title' && clear, `a phone goes up to the match that was pressed, faces clear of the names (${JSON.stringify([up.hero?.title, up.hero?.y, up.focus, clear])})`);
-    check(/^This week’s card Tues\. Jan\. 1 to Fri\. Jan\. 4, four towns \$1\.50 admission : change the office \S+ and \S+ are off( Jump to card actions)?$/i.test(bar ?? '') && !errors.length, `the bar over the card says when, how much and who's off (${bar}; ${errors})`);
+    check(/^This week’s card Jump to card actions Tues\. Jan\. 1 to Fri\. Jan\. 4, four towns \$1\.50 admission : change the office \S+ and \S+ are off$/i.test(bar ?? '') && !errors.length, `the bar over the card says when, how much and who's off (${bar}; ${errors})`);
     await ctx.close();
   }
 
