@@ -742,9 +742,11 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
-**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). After the approved pages unless it fits sooner.
+**Status:** [Q124 stopped at the study](BIDS-REPORT.md) under D255. No single week 40 net goal met both tests for the three ways of playing. Version 399, I533 and checks 2080–2089 remain reserved.
 
-The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
+**Open:** [Decision for the owner](queue/reports/Q124.md#questions). A $25,500 net plus $500 above the common gate for Money alone kept wins within three. The Classic decided 25 of 40 on Jobber, 28 on Veteran and 22 on Champion.
+
+The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 needed only the gate every ending requires and 17 couldn't reach it with a full house.
 
 - **Measure first,** on Q90's forty territories and forty fresh ones: what's there before the Classic, and what a weak, an ordinary and a full Classic each leave.
 - **Then set the goal for the territory** when the letters come, not one figure for all, so the night decides it in most territories. It's said once, in week 40, and doesn't move afterwards.
