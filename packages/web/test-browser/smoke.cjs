@@ -37093,6 +37093,49 @@ async function webkitOffice(browser) {
     check(!bad.length && !errors.length, `${level === 'hard' ? 'On Champion one press picks a wrestler and the booker keeps his opinion to himself' : 'One press picks a wrestler and puts the booker\'s opponent across from him'} (${JSON.stringify(bad)}, ${errors})`);
     await ctx.close();
   }
+  // 1810. The lock-up's near arm (Version 378, I512, the owner's screenshot of Home): it lies over the other body whole, in its own wrestler's colour from the shoulder to the fingers, and the far arm keeps its own.
+  await flashSheet(browser, async (render, page) => {
+    const art = path.join(__dirname, '../art');
+    const { frames } = JSON.parse(fs.readFileSync(path.join(art, 'flashes/derived/index.json'), 'utf8'));
+    const { heads } = JSON.parse(fs.readFileSync(path.join(art, 'finishes/derived/index.json'), 'utf8'));
+    const lit = c => [1, 3, 5].reduce((s, i, n) => s + parseInt(c.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][n], 0);
+    const pick = women => {
+      const list = Object.keys(heads).filter(k => !heads[k].mask && k.startsWith(women ? 'w-' : 'm-')).sort((x, y) => lit(heads[x].skin) - lit(heads[y].skin));
+      return [list[0], list[list.length - 1]];
+    };
+    const said = [];
+    for (const builds of [['heavy', 'light'], ['light', 'giant'], ['strong', 'lean']]) {
+      const [dark, pale] = pick(builds[0] === 'strong');
+      for (const [far, near] of [[dark, pale], [pale, dark]]) {
+        const a = flashCast(far, builds[0]), b = flashCast(near, builds[1]);
+        await render('lockup', a, b);
+        const { a: fa, b: fb } = frames.lockup.figures;
+        const seen = await page.evaluate(async ({ a, b, front, back, ropes, skins }) => {
+          const pixels = async (src, draw) => {
+            const im = new window.Image(); im.src = src; await im.decode();
+            const c = document.createElement('canvas'); [c.width, c.height] = [720, 432];
+            const x = c.getContext('2d'); draw(x, im);
+            return x.getImageData(0, 0, 720, 432).data;
+          };
+          const layer = l => pixels('flashes/' + l.file, (x, im) => x.drawImage(im, l.src.x, l.src.y, l.src.w, l.src.h, l.at[0], l.at[1], l.src.w, l.src.h));
+          const shown = await pixels(await window.__flashSheet.render('lockup', a, b), (x, im) => x.drawImage(im, 0, 0));
+          const over = await layer(front), under = await layer(back), rope = await layer(ropes);
+          const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+          const own = (mask, i, skin) => [0, 1, 2].every(k => Math.abs(shown[i + k] - skin[k] * mask[i] / 208) < 14);
+          const out = { near: 0, nearOwn: 0, far: 0, farOwn: 0 };
+          const [farSkin, nearSkin] = skins.map(rgb);
+          for (let i = 0; i < shown.length; i += 4) {
+            if (rope[i + 3] > 0) continue;
+            if (over[i + 3] === 255 && over[i] <= 208) { out.near += 1; if (own(over, i, nearSkin)) out.nearOwn += 1; }
+            else if (over[i + 3] === 0 && under[i + 3] === 255 && under[i] <= 208) { out.far += 1; if (own(under, i, farSkin)) out.farOwn += 1; }
+          }
+          return out;
+        }, { a, b, front: fb[builds[1]].frontSkin, back: fa[builds[0]].skin, ropes: frames.lockup.ropes, skins: [heads[far].skin, heads[near].skin] });
+        said.push([far + ' / ' + near, seen.near, Math.round(1000 * seen.nearOwn / seen.near) / 10, seen.far, Math.round(1000 * seen.farOwn / seen.far) / 10]);
+      }
+    }
+    check(said.length === 6 && said.every(([, near, own]) => near > 2500 && own >= 98), 'The arm in front is one wrestler’s colour, light on dark and dark on light ' + JSON.stringify(said));
+  });
 
   await browser.close();
   server.close();

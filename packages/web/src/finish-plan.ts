@@ -13,7 +13,7 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export interface Layer { file: string; src: Rect; at: [number, number] }
 export type Build = 'light' | 'heavy' | 'giant' | 'lean' | 'strong';
 export interface FigureBuild {
-  ink: Layer; skin?: Layer; trunks?: Layer; over?: Layer; overSkin?: Layer; overTrunks?: Layer;
+  ink: Layer; skin?: Layer; trunks?: Layer; over?: Layer; overSkin?: Layer; overTrunks?: Layer; /** This body's own part that lies over both bodies (I512). */ front?: Layer; frontSkin?: Layer;
   tone?: 'a' | 'b';
   head: { chin: [number, number]; crown: [number, number]; rotate: number; shade: number; light: 'left' | 'right' };
 }
