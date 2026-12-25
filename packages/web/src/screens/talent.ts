@@ -23,6 +23,7 @@ import { phoneNow, type SimCol, listStateOf, simTable } from './table';
 import { type OwnerDraft } from './television-bids';
 import { type OwnerView, nextSaturdayPrice, type Cents, sumPoints, type OwnerRosterEntry, chargeFor, DRAFT, canTurn } from '@payoff/engine';
 import { board as page } from './board-page';
+import { stillAsked } from './office-asks';
 
 /** Talent's view (audit pass 3): which columns the table shows, remembered across visits where the browser allows. */
 let talentView: TalentView | null = null;
@@ -300,6 +301,14 @@ function talentPick(current: RosterMoves, kind: MoveKind, id: string, focus: str
   if (el) keepRosterFocus(el);
 }
 
+/** Why he's looking for work, and when he'll be gone, as the level tells it. */
+export function listingWords(v: OwnerView, r: OwnerRosterEntry): { reason: string; leaves: string | null } | null {
+  const l = r.listing, market = v.market;
+  if (!market || !l) return null;
+  return { leaves: leavingLine(l, v.calendar.week, page.level()), reason: reasonLine(l, {
+    age: r.age ?? 0, office: l.officeId ? market.offices[l.officeId] ?? null : null,
+    month: l.yours ? partedIn(page.openDate(l.yours.week), page.openDate(v.calendar.week)) : null, him: page.pro(r.id).him }) };
+}
 export function talentScreen(): HTMLElement {
   const rows = rosterRows();
   const d = officeStep(), office = d?.view ?? page.lastOwnerView;
@@ -311,18 +320,8 @@ export function talentScreen(): HTMLElement {
   const o = d && base && moves ? withMoves(base, moves) : null;
   const pool = office?.pool ?? [];
   const market = office?.market;
-  const listingOf = (r: OwnerRosterEntry) => {
-    const l = r.listing;
-    if (!market || !l) return null;
-    const reason = reasonLine(l, {
-      age: r.age ?? 0, office: l.officeId ? market.offices[l.officeId] ?? null : null,
-      month: l.yours ? partedIn(page.openDate(l.yours.week), page.openDate(office!.calendar.week)) : null, him: page.pro(r.id).him,
-    });
-    const leaves = leavingLine(l, office!.calendar.week, page.level());
-    return { reason, leaves };
-  };
   const marketNote = (r: OwnerRosterEntry) => {
-    const line = listingOf(r);
+    const line = office && listingWords(office, r);
     return line ? h('span', { class: 'note', style: 'display: block; white-space: normal; line-height: 1.4; max-width: 34ch' },
       line.reason, line.leaves ? [' · ', h('b', {}, line.leaves)] : null) : null;
   };
@@ -523,7 +522,7 @@ export function talentScreen(): HTMLElement {
   } else if (page.talentTab === 'free') {
     body = freeAgents({
       office, canSign: !!base, moves, figures, al, allowanceUntil, room, shownView, inView, wrestlerCell,
-      styleCol, divCols, gradeCols, divFilters, listingOf, action, pick, dropTalentPick,
+      styleCol, divCols, gradeCols, divFilters, listingOf: (r) => office && listingWords(office, r), action, pick, dropTalentPick,
     });
   } else {
     body = h('div', { class: 'locked-tab' }, page.ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${page.profile().shortName} is the only promotion on ${page.profile().circuitName}.`));
@@ -540,7 +539,7 @@ export function talentScreen(): HTMLElement {
     h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), page.helpCard('talent-help', 'How talent works', [...talentHelp({ market: !!market, pointLimit: office?.pointLimit, allowanceUntil, room: !!room, turn: { start: page.C.TURN_START_SHARE, ramp: page.C.TURN_RAMP_WEEKS, cooldown: page.C.TURN_COOLDOWN_WEEKS } }), ...(page.game?.world.career?.openingPay ? [page.tradeHelp] : []), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
     d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, moves && base && !samePicks(moves, base) ? 'For review: ' : 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
-      ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, page.nameOf)))
+      ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(stillAsked(d.view, d.proposal), o, page.nameOf)))
       : base ? null : page.stepBefore('owner') ? page.stepElsewhere('office', 'talent') : h('p', { class: 'note', id: 'talent-week' }, 'The Office is closed.'),
     page.talentTab === 'roster' && rows ? h('p', { class: 'note talent-week', id: 'talent-panel-summary' }, rosterTotals(rows)) : null,
     page.talentTab !== 'other' && rosterHistory && reading ? profilePanel(

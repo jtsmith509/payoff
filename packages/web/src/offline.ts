@@ -15,7 +15,7 @@ export function route(request: { method: string; url: string; mode: string }, or
   const path = url.pathname;
   if (request.mode === 'navigate' && mainPage(path)) return 'page';
   if (path.startsWith('/sounds/')) return 'sound';
-  return /^\/(portraits|scenes|streets|finishes|flashes|intro)\//.test(path) ? 'image' : null;
+  return /^\/(portraits|scenes|streets|finishes|flashes|intro|halls)\//.test(path) ? 'image' : null;
 }
 
 const types = { page: 'text/html', image: 'image/webp', sound: 'audio/mpeg' };

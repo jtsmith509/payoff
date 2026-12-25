@@ -21,7 +21,7 @@ describe('offline requests', () => {
     expect(strategy(path, 'cors')).toBeNull();
   });
 
-  it.each(['scenes', 'streets', 'portraits', 'finishes', 'flashes', 'intro', 'sounds'])('looks up %s in the store first', dir => {
+  it.each(['scenes', 'streets', 'portraits', 'finishes', 'flashes', 'intro', 'sounds', 'halls'])('looks up %s in the store first', dir => {
     expect(strategy('/' + dir + '/asset?x=1', 'no-cors')).toBe(dir === 'sounds' ? 'sound' : 'image');
   });
 

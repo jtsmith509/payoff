@@ -4,7 +4,7 @@ import type { calendarOf, OwnerRosterEntry, OwnerView, weeksToward } from '@payo
 import type { Attraction, Cents, OwnerDecisions, PromotionProfile, Pronouns, Town, WrestlerProfile } from '@payoff/engine';
 import type { Background } from '../cast-biographies';
 import type { TownDraw } from '../presence';
-import type { Keepsake } from '../paper';
+import type { Keepsake, PayCheck } from '../paper';
 import type { Difficulty, Save } from '../save';
 import type { RosterMoves } from '../contracts';
 import type { MarkKind, markDetail } from '../marks';
@@ -123,6 +123,9 @@ export interface BoardPage extends FeudPage, TalentPage {
   dated(week: number): string;
   championLine(): string | null;
   payrollTable(): HTMLElement | null;
+  /** A wrestler's check, and the slip that says what it paid for; `pre` goes before the IDs where a page shows them beside a file (I520). */
+  payCheck(c: PayCheck, pre?: string): HTMLElement;
+  paySlip(c: PayCheck, pre?: string, caption?: string): HTMLElement;
   tvBooks(): HTMLElement | null;
   drawsPanel(): HTMLElement | null;
   showWord(kind: string): string;

@@ -77,6 +77,12 @@ The opening sequence's paintings come from the masters listed in `packages/web/a
 `pnpm art:intro` beside `pnpm art:flashes` after changing a master. It writes hashed WebP copies to
 `packages/web/art/intro/derived/`, and the build ships them in `intro/` next to the page.
 
+### The five halls, cut out (I519)
+
+The Office stands each loop hall over its own crowd. The five cutouts in `packages/web/art/halls/` are small
+copies of the [route study's plates](../../design/illustrated-route/README.md), with `manifest.json` naming the town each belongs to. Run `pnpm art:halls` after changing one: it trims each to its
+building and writes a hashed WebP, no more than 220 × 132, to `halls/derived/`. The build ships them in `halls/` next to the page.
+
 ### The road at night (I405)
 
 The [road masters](../../packages/web/art/scenes/) are `road.webp`, `road-snow.webp` and two transparent
