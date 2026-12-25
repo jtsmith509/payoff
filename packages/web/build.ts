@@ -93,6 +93,8 @@ const scenes = packScenes(join(here, 'art/scenes/derived'));
 const packPageData = (text: string) => deflateRawSync(text, { level: 9 }).toString('base64');
 // Only the finish index goes inside the page. The hashed paintings ship beside it.
 const finishes = packPageData(packFinishIndex(join(here, 'art/finishes/derived')));
+// Portrait keys and traits stay inside the page (squeezed since I520). The heads and busts ship beside it (I393).
+const portraits = packPortraits(join(here, 'art/portraits/derived'));
 const preload = await script('preload-page.ts');
 const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)<\/style>/, (_, css: string) => {
   const split = css.indexOf('/* ---- controls ---- */');
@@ -103,13 +105,11 @@ const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)
   return `<script type="text/plain" id="style-data">${packed}</script>\n`
     + `<script type="text/plain" id="finish-data">${finishes}</script>\n`
     + `<script type="text/plain" id="table-data">${packPageData(tables.text)}</script>\n`
+    + `<script type="text/plain" id="portrait-data">${packPageData(portraits.json)}</script>\n`
     + `<script>${preload}</script>\n<style>${fontFaces}\n${base}</style>`;
 });
-const portraits = packPortraits(join(here, 'art/portraits/derived'));
 const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes.json}</script>\n<script>${js}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
-  // Portrait keys and traits stay inline. The heads and busts ship beside the page (I393).
-  + `<script type="application/json" id="portrait-data">${portraits.json}</script>\n`
   // Compress the flash index (repeated layer names and source rectangles). Only hashed WebPs ship beside it.
   + `<script type="text/plain" id="flash-data">${packText(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8'))}</script>\n`
   // The opening sequence (BACKLOG 113): the same, an index inside the page and the hashed paintings beside it (intro/).

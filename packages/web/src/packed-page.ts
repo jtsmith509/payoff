@@ -1,4 +1,4 @@
-/** Restore the sheet and finish index before the game measures the page. */
+/** Restore the sheet, the finish index and the portrait index before the game measures the page. */
 import { unpackBlock } from './packed-block';
 import type { PageBlock } from './preload-page';
 
@@ -8,7 +8,9 @@ sheet.textContent = unpackBlock(styles as PageBlock);
 document.getElementById('app')!.before(sheet);
 styles.remove();
 
-const finish = document.getElementById('finish-data') as PageBlock;
-finish.textContent = unpackBlock(finish);
-finish.type = 'application/json';
-delete finish.expanded;
+for (const id of ['finish-data', 'portrait-data']) {
+  const index = document.getElementById(id) as PageBlock;
+  index.textContent = unpackBlock(index);
+  index.type = 'application/json';
+  delete index.expanded;
+}

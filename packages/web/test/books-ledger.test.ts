@@ -54,7 +54,7 @@ describe('the Books\' long lists (Version 228)', () => {
     expect(shortName('Channel 6', 'TV')).toBe('Channel 6');
     expect(shortName('Port Quinlan Heavyweight Championship', 'Title')).toBe('Title');
   });
-  it('jump names', () => expect(JUMP_NAMES).toEqual({ 'books-visits': 'Returns', 'books-money': 'Accounts', 'books-compare': 'Compare', 'books-crowds': 'Crowds', 'books-tv': 'TV', 'books-draws': 'Draws', 'books-records': 'Records', 'books-title': 'Title', 'books-years': 'Years' }));
+  it('jump names', () => expect(JUMP_NAMES).toEqual({ 'books-visits': 'Returns', 'books-money': 'Accounts', 'books-payroll': 'Payroll', 'books-compare': 'Compare', 'books-crowds': 'Crowds', 'books-tv': 'TV', 'books-draws': 'Draws', 'books-records': 'Records', 'books-title': 'Title', 'books-years': 'Years' }));
   it('the current section is the last whose top is at or above the line', () => {
     const tops = [{ id: 'a', top: -400 }, { id: 'b', top: 90 }, { id: 'c', top: 700 }];
     expect(currentSection(tops, 100)).toBe('b');

@@ -8223,8 +8223,7 @@ function payrollTable(): HTMLElement | null {
   const a = col(now), b = col(prevYear);
   const labels = ['Guarantees', 'A guarantee per paid week', 'Payoffs', 'A payoff per night worked', 'Payroll', 'Renewals', 'Jumped for money'];
   const money = new Set([0, 1, 2, 3, 4]);
-  return h('section', { class: 'stack', style: 'gap: 4px', id: 'books-payroll' },
-    h('h3', {}, 'Payroll'),
+  return h('div', { class: 'stack', style: 'gap: 4px', id: 'payroll-year' },
     h('div', { class: 'scroll' }, h('table', { id: 'payroll-table' },
       h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, `${g.year ? yearName(g.year.year) : '—'}${g.year ? ' so far' : ''}`), h('th', { class: 'r' }, 'Last year')),
       labels.map((k, i) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: money.has(i) ? 'r num' : 'r' }, a[i]!), h('td', { class: `${money.has(i) ? 'r num' : 'r'} note` }, b[i]!))))),
@@ -14602,29 +14601,34 @@ const signature = () => raw('<svg viewBox="0 0 120 30" width="130" height="30" a
  * the guarantee (or the retainer), a payoff line for each night he worked and the total.
  */
 function payPaper(c: PayCheck): HTMLElement {
-  const g = game!, w = g.world.wrestlers[c.id], promo = g.world.promotion?.name ?? HOME_PROMOTION;
-  const legal = w?.name ?? nameIn(g.world, c.id), billed = nameIn(g.world, c.id);
-  const check = h('div', { class: 'pp-check', id: `check-${c.no}` },
+  const envelope = h('div', { class: 'pp-env' },
+    h('div', { class: 'pp-env-face' }, h('span', { class: 'pp-env-from' }, `${profile().shortName} · ${homeTown()}`), h('span', { class: 'pp-hand pp-env-name' }, nameIn(game!.world, c.id)),
+      h('span', { class: 'pp-env-week' }, `${circuitWord()}, week ending ${weekEnding(c.week)}`)),
+    paySlip(c));
+  return h('div', { class: 'pay-paper' }, payCheck(c), envelope);
+}
+/** The check itself, on the office's bank. */
+function payCheck(c: PayCheck, pre = ''): HTMLElement {
+  const g = game!, promo = g.world.promotion?.name ?? HOME_PROMOTION, legal = g.world.wrestlers[c.id]?.name ?? nameIn(g.world, c.id);
+  return h('div', { class: 'pp-check', id: `${pre}check-${c.no}` },
     h('div', { class: 'pp-top' },
       h('div', { class: 'pp-maker' }, h('b', {}, promo), h('span', {}, homeTown())),
       h('div', { class: 'pp-no' }, h('span', { class: 'pp-lbl' }, 'No.'), h('b', { class: 'num' }, String(c.no)), h('span', { class: 'pp-date' }, dateFull(saturdayOf(c.week))))),
     h('div', { class: 'pp-payee' }, h('span', { class: 'pp-lbl' }, 'Pay to the order of'), h('span', { class: 'pp-hand pp-name' }, legal),
-      h('span', { class: 'pp-fig num', id: `check-${c.no}-amount` }, cents2(c.total))),
+      h('span', { class: 'pp-fig num', id: `${pre}check-${c.no}-amount` }, cents2(c.total))),
     h('div', { class: 'pp-words' }, h('span', { class: 'pp-hand' }, amountWords(c.total)), h('span', { class: 'pp-lbl' }, 'Dollars')),
     h('div', { class: 'pp-foot' },
       h('div', { class: 'pp-bank' }, h('b', {}, payBank()), h('span', {}, `Memo: week ending ${weekEnding(c.week)}`)),
       h('div', { class: 'pp-sign' }, signature(), h('span', { class: 'pp-lbl' }, promo))));
+}
+/** What the check paid for: the guarantee (or the retainer), a line a night, the total. */
+function paySlip(c: PayCheck, pre = '', caption = 'Pay slip'): HTMLElement {
   const row = (label: Child, amount: number, cls?: string) => h('tr', cls ? { class: cls } : {}, h('th', { scope: 'row' }, label), h('td', { class: 'num' }, cents2(amount)));
-  const slip = h('table', { class: 'pp-slip', id: `slip-${c.no}` },
-    h('caption', {}, 'Pay slip'),
+  return h('table', { class: 'pp-slip', id: `${pre}slip-${c.no}` },
+    h('caption', {}, caption),
     c.retainer ? row('RETAINER', c.retainer) : row('GUARANTEE', c.guarantee),
     c.nights.map((n) => row(['PAYOFF ', h('span', { class: 'pp-night' }, nightWords(n))], n.amount)),
     row('TOTAL', c.total, 'pp-total'));
-  const envelope = h('div', { class: 'pp-env' },
-    h('div', { class: 'pp-env-face' }, h('span', { class: 'pp-env-from' }, `${profile().shortName} · ${homeTown()}`), h('span', { class: 'pp-hand pp-env-name' }, billed),
-      h('span', { class: 'pp-env-week' }, `${circuitWord()}, week ending ${weekEnding(c.week)}`)),
-    slip);
-  return h('div', { class: 'pay-paper' }, check, envelope);
 }
 /** The check and envelope a wrestler's pay figure opens (D179 slice 1). */
 function payFile(id: string, week: number): HTMLElement {
@@ -17109,7 +17113,7 @@ const feudPage: BoardPage = {
   get booksMemoNight() { return booksMemoNight; }, set booksMemoNight(value: MemoNight | undefined) { booksMemoNight = value; },
   get recordScope() { return recordScope; }, set recordScope(value: 'season' | 'all') { recordScope = value; },
   sceneSvg, openDetails, announce, visitPrice, raw, fillStrip, scorecard, face, firstReveal, startWhenSeen, openFile, openShow, openDate,
-  skipReveal, dated, championLine, payrollTable, tvBooks, drawsPanel, showWord, venueLink, cardFront, cardsLink, wallAttrs,
+  skipReveal, dated, championLine, payrollTable, payCheck, paySlip, tvBooks, drawsPanel, showWord, venueLink, cardFront, cardsLink, wallAttrs,
 };
 connectBoards(feudPage);
 

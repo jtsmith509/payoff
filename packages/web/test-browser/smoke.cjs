@@ -1552,6 +1552,11 @@ async function lineup(page) {
 const priceOf = (page, sel) => page.$eval(sel, (e) => e.getAttribute('data-value'));
 const priceListOf = (page, sel) => page.$eval(sel, (e) => (e.getAttribute('data-options') || '').split(',').filter(Boolean));
 const priceText = (c) => `$${(Number(c) / 100).toFixed(2)}`;
+/** The Books' weekly accounts with every week showing: a long year opens on its latest ten (I520). */
+async function everyWeek(page) {
+  await page.waitForSelector('#books-table');
+  if (await page.$('#books-table-more')) await page.click('#books-table-more');
+}
 async function pickPrice(page, sel, value) {
   value = String(value);
   if (sel === '#sat-price' && (value === 'office' || value === '')) { await page.click(value === 'office' ? '#sat-by-office' : '#sat-by-road'); return; }
@@ -4812,13 +4817,16 @@ async function webkitOffice(browser) {
     const moved = await page.textContent('#loop-crowd');
     await page.click('#tab-books');
     await page.waitForSelector('#trend-gate');
-    // On a wide screen the charts stay close to their drawn size, so their type and columns don't grow with the window.
-    const vp0 = page.viewportSize();
-    await page.setViewportSize({ width: 2000, height: 1000 });
-    const chartScale = await page.$$eval('#view-books .trend-chart .tc-svg svg', (ss) => Math.max(...ss.map((x) => x.getBoundingClientRect().width / x.viewBox.baseVal.width)));
+    // The charts' lettering stays a reading size from a wide screen to a phone, whatever size they're drawn at.
+    const vp0 = page.viewportSize(), lettering = [];
+    for (const width of [2000, 1100, 800, 390, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      lettering.push(...await page.$$eval('#view-books .trend-chart .tc-svg svg', (ss) => ss.flatMap((x) => { const k = x.getBoundingClientRect().width / x.viewBox.baseVal.width; return [...x.querySelectorAll('text')].map((t) => parseFloat(window.getComputedStyle(t).fontSize) * k); })));
+    }
     await page.setViewportSize(vp0);
+    const letters = [Math.min(...lettering), Math.max(...lettering)];
     const figs = await page.$$eval('#view-books figure.trend-chart', (els) => els.map((e) => e.id));
-    const gateTop = await page.$eval('#trend-gate .tc-tick', (e) => e.textContent);
+    const gateTop = await page.$eval('#trend-gate .tc-value', (e) => e.textContent);
     const cells = (await page.$$('#trend-occupancy .tc-cell')).length;
     const tip = await page.$eval('#trend-occupancy .tc-cell title', (e) => e.textContent);
     const booksHead = await page.$$eval('#books-table th', (els) => els.map((e) => e.textContent).join());
@@ -4831,8 +4839,8 @@ async function webkitOffice(browser) {
     check(booksHead === 'Week,Paid,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\s*\d+%$/.test(t)) && /table below/.test(svgName),
       `the Books table has the crowd, and the heatmap's values are a table too (${occRows.length} rows: ${occRows[0]})`);
     check(/^Expected crowd with this card: about [\d,]+–[\d,]+ on the loop\. Ranges are based on recent weeks' cards\.$/.test(stock.trim()) && /the same draw as the booker's card/.test(lengthOnly) && /against [\d,]+–[\d,]+ with the booker's \((about the same|[+−]\d+%)\)/.test(moved)
-      && figs.join() === 'trend-gate,trend-net,trend-crowd,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && chartScale <= 1.3 && errors.length === 0,
-      `the loop card's crowd follows what draws (${moved.trim().slice(0, 110)}); the Books chart gate, crowd, net and occupancy (${gateTop}, ${cells} cells), at most ${chartScale.toFixed(2)}× their drawn size on a wide screen`);
+      && figs.join() === 'trend-gate,trend-net,trend-crowd,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && letters[0] >= 9 && letters[1] <= 16.5 && errors.length === 0,
+      `the loop card's crowd follows what draws (${moved.trim().slice(0, 110)}); the Books chart gate, crowd, net and occupancy (${gateTop}, ${cells} cells), lettered at ${letters.map((x) => x.toFixed(1)).join('–')} px from 2000 px wide to 320`);
     await ctx.close();
     // Champion: the office says it in words.
     const t = await fresh(browser);
@@ -7208,10 +7216,10 @@ async function webkitOffice(browser) {
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tops: [...document.querySelectorAll('#books-summary .ledger-figure')].map((e) => Math.round(e.getBoundingClientRect().top)) }));
     const ids = panels.map((x) => x[0]).filter((x) => x !== 'books-visits' && x !== 'books-tv' && x !== 'books-draws').join(), money = panels.find((x) => x[0] === 'books-money') ?? ['', ''];
-    check(tiles.join('|') === 'Cash|Week\'s net|1952\'s gate' && ids === 'books-money,books-compare,books-crowds,books-records,books-title' && /^Fullest house last week .+, \d+%/.test(fullest)
+    check(tiles.join('|') === 'Cash|Week\'s net|1952\'s gate' && ids === 'books-money,books-payroll,books-compare,books-crowds,books-records,books-title' && /^Fullest house last week .+, \d+%/.test(fullest)
       && /^Weekly accounts$/i.test(money[1]) && (panels[0][0] === 'books-visits' || panels[0][0] === 'books-money') && sheet === 'rgb(237, 227, 207)' && colours.gate !== colours.crowd && !rulesOpen && loss.every(([t]) => /^−\$/.test(t))
       && feudBoxes.join() === 'feuds-board-panel' && phone.wide <= 390 && phone.tops[1] === phone.tops[2] && phone.tops[1] > phone.tops[0] && errors.length === 0,
-      `the Books are one ledger: cash on hand first, the week's net and the gate beside it, then Weekly accounts, two periods side by side, Crowds (with the fullest house), the Records and the championship under rules, money and crowds apart in colour, the title's rules folded; on a phone the cash spans the sheet (${JSON.stringify({ tiles, panels, fullest, sheet, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
+      `the Books are one ledger: cash on hand first, the week's net and the gate beside it, then Weekly accounts, the week's checks, two periods side by side, Crowds (with the fullest house), the Records and the championship under rules, money and crowds apart in colour, the title's rules folded; on a phone the cash spans the sheet (${JSON.stringify({ tiles, panels, fullest, sheet, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
     await ctx.close();
   }
   // 80. Salary review P2s: under personal deals the draft's running cost is the picks' own opening guarantees, the
@@ -19431,7 +19439,8 @@ async function webkitOffice(browser) {
           const name = t.id || t.className.split(' ')[0], box = t.closest('.scroll') ?? t.parentElement;
           if (t.scrollWidth > t.clientWidth + 1 || box.scrollWidth > box.clientWidth + 1) bad.push(`${name}:wide ${t.scrollWidth}/${box.clientWidth}`);
           for (const c of t.querySelectorAll('td, th')) {
-            if (!shown(c)) continue;
+            // A heading kept only for screen readers takes a pixel: it has nothing to fit.
+            if (!shown(c) || Math.min(c.getBoundingClientRect().width, c.parentElement.getBoundingClientRect().width) <= 1) continue;
             if (c.scrollWidth > c.clientWidth + 1) { bad.push(`${name}:cell ${c.textContent.trim().slice(0, 24)}`); continue; }
             const cb = c.getBoundingClientRect();
             const out = [...c.querySelectorAll('*')].find((e) => shown(e) && e.tagName !== 'title' && !inside(e.getBoundingClientRect(), cb));
@@ -22374,6 +22383,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#tab-books');
+    await everyWeek(page);
     await page.click('#books-bill-402');
     await page.waitForSelector('#file-dialog.show-file[open]');
     const facts = await page.evaluate(() => ({
@@ -26945,7 +26955,7 @@ async function webkitOffice(browser) {
     check(!errors.length, 'The rotated Office and Talent File open without errors ' + errors);
     await ctx.close();
   }
-  // 461. Circuit returns at 768px keeps every forecast and the four jump links and five dates in reach.
+  // 461. Circuit returns at 768px keeps every forecast and the five jump links and five dates in reach.
   {
     const { ctx, page, errors, tap } = await auditOpening(browser);
     await tap('#week-answer', 670);
@@ -26963,7 +26973,7 @@ async function webkitOffice(browser) {
     });
     const links = page.locator('#books-jump button, .visits-table .when button');
     const misses = await links.evaluateAll(missedTargets);
-    check(forecasts && await links.count() === 9 && !misses.length && !errors.length,
+    check(forecasts && await links.count() === 10 && !misses.length && !errors.length,
       'Five complete forecasts fit the Books. Records and every visit date take 44×44 taps at 768px ' + misses + errors);
     await ctx.close();
   }
@@ -32417,6 +32427,7 @@ async function webkitOffice(browser) {
     await continueRun(page);
     await page.waitForSelector('#confirm-owner');
     await page.click('#tab-books');
+    await everyWeek(page);
     await page.click('#books-week-1');
     await page.raw.waitForSelector('#file-dialog[open]');
     const kept = await wordsAt(page, '#past-1-Fri + .gate-memo');
@@ -36544,7 +36555,7 @@ async function webkitOffice(browser) {
       const sum = (i) => rows.reduce((a, r) => a + cell(r, i), 0);
       return { towns: rows.map((r) => r.querySelector('.town').textContent.split(' ▸')[0]), focus: document.activeElement?.id, all: !!document.querySelector('#books-visits-all'),
         gate: [sum(2), road ? cell(road, 2) : null], net: [sum(3), road ? cell(road, 3) : null], since: [sum(0) / 100, road ? cell(road, 0) / 100 : null],
-        tour: document.querySelector('#books-tour')?.textContent ?? '', note: document.querySelector('#books-visits > p.note:last-child')?.textContent ?? '', why: document.querySelectorAll('.why-row').length };
+        tour: document.querySelector('#books-tour')?.textContent ?? '', note: document.querySelector('#books-visits-note')?.textContent ?? '', why: document.querySelectorAll('.why-row').length };
     });
     await page.setViewportSize({ width: 1280, height: 900 });
     const paper = await read();
@@ -37664,6 +37675,152 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     check(bad.length === 0 && errors.length === 0, `the Office's words fit from a desk to a small phone, in both type sizes (${JSON.stringify({ bad, errors })})`);
+  }
+  // 1900. The Books' tickets and slip (I520). After week 4 of a new career, a big show among them: one ticket a night, its
+  // number the tickets sold and its stamp only where the house was full; the big show on a line of its own under the road;
+  // its slip out first; pressing another ticket brings that night's slip, and the lines on a slip add up to what the table says.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 5 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    const week = (await saved(page)).reports.at(-1), nights = week.nights, bad = [];
+    await page.click('#tab-books');
+    await raw.waitForSelector('#books-slip');
+    const read = () => page.evaluate(() => {
+      const cents = (t) => Math.round(Number(t.replace(/[^\d.]/g, '')) * 100) * (/−/.test(t) ? -1 : 1);
+      return {
+        stubs: [...document.querySelectorAll('#books-tickets .stub')].map((e) => ({ id: e.id, name: e.getAttribute('aria-label'), text: e.textContent, on: e.getAttribute('aria-current'), full: !!e.querySelector('.stub-out') })),
+        slip: { night: document.getElementById('books-slip').dataset.night, head: document.querySelector('#books-slip p').textContent, lines: [...document.querySelectorAll('#books-slip dl > div')].map((d) => [d.querySelector('dt').textContent, cents(d.querySelector('dd').textContent)]) },
+        rows: [...document.querySelectorAll('.visits-table tr:is(.town-row, .big-row)')].map((tr) => ({ big: tr.className === 'big-row', visit: tr.querySelector('.when button').id, net: cents(tr.querySelectorAll('.fig')[3].textContent) })),
+        focus: document.activeElement?.id, said: document.querySelector('[aria-live="polite"]')?.textContent ?? '',
+      };
+    });
+    const key = (n) => `${week.week}-${n.day}`, first = await read(), big = nights.find((n) => n.kind !== 'loop');
+    if (!big || first.stubs.length !== nights.length || first.rows.length !== nights.length || !first.rows.at(-1).big) bad.push(['one ticket and one row a night, the big show last', first.stubs.length, first.rows]);
+    if (first.slip.night !== key(big)) bad.push(['the big show’s slip lies out first', first.slip.night]);
+    for (const n of nights) {
+      const stub = first.stubs.find((s) => s.id === `stub-${key(n)}`), sold = n.attendance.toLocaleString('en-US');
+      if (!stub || !stub.name.startsWith(`${n.town}, `) || !stub.name.includes(` ${sold} sold at $`) || !stub.text.includes(`No. ${sold}`) || stub.full !== n.attendance >= n.capacity || /full house/.test(stub.name) !== stub.full) bad.push(['ticket', n.town, stub]);
+      await raw.click(`#stub-${key(n)}`);
+      const now = await read(), lines = now.slip.lines, sum = lines.slice(0, -1).reduce((a, [, v]) => a + v, 0), total = lines.at(-1);
+      const net = total[0] === 'Lost' ? -Math.abs(total[1]) : total[1];
+      if (now.slip.night !== key(n) || !now.slip.head.startsWith(n.town) || Math.abs(sum - n.money.net) > 1 || Math.abs(net - n.money.net) > 1 || Math.abs(now.rows.find((r) => r.visit.startsWith(`visit-${key(n)}-`)).net - n.money.net) > 1) bad.push(['slip', n.town, n.money.net, now.slip]);
+      if (now.focus !== `stub-${key(n)}` || now.stubs.filter((s) => s.on).map((s) => s.id).join() !== now.focus) bad.push(['focus stays on the ticket pressed', n.town, now.focus]);
+    }
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0, `Every night has its ticket, and its slip adds up to the net in the table (${JSON.stringify({ bad, errors })})`);
+  }
+  // 1901. The Books' payroll (I520): the week's biggest four checks on the stubs with the biggest laid out, the sum of all of
+  // them in words, any stub laid out by pressing it, and every check in number order behind one button. No ID appears twice.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 3 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    const checks = (await saved(page)).pay.weeks.at(-1).checks, bad = [], cash = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    await page.click('#tab-books');
+    await raw.waitForSelector('#checkbook');
+    const read = () => page.evaluate(() => ({
+      said: document.getElementById('payroll-said').textContent, stubs: [...document.querySelectorAll('.check-stub')].map((b) => [Number(b.id.slice(11)), b.querySelector('b').textContent, b.getAttribute('aria-current')]),
+      check: document.querySelector('#checkbook-page .pp-check').id, amount: document.querySelector('#checkbook-page .pp-fig').textContent, total: document.querySelector('#checkbook-page .pp-total td').textContent,
+      focus: document.activeElement?.id, twice: [...document.querySelectorAll('[id]')].map((e) => e.id).filter((x, i, all) => all.indexOf(x) !== i),
+      heads: [...document.querySelectorAll('.ledger-sec h3')].map((x) => x.textContent), jump: !!document.getElementById('jump-books-payroll'),
+    }));
+    const holds = (r, c, what) => { if (r.check !== `book-check-${c.no}` || r.amount !== cash(c.total) || r.total !== cash(c.total) || r.stubs.filter((s) => s[2]).map((s) => s[0]).join() !== String(c.no) || r.twice.length) bad.push([what, c.no, r]); };
+    const by = [...checks].sort((a, b) => b.total - a.total || a.no - b.no), first = await read();
+    if (JSON.stringify(first.stubs.map(([no, sum]) => [no, sum])) !== JSON.stringify(by.slice(0, 4).map((c) => [c.no, cash(c.total)]))) bad.push(['the four biggest', first.stubs]);
+    if (!first.said.includes(` ${cash(checks.reduce((a, c) => a + c.total, 0))} in all`) || !first.jump || !first.heads.includes('Payroll')) bad.push(['said', first.said, first.heads]);
+    holds(first, by[0], 'the biggest is laid out');
+    await raw.click(`#check-stub-${by[2].no}`);
+    const third = await read();
+    holds(third, by[2], 'a stub pressed');
+    if (third.focus !== `check-stub-${by[2].no}`) bad.push(['focus', third.focus]);
+    await raw.click('#checks-all');
+    const all = await read();
+    if (all.stubs.map((s) => s[0]).join() !== checks.map((c) => c.no).sort((a, b) => a - b).join()) bad.push(['all of them, by number', all.stubs]);
+    await raw.click(`#check-stub-${by.at(-1).no}`);
+    holds(await read(), by.at(-1), 'the smallest, among all');
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0, `The checkbook holds the week's own checks, the biggest first (${JSON.stringify({ bad, errors })})`);
+  }
+  // 1902. The Books on Champion (I520): the tickets, the slip and the checkbook are what happened, so they stay; no forecast
+  // is on the page in any form.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3, level: 'hard' });
+    await playAheadTo(page, 'Week 5 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    await page.click('#tab-books');
+    await raw.waitForSelector('#books-slip');
+    const seen = await page.evaluate(() => ({ stubs: document.querySelectorAll('.stub').length, checks: document.querySelectorAll('.check-stub').length, big: !!document.querySelector('.big-row'), columns: document.querySelectorAll('.visits-table th').length,
+      forecast: document.querySelectorAll('.visits-table .fc, .visits-table .fc-line, .visits-table .fs-bracket').length, words: /forecast|estimate|expected/i.test(document.querySelector('#view-books').textContent) }));
+    await ctx.close();
+    check(seen.stubs >= 5 && seen.checks === 4 && seen.big && !seen.forecast && !seen.words && errors.length === 0, `Champion's Books keep every figure and show no forecast (${JSON.stringify({ seen, errors })})`);
+  }
+  // 1903. The Books at every size (I520). From a desk to a small phone, in standard and Largest type: nothing scrolls sideways,
+  // no word or figure is broken in two or cut, everything lettered on a ticket, slip, stub or check stays on it, and a
+  // phone reads the table first, then the tickets, then the slip.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 5 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    await takeRenewals(page);
+    const bad = [];
+    for (const text of ['standard', 'largest']) for (const width of [1656, 1280, 1024, 800, 700, 390, 360, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate((t) => { document.documentElement.dataset.text = t; document.getElementById('tab-books').click(); }, text);
+      await raw.waitForSelector('#books-slip');
+      await raw.waitForTimeout(250);
+      bad.push(...(await page.evaluate((w) => {
+        const out = [], lines = (e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].filter((x) => x.width > 1); };
+        if (document.documentElement.scrollWidth > window.innerWidth) out.push(`page ${document.documentElement.scrollWidth}`);
+        for (const e of document.querySelectorAll('#view-books .scroll')) if (e.checkVisibility() && e.scrollWidth > e.clientWidth + 1) out.push(`table ${e.scrollWidth} in ${e.clientWidth}: ${e.textContent.slice(0, 24)}`);
+        for (const [own, parts] of [['.stub-paper', '.stub-what > *, .stub-cost > *'], ['.adding-slip', 'p > *, dt, dd'], ['.check-stub', 'small, .by-hand, b'], ['#checkbook-page .pp-check', 'b, .pp-hand, .pp-date, .pp-fig, .pp-lbl'], ['.spread-page', 'td, .folio > *']])
+          for (const box of document.querySelectorAll(own)) { const b = box.getBoundingClientRect();
+            for (const e of box.querySelectorAll(parts)) if (e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 && window.getComputedStyle(e).overflow === 'hidden' || lines(e).some((r) => r.right > b.right + 1 || r.left < b.left - 1 || r.bottom > b.bottom + 2 || r.top < b.top - 2))) out.push(`cut ${own} ${e.textContent.slice(0, 40)}`); }
+        const words = document.createTreeWalker(document.querySelector('#view-books'), window.NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) { const n = words.currentNode; if (!n.parentElement.checkVisibility()) continue;
+          for (const m of n.data.matchAll(/[A-Za-z]{4,}|[+−]?\$?\d[\d,.]*\d/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].filter((x) => x.width > 1).map((x) => Math.round(x.top))).size > 1) out.push(`split ${m[0]} in ${n.parentElement.closest('table, figure, section, div[id]')?.id || n.parentElement.closest('[class]').className}`); } }
+        const at = (s) => document.querySelector(s).getBoundingClientRect(), [table, stubs, slip] = [at('.returns-sheet'), at('#books-tickets'), at('#books-slip')];
+        if (w === 1656 && document.documentElement.dataset.text === 'standard' ? stubs.left < table.right || slip.top < table.bottom : stubs.top < table.bottom || slip.top < stubs.bottom) out.push('order');
+        return out;
+      }, width)).map((x) => `${text} ${width}: ${x}`));
+    }
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0, `the Books' words and figures fit from a desk to a small phone, in both type sizes (${JSON.stringify({ bad: bad.slice(0, 40), count: bad.length, errors })})`);
+  }
+  // 1904. The weekly accounts as a ledger (I520): the latest ten weeks and what the year comes to under them, each full house
+  // noted by hand, and the rest of the year behind Show all, which lands on the first week it brings.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 13 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    const reports = (await saved(page)).reports, bad = [], money = (c) => `$${Math.round(Math.abs(c) / 100).toLocaleString('en-US')}`;
+    await page.click('#tab-books');
+    await raw.waitForSelector('#books-table');
+    const read = () => page.evaluate(() => ({ weeks: [...document.querySelectorAll('#books-table [id^="books-week-"]')].filter((e) => e.matches('button')).map((b) => [Number(b.id.slice(11)), b.closest('tr').querySelector('.week-note')?.textContent ?? '', ...[1, 2].map((i) => Number(b.closest('tr').cells[i].textContent.replace(/\D/g, '')))]),
+      total: [...document.querySelectorAll('#books-weeks-total td')].map((e) => e.textContent), more: document.getElementById('books-table-more')?.textContent ?? null, focus: document.activeElement?.id }));
+    const first = await read(), all = reports.map((r) => r.week).reverse();
+    if (first.weeks.map((w) => w[0]).join() !== all.slice(0, 10).join() || first.more !== `Show all ${reports.length} weeks`) bad.push(['the latest ten', first]);
+    const sum = (f) => reports.reduce((a, r) => a + f(r), 0), net = sum((r) => r.cashAfter - r.cashBefore);
+    if (await page.$('#books-table-more')) await raw.click('#books-table-more');
+    const then = await read();
+    if (then.weeks.map((w) => w[0]).join() !== all.join() || then.more !== null || then.focus !== `books-week-${all[10]}` || JSON.stringify(then.total) !== JSON.stringify(first.total)) bad.push(['the rest of the year', then]);
+    // The total is the column's: paid to the ticket, gate to a dollar a week of rounding, net from the cash itself.
+    const column = (i) => then.weeks.reduce((a, w) => a + w[i], 0), said = then.total.map((t) => Number(t.replace(/\D/g, '')));
+    if (said[1] !== column(2) || Math.abs(said[2] - column(3)) > reports.length || then.total[3] !== `${net < 0 ? '−' : '+'}${money(net)}`) bad.push(['the year so far', then.total, column(2), column(3), net]);
+    // Weeks past the last eight are kept in short in the save, without their crowds: the notes are checked on the ones that have them.
+    for (const [wk, note] of then.weeks) {
+      const nights = reports.find((r) => r.week === wk).nights;
+      if (!nights.every((n) => Number.isFinite(n.attendance))) continue;
+      const full = nights.filter((n) => n.attendance >= n.capacity);
+      if (!full.length !== !note || (full.length && !(full.length === nights.length ? note === 'every house full' : full.every((n) => note.includes(n.day))))) bad.push(['the note by hand', wk, note, full.map((n) => n.day)]);
+    }
+    await ctx.close();
+    check(bad.length === 0 && errors.length === 0, `The ledger lists the latest ten weeks, adds up the year and notes the full houses (${JSON.stringify({ bad, errors })})`);
   }
 
   await browser.close();
