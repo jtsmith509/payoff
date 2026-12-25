@@ -6604,6 +6604,16 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I518 (2026-12-25). Pictures that agree (Version 384, backlog 215).** Page only. The third set from the cold review (I516, I517): "Each picture looks made alone, by something that never saw the others."
+
+- **Winter is winter.** The road had snow only in December. It has it from December to the end of February now, on Home and on the week's turn. (`winter` in `civil.ts`.)
+- **Two bouts running don't share their pictures.** Each bout chose its drawings without knowing what the last one had shown, and every clean win on the undercard turned on the same comeback. A bout now opens on the other hold when the last one opened on this one, and turns on the winner's own hold or blow when the last one turned on a comeback. Upsets, main events, fouls and falls matches keep the pictures their story needs.
+- **One referee.** The three sheets of moving figures drew Ed Keene grey; every other picture of him has dark hair. His hair is inked dark as the figures are cut, with the same drawing and the same light. Nothing was repainted.
+- **The falls slip's names are readable in the dark theme.** They took the theme's pale ink on the slip's cream, 1.6 to 1. They're 11.6 to 1 now.
+- **Not so:** the *Roster averages* heading measures 12 to 1 or better in both themes, on the board and on the Roster changes sheet.
+- **Left for a painter:** each town's street is one painting, so Millbrook has snow in July and Fairview a summer fair in January.
+- **Checks:** 1870; unit tests in `show-plan.test.ts`, `civil.test.ts` and `ringside-poses.test.ts`.
+
 **I517 (2026-12-25). Buttons, numbers and one booker (Version 383, backlog 214).** Page only. The second set from the cold review (I516 has the first): "I thought the game was broken twice in the first two weeks", "He is the only character who talks to me, and he isn't one person", "I was going broke and couldn't tell which page to believe."
 
 - **A road price the player set stays theirs.** The office's rule moves the road's price in the first week of a month, and its proposal opened the sheet, so a player's own price went back without a word. Now the player's price opens the sheet, and Delegate and Play ahead keep it. The office's stands beside it with its reason, read from the same nights its rule reads, and one press takes it, which hands the price back to the office. A price the player never touched is still the office's. Saved as `roadMine`. Champion shows no suggestion, as it shows no other advice.

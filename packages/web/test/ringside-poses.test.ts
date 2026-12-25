@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { poseFiles } from '../src/ringside-poses';
 import { planFlash } from '../src/flash-plan';
@@ -260,5 +261,29 @@ describe('interchangeable ink drawings', () => {
       expect(p.result.pose).toBeUndefined();
     }
     expect(cast(condor, bill).result.pose).toEqual(cast(condor, bill, 'decisive', false).result.pose);
+  });
+});
+
+// The cold review (I518): "Referee Keene has dark hair during the match and grey hair when he raises the winner's hand."
+describe('the official', () => {
+  const sheets = JSON.parse(readFileSync(join(art, 'poses/derived/bodies.json'), 'utf8')) as Record<string, { ref: string }>;
+  it('has the same dark hair in every moving drawing', async () => {
+    for (const [view, { ref }] of Object.entries(sheets)) {
+      const { data, info } = await sharp(join(art, 'poses/derived', ref)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      for (let row = 0; row < 3; row++) {
+        const at = (x: number, y: number) => 4 * ((row * 432 + y) * info.width + x);
+        let crown = 0;
+        while (!Array.from({ length: 30 }, (_, i) => data[at(345 + i, crown) + 3]!).some((a) => a > 200)) crown++;
+        let hair = 0, grey = 0;
+        for (let y = crown; y < crown + 12; y++) for (let x = 330; x < 390; x++) {
+          const o = at(x, y), [r, g, b] = [data[o]!, data[o + 1]!, data[o + 2]!];
+          if (data[o + 3]! < 200 || Math.max(r, g, b) - Math.min(r, g, b) > 0.35 * Math.max(r, g, b)) continue;
+          hair++; if (0.3 * r + 0.59 * g + 0.11 * b > 140) grey++;
+        }
+        expect(hair, `${view}, drawing ${row + 1}`).toBeGreaterThan(40);
+        // The grey sheets had 32% or more; the figure's soft edge and his forehead leave up to 25%.
+        expect(grey / hair, `${view}, drawing ${row + 1}`).toBeLessThan(0.28);
+      }
+    }
   });
 });

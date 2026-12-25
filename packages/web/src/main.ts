@@ -117,7 +117,7 @@ import { DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type Stip
 import { type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
-import { DAY_NAMES, incidentNight, cardsBefore, MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { DAY_NAMES, incidentNight, cardsBefore, MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, winter, yearName } from './civil';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
@@ -6407,7 +6407,7 @@ function homeArt(big: boolean, pair: boolean): string | HTMLElement | null {
   const date = nightDate(week, stop.day), day = dayName(date);
   const road = sceneSvg(() => roadSceneSvg({
     home: pair ? 'pair' : 'open', key: `w${week}`, day, town: stop.town,
-    label: `On the road: ${day} in ${stop.town}`, snow: date.getUTCMonth() === 11,
+    label: `On the road: ${day} in ${stop.town}`, snow: winter(date),
   }), 'home-road');
   // Home has already asked for the season's base. Warm only the two layers for the next drive.
   const layers = sceneOf('road')?.layers;
@@ -7173,7 +7173,7 @@ function weekTurn(): HTMLElement | null {
   // The painted road sign (Ringside A06): the day, the town and the hall on the sign, one caption under it, never folded.
   const day = dayName(nightDate(t.week, stop.day));
   const label = `On the road: ${day} in ${stop.town}, ${stop.venue}`;
-  const svg = () => roadSceneSvg({ key: `w${t.week}`, day, town: stop.town, hall: stop.venue, label, snow: nightDate(t.week, stop.day).getUTCMonth() === 11 });
+  const svg = () => roadSceneSvg({ key: `w${t.week}`, day, town: stop.town, hall: stop.venue, label, snow: winter(nightDate(t.week, stop.day)) });
   const days = loopNightDays(calendarWeek(t.week));
   return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
     sceneSvg(svg, `venue-pic${anim}`),

@@ -58,6 +58,17 @@ describe('planShow', () => {
       }
     }
   });
+  // The cold review (I518): "In week 4, bouts 3 and 4 use the same poses with different bodies."
+  it('two bouts running never open on the same picture, or play the same pictures', () => {
+    const six = { ...night(), matches: [0, 1, 2, 3, 4, 5].map((i) => bout(i, { minutes: i === 5 ? 18 : 8 + i })) };
+    for (let week = 1; week <= 200; week++) {
+      const shots = plan({ week, night: six }).bouts.map((b) => b.frames.map((f) => f.frame).filter((f) => WIDE.includes(f)));
+      for (let i = 1; i < shots.length; i++) {
+        if (shots[i]![0]) expect(shots[i]![0], `week ${week}, bout ${i + 1}`).not.toBe(shots[i - 1]![0]);
+        if (shots[i]!.length) expect(shots[i]!.join(), `week ${week}, bout ${i + 1}`).not.toBe(shots[i - 1]!.join());
+      }
+    }
+  });
   it('every bout with a winner has a loser-led beat (wide or insert) before the winner\'s first beat', () => {
     for (let week = 1; week <= 40; week++) {
       for (const b of plan({ week }).bouts) {

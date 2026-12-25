@@ -37396,6 +37396,36 @@ async function webkitOffice(browser) {
       `both wrestlers' changes on each winner, whose choices the strip stands on, one opinion from the booker, and the hand-over beside its words (${JSON.stringify({ before, half: half.strip.slice(0, 80), next, week, led, errors })})`);
     await ctx.close();
   }
+  // 1870. The pictures agree with the calendar and with each other (I518): snow on the road in January and none in April,
+  // the falls slip's names readable in the dark theme, and one official with one head of dark hair.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const road = async () => { if (await page.$('#tab-home[aria-pressed="false"]')) await page.click('#tab-home'); await page.raw.waitForSelector('.home-road image'); return page.evaluate(() => document.querySelector('.home-road image').getAttribute('href')); };
+    const january = await road();
+    await page.click('#confirm-owner');
+    await finishWeek(page);
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playAheadTo(page, 'Week 14', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const april = await road();
+    check(/\/road-snow\./.test(january) && /\/road\./.test(april) && !errors.length, `January's road has snow on it and April's has none (${JSON.stringify({ january, april, errors })})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await toFallsShow(browser);
+    await ctx.pages()[0].emulateMedia({ colorScheme: 'dark' });
+    await toLastBout(page);
+    await ctx.pages()[0].waitForSelector('.ms-slip-table tbody th', { timeout: 120000 });
+    const names = await page.evaluate(() => {
+      const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number).map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      return [...document.querySelectorAll('.ms-slip-table tbody th')].map((e) => [e.textContent, +((light('rgb(238, 225, 196)') + 0.05) / (light(window.getComputedStyle(e).color) + 0.05)).toFixed(1)]);
+    });
+    check(names.length === 2 && names.every(([, ratio]) => ratio >= 7) && !errors.length, `the falls slip prints both names dark on its cream in the dark theme (${JSON.stringify({ names, errors })})`);
+    await ctx.close();
+  }
 
   await browser.close();
   server.close();
