@@ -3460,7 +3460,7 @@ From [the first playtest of the new broadcast](queue/reports/play-306.md), where
 
 ### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
 
-**Shipped:** in Version 356 (I489, checks 1590 and 1591, [the report](queue/reports/Q117.md)). The owner said yes on 2026-12-24 (D241). With the booker making every choice, the season is won in 65% of territories, up from 46.5%, more than the 15 points the brief allowed. The owner then chose to raise the goals to about half (D249). **Built as Version 375** (I509, branch `build/december-goals-375`): the payoff has to rate 3.75★. It passes GitHub's checks and waits for the go-ahead.
+**Shipped:** in Version 356 (I489, checks 1590 and 1591, [the report](queue/reports/Q117.md)). The owner said yes on 2026-12-24 (D241). With the booker making every choice, the season is won in 65% of territories, up from 46.5%, more than the 15 points the brief allowed. The owner then chose to raise the goals to about half (D249). That shipped in Version 375 (I509) on 2026-12-25: the payoff has to rate 3.75★.
 
 In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
 
