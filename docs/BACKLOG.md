@@ -748,7 +748,7 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 
 ### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
 
-**Status:** to draw together with 203's map, then the owner's yes before anything is built. The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
+**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; waiting for the owner's yes before anything is built. The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
 
 This is what opens from the round badge beside the promotion's name: *Letterhead*, with a button at the bottom to *Itinerary*, the circuit's own file.
 
@@ -765,7 +765,7 @@ This is what opens from the round badge beside the promotion's name: *Letterhead
 
 ### 217. The ticket goes into the game (raised 2026-12-25)
 
-**Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Where it goes is drawn with 216, then the owner's yes.
+**Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Drawn in each place as page 8 of `design/next-pages/`; waiting for the owner's yes.
 
 Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
 

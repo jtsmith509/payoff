@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Payoff: six pages, drawn</title>
-<meta name="claude:search" content="A clickable sketch of six redesigned pages for Payoff, a 1950s wrestling-promotion game: a painted map of the circuit, a hall you can walk through with arrows, a television studio, the full card, starting a feud and the roster.">
+<title>Payoff: eight pages, drawn</title>
+<meta name="claude:search" content="A clickable sketch of eight redesigned pages for Payoff, a 1950s wrestling-promotion game: a painted map of the circuit, a hall you can walk through with arrows, a television studio, the full card, starting a feud, the roster, the promotion's own file and the game's ticket logo.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav class="steps" aria-label="The six pages">
-  <button data-v="map">1 The circuit</button><button data-v="hall">2 A hall</button><button data-v="studio">3 The studio</button><button data-v="card">4 The full card</button><button data-v="feud">5 Start a feud</button><button data-v="roster">6 The roster</button>
+<nav class="steps" aria-label="The eight pages">
+  <button data-v="map">1 The circuit</button><button data-v="hall">2 A hall</button><button data-v="studio">3 The studio</button><button data-v="card">4 The full card</button><button data-v="feud">5 Start a feud</button><button data-v="roster">6 The roster</button><button data-v="company">7 The company</button><button data-v="ticket">8 The ticket</button>
 </nav>
 <main>
   <section class="view" id="v-map" aria-label="The circuit"></section>
@@ -18,8 +18,11 @@
   <section class="view" id="v-card" aria-label="The full card"></section>
   <section class="view" id="v-feud" aria-label="Start a feud"></section>
   <section class="view" id="v-roster" aria-label="The roster"></section>
+  <section class="view" id="v-company" aria-label="The company"></section>
+  <section class="view" id="v-ticket" aria-label="The ticket"></section>
 </main>
 <script src="data.js"></script>
+<script src="more.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
