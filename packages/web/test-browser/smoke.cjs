@@ -1382,6 +1382,15 @@ async function walkPaper(page, weeks) {
   await page.raw.waitForSelector('#results-screen');
   return (await saved(page)).reports.at(-1);
 }
+/** Road opening 2 played ahead by the booker through week 43's big Saturday: its save, with that paper still to read on Home. */
+async function bigSaturday(page) {
+  await newRun(page, 2);
+  await page.waitForSelector('#confirm-owner');
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+  await playAheadTo(page, 'Week 44 ', '#recap');
+  await page.click('#recap-close, #recap-accept').catch(() => {});
+  return saved(page);
+}
 async function walkRoster(page) {
   await page.click('#results-continue');
   await page.click('#tab-roster');
@@ -3877,9 +3886,9 @@ async function webkitOffice(browser) {
       else if (await page.$('#run-week')) await page.click('#run-week');
       else break;
     }
-    const h44 = await page.textContent('#week-headline');
-    check(/^4,000 people packed Port Quinlan Memorial Hall to a sellout on Monday/.test(h41) && /Otto Rourke thrown out and Lefty Logan given the match/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
-      && / in the main event in Port Quinlan on Saturday, .+\. It went \d+ minutes/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
+    const h44 = await page.textContent('#week-headline'), main = (await saved(page)).reports.at(-1).nights.at(-1).matches.at(-1);
+    check(/^4,000 filled the hall in Port Quinlan on Monday, .+ to see Lefty Logan win on a disqualification\./.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
+      && [main.a, main.b].every((name) => h44.includes(name)) && /Port Quinlan|this week/i.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
       `ordinary weeks read as one headline (${h41.trim()}); the recap stands above last week's line; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
   }
@@ -6032,7 +6041,7 @@ async function webkitOffice(browser) {
     await page.waitForFunction(() => !document.getElementById('file-dialog'));
     const banner = await page.textContent('#results-title');
     const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
-    const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' ');
+    const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' '), story = await page.textContent('#week-headline'), champ = (await saved(page)).reports.at(-1).champ;
     const nights = await page.$$eval('#fp-nights .night-link', (ls) => ls.length);
     const foot = (await page.textContent('#results-screen .ab-next')).trim();
     await page.reload();
@@ -6055,9 +6064,9 @@ async function webkitOffice(browser) {
     const back = await page.textContent('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner');
-    check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights === (await saved(page)).reports.at(-1).nights.length && nights >= 2
+    check(skipped && champ?.kind === 'new' && story.includes(champ.name) && /champion|belt/i.test(banner + story) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights === (await saved(page)).reports.at(-1).nights.length && nights >= 2
       && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /^Week \d+ · \w+\.? \d+/.test(foot) && !/Open a night for its card/.test(screen) && /night by night/i.test(screen) && /[\d,]+ paid · \$[\d,]+ gate · [+−]\$[\d,]+ net/.test(screen)
-      && kept === banner && /is champion.*[\d,]+ paid · [+−]\$[\d,]+ net/.test(line) && !/See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
+      && kept === banner && line.includes(banner.trim()) && /[\d,]+ paid · [+−]\$[\d,]+ net/.test(line) && !/See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
       `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; the foot says "${foot}"; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
     await ctx.close();
   }
@@ -32489,7 +32498,7 @@ async function webkitOffice(browser) {
     await fit('#venue-then', [320, 390, 430, 1280]);
     const town = await rows('#venue-then');
     const visits = (await saved(page)).reports.flatMap(r => r.nights.filter(n => n.townId === 'T-A'));
-    const paid = list => (list.reduce((sum, n) => sum + n.attendance, 0) / 4).toFixed(1);
+    const paid = list => Math.round(list.reduce((sum, n) => sum + n.attendance, 0) / 4).toLocaleString('en-US');
     check(town.length === 3 && town[0][0] === 'Opening' && town[0][2] === paid(visits.slice(0, 4))
       && town[1][2] === paid(visits.slice(-4)) && town[2][0] === 'Change', 'First and latest houses ' + JSON.stringify(town));
     await page.keyboard.press('Escape');
@@ -32578,11 +32587,11 @@ async function webkitOffice(browser) {
     await page.click('#see-results');
     await page.raw.waitForSelector('#front-page');
     const reloaded = await read();
-    // The former editor's first true thin-house DQ story at this very stop.
+    // This week as an older paper ran it: one of the stories from before I522, which now prints as a plain account.
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
       delete s.briefFrom;
-      s.editions[1].form = 'story/2';
+      s.editions[1] = { town: s.reports[0].nights[0].town, form: 'story/2', repeat: false };
       localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
     });
     await page.reload();
@@ -32604,7 +32613,7 @@ async function webkitOffice(browser) {
     await page.click('#see-results');
     await page.raw.waitForSelector('#front-page');
     const rebuilt = await read();
-    check(first.join() === reloaded.join() && !first[1].includes('pencil') && old[1].includes('pencil') &&
+    check(first.join() === reloaded.join() && old.join() !== first.join() && old[1].includes(after.reports[0].nights[0].town) && after.editions[1].form === 'story/2' &&
       after.rebuilt?.fallbacks === 0 && old.join() === rebuilt.join() && !errors.length,
       '1230. Continue keeps the new front page and a rebuild keeps the earlier editor’s headline and lead');
     await ctx.close();
@@ -32974,7 +32983,7 @@ async function webkitOffice(browser) {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8'));
     data.name = 'Earlier paper';
     data.editions = { 40: { town: 'Millbrook', form: 'clean/0', repeat: false },
-      41: { town: 'Millbrook', form: 'story/99999', repeat: true } };
+      41: { n: 999, v: { a: 'Nobody' } } };
     data.bookerMail = [{ week: 40, from: 'Office', office: 'Office', notes: [{ title: 'Cash', text: 'Payroll', to: 'books' }] },
       { week: 41, from: 'Office', office: 'Office', notes: [null] }];
     await page.click('#load-game');
@@ -33097,7 +33106,7 @@ async function webkitOffice(browser) {
     const accounts = group => {
       const nights = group.flatMap(w => w.nights);
       return [Math.round(group.at(-1).cashAfter / 100), Math.round(nights.reduce((s, n) => s + n.gate, 0) / 400),
-        Number((nights.reduce((s, n) => s + n.attendance, 0) / 4).toFixed(1))];
+        Math.round(nights.reduce((s, n) => s + n.attendance, 0) / 4)];
     };
     const books = await read('#books-then');
     check(g.reports.length === 5 && matches(books, accounts(g.reports.slice(0, 4)), accounts(g.reports.slice(1)))
@@ -34137,8 +34146,7 @@ async function webkitOffice(browser) {
     r.nights[0].attendance = 50; // A thin house still earns the earlier advice.
     await reload();
     if (await page.raw.$('.ink-findings, .ink-movers') || !await page.raw.$('#lead-take')) issues.push('old paper');
-    const edition = g.editions[r.week];
-    const night = r.nights.find(n => n.town === edition.town);
+    const edition = g.editions[r.week], night = r.nights[edition.at] ?? r.nights.find(n => n.town === edition.town);
     const main = night.matches.at(-1);
     Object.assign(main, { winner: null, finish: 'no_contest', broken: true });
     delete main.winnerId;
@@ -37275,8 +37283,8 @@ async function webkitOffice(browser) {
     check(/office/i.test(changed.top.week ?? '') && changed.home === changed.top.week && changed.again === changed.price && after.answers.owner?.ticketPrice === first.answers.owner.ticketPrice + 25 && pickAfter === 'true',
       `A price changed there waits to be confirmed, and the call's pick comes back ${JSON.stringify({ changed, from: first.answers.owner?.ticketPrice, to: after.answers.owner?.ticketPrice, pickAfter })}`);
   }
-  // 1850. The paper leads with the news (I516): a town's first full house, told from the results, and the same after a
-  // reload. A Saturday is told in sentences. What Worked says what it measures and never has one bout on both sides.
+  // 1850. A Saturday's paper says in sentences who met and who won (I516, I522). What Worked says what it measures and
+  // never has one bout on both sides.
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 3 });
@@ -37287,42 +37295,21 @@ async function webkitOffice(browser) {
       return { title: t('#results-title'), lead: t('#week-headline'), key: key?.textContent ?? null, lists: !!box, wide: !key || key.getBoundingClientRect().width > box.getBoundingClientRect().width * 0.9,
         both: side(false).filter((x) => side(true).includes(x)) };
     });
-    const papers = [], leads = {};
-    let full = null, saturday = null, again = null;
-    for (let k = 0; k < 8 && !(full && saturday); k++) {
+    const papers = [];
+    let saturday = null;
+    for (let k = 0; k < 8 && !saturday; k++) {
       await playOfficeWeek(page);
       await page.click('#see-results').catch(() => {});
       await page.raw.waitForSelector('#front-page');
       const g = await saved(page), r = g.reports.at(-1), paper = await read();
       papers.push({ week: r.week, ...paper });
-      leads[r.week] = paper.title;
       const big = r.nights.find((n) => n.kind !== 'loop');
       if (big) saturday ??= { paper, main: big.matches.at(-1), big };
-      if (g.editions?.[r.week]?.form === 'first-full') {
-        const night = r.nights.find((n) => n.town === g.editions[r.week].town);
-        full = { paper, night, before: g.reports.slice(0, -1).every((x) => x.nights.every((n) => n.townId !== night.townId || n.attendance < n.capacity)) };
-        await page.click('#results-continue');
-        await page.waitForSelector('#confirm-owner');
-        await page.waitForTimeout(500);
-        await page.reload();
-        await continueRun(page);
-        await page.waitForSelector('#confirm-owner');
-        await page.click('#tab-books');
-        await page.click(`#books-week-${r.week}`);
-        await page.waitForSelector('#file-dialog[open]');
-        again = await page.textContent('#file-dialog');
-        await page.keyboard.press('Escape');
-        await page.raw.waitForSelector('#file-dialog', { state: 'hidden' });
-        await page.click('#tab-home');
-      } else await page.click('#results-continue');
+      await page.click('#results-continue');
     }
     await ctx.close();
-    const seats = full?.night.attendance.toLocaleString('en-US');
-    check(!!full && full.before && full.night.attendance === full.night.capacity && full.paper.title.includes(full.night.town) && full.paper.lead.includes(`all ${seats}`)
-      && again?.includes(full.paper.title) && again.includes(full.paper.lead) && errors.length === 0,
-      `A first full house leads the paper and is still there after a reload (${JSON.stringify({ title: full?.paper.title, lead: full?.paper.lead, kept: again?.includes(full?.paper.lead), errors })})`);
     const m = saturday?.main;
-    check(!!saturday && !/ · /.test(saturday.paper.lead) && saturday.paper.lead.includes(`It went ${m.minutes} minute`) && saturday.paper.lead.includes(saturday.big.attendance.toLocaleString('en-US'))
+    check(!!saturday && !/ · /.test(saturday.paper.lead) && [m.a, m.b].every((name) => saturday.paper.lead.includes(name)) && saturday.paper.lead.includes(saturday.big.town) && !errors.length
       && papers.every((p) => !p.lists || /moved a rating or a crowd the most/.test(p.key ?? '') && p.wide && !p.both.length) && papers.some((p) => p.lists),
       `Saturday is told in sentences, and What Worked says what it measures (${JSON.stringify({ lead: saturday?.paper.lead, papers: papers.map((p) => [p.week, p.lists, p.wide, p.both]) })})`);
   }
@@ -38040,6 +38027,135 @@ async function webkitOffice(browser) {
     check(flies.every(([how, during, after]) => during.length === 1 && during[0].how === `ib-ghost ${how}` && during[0].off && during[0].ids === 0 && after === 0) && still.length === 0 && rise === 0,
       `a paper signed or torn flies off as a copy nobody can press and leaves nothing; with reduced motion nothing moves (${JSON.stringify({ flies, still, rise })})`);
     check(/“(He'll|He’ll|He might|He won)/.test(odds) && !/\d+%/.test(odds) && !/\$/.test(letter) && errors.length === 0, `on Champion the booker says what he thinks and no paper gives odds or a raise's cost (${JSON.stringify({ odds, letter, errors })})`);
+    await ctx.close();
+  }
+  // 1940. The paper leads with a true story about the week (I522, backlog 129): its numbers are the saved nights' own, its
+  // photograph is of the night it's about, and the same words come back after a reload and in the Books.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#front-page');
+    const read = () => page.evaluate(() => ({ head: document.querySelector('#front-page .fp-banner')?.textContent, story: [...document.querySelectorAll('#week-headline p')].map((e) => e.textContent), under: document.querySelector('#fp-photo figcaption')?.textContent }));
+    const first = await read(), g = await saved(page), w = g.reports.at(-1), told = { v: {}, ...g.editions[w.week] };
+    // The favorite was thrown out: count the towns and the tickets again, straight from the week's nights.
+    const out = w.nights.filter((n) => { const m = n.matches.at(-1); return m.finish === 'dq' && m.winner === told.v.b && [m.a, m.b].includes(told.v.a); });
+    const paid = out.reduce((n, x) => n + x.attendance, 0), last = out.at(-1);
+    check(told.n === 8 && out.length === 4 && first.head === 'Barlow gets thrown out' && first.story.length === 1
+      && first.story[0] === `${told.v.a} was thrown out in four towns this week for what he did to ${told.v.b}. Those towns had bought ${paid.toLocaleString('en-US')} tickets to see him do it.`
+      && first.under.includes(`in ${last.town},`) && [told.v.a, told.v.b].every((x) => first.under.includes(x)), `the paper leads with a story whose numbers are the week's own (${JSON.stringify({ first, told, paid })})`);
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-home');
+    const tile = await wordsAt(page, '#lw-headline');
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const again = await read();
+    await page.click('#tab-books');
+    await everyWeek(page);
+    await page.click(`#books-week-${w.week}`);
+    await page.raw.waitForSelector('#file-dialog[open] #week-headline');
+    const past = await page.evaluate(() => { const d = document.querySelector('#file-dialog'); return { head: d.querySelector('.fp-banner').textContent, story: [...d.querySelectorAll('#week-headline p')].map((e) => e.textContent), under: d.querySelector('#fp-photo figcaption')?.textContent }; });
+    check(tile === first.head && JSON.stringify(again) === JSON.stringify(first) && JSON.stringify(past) === JSON.stringify(first) && !errors.length,
+      `the same story is on Home, on the paper after a reload and in the Books (${JSON.stringify({ tile, again, past, errors })})`);
+    await ctx.close();
+  }
+  // 1941. A big show's paper gives the official result under a story that doesn't say who won, and only then. The Show File's
+  // clipping is about its own night. News the story has told isn't printed again beside it (I522).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const g = await bigSaturday(page), w = g.reports.at(-1), at = w.nights.length - 1, night = w.nights[at], main = night.matches.at(-1);
+    const gone = g.world.wrestlers.C0011 ? 'C0011' : Object.keys(g.world.wrestlers)[0];
+    const show = async (told, events) => {
+      const copy = JSON.parse(JSON.stringify(g));
+      copy.editions[w.week] = told;
+      if (events) copy.reports.at(-1).rosterEvents = events;
+      await promotionRun(page, copy);
+      await page.click('#tab-home');
+      await page.raw.click('#see-results');
+      await page.raw.waitForSelector('#front-page');
+      const paper = await page.evaluate(() => ({ head: document.querySelector('#front-page .fp-banner').textContent, story: [...document.querySelectorAll('#week-headline p')].map((e) => e.textContent),
+        under: document.querySelector('#fp-photo figcaption')?.textContent ?? '', also: document.querySelector('#fp-also')?.textContent ?? '' }));
+      await page.raw.click('#results-bill');
+      await page.raw.waitForSelector('#sf-clip');
+      const clip = await wordsAt(page, '.sf-clip-head');
+      await page.keyboard.press('Escape');
+      return { ...paper, clip };
+    };
+    const full = await show({ n: 35, v: { t: night.town, d: 'Saturday' }, at });
+    check(main.winner && full.head === `Five in a row in ${night.town}` && full.story.length === 2 && /sold out five times running/.test(full.story[0])
+      && /Saturday/.test(full.story[1]) && [main.a, main.b].every((x) => full.story[1].includes(x)) && !/met|meeting/.test(full.story[1]) && full.clip === full.head && full.under.includes(night.town),
+    `the result stands under a story about the house (${JSON.stringify(full)})`);
+    const won = await show({ n: 69, v: { a: main.winner, b: main.winner === main.a ? main.b : main.a, t: night.town, d: 'Saturday', n: night.attendance }, at });
+    check(won.story.length === 1 && won.story[0].includes(main.winner) && won.clip === won.head, `a story that says who won stands alone (${JSON.stringify(won)})`);
+    const road = w.nights[at - 1], other = await show({ n: 39, v: { t: road.town, d: 'Friday', n: road.attendance, m: road.capacity - road.attendance }, at: at - 1 });
+    check(other.story.length === 2 && other.head.includes(road.town) && other.under.includes(road.town) && other.clip !== other.head && other.clip.length > 5,
+      `a story about another night keeps its own photograph and stays off the show's clipping (${JSON.stringify(other)})`);
+    const name = g.world.wrestlers[gone].ringName ?? g.world.wrestlers[gone].name, left = [{ id: gone, kind: 'departure', why: 'not_renewed' }];
+    const said = await show({ n: 110, v: { a: name, n: 40, m: 25, k: 15 } }, left), quiet = await show({ n: 35, v: { t: night.town, d: 'Saturday' }, at }, left);
+    check(said.story[0].includes(name) && !said.also && quiet.also.includes(name) && /is gone/.test(quiet.also) && !errors.length,
+      `somebody's leaving is news once: in the story, or beside it (${JSON.stringify({ said, quiet, errors })})`);
+    await ctx.close();
+  }
+  // 1942. A career from before the stories (I522) keeps its papers: a week that ran one of the older stories prints a plain
+  // account of the same town's night. A saved story the paper can't print is dropped, and the week prints plainly too.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const g = await bigSaturday(page), last = g.reports.at(-1).week;
+    g.editions = Object.fromEntries(g.reports.slice(0, 3).map((r, i) => [r.week, { town: r.nights[i].town, form: ['story/10', 'first-full', 'down'][i], repeat: false }]));
+    const old = Object.entries(g.editions);
+    g.editions[last] = { n: 900, v: { a: 'Nobody' } };
+    await promotionRun(page, g);
+    const kept = (await saved(page)).editions;
+    await page.click('#tab-books');
+    await everyWeek(page);
+    const seen = [];
+    for (const [week, e] of [...old, [last, null]]) {
+      await page.click(`#books-week-${week}`);
+      await page.raw.waitForSelector('#past-week-money');
+      const words = await page.evaluate(() => { const d = document.querySelector('#file-dialog'); return [d.querySelector('.fp-banner').textContent, ...[...d.querySelectorAll('#week-headline p')].map((x) => x.textContent)]; });
+      const r = g.reports.find((x) => x.week === Number(week)), n = e && r.nights.find((x) => x.town === e.town), m = n?.matches.at(-1);
+      seen.push({ week, words, ok: !e ? words.length === 2 && !words.join().includes('Nobody') : words.length === 2 && words.join(' ').includes(e.town) && [m.a, m.b].every((x) => words.join(' ').includes(x.split(' ').at(-1))) && !/[{}]|undefined/.test(words.join()) });
+      await page.keyboard.press('Escape');
+    }
+    check(old.length === 3 && !kept[last] && seen.every((x) => x.ok) && !errors.length, `older papers print plainly (${JSON.stringify({ seen, errors })})`);
+    await ctx.close();
+  }
+  // 1943. The longest headlines and stories fit at every width, in the largest text, without a word cut or the page moving
+  // sideways, and the picture stays beside the words where there's room (I522).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const g = await bigSaturday(page), w = g.reports.at(-1), a = 'Count Gunther von Brandenhoff', b = '"Gentleman" Cornelius Featherstonehaugh', bad = [];
+    const long = [{ n: 103, v: { a, b, t: 'Port Quinlan', d: 'Saturday', m: 30, u: 'Cedar Falls', e: 'Wednesday', k: 10 }, at: 4 }, { n: 108, v: { a, b, n: 74, k: 25, m: 25 }, at: 4 }, { n: 138, v: { n: 5, m: 4000, c: 10100, x: 3900, t: 'Port Quinlan', y: 40, u: 'Cedar Falls' }, at: 4 }];
+    for (const told of long) {
+      g.editions[w.week] = told;
+      await promotionRun(page, g);
+      await page.click('#tab-home');
+      await page.raw.click('#see-results');
+      await page.raw.waitForSelector('#front-page');
+      for (const text of ['standard', 'largest']) for (const width of [320, 390, 768, 1024, 1656]) {
+        await page.setViewportSize({ width, height: 900 });
+        const fit = await page.evaluate(async (size) => {
+          document.documentElement.dataset.text = size;
+          await document.fonts.ready;
+          const paper = document.querySelector('#front-page').getBoundingClientRect(), cut = [];
+          for (const e of document.querySelectorAll('#front-page .fp-banner, #week-headline p, #fp-photo figcaption')) {
+            const r = document.createRange();
+            r.selectNodeContents(e);
+            if ([...r.getClientRects()].some((x) => x.right > paper.right + 0.5 || x.left < paper.left - 0.5)) cut.push(e.textContent.slice(0, 40));
+          }
+          const photo = document.querySelector('#fp-photo').getBoundingClientRect(), story = document.querySelector('#week-headline').getBoundingClientRect();
+          return { cut, wide: document.documentElement.scrollWidth - window.innerWidth, beside: story.left >= photo.right, marks: /[{}]|undefined/.test(document.querySelector('#week-headline').textContent) };
+        }, text);
+        if (fit.cut.length || fit.wide > 0 || fit.marks || (width >= 1024 && !fit.beside)) bad.push([told.n, text, width, fit]);
+      }
+      await page.evaluate(() => { document.documentElement.dataset.text = 'standard'; });
+      await page.setViewportSize({ width: 1100, height: 900 });
+    }
+    check(!bad.length && !errors.length, `long stories fit (${JSON.stringify(bad)})`);
     await ctx.close();
   }
 

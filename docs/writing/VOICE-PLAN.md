@@ -1,6 +1,6 @@
 # Writing that knows the story
 
-**Status:** approved 2026-12-23: "go ahead with this plan, in the voice of these samples". Step 1 is live (Version 320, [Q61](../queue/Q61-stop-the-repeats.md)). Steps 2 and 3 are measured and approved, and step 4 has its [first stories](STORIES.md). None of the new writing is in the game yet.
+**Status:** approved 2026-12-23: "go ahead with this plan, in the voice of these samples". Step 1 is live (Version 320, [Q61](../queue/Q61-stop-the-repeats.md)). Steps 2, 3 and 4 are done: the paper has its memory and all 174 stories are in the game (Version 388, I522 in the [decisions](../DECISIONS.md)). Step 5 is under way: the facts are proved, and next the owner reads eight weeks in a row.
 
 The owner, 2026-12-23: "Our Gemini copy was a decent improvement. But it's still feeling very mechanical, wooden, rote and formulaic."
 

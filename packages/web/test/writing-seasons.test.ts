@@ -1,49 +1,20 @@
 import { expect, it } from 'vitest';
 import { DEFAULT_HOOKS, generateDraftPool, tick } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
-import { chooseEdition, loopLead, majorNews, type RoadEdition } from '../src/courier';
 import { dealFiles } from '../src/biography';
 import { CARD_AT } from '../src/office-cards';
-import { STORIES, type RoadStory } from '../src/road-stories';
+import { isTold, mustLead, type Editions, type Told } from '../src/paper-choice';
+import { peopleIn, tell } from '../src/paper-tell';
+import { truths, weekStory } from '../src/paper-week';
 import { NEW_GAME, PROMOTION, runIdentity } from '../src/scenarios';
-import { nameIn, weekReport, type NightLine, type WeekReport } from '../src/report';
+import { nameIn, weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, packWeek, unpackWeek } from '../src/year';
 
-// Check the printed claim independently of the selector, directly against the night's ledger.
-function verify(column: RoadStory, n: NightLine, week: WeekReport, prior?: WeekReport) {
-  const m = n.matches.at(-1)!;
-  const big = week.nights.filter(x => x.attendance >= n.attendance).length === 1;
-  const top = m.critic !== null && week.nights.every(x => x === n ||
-    (x.matches.at(-1)!.critic ?? Infinity) < m.critic!);
-  const meetings = prior && prior.week + 1 === week.week ? prior.nights.flatMap(x => x.matches)
-    .filter(x => x.ids && m.ids && x.ids.every(id => m.ids!.includes(id))) : [];
-  // A week the road drew less than the last has no biggest crowd to boast of (I516).
-  const road = (r?: WeekReport) => (r?.nights ?? []).filter(x => x.kind === 'loop'), paid = (r?: WeekReport) => road(r).reduce((a, x) => a + x.attendance, 0);
-  const less = !!prior && prior.week + 1 === week.week && road(prior).length === road(week).length && paid(week) < paid(prior);
-  const facts = {
-    biggest: big && !less && n.attendance < n.capacity,
-    thin: n.attendance * 2 < n.capacity,
-    ordinary: !top && (!big || less) && n.attendance < n.capacity && n.attendance * 2 >= n.capacity,
-    best: top,
-    sold: n.capacity > 0 && n.attendance === n.capacity,
-    repeat: !!meetings.length && meetings.every(x => x.winner && x.winner === m.winner && x.winnerId === m.winnerId),
-    revenge: !!meetings.length && meetings.every(x => x.winner && x.winner !== m.winner && x.winnerId !== m.winnerId),
-    main: meetings.some(x => x.slot === 'main'),
-  };
-  if (column.finish !== m.finish || !facts[column.fact]) throw new Error('False claim in ' + column.headline);
-}
-
-/** The week's own news (I516), checked against every week so far: a first full house, or a road down in every town. */
-function verifyNews(form: string, n: NightLine, week: WeekReport, past: readonly WeekReport[]) {
-  if (form === 'first-full') return n.attendance === n.capacity && past.length > 0 && past.every(r => r.nights.every(x => x.townId !== n.townId || x.attendance < x.capacity));
-  const last = past.at(-1)!;
-  return last.week === week.week - 1 && week.nights.every(x => last.nights.some(y => y.kind === 'loop' && y.townId === x.townId && y.attendance > x.attendance));
-}
-
-it('checks sixty opening pools and sixty seasons of actual nights, including archived copies', () => {
+it('checks sixty opening pools and the front pages of sixty seasons, including archived copies', () => {
   const constants = loadPinnedConstants();
-  let cards = 0, people = 0, papers = 0, columns = 0, weeks = 0, flipped = false;
-  const gaps: number[] = [], openings: string[][] = [], news: Record<string, number> = {}, claims: string[][] = [];
+  const CLASSIC = 'Lamplight Classic', kept = (r: WeekReport): WeekReport => unpackWeek(JSON.parse(JSON.stringify(packWeek(archiveWeek(r)))));
+  let cards = 0, people = 0, led = 0, weeks = 0, open = 0;
+  const openings: number[][] = [];
   for (let seed = 1; seed <= 60; seed++) {
     let { world } = PROMOTION.start(seed, constants, undefined, {
       ...NEW_GAME, economy: { version: 2 }, tvOffers: true, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
@@ -70,54 +41,37 @@ it('checks sixty opening pools and sixty seasons of actual nights, including arc
         cards++;
       } else expect(row).toHaveLength(2);
     }
-    const history: RoadEdition[] = [], last = new Map<string, number>(), past: WeekReport[] = [];
-    let previous: WeekReport | undefined;
+    const editions: Editions = {}, past: WeekReport[] = [], short: WeekReport[] = [], last = new Map<number, number>();
     for (let k = 0; k < 52; k++) {
       const result = tick(world, { constants, hooks: DEFAULT_HOOKS });
-      const r = weekReport(world, result);
+      const r = weekReport(world, result), at = `week ${r.week} of career ${seed}`;
       world = result.world;
       weeks++;
-      const edition = !r.cancelled.length && !majorNews(r, null) && chooseEdition(r.nights, r.week, history, previous, history, seed, past);
-      if (edition) {
-        papers++;
-        history.push(edition);
-        if (edition.form === 'first-full' || edition.form === 'down') {
-          const n = r.nights.find(x => x.town === edition.town)!;
-          news[edition.form] = (news[edition.form] ?? 0) + 1;
-          expect(verifyNews(edition.form, n, r, past), `${edition.form} week ${r.week} seed ${seed}`).toBe(true);
-          const said = loopLead(r.nights, r.week, edition, past)!;
-          expect(said.lead).toContain(n.attendance.toLocaleString('en-US'));
-          expect(said.headline).toContain(edition.town);
-        }
-        if (edition.form.startsWith('story/')) {
-          columns++;
-          const n = r.nights.find(x => x.town === edition.town)!;
-          const story = STORIES[Number(edition.form.slice(6)) - 1]!;
-          verify(story, n, r, previous);
-          if (!flipped && story.fact === 'sold') {
-            expect(() => verify(story, { ...n, attendance: n.capacity - 1 }, r, previous)).toThrow('False claim');
-            flipped = true;
-          }
-          const old = last.get(edition.form);
-          if (old !== undefined) gaps.push(r.week - old);
-          last.set(edition.form, r.week);
-          const packed = unpackWeek(JSON.parse(JSON.stringify(packWeek(archiveWeek(r)))));
-          expect(loopLead(packed.nights, r.week, edition)).toEqual(loopLead(r.nights, r.week, edition));
-        }
+      const told = weekStory(r, past, result, CLASSIC, editions, false);
+      if (!mustLead(r, false)) open++;
+      if (told) {
+        led++;
+        editions[r.week] = told;
+        const { headline, story } = tell(told.n, told.v), night = told.at === undefined ? undefined : r.nights[told.at]!;
+        expect(`${headline} ${story}`, at).not.toMatch(/[{}[\]|]|undefined|NaN/);
+        // Its photograph is of a night it names, and everybody in it has worked here or is leaving.
+        if (night && typeof told.v.t === 'string') expect([told.v.t, told.v.u], `${at}: ${headline}`).toContain(night.town);
+        const known = new Set([...past, r].flatMap((x) => [...x.nights.flatMap((n) => n.matches.flatMap((m) => [m.a, m.b])), ...(x.rosterEvents ?? []).map((e) => nameIn(world, e.id))]));
+        for (const who of peopleIn(told.v)) expect(known.has(who), `${at}: ${who}`).toBe(true);
+        expect(r.week - (last.get(told.n) ?? -Infinity), at).toBeGreaterThanOrEqual(52);
+        last.set(told.n, r.week);
       }
-      previous = r;
+      // Weeks kept in short tell the same stories (year.ts keeps the last eight whole).
+      if (k % 13 === 12) expect(truths(kept(r), short, result, CLASSIC), at).toEqual(truths(r, past, result, CLASSIC));
       past.push(r);
+      short.push(kept(r));
       if (result.summary.folded) break;
     }
-    claims.push(history.map(e => e.form.startsWith('story/') ? STORIES[Number(e.form.slice(6)) - 1]!.fact : e.form));
-    if (seed <= 40) openings.push(history.map(e => e.form).filter(x => x.startsWith('story/')).slice(0, 11));
+    if (seed <= 40) openings.push(Object.values(editions).filter((e): e is Told => isTold(e)).slice(0, 11).map((e) => e.n));
   }
-  expect(openings.every(stories => stories.length === 11)).toBe(true);
-  const common = openings.flatMap((a, i) => openings.slice(0, i).map(b => a.filter(form => b.includes(form)).length));
+  // Nine papers in ten lead with one of the stories, and two careers share few of their first eleven.
+  expect(led / open).toBeGreaterThan(0.85);
+  const common = openings.flatMap((a, i) => openings.slice(0, i).map((b) => a.filter((n) => b.includes(n)).length));
   expect(common.reduce((a, b) => a + b, 0) / common.length).toBeLessThanOrEqual(4);
-  expect(flipped).toBe(true);
-  expect(gaps).toHaveLength(0);
-  const again = claims.flatMap(c => c.map((f, i) => f !== 'sold' && f !== 'ordinary' && i > 0 && f === c[i - 1]));
-  expect(again.filter(Boolean).length / again.length).toBeLessThan(0.03);
-  console.log({ cards, people, columns, papers, weeks, returns: gaps.length, news, again: again.filter(Boolean).length });
+  console.log({ cards, people, weeks, led, open, common: common.reduce((a, b) => a + b, 0) / common.length });
 }, 180_000);

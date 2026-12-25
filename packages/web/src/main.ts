@@ -169,7 +169,10 @@ import { compareHouses } from './card-advice';
 import { plainName } from './plain-name';
 import { heatChange } from './pair-heat';
 import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
-import { airNews, chooseEdition, readEditions, mentions, newsBout, newsLine, onBill, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews } from './courier';
+import { airNews, chooseEdition, mentions, newsBout, newsLine, onBill, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews, type RoadEdition } from './courier';
+import { bigShowOf, isTold, readEditions, saysWho, type Editions } from './paper-choice';
+import { peopleIn, tell } from './paper-tell';
+import { weekStory } from './paper-week';
 import { printedRange, rangeText } from './expected';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -3462,19 +3465,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
   g.pay = recordPay(g.pay, rep.week, result.ledger, result.events);
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   if (!rebuilding) g.briefFrom ??= rep.week;
-  // Only stories that reached the front page count. Older careers keep the editions their weeks originally used.
-  if (!rep.cancelled.length && !frontNews(rep) && rep.nights.every(n => n.kind === 'loop')) {
-    if (!g.editions) {
-      g.editions = {};
-      for (const r of g.reports) {
-        const old = !r.cancelled.length && !frontNews(r) && chooseEdition(r.nights, r.week);
-        if (old) g.editions[r.week] = old;
-      }
-    }
-    const resting = Object.entries(g.editions).filter(([week]) => rep.week - Number(week) <= 52).map(([, e]) => e);
-    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1), resting, g.world.identity.seed, g.reports);
-    if (edition) g.editions[rep.week] = edition;
-  }
+  if (!rebuilding) printPaper(g, rep, result); // a rebuilt save keeps the papers it was saved with
   if (rep.forecast?.causes) rep.forecast.causes.rest = restingCauses(rep.week, g.reports);
   g.reports.push(rep);
   // A rebuild or a delegated start can reach the first commit without opening the Office.
@@ -3537,6 +3528,16 @@ function awardWin(g: Save): void {
 /** A rebuild's replay is running: it never earns and never writes (Promotion Mode §7.3). */
 let rebuilding = false;
 
+/**
+ * What the paper runs this week, chosen once and saved with the facts it prints (I522): the rarest true story it hasn't told
+ * lately, about the big show when there was one. News that has to lead leads. A road week without a story gets a plain account.
+ */
+function printPaper(g: PrintedSave, rep: WeekReport, result: TickResult): void {
+  const editions: Editions = g.editions ??= {}, plain = Object.values(editions).filter((e): e is RoadEdition => !isTold(e));
+  const print = weekStory(rep, g.reports, result, classicShort().replace(/^the /, ''), editions, !!mainChange(rep))
+    ?? (!rep.cancelled.length && !frontNews(rep) && rep.nights.every((n) => n.kind === 'loop') ? chooseEdition(rep.nights, rep.week, plain) : null);
+  if (print) editions[rep.week] = print;
+}
 function commitWeek(result: TickResult, office?: OfficeDecision): void {
   if (!game) return;
   // The one plan check (I141): the week's decisions stay as they are, and the desk shows the question.
@@ -7931,7 +7932,7 @@ function courierPicture(a: string, b: string, label: string, cls: string): HTMLE
 }
 /** The paper's cover picture on Home's Courier tile, after a big show: the same match in the same finish, cage and all (I491). */
 function courierPhoto(r: WeekReport): HTMLElement | null {
-  const cover = r.nights.some((n) => n.kind !== 'loop') ? coverShot(r, { town: game!.editions?.[r.week]?.town, featuredBout, idByName }) : null;
+  const cover = r.nights.some((n) => n.kind !== 'loop') ? coverShot(r, { told: toldOf(r)?.t, town: plainOf(r)?.town, featuredBout, idByName }) : null;
   return cover && h('figure', { class: `fp-photo${firstReveal(`photo:${r.week}`) ? ' settle' : ''}` }, courierStill(cover.a, cover.b, cover.top, cover.shot, cover.night));
 }
 const courierStill = (a: string, b: string, top: string, shot: RingShot, night: StillNight): HTMLElement => ringStill([paintedFighter(a), paintedFighter(b)], top, shot,
@@ -15349,10 +15350,11 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
   const sun = morningAfter(r.week), main = night.matches.at(-1);
   return h('figure', { class: 'sf-clip', id: 'sf-clip' },
     h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? HOME_TOWN), h('span', {}, `${dayName(sun)}, ${dateFull(sun)}`)),
-    h('p', { class: 'sf-clip-head' }, news && !here && main ? showHeadline(r, night, main) : frontHeadline(r)),
+    // So does its headline: a story about another night, or none in particular, stays on the front page (I522).
+    h('p', { class: 'sf-clip-head' }, ((told) => told && r.nights[told.at ?? -1] !== night)(toldOf(r)?.t) || (news && !here) ? main ? showHeadline(r, night, main) : frontHeadline(r) : frontHeadline(r)),
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? courierPicture(ids[0], ids[1], `Photograph: ${f!.m.a} and ${f!.m.b}`, 'sf-clip-pic') : null,
-    h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : weekHeadline(r)),
+    h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : paperLines(r).join(' ')),
     night.crew && f?.stole ? h('p', {}, 'Main event · ', officialResult(night.matches.at(-1)!, 'press')) : null);
 }
 let printingPoster: ShowBill | null = null;
@@ -15917,7 +15919,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   const extras = takeaways.slice(opts.headline === false ? 1 : 0, 3);
   return h('section', { class: 'summary review week-head', id: 'week-review', 'aria-labelledby': 'review-title' },
     callLeadView(r, 'review-call', opts.headline === false ? 'next' : 'all'),
-    opts.headline === false ? null : h('p', { class: 'headline', id: 'week-headline' }, weekHeadline(r)),
+    opts.headline === false ? null : h('p', { class: 'headline', id: 'week-headline' }, paperLines(r).join(' ')),
     opts.headline === false ? null : callLines(r),
     opts.headline === false ? null : titleLines(r, 'title-lines'),
     opts.headline === false ? null : visitorLines(r, 'visitor-lines'),
@@ -15960,14 +15962,43 @@ function endedSection(r: WeekReport): HTMLElement | null {
 }
 
 /** Only an actual change to the advertised main event can lead the paper. */
-function frontNews(r: WeekReport): string | null {
+function mainChange(r: WeekReport) {
   const bill = game!.bills?.find(b => b.week === r.week && b.advertised);
-  const change = bill && billChanges(bill, r).find(c => c.id === bill.bouts[0]?.id);
-  return majorNews(r, change ?? null);
+  return (bill && billChanges(bill, r).find(c => c.id === bill.bouts[0]?.id)) ?? null;
 }
+const frontNews = (r: WeekReport): string | null => majorNews(r, mainChange(r));
+/** The story that week's paper ran (I522), printed from the facts it saved; null for a paper without one. */
+function toldOf(r: WeekReport) {
+  const t = game?.editions?.[r.week];
+  return isTold(t) ? { t, ...tell(t.n, t.v) } : null;
+}
+/** The plain account a road week ran. */
+function plainOf(r: WeekReport): RoadEdition | undefined {
+  const t = game?.editions?.[r.week];
+  return isTold(t) ? undefined : t;
+}
+const roadLead = (r: WeekReport) => r.cancelled.length ? null : loopLead(r.nights, r.week, plainOf(r), oldCopy(r));
 
 const oldCopy = (r: WeekReport) => r.week < (game?.briefFrom ?? Infinity);
 
+/** The official result of a big show's main event, with how often the two have met unless a story stands above it. */
+const officialLead = (r: WeekReport, big: Night, main: Night['matches'][number], under = false): string =>
+  saturdayLead(main, { town: big.town, day: 'Saturday', ...(big.kind === 'tentpole' ? { classic: classic() } : {}), attendance: big.attendance, capacity: big.capacity },
+    under ? null : metSoFar(main, [...(game?.reports ?? []).filter((x) => x.week < r.week), r]));
+const FINISH_BROKE = 'A finish broke down: it\'s on your desk.';
+const finishBroke = (r: WeekReport) => r.nights.some((n) => n.matches.some((m) => m.broken));
+/** The week in the paper's words: its story, with the big show's result under it when the story doesn't give it, or the plain account. */
+function paperLines(r: WeekReport): string[] {
+  const told = toldOf(r);
+  if (!told) return [weekHeadline(r)];
+  const night = bigShowOf(r), big = night && r.nights[night.at], main = big?.matches.at(-1), who = peopleIn(told.t.v);
+  const more = [night && main && !saysWho(told.t, night) ? officialLead(r, big!, main, true) : '', finishBroke(r) ? FINISH_BROKE : ''].filter(Boolean).join(' ');
+  if (!more) return [told.story];
+  // The story has named them in full, so the lines under it needn't.
+  const read = mentions([...(big ? onBill(big) : []), ...who], true);
+  read(who.join('. '));
+  return [told.story, read(more)];
+}
 /** A Saturday leads with the official result. On the road, use the whole week's record. */
 function weekHeadline(r: WeekReport): string {
   const big = r.nights.find(n => n.kind !== 'loop');
@@ -15978,7 +16009,7 @@ function weekHeadline(r: WeekReport): string {
     const house = big.attendance >= big.capacity ? 'a sold-out house' : `${big.attendance.toLocaleString('en-US')} (${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}% full)`;
     const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
     if (main && big.crew) {
-      say.push(saturdayLead(main, { town: big.town, day: 'Saturday', ...(big.kind === 'tentpole' ? { classic: classic() } : {}), attendance: big.attendance, capacity: big.capacity }, metSoFar(main, [...(game?.reports ?? []).filter((x) => x.week < r.week), r])));
+      say.push(officialLead(r, big, main));
     } else if (main) {
       const loser = main.winner === main.a ? main.b : main.a;
       const wd = worded(main);
@@ -15987,14 +16018,14 @@ function weekHeadline(r: WeekReport): string {
     }
   }
   if (!big) {
-    const series = r.cancelled.length ? null : loopLead(loop, r.week, game?.editions?.[r.week], game?.reports, oldCopy(r));
+    const series = roadLead(r);
     if (series && !frontNews(r)) say.push(series.lead);
     else if (loop.length) {
       const fullest = loop.reduce((best, n) => n.attendance > best.attendance ? n : best);
       say.push(`${fullest.town} drew ${fullest.attendance.toLocaleString('en-US')} on ${dayName(nightDate(r.week, fullest.day as Weekday))}.`);
     } else say.push('No matches this week.');
   }
-  if (r.nights.some((n) => n.matches.some((m) => m.broken))) say.push('A finish broke down: it\'s on your desk.');
+  if (finishBroke(r)) say.push(FINISH_BROKE);
   // What the headline promises comes first, then the main event or the week's best house (I490).
   const news = oldCopy(r) ? null : newsBout(r), first = news && newsLine(r, news);
   if (first) say.unshift(first);
@@ -16009,13 +16040,13 @@ function weekHeadline(r: WeekReport): string {
 // ---- the week's results screen (D140) -------------------------------------------------------------------------------
 
 /**
- * The front page's banner headline (D140; Codex R12), from the week's facts: a new champion or a vacancy, then a
+ * The front page's banner headline (D140; Codex R12): its story's (I522), or from the week's facts: a new champion or a vacancy, then a
  * cancelled Saturday, then the big show's main event, else who carried the loop.
  */
 function frontHeadline(r: WeekReport): string {
-  const news = frontNews(r);
+  const news = toldOf(r)?.headline ?? frontNews(r);
   if (news) return news;
-  const series = r.cancelled.length ? null : loopLead(r.nights, r.week, game?.editions?.[r.week], game?.reports, oldCopy(r));
+  const series = roadLead(r);
   if (series) return series.headline;
   const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
   if (main) return showHeadline(r, big!, main);
@@ -16265,7 +16296,7 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
   return illustratedPaper(r, {
     constants: C,
     level: level(), history: game!.reports, name: nameOf, face: id => face(id, 160), file: paperFile,
-    again: past ? null : watchAgain(r), headline: frontHeadline(r), story: weekHeadline(r), town: game!.editions?.[r.week]?.town, featuredBout, idByName, classicShort,
+    again: past ? null : watchAgain(r), headline: frontHeadline(r), story: paperLines(r), told: toldOf(r)?.t, town: plainOf(r)?.town, featuredBout, idByName, classicShort,
     narrow: level() === 'easy' ? EASY_NARROW : 1,
     why: (m, n) => {
       const b = weekBouts.find(x => x.id === (m.id ?? '') && x.a === m.a && x.b === m.b && x.card === n.kind);
@@ -16352,7 +16383,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
 /** The results line's headline (D180): the week's news when it's a title or a lost Saturday, else a sold-out house. */
 function resultsHeadline(r: WeekReport): string {
   const news = frontHeadline(r);
-  if (frontNews(r) || (!r.cancelled.length && loopLead(r.nights, r.week, game?.editions?.[r.week]))) return news;
+  if (toldOf(r) || frontNews(r) || roadLead(r)) return news;
   const full = [...new Set(r.nights.filter((n) => n.capacity > 0 && n.attendance >= n.capacity).map((n) => n.town))];
   return full.length ? `${listNames(full)} sold out` : news;
 }
@@ -16427,8 +16458,6 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     h('div', { class: 'section-head row', style: 'justify-content: space-between; align-items: baseline' },
       h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, weekLabel(r.week, false))),
       paperAbove ? null : h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, signedDollars(net)))),
-    !paperAbove && prefix === 'past' && !r.cancelled.length && !frontNews(r) && loopLead(r.nights, r.week, game?.editions?.[r.week])
-      ? h('div', { class: 'past-paper' }, h('h4', {}, frontHeadline(r)), h('p', {}, weekHeadline(r))) : null,
     weekMoney(r, `${prefix}-week-money`),
     r.budget ? h('p', { class: 'note' }, `December budget ${r.budget.adjusted ? 'adjusted: now' : 'committed:'} ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
     // The week's championship news, in an older week's report too (Codex R11).

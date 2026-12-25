@@ -25,7 +25,8 @@ const BUILD_SHA = ((): string => {
 // The longest lists travel squeezed beside the script (I505): the script holds a stand-in for each file.
 const tables = await packTables();
 const out = await build({
-  plugins: [{ name: 'page-tables', setup: (b) => { b.onLoad({ filter: /\.ts$/ }, ({ path }) => tables.standIns.has(path) ? { contents: tables.standIns.get(path)!, resolveDir: join(here, 'src') } : undefined); } }],
+  plugins: [{ name: 'page-tables', setup: (b) => { b.onLoad({ filter: /\.ts$/ }, ({ path }) => tables.standIns.has(path) ? { contents: tables.standIns.get(path)!, resolveDir: join(here, 'src') }
+    : tables.names.has(path) ? { contents: tables.names.get(path)!, loader: 'ts' as const, resolveDir: dirname(path) } : undefined); } }],
   define: { __BUILD_SHA__: JSON.stringify(BUILD_SHA) },
   stdin: { contents: `import './packed-page'; import './main';`, resolveDir: join(here, 'src'), sourcefile: 'page.ts' },
   bundle: true,

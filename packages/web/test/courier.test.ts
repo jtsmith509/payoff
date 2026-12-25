@@ -1,6 +1,5 @@
-import { STORIES } from '../src/road-stories';
 import { describe, expect, it } from 'vitest';
-import { newsBout, newsLine, airNews, readEditions, printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
+import { newsBout, newsLine, airNews, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
 import { pronouns, type AirReason, type EpisodeOffer } from '@payoff/engine';
 
@@ -196,51 +195,8 @@ describe('the road desk', () => {
     const old = JSON.parse(JSON.stringify(story.choice));
     expect(loopLead(nights, 2, old)).toMatchObject({ headline: story.headline, lead: story.lead });
     expect(loopLead(nights, 2, old)!.lead).toContain('Millbrook');
-  });
-});
-
-it('reads every column with full, masked and single names, using the actual minutes', () => {
-  expect(STORIES.length).toBe(82);
-  for (const [a, b] of [['Val Vale', 'Sam Hale'], ['Nina Lane', 'The Iron Cobra'], ['The Red Comet', 'Lee']] as const) {
-    for (const story of STORIES) {
-      const night = { ...nights[1]!, townId: 'T-B', matches: [{ ...top, a, b, winner: story.finish === 'draw' ? null : a, finish: story.finish, minutes: 17 }] };
-      const { headline, lead } = printStory(story, night);
-      expect(headline + lead).not.toMatch(/[{}]/);
-      if (story.finish === 'draw') expect(lead).toContain('17');
-      if (story.lead.includes('{Hall}')) expect(lead).toContain('Millbrook Armory');
-      if (story.lead.includes('{Winner}')) expect(headline + lead).toContain(a);
-      if (story.lead.includes('{Loser}')) expect(headline + lead).toContain(b);
-    }
-  }
-});
-
-describe('the road editor checks the available facts before choosing a column', () => {
-  // Isolate one eligible hall here. A second rested hall now gets a fresh column before a repeat.
-  const loop = nights.map((n, i) => i === 0 ? { ...n, townId: 'T-A' } : n);
-  const story = (form: string) => STORIES[Number(form.split('/')[1]) - 1]!;
-  it('exhausts the sold-out stories before reprinting, then chooses the oldest one', () => {
-    const history: RoadEdition[] = [];
-    const count = STORIES.filter(s => s.finish === 'dq' && s.fact === 'sold').length;
-    for (let i = 0; i <= count; i++) {
-      const ed = chooseEdition(loop, i + 1, history, undefined, [])!;
-      expect(story(ed.form).fact).toBe('sold');
-      history.push(ed, { ...ed, town: 'Millbrook', form: 'clean/1' }, { ...ed, town: 'Fairview', form: 'clean/2' });
-    }
-    const forms = history.filter(e => e.town === loop[0]!.town).map(e => e.form);
-    expect(new Set(forms.slice(0, count)).size).toBe(count);
-    expect(forms[count]).toBe(forms[0]);
-    const oneEmpty = loop.map((n, i) => i ? n : { ...n, attendance: n.capacity - 1 });
-    expect(story(chooseEdition(oneEmpty, 10, [])!.form).fact).toBe('biggest');
-  });
-  it('requires the same two people, last week, with no conflicting results', () => {
-    const forms = STORIES.flatMap((s, i) => s.fact === 'sold' ? [{ town: 'Fairview', form: 'story/' + (i + 1), repeat: false }] : []);
-    const read = (matches: MatchLine[], week = 10) => story(chooseEdition(loop, 11, forms, { week, nights: [{ ...loop[0]!, matches }] }, [])!.form).fact;
-    const other = { ...top, winnerId: 'R', winner: top.b };
-    expect(read([top])).toBe('repeat');
-    expect(read([other])).toBe('revenge');
-    expect(read([top], 9)).toBe('sold');
-    expect(read([{ ...top, ids: ['X', 'R'] }])).toBe('sold');
-    expect(read([top, other])).toBe('sold');
+    // A week that ran one of the older stories (before I522) prints as a plain account of the same town's night.
+    for (const form of ['story/37', 'first-full', 'down']) expect(loopLead(nights, 2, { ...old, form })).toEqual(loopLead(nights, 2, { ...old, form: 'dq/0' }));
   });
 });
 
@@ -249,30 +205,6 @@ describe('a town turning (I418)', () => {
     expect(turnNews('Millbrook', 'hot', 'Harbor City Wrestling')).toBe('There\'s no hotter ticket in Millbrook than Harbor City Wrestling.');
     expect(turnNews('Millbrook', 'cold', 'Harbor City Wrestling')).toBe('Millbrook has lost its taste for Harbor City Wrestling.');
   });
-});
-
-it('looks for an unused truthful column at a rested stop before repeating the sellout story', () => {
-  const loop = nights.map((n, i) => ({ ...n, townId: 'T-' + 'ABCDE'[i] }));
-  const history = STORIES.flatMap((s, i) => s.fact === 'sold' && s.finish === 'dq'
-    ? [{ town: 'Lone Pine', form: 'story/' + (i + 1), repeat: false }] : []);
-  const next = chooseEdition(loop, 22, history)!;
-  expect(history.some(e => e.form === next.form)).toBe(false);
-  expect(next.town).not.toBe('Lone Pine');
-  expect(STORIES[Number(next.form.slice(6)) - 1]!.fact).toBe('ordinary');
-  expect(loopLead(loop, 22, next)!.lead).toContain('Millbrook');
-  // Last season's columns do not force the editor away from this season's biggest story.
-  expect(chooseEdition(loop, 53, history, undefined, [])!.town).toBe(loop[0]!.town);
-});
-
-it('rests the opening for the previous 52 weeks and recalls the same offender by month', () => {
-  const loop = nights.map((n, i) => i === 0 ? { ...n, townId: 'T-A' } : n);
-  const recent = STORIES.flatMap((s, i) => s.finish === 'dq' ? [{ form: 'story/' + (i + 1), town: 'Fairview', repeat: false }] : []);
-  const plain = chooseEdition(loop, 256, recent, undefined, recent)!;
-  expect(plain.form).toMatch(/^dq\//);
-  const rested = chooseEdition(loop, 257, recent, undefined, [])!;
-  expect(rested.form).toMatch(/^story\//);
-  expect(loopLead(loop, 257, rested, [{ week: 204, nights: loop }])!.lead).toMatch(/Otto Rourke.*again.*November/);
-  expect(loopLead(loop, 257, rested, [{ week: 258, nights: loop }])!.lead).not.toMatch(/again, as on/);
 });
 
 describe('a broadcast that catches fire', () => {
@@ -288,35 +220,6 @@ describe('a broadcast that catches fire', () => {
   });
   it('is the only kind that is', () => {
     for (const result of ['flop', 'fair', 'good'] as const) expect(airNews(on('feud', { result }), 'Channel 6', say)).toBeNull();
-  });
-});
-
-describe('the editor in each promotion (I453)', () => {
-  const road = nights.map(n => ({ ...n, townId: n.town }));
-  const choose = (seed: number) => chooseEdition(road, 1, [], undefined, [], seed)!;
-  it('opens on different eligible reports at the same stop and keeps the year off', () => {
-    const forms = new Set(Array.from({ length: 40 }, (_, i) => choose(i).form));
-    expect(forms.size).toBeGreaterThan(1);
-    const first = choose(7);
-    expect(choose(7)).toEqual(first);
-    expect(chooseEdition(road, 5, [], undefined, [first], 7)!.form).not.toBe(first.form);
-  });
-  it('reprints the original on reload even if the new editor would pick another story', () => {
-    const saved = choose(7);
-    const first = loopLead(road, 1, saved)!;
-    const copy = readEditions(JSON.parse(JSON.stringify({ 1: saved })));
-    const different = Array.from({ length: 40 }, (_, i) => choose(i)).find(e => e.form !== saved.form);
-    expect(different).toBeDefined();
-    expect(loopLead(road, 1, copy[1])).toEqual(first);
-    expect(loopLead(road, 1, different)).not.toEqual(first);
-  });
-  it('bills a wrestler once across the headline, old offense and story, except for shared surnames', () => {
-    const column = { ...STORIES[1]!, headline: '{L} again', lead: '{Loser} lost to {Winner}. {W} beat {L}.' };
-    const m = { ...top, b: 'Professor Pruitt' };
-    const night = { ...road[0]!, matches: [m] };
-    expect(printStory(column, night)).toEqual({ headline: 'Professor Pruitt again', lead: 'The Professor lost to Lefty Logan. Logan beat the Professor.' });
-    const shared = { ...night, matches: [{ ...top, a: 'Ace Pruitt', b: 'Jim Logan' }, m] };
-    expect(printStory(column, shared).lead).toBe('Professor Pruitt lost to Lefty Logan. Lefty Logan beat Professor Pruitt.');
   });
 });
 
