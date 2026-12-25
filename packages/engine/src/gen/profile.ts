@@ -157,7 +157,7 @@ const MANNER_LINES: Readonly<Record<'face' | 'heel' | 'unsigned', readonly strin
     'The fans take {him} to heart, and {he} gives them a reason to cheer every night.',
     '{He} shakes hands before the bell and means it.',
     '{He} plays it straight, and the crowd trusts {him} to.',
-    'The kids in the cheap seats know {his} name.',
+    '{He} always looks up at the cheap seats and waves to the kids.',
     '{He} never ducks a challenge, and the crowd loves {him} for it.',
     '{He} stops at the curtain to sign every program held out to {him}.',
     '{He} fights hardest when the crowd is with {him}, and it usually is.',

@@ -52,7 +52,7 @@ import { blockedStarts, blockedWords, bookedDeclarations, headlinerStart, starte
 import { SETTLED_WEEKS, blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
 import { gambleLine, lastMinutes, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
-import { FIT_WORD, deskCards, premiseOpened, openingWords, optionMark, premiseFor, premiseReads, premiseTaglines } from './premise';
+import { FIT_WORD, deskCards, premiseOpened, openingWords, optionMark, premiseFor, premiseReads, premiseTaglines, formOf } from './premise';
 import { boutRepeat, lastRoadShow, meetingWords, visitName, type RoadVisit } from './towns';
 import { againWords, bookedWeek, goesStale, pairRecord, recordBrief, recordWords, tiredHeat, townLines as roadLines, townReads, wears, wearStrip, weekLines, weekRepeats, type PairWeek, type Wear } from './pair-wear';
 import { fitLine, fitOf } from './fit';
@@ -130,6 +130,7 @@ import { refundLine } from './allowance-copy';
 import { keptFalls } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { crewLine, FALL_WORDS, officialResult } from './official';
+import { metSoFar, saturdayLead } from './saturday-lead';
 import { bigNews, type NewsLine } from './big-news';
 import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finish-change';
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves, withoutFactor } from './running-order';
@@ -194,7 +195,7 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { crowningChoices, proposalDue, proposalLetter, SUGGESTED_CROWNING } from './belt-proposal';
 import { addWarning, noticeShown, type Notice } from './notice';
-import { beltLetter, complaintPaper, deskLetters, emptyDeskLine, inboxGroups, letterSeen, type DeskInput, type DeskLetter } from './desk-letters';
+import { beltLetter, complaintPaper, deskLetters, emptyDeskLine, inboxGroups, letterSeen, type DeskInput, type DeskLetter, type RaiseFacts } from './desk-letters';
 import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
 import { groupChoices, type LedgerRow as ListRow } from './books-ledger';
@@ -3432,7 +3433,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
       }
     }
     const resting = Object.entries(g.editions).filter(([week]) => rep.week - Number(week) <= 52).map(([, e]) => e);
-    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1), resting, g.world.identity.seed);
+    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1), resting, g.world.identity.seed, g.reports);
     if (edition) g.editions[rep.week] = edition;
   }
   if (rep.forecast?.causes) rep.forecast.causes.rest = restingCauses(rep.week, g.reports);
@@ -8740,6 +8741,13 @@ function renewalAsked(key: string, d: Decision | null): RenewalSituation | null 
   }
   return by.get(key) ?? null;
 }
+/** What a raise letter can point to (I516): the belt, the last four weeks here, and the month the pay fell behind once it's two months old. */
+function raiseFacts(id: string, champ: boolean, wk: number): RaiseFacts {
+  const ran = (game?.reports ?? []).filter((r) => r.week >= wk - 4 && r.week < wk).flatMap((r) => r.nights.flatMap((n) => n.matches.filter((m) => m.ids?.includes(id))));
+  const short = lastOwnerView?.roster.find((r) => r.id === id)?.deal?.weeksShort ?? 0;
+  return { champ, mains: ran.filter((m) => m.slot === 'main').length, nights: ran.length,
+    since: short >= 8 && short <= 44 && short < wk ? MONTH_NAMES[nightDate(wk - short, 'Mon').getUTCMonth()]! : '' };
+}
 /** This week's letters (audit pass 2), made from the owed calls and the answers already given. Nothing is saved. */
 function deskLettersNow(): DeskLetter[] {
   const g = game;
@@ -8755,7 +8763,7 @@ function deskLettersNow(): DeskLetter[] {
   if (d?.kind === 'refusal' && !refusals.some((r) => r.key === d.key)) refusals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
   const wf = weekFacts();
   const underpaid = underpaidGroups(wf.underpaid).map(({ key, people }) => ({ key, names: people.map((p) => ({
-    id: p.id, name: p.name, raisable: p.state === 'raise' || p.state === 'raised', raised: p.state === 'raised',
+    id: p.id, name: p.name, raisable: p.state === 'raise' || p.state === 'raised', raised: p.state === 'raised', said: raiseFacts(p.id, p.champ, wk),
   })) }));
   const pa = pricesAnswer(), promo = g.world.promotion;
   const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
@@ -8772,7 +8780,7 @@ function deskLettersNow(): DeskLetter[] {
 function beltNow(): DeskLetter | null {
   const g = game;
   if (!g?.promo || g.verdict || testId !== null || !g.world.career || g.world.career.features.includes('championships') || screen !== 'play') return null;
-  const monday = openDate(g.world.week + 1);
+  const monday = openDate(g.world.career.window.introduction);
   return beltLetter({ week: g.world.week + 1, window: g.world.career.window, earned: !!winsNow().wins['first-champion'], filed: g.promo.letter === 'filed',
     town: townNameOf(profile().homeTownId), date: dateFull(monday), booker: bookerName(), promoter: 'The Boss', office: g.world.promotion?.name ?? '' });
 }
@@ -14630,7 +14638,7 @@ const SF_INK = '#1f3a5f', SF_PAPER = '#efe6d2';
 function billSource(week: number, kind: 'big' | 'tentpole', price: number, mainId: string | undefined, premise?: (a: string, b: string) => Pick<ProgramPremise, 'kind' | 'favoured'> | undefined): BillSource {
   const g = game!, c = calendarWeek(week);
   const town = townAtIndex(g.world, weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0)!;
-  const belt = titleOf(g.world);
+  const belt = titleOf(g.world), earlier = (g.bills ?? []).filter((x) => x.week < week);
   return {
     week, kind, townId: town.id, town: town.name, capacity: town.capacity, price,
     promotion: g.world.promotion?.name ?? HOME_PROMOTION, short: profile().shortName, ...(kind === 'tentpole' ? { event: classic() } : {}),
@@ -14641,7 +14649,7 @@ function billSource(week: number, kind: 'big' | 'tentpole', price: number, mainI
       // An earned promotion's announced belt is billed before its crowning night too: the main event carries the coming crowning.
       : belt && g.world.career && m.id === mainId && belt.holder === null && !belt.lineage.length && belt.crowning !== undefined && week < belt.crowning ? `${belt.name}: First Champion to Be Crowned` : undefined),
     attraction: (id) => { const a = g.world.wrestlers[id]?.attraction; return !!a && attractionOpen(a, week); },
-    ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); return p ? premiseTaglines(p, a, b, (id) => nameIn(g.world, id)) : undefined; } } : {}),
+    ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); if (!p) return undefined; const lines = premiseTaglines(p, a, b, (id) => nameIn(g.world, id), (id) => formOf(id, g.reports.filter((r) => r.week < week))); const k = earlier.length % lines.length; return [...lines.slice(k), ...lines.slice(0, k)]; }, recent: earlier.slice(-3).flatMap((x) => x.bouts.flatMap((m) => m.premise ?? [])) } : {}),
   };
 }
 /**
@@ -15857,8 +15865,7 @@ function weekHeadline(r: WeekReport): string {
     const house = big.attendance >= big.capacity ? 'a sold-out house' : `${big.attendance.toLocaleString('en-US')} (${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}% full)`;
     const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
     if (main && big.crew) {
-      const context = ` in the main event${main.critic !== null ? ` (${starText(main.critic)} critic)` : ''}${main.blowoff ? ', ending their feud' : ''}, before ${house}`;
-      say.push(`${title}: ${officialResult(main, 'press', context)}`);
+      say.push(saturdayLead(main, { town: big.town, day: 'Saturday', ...(big.kind === 'tentpole' ? { classic: classic() } : {}), attendance: big.attendance, capacity: big.capacity }, metSoFar(main, [...(game?.reports ?? []).filter((x) => x.week < r.week), r])));
     } else if (main) {
       const loser = main.winner === main.a ? main.b : main.a;
       const wd = worded(main);
@@ -15895,7 +15902,7 @@ function weekHeadline(r: WeekReport): string {
 function frontHeadline(r: WeekReport): string {
   const news = frontNews(r);
   if (news) return news;
-  const series = r.cancelled.length ? null : loopLead(r.nights, r.week, game?.editions?.[r.week], [], oldCopy(r));
+  const series = r.cancelled.length ? null : loopLead(r.nights, r.week, game?.editions?.[r.week], game?.reports, oldCopy(r));
   if (series) return series.headline;
   const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
   if (main) return showHeadline(r, big!, main);

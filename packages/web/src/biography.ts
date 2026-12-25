@@ -67,10 +67,14 @@ const masks = [
   'A borrowed mask first served to keep the neighbors guessing at a charity show. The disguise stuck.',
 ];
 
+/** A story written for one of the cast, unless it calls them by a name this career doesn't bill them under (I516). */
+function castStory(key: string | undefined, billed: string | undefined): Background | undefined {
+  return key === 'weasel' && billed !== undefined && billed !== 'The Weasel' ? undefined : key && CAST_STORIES[key] || undefined;
+}
+
 export function biography(seed: number, ch: Pick<Character, 'id' | 'name' | 'birthWeek' | 'source' | 'division'>,
-  profile: Pick<WrestlerProfile, 'masked' | 'style'>, deal?: DrawLine, expanded = false): Background & { authored: boolean } {
-  const key = castKey(seed, ch, profile.masked);
-  const story = key && CAST_STORIES[key];
+  profile: Pick<WrestlerProfile, 'masked' | 'style'>, deal?: DrawLine, expanded = false, billed?: string): Background & { authored: boolean } {
+  const story = castStory(castKey(seed, ch, profile.masked), billed);
   if (story) return { ...story, authored: true };
   const draw = seeded(`biography/v1/${seed}/${ch.id}/${ch.birthWeek}/${ch.division ?? 'men'}`);
   const pick = <T>(key: string, xs: readonly T[]) => xs[deal ? deal(key, xs.length) : Math.floor(draw() * xs.length)]!;
@@ -132,7 +136,7 @@ export function dealFiles(people: readonly Subject[], previous: FileChoices = {}
     const key = castKey(seed, ch, profile.masked);
     const facts: CardFacts = { name: person.billedName, side: person.alignment, masked: profile.masked, age: ageAt(ch, person.week ?? 0),
       matches: person.careerMatches ?? 0, weightLb: profile.weightLb, heightIn: profile.heightIn, talk: person.talk ?? null, look: person.look ?? null };
-    return { person, saved, row, draw, deal, profile, facts, fixed: !!(key && CAST_STORIES[key]), whole: saved && isWhole(saved) ? saved.slice(2) : [], dealt: false };
+    return { person, saved, row, draw, deal, profile, facts, fixed: !!castStory(key, person.billedName), whole: saved && isWhole(saved) ? saved.slice(2) : [], dealt: false };
   });
   const isNew = (x: typeof hands[number]) => !x.fixed && x.person.careerMatches !== undefined && (!x.saved || x.saved.length === 2);
   // The unread cards in this career's own order. After those, the ones whose owners moved on without working here,
@@ -190,7 +194,7 @@ export function dealFiles(people: readonly Subject[], previous: FileChoices = {}
       row.push(index);
       files.set(ch.id, { profile, background: { authored: true, hook: fill(life.hook), story: fill(life.story) } });
     } else {
-      files.set(ch.id, { profile, background: biography(seed, ch, profile, deal, expanded) });
+      files.set(ch.id, { profile, background: biography(seed, ch, profile, deal, expanded, person.billedName) });
     }
     choices[ch.id] = row;
   }

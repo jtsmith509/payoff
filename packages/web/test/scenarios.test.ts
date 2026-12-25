@@ -586,7 +586,7 @@ describe('I406 · the crowd on a new career', () => {
     for (const change of [
       { id: b!.id },
       { swing: { ...first.swing, reason: 'wins' as const } },
-      { tail: 'cold' as const, swing: { ...first.swing, direction: 'cold' as const } },
+      { tail: 'cold' as const, swing: { ...first.swing, direction: 'cold' as const, reason: 'stale' as const } },
     ]) {
       const reactions = [first, { ...first, day: 'Tue' as const, ...change }];
       expect(weekReport(world, { ...r, summary: { ...r.summary, reactions } }).crowd).toHaveLength(2);

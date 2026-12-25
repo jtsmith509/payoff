@@ -9,6 +9,7 @@ import {
   type BookerRosterEntry, type BookerView, type FinishType, type PremiseChoice, type PremiseFit, type PremiseKind, type PremiseRead,
   type PremiseSubject, type ProgramPremise, type SimEvent, type WeekCards,
 } from '@payoff/engine';
+import type { MatchLine } from './report';
 
 export const FIT_WORD: Readonly<Record<PremiseFit, string>> = { strong: 'Strong fit', fair: 'Fair fit', weak: 'Weak fit' };
 
@@ -113,12 +114,29 @@ export function boutPremise(read: Pick<PremiseRead, 'kind' | 'favoured'>, a: str
   return opening(blowoff ? guide.payoff : guide.route);
 }
 
+/** How somebody has been doing with us: the last ten bouts somebody won (I516). */
+export interface Form { won: number; of: number }
+export function formOf(id: string, reports: readonly { nights: readonly { matches: readonly MatchLine[] }[] }[], last = 10): Form {
+  let won = 0, of = 0;
+  for (let r = reports.length - 1; r >= 0; r--) for (let n = reports[r]!.nights.length - 1; n >= 0; n--) for (const m of reports[r]!.nights[n]!.matches) {
+    if (of === last || !m.winner || !m.ids?.includes(id)) continue;
+    of++;
+    if ((m.winnerId ?? m.ids[m.winner === m.a ? 0 : 1]) === id) won++;
+  }
+  return { won, of };
+}
+const FORM = { ENOUGH: 5, WINNING: 0.7 };
+
 /**
  * The handbill and poster's lines for a premise feud's bout, best first. A bill takes the first line no bout above it
- * has used, so two feuds sold on the same premise never read alike (I324).
+ * has used, so two feuds sold on the same premise never read alike (I324). "Who finally stops him?" is for somebody who
+ * has been winning (I516): the premise is cast on size and names, not on results.
  */
-export function premiseTaglines(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, name: (id: string) => string): string[] {
-  const { fav, other } = roles(p, a, b), F = name(fav), O = name(other);
+export function premiseTaglines(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, name: (id: string) => string, form?: (id: string) => Form): string[] {
+  const { fav, other } = roles(p, a, b), F = name(fav), O = name(other), f = p.kind === 'size' ? form?.(other) : undefined;
+  if (f && (f.of < FORM.ENOUGH || f.won < f.of * FORM.WINNING)) return [
+    `Will ${O} get what's coming?`, `${opening(F)} has a score to settle with ${O}.`, `${opening(F)} asked for ${O}. Tonight ${F} gets the match.`, `${opening(O)} has had plenty to say about ${F}. Come and hear the answer.`];
+  if (f && f.won < f.of) return premiseTaglines(p, a, b, name).filter((x) => !/has run through everyone/.test(x));
   switch (p.kind) {
     case 'size': return [`Can anyone cut ${O} down to size?`, `Who finally stops ${O}?`, `${opening(O)} has run through everyone. Is ${F} the one?`, `${opening(F)} says ${O}'s luck runs out tonight.`];
     case 'lastWord': return ['Who gets the last word?', "They've said plenty. Tonight it's settled in the ring.", 'Words are cheap. Who backs them up?', 'One of them eats those words tonight.'];
@@ -131,9 +149,26 @@ export function premiseTagline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: 
   return premiseTaglines(p, a, b, name)[0]!;
 }
 
+/** The clipping under that headline (I516): the town, the time and one dry remark, in three wordings. A stall has no payoff to time. */
+function clipping(kind: PremiseKind, what: { paidOff: boolean } | 'stall', x: { F: string; O: string; W: string; L: string; at: { town: string; minutes: number; variant: number } }): string {
+  const { F, O, W, L, at } = x, T = at.town, M = `${at.minutes} minute${at.minutes === 1 ? '' : 's'}`;
+  const lines = what === 'stall' ? {
+    size: [`The fans who came to see ${F} do it went home doubting it will ever happen.`, 'Some of them had bought the ticket to see it. They\'ll be asked to buy another.'],
+    lastWord: ['The argument that filled the halls has gone quiet, and the crowd has noticed.', 'People paid to hear an argument. This week they got a wrestling match.'],
+    oldGuard: [`The crowd wanted ${F} to earn it; they got the ending before the story.`, `It was meant to take ${F} a good while longer than that.`],
+  }[kind] : !what.paidOff ? ['The feud is over, but not the way the crowd wanted it to end.', `It's finished, after ${M} in ${T}, and I couldn't find anybody who was pleased about it.`, `${T} had waited weeks for this, and is still waiting.`] : {
+    size: [`It took ${F} ${M} in ${T}, and it was clean. ${opening(O)} had no complaint to make, and made several.`, `${opening(F)} beat ${O} clean in ${T}. The referee has had harder nights.`, `${M} in ${T}, and nothing behind the referee's back. ${opening(F)} beat ${O} fair.`],
+    lastWord: [`${opening(W)} won it clean in ${T} after ${M}. ${opening(L)} has been asked for a reply and is still thinking.`, `They had said everything already. ${opening(W)} needed ${M} in ${T} to end the conversation.`, `${opening(W)} beat ${L} clean in ${T}. ${opening(L)} is free to have the last word next time.`],
+    oldGuard: [`${opening(O)} made ${F} work ${M} for it in ${T}, and then ${F} won it clean.`, `${opening(F)} beat ${O} clean in ${T}. ${opening(O)} has beaten a good many newcomers, and knew what was happening.`, `Clean, in ${M}, in ${T}. ${opening(O)} will be asked about it, and so will ${F}, for different reasons.`],
+  }[kind];
+  return lines[at.variant % lines.length]!;
+}
+
 /** The Courier's headline and line after a premise feud's blowoff or a stalled week. */
-export function premiseHeadline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, what: { paidOff: boolean; winner: string | null } | 'stall', name: (id: string) => string): { headline: string; body: string } {
+export function premiseHeadline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, what: { paidOff: boolean; winner: string | null } | 'stall', name: (id: string) => string,
+  at?: { town: string; minutes: number; /** Which wording, so two in one week never read alike. */ variant: number }): { headline: string; body: string } {
   const { fav, other } = roles(p, a, b), F = name(fav), O = name(other);
+  if (at) return { headline: premiseHeadline(p, a, b, what, name).headline, body: clipping(p.kind, what, { F, O, at, W: what === 'stall' || !what.winner ? F : name(what.winner), L: what === 'stall' || !what.winner ? O : name(what.winner === a ? b : a) }) };
   if (what === 'stall') {
     switch (p.kind) {
       case 'size': return { headline: `Is anyone left to cut ${O} down to size?`, body: `The fans who came to see ${F} do it went home doubting it will ever happen.` };

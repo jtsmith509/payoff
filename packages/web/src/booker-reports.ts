@@ -51,6 +51,20 @@ const bill = ({ week, from, office }: Letterhead): Letterhead => ({ week, from, 
 const date = (week: number) => dayDate(saturdayOf(week));
 const prose = (...sentences: (string | undefined)[]) => sentences.filter(Boolean).join(' ');
 
+/** The last line on the books, by level, turned over each month (I516). */
+const BOOKS_WORDS: Readonly<Record<'up' | 'down', ReadonlyArray<readonly [string, string, string]>>> = {
+  up: [
+    ['I’d keep a week’s expenses back before adding to the payroll.', 'We have more room, but another guarantee stays on the books.', 'I’d sooner have it in the bank than in the paper.'],
+    ['I’d leave it where it is until the next big Saturday is paid for.', 'That’s one good month. The hall wants its rent in the bad ones too.', 'One good month.'],
+    ['I’d put it toward whoever is going on last, if anybody.', 'If you mean to spend it, spend it on the main event. That’s what they buy.', 'It’ll spend. It always does.'],
+  ],
+  down: [
+    ['I’d check the weekly guarantees before signing anyone. We pay them even on a thin house.', 'A new name could help the gate. The guarantee comes due either way.', 'The guarantees come due whatever the house.'],
+    ['I’d look at the towns that don’t cover their rent before I looked at the price.', 'Some of those halls cost us more to open than they take. The Books will tell you which.', 'Look at which halls paid for themselves.'],
+    ['I’d get our best pair in front of the biggest hall and leave the rest alone.', 'A full house in the biggest hall pays for a lot of quiet Fridays. We should see to that first.', 'Fill the big hall first.'],
+  ],
+};
+
 function saturdayNote(b: Brief): string | undefined {
   const s = b.saturday;
   if (!s) return undefined;
@@ -93,10 +107,7 @@ export function issueReport(b: Brief): Issue {
     const short = b.level !== 'hard' && b.costs && b.cash < b.costs;
     notes.push({ title: 'The books', to: 'books', text: prose(goalMoney(b.cash) + ' on hand.', money,
       cost, short ? 'That won’t cover an average week.' : '',
-      change && change > 0 ? say('I’d keep a week’s expenses back before adding to the payroll.',
-        'We have more room, but another guarantee stays on the books.', '') :
-        say('I’d check the weekly guarantees before signing anyone. We pay them even on a thin house.',
-          'A new name could help the gate. The guarantee comes due either way.', 'The guarantees come due whatever the house.')) });
+      say(...BOOKS_WORDS[change && change > 0 ? 'up' : 'down'][(calendarWeek(b.week).month - 1) % 3]!)) });
   }
   if (show && show.week !== classic?.week) {
     notes.push({ title: show.town + ' · ' + date(show.week), to: 'card', until: show.week,

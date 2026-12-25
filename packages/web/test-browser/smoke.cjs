@@ -3810,7 +3810,7 @@ async function webkitOffice(browser) {
     }
     const h44 = await page.textContent('#week-headline');
     check(/^4,000 people packed Port Quinlan Memorial Hall to a sellout on Monday/.test(h41) && /Otto Rourke thrown out and Lefty Logan given the match/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
-      && /^Saturday in Port Quinlan: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
+      && / in the main event in Port Quinlan on Saturday, .+\. It went \d+ minutes/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
       `ordinary weeks read as one headline (${h41.trim()}); the recap stands above last week's line; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
   }
@@ -6779,7 +6779,7 @@ async function webkitOffice(browser) {
     await continueRun(page);
     await page.waitForSelector('#front-page', { timeout: 60000 });
     const again = await paper();
-    check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && /^4,000 of 4,000 · sold out/.test(night.house) && /sold-out house/.test(night.story)
+    check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && /^4,000 of 4,000 · sold out/.test(night.house) && /with all 4,000 seats sold/.test(night.story)
       && /(Oct\.|October) 25, 1952\./.test(night.photo) && JSON.stringify(again) === JSON.stringify(night) && errors.length === 0,
       `a Port Quinlan Saturday: the arena before the show beside a bill with both faces, then a sold-out house in the paper under one dated picture, the same after a reload (${JSON.stringify({ before, night, again: again.photo, errors })})`);
     await ctx.close();
@@ -20094,7 +20094,7 @@ async function webkitOffice(browser) {
     // The week's card proposal is written on any save (the draft); the letter changes none of the world, the answers or the Office's own draft.
     const strip = (g) => JSON.stringify({ world: g.world, answers: g.answers, office: g.draft?.key === 'owner' ? g.draft : null, verdict: g.verdict ?? null });
     check(!wk1.letter && week2.buttons.join('|') === 'belt-play:Play The First Champion · 12 weeks|belt-carry:Carry on' && /A belt for Port Quinlan\?/.test(week2.text ?? '')
-      && /Stan has sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.invited && !week2.waiting
+      && /I've sketched a championship\. Win The First Champion to bring titles into your next promotion\. This promotion stays exactly as it is\./.test(week2.text ?? '') && week2.invited && !week2.waiting
       && after.promo.letter === 'filed' && before.promo.letter === 'seen' && strip(before) === strip(after) && filed.buttons.join('|') === week2.buttons.join('|') && filed.invited && errors.length === 0,
       `Week 1 has no belt letter; Week 2's Inbox holds it with both buttons, and Carry on files it at no cost (${JSON.stringify({ wk1, week2, filed, same: strip(before) === strip(after), errors })})`);
     // The filed letter survives a reload.
@@ -28935,7 +28935,7 @@ async function webkitOffice(browser) {
       }, ms[0].id);
     };
     const before = await measure(g);
-    for (const m of ms) Object.assign(m, { minutes: 12, booked: 18, broken: false });
+    for (const m of ms) Object.assign(m, { minutes: 12, booked: 18, broken: false, night: { turn: -1, cause: 'cut' } }); // the longest line there is
     const after = await measure(g);
     check(before.page <= 360 && after.page <= 360 && after.table <= Math.max(0, before.table) && after.line && after.line[0] >= 0 && after.line[1] <= 360 && !errors.length,
       `The line fits a phone's results (${JSON.stringify({ before, after, errors })})`);
@@ -28984,7 +28984,7 @@ async function webkitOffice(browser) {
     const rows = await page.evaluate((ids) => ids.map((id) => { const tr = document.querySelector(`tr[data-bout="${id}"]`); return [tr.children[3].textContent, tr.querySelector('.ran-long')?.textContent ?? null, tr.querySelector('.night-line')?.textContent ?? null]; }), [ran.id, early.id]);
     await ctx.close();
     check(JSON.stringify(rows) === JSON.stringify([['27', 'Booked long for this pair: they tired before the end, and the match paid for it.', null],
-      ['14 (booked 26)', 'Booked long for this pair, and the match paid for it.', 'It ended early, and was no better or worse for it.']]) && !errors.length,
+      ['14 (booked 26)', 'Booked long for this pair, and the match paid for it.', null]]) && !errors.length,
       `Only a pair that ran past its stamina is called tired (${JSON.stringify({ rows, errors })})`);
   }
   // 785. A packed undercard warns beside the clock, without holding Run week. An edit clears it in place.
@@ -34088,7 +34088,7 @@ async function webkitOffice(browser) {
     const g = await saved(page), r = g.reports.at(-1);
     // Isolate each route from the relative ranking of the week's other causes.
     const nights = r.forecast.causes.nights = r.nights.map(n => [{}, ...n.matches.map(() => [])]);
-    nights[0][0] = { price: 120, gate: -2500 };
+    nights[0][0] = { price: 120, gate: 2500 }; // a cut that sold more seats and took more money: a price is judged by the money (I516)
     nights[1][0] = { heat: 85 };
     nights[0][nights[0].length - 1] = [-4095];
     nights[0][1] = [-1075];
@@ -35921,7 +35921,7 @@ async function webkitOffice(browser) {
       await page.reload();
       await continueRun(page);
       await page.raw.waitForSelector('#front-page');
-      return page.evaluate(() => { const x = document.querySelector('.ink-up .ink-pick'); return { reason: x.querySelector('.ink-reason').textContent, button: x.querySelector('button').textContent, wait: x.querySelector('.ink-wait p')?.textContent ?? null }; });
+      return page.evaluate(() => { const x = document.querySelector('.ink-down .ink-pick'); return { reason: x.querySelector('.ink-reason').textContent, button: x.querySelector('button').textContent, wait: x.querySelector('.ink-wait p')?.textContent ?? null }; });
     };
     const free = await read(g);
     // The same paper with a contract up this week: it's answered before the prices.
@@ -37272,6 +37272,57 @@ async function webkitOffice(browser) {
       `The Office tab opens on the Office, and a look changes nothing ${JSON.stringify({ look: { ...look, save: look.save === was.save }, was: was.top, back: { ...back, save: back.save === was.save }, reloaded: reloaded === was.save, errors })}`);
     check(/office/i.test(changed.top.week ?? '') && changed.home === changed.top.week && changed.again === changed.price && after.answers.owner?.ticketPrice === first.answers.owner.ticketPrice + 25 && pickAfter === 'true',
       `A price changed there waits to be confirmed, and the call's pick comes back ${JSON.stringify({ changed, from: first.answers.owner?.ticketPrice, to: after.answers.owner?.ticketPrice, pickAfter })}`);
+  }
+  // 1850. The paper leads with the news (I516): a town's first full house, told from the results, and the same after a
+  // reload. A Saturday is told in sentences. What Worked says what it measures and never has one bout on both sides.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const read = () => page.evaluate(() => {
+      const t = (q) => document.querySelector(q)?.textContent ?? null;
+      const side = (n) => [...document.querySelectorAll('.ink-findings section')].filter((s) => (n ? /Didn/ : /What Worked/i).test(s.textContent)).flatMap((s) => [...s.querySelectorAll('[data-bout]')].map((e) => e.dataset.bout));
+      const key = document.querySelector('#ink-key'), box = document.querySelector('.ink-findings');
+      return { title: t('#results-title'), lead: t('#week-headline'), key: key?.textContent ?? null, lists: !!box, wide: !key || key.getBoundingClientRect().width > box.getBoundingClientRect().width * 0.9,
+        both: side(false).filter((x) => side(true).includes(x)) };
+    });
+    const papers = [], leads = {};
+    let full = null, saturday = null, again = null;
+    for (let k = 0; k < 8 && !(full && saturday); k++) {
+      await playOfficeWeek(page);
+      await page.click('#see-results').catch(() => {});
+      await page.raw.waitForSelector('#front-page');
+      const g = await saved(page), r = g.reports.at(-1), paper = await read();
+      papers.push({ week: r.week, ...paper });
+      leads[r.week] = paper.title;
+      const big = r.nights.find((n) => n.kind !== 'loop');
+      if (big) saturday ??= { paper, main: big.matches.at(-1), big };
+      if (g.editions?.[r.week]?.form === 'first-full') {
+        const night = r.nights.find((n) => n.town === g.editions[r.week].town);
+        full = { paper, night, before: g.reports.slice(0, -1).every((x) => x.nights.every((n) => n.townId !== night.townId || n.attendance < n.capacity)) };
+        await page.click('#results-continue');
+        await page.waitForSelector('#confirm-owner');
+        await page.waitForTimeout(500);
+        await page.reload();
+        await continueRun(page);
+        await page.waitForSelector('#confirm-owner');
+        await page.click('#tab-books');
+        await page.click(`#books-week-${r.week}`);
+        await page.waitForSelector('#file-dialog[open]');
+        again = await page.textContent('#file-dialog');
+        await page.keyboard.press('Escape');
+        await page.raw.waitForSelector('#file-dialog', { state: 'hidden' });
+        await page.click('#tab-home');
+      } else await page.click('#results-continue');
+    }
+    await ctx.close();
+    const seats = full?.night.attendance.toLocaleString('en-US');
+    check(!!full && full.before && full.night.attendance === full.night.capacity && full.paper.title.includes(full.night.town) && full.paper.lead.includes(`all ${seats}`)
+      && again?.includes(full.paper.title) && again.includes(full.paper.lead) && errors.length === 0,
+      `A first full house leads the paper and is still there after a reload (${JSON.stringify({ title: full?.paper.title, lead: full?.paper.lead, kept: again?.includes(full?.paper.lead), errors })})`);
+    const m = saturday?.main;
+    check(!!saturday && !/ · /.test(saturday.paper.lead) && saturday.paper.lead.includes(`It went ${m.minutes} minute`) && saturday.paper.lead.includes(saturday.big.attendance.toLocaleString('en-US'))
+      && papers.every((p) => !p.lists || /moved a rating or a crowd the most/.test(p.key ?? '') && p.wide && !p.both.length) && papers.some((p) => p.lists),
+      `Saturday is told in sentences, and What Worked says what it measures (${JSON.stringify({ lead: saturday?.paper.lead, papers: papers.map((p) => [p.week, p.lists, p.wide, p.both]) })})`);
   }
 
   await browser.close();

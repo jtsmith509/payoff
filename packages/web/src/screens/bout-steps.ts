@@ -363,7 +363,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
     if (blind()) return k === 'falls' ? 'a longer, paced match' : k === 'llt' ? 'the loser is gone for months' : 'a wilder fight; more risk of injury';
     const f = k === 'falls' && rules ? 1 : fresh(k), pct = (x: number) => `${Math.round(100 * x)}%`;
     const pays = [r.stars > 1 ? `stars +${pct((r.stars - 1) * f)}` : null, house(k) >= 0.005 ? `house +${pct(house(k))}` : null].filter(Boolean).join(', ');
-    const costs = [r.injury > 1 ? 'more injuries' : null, k === 'llt' ? 'the loser leaves for 12 weeks' : r.reset > 1 ? 'spends more of the feud' : null, r.minMinutes > 1 ? `${r.minMinutes} min or more` : null, fresh(k) < 1 && !(k === 'falls' && base.kind === 'loop') ? 'ran recently' : null].filter(Boolean).join(', ');
+    const costs = [r.injury > 1 ? 'more injuries' : null, k === 'llt' ? 'the loser leaves for 12 weeks' : r.reset > 1 ? 'spends more of the feud' : null, r.minMinutes > 1 ? `book ${r.minMinutes} min or more` : null, fresh(k) < 1 && !(k === 'falls' && base.kind === 'loop') ? 'ran recently' : null].filter(Boolean).join(', ');
     return [pays, costs].filter(Boolean).join('; ');
   };
   // A stipulation the loop card never takes isn't offered there (audit pass 2).

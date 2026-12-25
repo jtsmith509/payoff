@@ -212,7 +212,7 @@ export function savedEditions(raw: unknown, world: World): Editions {
   return Object.fromEntries(Object.entries(readEditions(raw)).filter(([key, issue]) => {
     const week = Number(key), form = issue.form;
     if (!Number.isSafeInteger(week) || String(week) !== key || week < 1 || week > world.week || !towns.has(issue.town)) return false;
-    return /^(clean|dirty|dq|draw)\/[0-3]$/.test(form) || (/^story\/[1-9]\d*$/.test(form) && Number(form.slice(6)) <= STORIES.length);
+    return /^(?:(clean|dirty|dq|draw)\/[0-3]|first-full|down)$/.test(form) || (/^story\/[1-9]\d*$/.test(form) && Number(form.slice(6)) <= STORIES.length);
   }));
 }
 
