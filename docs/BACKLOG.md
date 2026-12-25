@@ -787,6 +787,26 @@ The tables, bars and figures stay as they are: modern, and quick to read. The pe
 - **Canceled tickets:** one torn stub for each show of the week, with its town, date and price and the number sold, in the empty third beside the returns. A sold-out house gets its stamp.
 - **Nothing in the way:** no figure appears only on a period piece, nothing has to be opened to read a number, and on a phone they fold away before the tables do.
 
+### 219. The Inbox as the promoter's desk (raised 2026-12-25)
+
+**Status:** to sketch, then the owner's yes before anything is built. The owner, with a screenshot of the Inbox: "This feels like a modern inbox, almost like an email inbox. Unlikle the Books, where useable books are important, the formatting and presentation of the inbox can be more whimsical or interesting."
+
+**What's wrong today:**
+
+- A column of cards with a date, a subject and a sender, and a reading pane beside it: that's an email program. The letter itself is right (typed, signed in ink), and it's the only thing on the page that is.
+- The pay letter is a sheet of paper with a dark form stuck under it. Its rows run past the bottom of the window.
+- Two letters in the list have the same title from the same sender a week apart, and nothing says which one matters.
+
+**What there is to use:** the station's letterhead, the booker's memo, telegrams, newspaper clippings, contracts and calls are already drawn as different kinds of paper, and the list flattens them all into the same card.
+
+**To draw:**
+
+- **The mail as it lies on a desk:** envelopes with stamps and postmarks from the towns, a yellow telegram, the booker's note held by a pin or a spike, a pink *While you were out* slip for a call. You tell what it is before you read a word.
+- **Opening one** slits the envelope and lays the letter down; the answer is given on the paper itself (tear off the reply, sign the contract, stamp it, drop it in the wastebasket).
+- **A raise letter** has the names on it, each with his figure and a box to tick, in place of the form underneath.
+- **Answered mail goes somewhere:** onto the spike or into a drawer you can open, by month.
+- **Still a game screen:** what needs an answer is on top and says by when; every piece is a button with its name read out; it works with a keyboard and at 320 px; motion can be turned off.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
