@@ -527,7 +527,7 @@ Measured on 774 pairs from twelve territories, a plain main event in the middle 
 
 ### 182. The heads look pasted on (raised 2026-12-24)
 
-**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md). Its trial, the lock-up's necks and sixteen straining faces, has the owner's yes (2026-12-25): "I'm happy with the sixteen trial faces." Codex painted the rest on 2026-12-25. Being put in the game as Version 402 (I536, checks 2110–2119): the man in trouble or beaten strains, the man on top keeps his own face.
+**Status:** built in Version 402 (I536), waiting for the owner's go-ahead. The owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step is Codex's [Q119](queue/reports/Q119.md), fifty repainted necks and ninety-five straining faces. The owner on the trial (2026-12-25): "I'm happy with the sixteen trial faces."
 
 **What's wrong,** from the owner's picture and the bare drawing:
 
@@ -815,7 +815,7 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 
 ### 234. The show opens in another style (raised 2026-12-25)
 
-**Status:** being built as Version 403 (I537, checks 2120–2129), with Version 402. The owner, on the hall before the first bell: *"The painting here doesn't seem to be the correct style."*
+**Status:** built in Version 403 (I537), waiting for the owner's go-ahead. The owner, on the hall before the first bell: *"The painting here doesn't seem to be the correct style."*
 
 The empty hall was redrawn in ink on 23 December (I421), but the people laid over it are still the flat, faceless cut-outs of 12 December. The file is 800 × 360 and the show stretches it about three times, so it's soft. Its floor is mustard, while every match after it has a navy house and a cream mat. The white dots are meant to be camera flashes.
 
@@ -825,7 +825,7 @@ Home's big-night panel and Load Game keep the older painting behind their words,
 
 ### 235. The referee looks like he's from another picture (raised 2026-12-25)
 
-**Status:** being built in Version 402 (I536), with the faces and necks (182). The owner, on the picture in the Courier: *"The wrestler and the referee look very different, espeically in terms of sheen and skin tone."*
+**Status:** built in Version 402 (I536), with the faces and necks (182), waiting for the owner's go-ahead. The owner, on the picture in the Courier: *"The wrestler and the referee look very different, espeically in terms of sheen and skin tone."*
 
 The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.
 

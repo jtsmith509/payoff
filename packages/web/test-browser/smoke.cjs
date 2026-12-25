@@ -844,6 +844,39 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
   await runCards(page);
   return x;
 }
+/** A new career's first big show, played to a house drawn from `population` people (checks 2120, 2121): the page as its opening begins. */
+async function hallNight(browser, population, { size, before } = {}) {
+  const x = await fresh(browser, undefined, { show: true }), { page } = x;
+  if (size) await x.ctx.pages()[0].setViewportSize({ width: size[0], height: size[1] });
+  await scratchRun(page, { seed: 3 });
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  await page.click('#play-ahead summary');
+  await page.click('#play-go');
+  await page.waitForSelector('#recap');
+  const g = JSON.parse(await page.evaluate((t) => window.__payoffExpand(t), JSON.stringify(await saved(page))));
+  g.world.towns.find((t) => t.id === 'T-A').population = population;
+  await promotionRun(page, g);
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  if (before) await before(x.ctx.pages()[0]);
+  await runCards(page);
+  await page.raw.waitForSelector('.ms-hall', { timeout: 120000 });
+  return x;
+}
+/** The hall as it stands: which of the matches' two houses it is, how much of it moves, and whether it covers the matches' place. */
+const hallSeen = (page) => page.evaluate(async () => {
+  const q = document.querySelector('.ms-hall'), r = q.getBoundingClientRect(), c = document.querySelector('#ms-canvas').getBoundingClientRect(), house = q.querySelector('.mh-house'), up = q.querySelector('.mh-up');
+  const url = window.performance.getEntriesByType('resource').map((e) => e.name).find((n) => /\/flashes\/nearfall\./.test(n)), img = new window.Image();
+  img.src = url; await img.decode();
+  const read = (x) => { const k = document.createElement('canvas'); k.width = 720; k.height = 340; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(img, x, 0, 720, 340, 0, 0, 720, 340); return g.getImageData(0, 0, 720, 340).data; };
+  const own = house.getContext('2d').getImageData(0, 0, 720, 340).data, off = (o) => { let n = 0; for (let i = 0; i < o.length; i += 4) n += Math.abs(o[i] - own[i]); return n / (o.length / 4); };
+  const full = off(read(0)), thin = off(read(722)), [came, seats] = (document.querySelector('#match-show').textContent.match(/([\d,]+) \/ ([\d,]+)/) ?? []).slice(1).map((n) => Number(n.replace(/,/g, '')));
+  return {
+    house: full < .5 && thin > 2 ? 'full' : thin < .5 && full > 2 ? 'thin' : `neither: ${full.toFixed(1)}, ${thin.toFixed(1)}`, of: came / seats, name: q.getAttribute('aria-label'),
+    up: up && Number(window.getComputedStyle(up).opacity), dark: Number(window.getComputedStyle(q, '::after').opacity), ends: Math.max(...q.getAnimations({ subtree: true }).map((a) => a.effect.getComputedTiming().endTime)), tall: Math.round(r.height),
+    same: ['left', 'top', 'width', 'height'].every((k) => Math.abs(r[k] - c[k]) < 2), side: document.documentElement.scrollWidth <= window.innerWidth,
+  };
+});
 /**
  * The Midnight Condor's bout moved to the opener or the main event of the big card (checks 371, 372), found by name: which
  * bout the booker gives him depends on the career's rules.
@@ -39061,6 +39094,45 @@ async function webkitOffice(browser) {
     check(up.hero?.title.startsWith('Opener: ') && up.hero.y >= 0 && up.hero.y < 200 && up.focus === 'loop-hero-title' && clear, `a phone goes up to the match that was pressed, faces clear of the names (${JSON.stringify([up.hero?.title, up.hero?.y, up.focus, clear])})`);
     check(/^This week’s card Jump to card actions Tues\. Jan\. 1 to Fri\. Jan\. 4, four towns \$1\.50 admission : change the office \S+ and \S+ are off$/i.test(bar ?? '') && !errors.length, `the bar over the card says when, how much and who's off (${bar}; ${errors})`);
     await ctx.close();
+  }
+  // 2120. The show opens in the hall its matches are fought in (I537): the same drawn house, thin on a thin night and full on a
+  // full one, with nobody in the ring; a sold-out crowd gets to its feet; and the first match takes its place.
+  {
+    const nights = [];
+    for (const [crowd, population] of [['thin', 40000], ['full', 240000], ['sold out', 4000000]]) {
+      const { ctx, page, errors } = await hallNight(browser, population);
+      await page.waitForSelector('.ms-hall.lit', { timeout: 20000 });
+      await page.waitForTimeout(1700);
+      const seen = await hallSeen(page);
+      await page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 20000 });
+      const gone = await page.evaluate(() => !document.querySelector('.ms-hall'));
+      nights.push({ crowd, ...seen, gone, errors });
+      await ctx.close();
+    }
+    const [thin, full, sold] = nights;
+    check(thin.house === 'thin' && thin.of < .6 && full.house === 'full' && full.of > .6 && full.of < 1 && sold.house === 'full' && sold.of === 1, `the hall holds the crowd that came, in the matches' own drawing (${JSON.stringify(nights.map((n) => [n.crowd, n.house, n.of]))})`);
+    check(sold.up === 1 && thin.up === null && full.up === null, `only a sold-out house gets to its feet (${JSON.stringify(nights.map((n) => n.up))})`);
+    check(nights.every((n) => n.same && n.name === 'The hall before the first bell' && n.dark === 0 && n.gone && !n.errors.length), `it stands where the matches will, its lights come up, and the first match takes its place (${JSON.stringify(nights)})`);
+  }
+  // 2121. A sold-out house is on its feet within the second the show opens for with Sound off (I537). On a phone, upright and on its
+  // side, the hall keeps the matches' place. When its picture can't be had, the night's name stands over a dark hall and the show goes on.
+  {
+    const still = await hallNight(browser, 4000000, { size: [390, 844] });
+    await still.page.waitForSelector('.ms-hall.lit', { timeout: 20000 });
+    const seen = await hallSeen(still.page);
+    check(seen.up !== null && seen.ends > 500 && seen.ends <= 1000 && seen.same && seen.side && !still.errors.length, `lit and on its feet inside a second, at 390 px (${JSON.stringify(seen)})`);
+    await still.ctx.close();
+    const flat = await hallNight(browser, 240000, { size: [844, 390] });
+    await flat.page.waitForSelector('.ms-hall.lit', { timeout: 20000 });
+    const wide = await hallSeen(flat.page);
+    check(wide.same && wide.side && wide.tall > 250, `on its side it keeps the matches' place (${JSON.stringify(wide)})`);
+    await flat.ctx.close();
+    const lost = await hallNight(browser, 240000, { before: (page) => page.route('**/flashes/nearfall.*', (r) => r.abort()) });
+    await lost.page.waitForTimeout(1500);
+    const dark = await lost.page.evaluate(() => { const q = document.querySelector('.ms-hall'); return q && { lit: q.classList.contains('lit'), back: window.getComputedStyle(q).backgroundColor, title: document.querySelector('#ms-bout')?.textContent }; });
+    await lost.page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 20000 });
+    check(dark && !dark.lit && dark.back === 'rgb(13, 24, 38)' && dark.title === 'Port Quinlan Memorial Hall' && !lost.errors.length, `without its picture the hall is dark, and the show goes on (${JSON.stringify([dark, lost.errors])})`);
+    await lost.ctx.close();
   }
 
   await browser.close();
