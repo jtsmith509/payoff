@@ -34576,6 +34576,9 @@ async function webkitOffice(browser) {
     await lineup(page);
     await page.click('#tab-card');
     await page.raw.click('#loop-card .bout-row');
+    await page.waitForTimeout(700);
+    await page.raw.click('#loop-hero [id$="-change"]');
+    await page.raw.waitForSelector('.bout-fields');
     for (const width of [320, 393, 768, 1024]) {
       await page.setViewportSize({ width, height: 800 });
       const fit = await page.evaluate(() => {
