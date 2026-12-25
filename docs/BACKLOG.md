@@ -746,6 +746,29 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 - **Not so:** the *Roster averages* heading measures 15.9 to 1. Look at it on screen before closing it.
 - **An art job later:** each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Winter streets for Fairview and Cedar Falls, and a bare one for Millbrook.
 
+### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
+
+**Status:** to draw together with 203's map, then the owner's yes before anything is built. The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
+
+This is what opens from the round badge beside the promotion's name: *Letterhead*, with a button at the bottom to *Itinerary*, the circuit's own file.
+
+**What's wrong today:**
+
+- It's one long page of headings with a line or two under each, then a table of towns. The only picture is a small flag with three letters on it, and the page runs past the bottom of the window.
+- The promotion wears two different marks at once: a round badge at the top of the screen and a two-color flag on its letterhead.
+- The same facts are said twice. "Remember who cheated whom" is in the history and again under *Known for*.
+- The part that changes from week to week (champion, best match, biggest crowd) is last, below the fold.
+- The territory is a table of seats and rent, though the halls are painted and the map from the air is finished.
+- "Colours" is spelled the British way in an American game.
+
+**To draw:** one mark for the promotion, used everywhere; the map with its five halls in place of the table; the champion, the best match and the biggest crowd as pictures near the top; the history once, and short. One press from here to any hall.
+
+### 217. The ticket goes into the game (raised 2026-12-25)
+
+**Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Where it goes is drawn with 216, then the owner's yes.
+
+Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
