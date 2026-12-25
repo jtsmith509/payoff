@@ -318,7 +318,7 @@ function checkReport(r: unknown, k: number): void {
   if (r.injured !== undefined && !isStr(r.injured)) throw bad('the injury report');
   const c = r.champ;
   if (c !== undefined && !(isObj(c) && (c.kind === 'new' || c.kind === 'vacant') && (c.name === null || isStr(c.name)) && isStr(c.title))) throw bad('the championship\'s news');
-  if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');
+  if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion) && (r.budget.paid === undefined || Number.isSafeInteger(r.budget.paid))))) throw bad('the December budget');
   if (r.payroll !== undefined && !payrollOk(r.payroll)) throw bad('the payroll');
   if (r.tv !== undefined && !tvOk(r.tv)) throw bad('the broadcast');
   if (r.call !== undefined && !(isObj(r.call) && isArr(r.call.lead) && r.call.lead.every(isStr)

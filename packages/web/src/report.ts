@@ -129,7 +129,7 @@ export interface WeekReport {
   /** Public injury in the ring serious enough to interrupt the run. Older papers have no such record. */
   injured?: string;
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
-  budget: { production: number; promotion: number; /** The week changed a committed budget (D127 G4); the figures are the new totals. */ adjusted?: boolean } | null; folded: boolean;
+  budget: { production: number; promotion: number; /** The week changed a committed budget (D127 G4); the figures are the new totals. */ adjusted?: boolean; /** What an adjusted week paid, less any refund (I476); absent in older saves. */ paid?: number } | null; folded: boolean;
   /** The inbox items delivered this week; `id` (from 0.15.0 saves on) lets a broken finish's evidence link to its item. */
   items: MailItem[];
   /** The writers of each pay letter as grouped on the desk and the raises actually made. Inbox only. */
@@ -673,7 +673,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     ...(r.causes ? { forecast: { causes: weekCauses(before, r) } } : {}),
     ...(prem.lines.length ? { premises: prem.lines } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week, true, r.summary.calendar.quietMonday), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
-    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...marketMail, ...prem.clips, ...items], feudsEnded,
+    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true, paid: -r.ledger.filter((e) => e.account === 'event_budget').reduce((x, e) => x + e.amount, 0) } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...marketMail, ...prem.clips, ...items], feudsEnded,
   };
 }
 

@@ -6741,6 +6741,22 @@ A station review with no counting shows is an early look. In the deciding week t
 - **The drawing stays** in the opening show and on big Saturdays until its necks and faces are repainted.
 - **Checks:** 1760, painted and drawn, at four widths. Check 1500 asks for the two corners in place of the lock-up.
 
+**I476 (2026-12-25). Two periods side by side (Version 343, backlog 117's Review 30).** Page only. No rule, price or result changed. The Books showed one week, one season or everything, so asking whether March beat February meant writing both down.
+
+- **A new part of the Books, *Side by side*,** after the accounts and called *Compare* in the row of jumps. It opens on this month so far against the last, and offers what a career has reached: the last two weeks, this month so far against the same weeks of the last, the last two whole months, this month against the same month last year, the year so far against the same stretch last year, and two finished years. A pair turns up when both halves have been played.
+- **Like against like.** A month under way stands against the same number of weeks of the month before, and its heading says "First 2 of 4 weeks". When one side has more weeks, a line says so: "March is a week longer, so its totals run higher." Both headings carry real dates and say when a big show was in there.
+- **One sentence first:** "March lost $6,366. February lost $4,269. $6,169 more came in and $8,265 more went out."
+- **A profit and loss statement.** What came in, what went out, the profit, and the change beside each. A line with parts opens on them: the gate by town, the wrestlers by guarantees, payoffs and visiting stars, the office by who's paid.
+- **Profit isn't cash.** December's budget is paid in the autumn for a show in December. The cost stands in the Classic's month, and the cash part says what was paid ahead or before, so the bank balance still adds up. The save now keeps what a change to that budget cost or gave back. It used to keep only the new total, and part of a cut isn't refunded.
+- **Four ratios,** each with its sum in a few words: seats filled, money per ticket, profit per show, payroll. A week with no show says "None". A career from before wrestlers had deals says "Not kept".
+- **Older weeks.** A week saved before the game kept each night's costs shows them on one line, "Costs not itemized on file". A week that isn't on file is counted and named, never guessed.
+- **Rounded once.** Each line is rounded to the dollar, so a column can land a dollar or two from its total. When it does, the page says so. The sentence and the changes are worked out from the printed figures and always agree with them.
+- **On a phone** the change goes under each figure. With the largest text, each label has its own line.
+- **Every level sees all of it.** These are the player's own accounts, so Champion hides nothing.
+- **Not built,** as the brief says: quarters, rolling and custom periods, accounts for one town, charts, yearly reports.
+- **Proof:** twenty careers, 1,905 weeks, broadcasts and changed December budgets among them. Every pair the page could offer after every week, 13,550 statements, was added up again from the engine's own ledger. No line was a cent out, and neither was the cash, the payroll or any line's parts.
+- **Checks:** 1460, 1461. Unit tests in `periods.test.ts`, `periods-ledger.test.ts` and `books-ledger.test.ts`.
+
 **I475 (2026-12-24). When a pairing wears thin (Version 342, backlog 117's Review 19).** Page only, except that two of the engine's forecasts now count a repeat they left out. No rule changed, the booker picks as he did, and nothing new is saved. The game had the warnings and kept the history to itself, and three of its own figures were wrong.
 
 - **Four costs, four names.** The same match two weeks running takes from its rating. The same finish twice in one town takes from the feud's heat. A settled feud takes from the box office. A feud past its ten weeks loses heat every week. They used to read as one complaint. Now each has a name (*Same match again*, *Same finish again*, *Settled feud*, *Tired feud*), its size, how long it lasts and what clears it, read from the rules the save plays by.
