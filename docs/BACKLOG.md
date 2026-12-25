@@ -803,6 +803,18 @@ The lowest cap finished richer in all twelve careers. The crowd hardly notices t
 
 From the paper's own table: in the last week of *Road to December* the lead was Cassidy's four disqualifications on the road, above the Classic he won clean that decided the season.
 
+### 229. The announcer's lines, recorded again (raised 2026-12-25)
+
+**Status:** waiting for January 2027, on the owner's word. Today's recordings stay in the game until then.
+
+The owner: *"The voiceovers "This match is scheduled for one fall" sound very robotic. We'll need to do another pass on them in the future."* Then: *"let's keep them as they are for now, and add re-recording on the list for after the new year."*
+
+- **What there is:** nineteen spoken lines (I506), one take of each, all in one voice. On a six-match card "This contest is scheduled for one fall" is heard up to five times, the same reading every time.
+- **All nineteen together, in one new voice.** The voice used now is one of ElevenLabs' default voices, which expire on December 31, 2026, so a new take of one line wouldn't match the other eighteen. The recordings we have keep working.
+- **Several takes of the line heard most,** and two or three of the calls for the main event, the winner and a draw. The show picks a different one each time.
+- **A man in a hall, not a reader.** Each prompt says where he's standing, how big the house is and what he's announcing. The owner's prompts have to stay under about 300 characters.
+- **First:** two or three voices reading the same line, for the owner to choose from by ear.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
