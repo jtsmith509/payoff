@@ -1426,6 +1426,7 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .talent .pin-act { text-align: right; }
 .talent .pr-title .tw-cell { min-width: 0; }
 .talent .tw-cell > .stack { min-width: 0; overflow-wrap: anywhere; }
+.talent .sim-table .tw-cell > .stack { overflow-wrap: break-word; }
 #app:has(#roster-review) .week-button { display: none; }
 #roster-bar { position: sticky; bottom: var(--dock-h, 0px); padding: 8px 12px; margin: 0; border-top: 1px solid var(--line-2); }
 #roster-bar .ab-status { font-size: 14px; }
@@ -1524,6 +1525,9 @@ aside.talent-side { position: sticky; top: calc(var(--top-h, 60px) + 12px); padd
 .sim-table .fresh { margin-left: 0; }
 .sim-table td { font-size: 13.5px; }
 .sim-table td:first-child { min-width: 170px; }
+/* Safari ignores a table cell's own minimum, so the width stands on what's in the cell, and a word is never cut in two (I524). */
+.sim-table .tw-cell { min-width: calc(154px * var(--type-scale)); }
+.talent[data-view="all"] .sim-table .tw-cell { min-width: calc(236px * var(--type-scale)); }
 @media (max-width: 640px) {
   #roster-board-body tr:has(.pay-open:focus-visible) > td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
 }
@@ -3927,6 +3931,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   :root[data-tables="compact"] tr.pickable { height: 44px; }
 }
 :root[data-text] { overflow-wrap: anywhere; }
+@media (min-width: 641px) { :root[data-text] table { overflow-wrap: break-word; } }
 @media (max-width: 460px) {
   :root[data-text] .settings-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root[data-text] .settings-head { flex-wrap: wrap; gap: 6px; }
@@ -4560,7 +4565,7 @@ table.price-halls .num { text-align: right; white-space: nowrap; }
 .of-men-head > * { white-space: nowrap; }
 .of-men-head > span { color: var(--muted); }
 .of-men-head > span + .link { margin-left: auto; }
-.of-file, .of-letter { --ink: #231c10; --ink-2: #231c10; --muted: #43371f; --line: #231c1033; --line-2: #231c1080; --surface: #dcc08a; --accent-text: #7a2b25; --star: #231c10; --warn: #6b3f00; --bad: #7a2b25; --focus: #0f4f86; position: relative; color: var(--ink); background: var(--surface); box-shadow: 0 6px 12px #0007; }
+.of-file, .of-letter { --ink: #231c10; --ink-2: #231c10; --muted: #43371f; --line: #231c1033; --line-2: #231c1080; --surface: #dcc08a; --accent-text: #7a2b25; --star: #231c10; --warn: #6b3f00; --bad: #7a2b25; --focus: #0f4f86; --accent: #7a2b25; --raised: #f3e4bf; --hover: #fff6dc; --pressed: #cfb27c; --sunken: #cdb27e; --ink-line: #231c1090; --edge-top: #fff8; --edge-bottom: #0003; color-scheme: light; position: relative; color: var(--ink); background: var(--surface); box-shadow: 0 6px 12px #0007; }
 .of-file { min-height: 190px; margin-top: calc(20px * var(--type-scale)); padding: 11px 16px 12px 146px; }
 .of-tab { position: absolute; bottom: calc(100% - 1px); left: 0; height: calc(22px * var(--type-scale)); padding: 4px 22px 0 14px; background: inherit; font: 700 13px/1.3 var(--courier); text-transform: uppercase; white-space: nowrap; max-width: 100%; box-sizing: border-box; overflow: hidden; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%); }
 .of-pic { position: absolute; left: 14px; top: 14px; width: 116px; height: 155px; border: 5px solid #fbf6e8; background: #cdbb95; box-shadow: 0 3px 6px #0006; transform: rotate(-1.5deg); overflow: hidden; }
@@ -4610,7 +4615,10 @@ table.price-halls .num { text-align: right; white-space: nowrap; }
 .of-scale s { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--accent-text); }
 .of-ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-size: 14px; color: var(--muted); }
 
-.of-letter { --ink: #1b2440; --ink-2: #1b2440; --muted: #4a5168; --line: #1b244033; --line-2: #1b244080; --surface: #fbf6e8; --accent-text: #8e2a23; --star: #1b2440; display: grid; gap: 8px; padding: 14px 20px; font: 15px/1.45 var(--courier); }
+.of-letter { --ink: #1b2440; --ink-2: #1b2440; --muted: #4a5168; --line: #1b244033; --line-2: #1b244080; --surface: #fbf6e8; --accent-text: #8e2a23; --star: #1b2440; --accent: #a2312a; --raised: #fff; --hover: #f3ead6; --pressed: #e4d7ba; --sunken: #eadfc6; --ink-line: #1b244090; display: grid; gap: 8px; padding: 14px 20px; font: 15px/1.45 var(--courier); }
+/* A letter is a narrow sheet: each answer beside its label, and its note under it across the sheet (I524). */
+.of-letter .form-row { grid-template-columns: minmax(74px, max-content) minmax(0, 1fr); min-height: 0; }
+.of-letter .form-row > .help { grid-column: 1 / -1; display: block; overflow: visible; -webkit-line-clamp: none; }
 .of-letter > header { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; border-bottom: 3px solid var(--ink); }
 .of-letter h4 { font-size: 26px; }
 .of-letter > header > i { display: grid; place-items: center; width: 46px; height: 36px; border: 4px solid; border-radius: 9px; font: 900 24px/1 var(--display); }
@@ -4723,6 +4731,10 @@ table.price-halls .num { text-align: right; white-space: nowrap; }
 }
 @media (max-width: 760px), (pointer: coarse) { :is(.of-men-head, .of-one) .link { min-width: 44px; min-height: 44px; } }
 /* I483. Keep the reading size on touch screens, with a floor for Safari focus zoom. */
+@media (max-width: 640px) {
+  /* The booked marker must leave the portrait (40), gap (8) and name (44) their own space. */
+  .sim-table .tw-cell, .talent[data-view="all"] .sim-table .tw-cell { min-width: 92px; }
+}
 @media (max-width: 760px), (pointer: coarse) {
   :root :is(select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden])) {
     font-size: max(16px, 1em) !important; min-height: 44px !important; min-width: 44px;
@@ -4738,8 +4750,6 @@ table.price-halls .num { text-align: right; white-space: nowrap; }
   .draft-table td label { display: inline-grid; justify-content: center; }
   /* Borrow space only on a compact row. Keep the target above the legal name. Compare has room for both. */
   .phone-rows .tw-ring .name { position: relative; margin-block: -10px; }
-  /* The booked marker must leave the portrait (40), gap (8) and name (44) their own space. */
-  .sim-table .tw-cell { min-width: 92px; }
   .phone-rows .cell-stack { min-width: 0; }
   .feud-names { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px; align-items: center; }
   .feud-names .name { overflow-wrap: anywhere; line-height: 1.15; }

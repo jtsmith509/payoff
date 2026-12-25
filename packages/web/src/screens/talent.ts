@@ -233,8 +233,7 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
       const o = page.weekOfficeDraft(d);
       page.setDraft(d.key, withMoves(o, next), false);
       page.view = 'roster';
-      if (!page.panel) page.landOn('desk');
-      page.panelOpener = `talent-tab-${page.talentTab}`;
+      page.landOn();
       page.focusAfter = 'confirm-owner';
       page.render();
     };
@@ -527,7 +526,7 @@ export function talentScreen(): HTMLElement {
   } else {
     body = h('div', { class: 'locked-tab' }, page.ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${page.profile().shortName} is the only promotion on ${page.profile().circuitName}.`));
   }
-  return h('div', { class: 'stack talent', onfocusin: (e: FocusEvent) => {
+  return h('div', { class: 'stack talent', 'data-view': shownView, onfocusin: (e: FocusEvent) => {
     const el = e.target;
     if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
     // WebKit can finish its own horizontal scroll after focusin.

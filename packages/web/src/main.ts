@@ -461,7 +461,9 @@ let view: View = 'home';
  * The open panel (hub T5, spec §3), always over Home: what it hosts, the control focus goes back to when it closes
  * without an answer, and the call it was opened for (by key and stamp: once that call is gone, the panel closes).
  */
-let panel: PanelKey | null = null;
+/** What opens over Home. The Office never does (I524). */
+type SidePanel = Exclude<PanelKey, 'office'>;
+let panel: SidePanel | null = null;
 let panelOpener: string | null = null;
 let panelCall: Pick<Call, 'key' | 'stamp' | 'title'> | null = null;
 /** Each opening's own number: a new opening mounts a new panel, which slides in; a re-render keeps the one that's up. */
@@ -469,7 +471,7 @@ let panelSerial = 0;
 /** The week the panel was opened in: a week run under it (Play ahead) closes it. */
 let panelWeek = -1;
 /** Where a Change door's answer, taken back, is shown again (hub T5): its step's desk, or the Office tab it was pressed on. */
-let landing: 'desk' | 'office' | null = null;
+let landing = false;
 /** The card editor's open card and open bout (D119 item 6). */
 let cardTab: 'loop' | 'big' = 'loop';
 /** The Talent rows drawn (Version 227): the panel acts only for a wrestler whose row is shown. */
@@ -2840,7 +2842,7 @@ function afterChange(): void {
     focusDesk = false;
     focusAfter = inboxOpen ? `inbox-${domId(inboxOpen)}` : nextOnDesk(was);
   }
-  if (landing) { const to = landing; landing = null; landOn(to); }
+  if (landing) { landing = false; landOn(); }
   if (game.demoOpening && builds.loop && !builds.loop.call && atCardsStep()) view = 'card';
 }
 
@@ -3667,9 +3669,11 @@ function layers(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('dialog[open]'), ...cards];
 }
 let returning = false;
+/** The Office opened from Home counts as one layer over it (I524). */
+const pageLayer = (): number => (officeFrom ? 1 : 0);
 function syncDialogHistory(): void {
   if (returning) return;
-  const depth = layers().length;
+  const depth = layers().length + pageLayer();
   const current = history.state?.payoffDepth ?? 0;
   if (depth < current) {
     // Close, Escape, a completed action or a reload. Wait for the traversal before adding another entry.
@@ -3686,7 +3690,8 @@ window.addEventListener('popstate', () => {
     return;
   }
   const open = layers();
-  if (open.length <= (history.state?.payoffDepth ?? 0)) return;
+  if (open.length + pageLayer() <= (history.state?.payoffDepth ?? 0)) return;
+  if (!open.length) { leaveOffice(); return; }
   // Run the same cancel/close handlers as Escape, including the sheet underneath a file.
   const top = open.at(-1)!;
   if (!(top instanceof HTMLDialogElement)) top.hidePopover();
@@ -3705,6 +3710,7 @@ guardHeldKeys();
 
 /** Draw the screen, then mark any export still waiting on the file-save service (`runExport`) on its rebuilt button. */
 function render(): void {
+  if (view !== 'office' || screen !== 'play') officeFrom = null;
   renderScreen();
   syncDialogHistory();
   rememberIntro();
@@ -5513,6 +5519,7 @@ function weekFacts(): WeekFacts {
   return {
     step: at,
     office: d?.kind === 'owner' ? officeReason(d.view.calendar) ?? 'held' : null,
+    officeShown: d?.kind === 'owner' && view === 'office' && !tvOfferWaiting(),
     who: d?.kind === 'renewal' || d?.kind === 'refusal' ? nameOf(d.situation.wrestlerId) : null,
     renewalKey: d?.kind === 'renewal' ? d.key : null,
     refusalKey: d?.kind === 'refusal' ? d.key : null,
@@ -5657,8 +5664,8 @@ function dropPanel(): void { panel = null; panelOpener = null; panelCall = null;
  */
 function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus = 'panel-title'): void {
   if (k === 'step' && atCardsStep()) { toCard(); return; }
-  // An Office already answered opens on its own tab, to look at or change (I515).
-  if (k === 'office' && game?.answers.owner) { openFile('office'); return; }
+  // The Office is a page of its own from every door (I524): never a panel over Home.
+  if (k === 'office' || (k === 'step' && stepKindOf(step) === 'owner')) { toOfficePage(focus, opener); return; }
   // A renewal or a refusal is answered on its letter (audit pass 2), not in a panel.
   const lk = k === 'step' ? letterStepKey() : null;
   if (lk) { openLetter(lk); return; }
@@ -5671,6 +5678,32 @@ function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus 
   dialogFor = null;
   focusAfter = focus;
   render();
+}
+/**
+ * The door on Home the Office was opened by, and where Home stood: Back goes there, as it did when the Office was a
+ * panel. Without it, Back would leave the game (I524).
+ */
+let officeFrom: { door: string; y: number } | null = null;
+/** The Office's page, from the top, with the focus on its heading or on the control asked for. */
+function toOfficePage(focus = 'panel-title', door = ''): void {
+  officeFrom = view === 'home' && door ? { door, y: window.scrollY } : null;
+  openFile('office');
+  const at = focus === 'panel-title' ? document.getElementById('desk-title') : document.getElementById(focus);
+  if (focus !== 'panel-title') at?.scrollIntoView({ block: 'center' });
+  at?.focus({ preventScroll: true });
+}
+/** Back, from the Office to the door it was opened by. What was changed there stays changed, unconfirmed. */
+function leaveOffice(): void {
+  const from = officeFrom!;
+  view = 'home';
+  render();
+  const door = document.getElementById(from.door);
+  if (from.door.startsWith('take-')) door?.closest<HTMLDetailsElement>('#week-details')?.setAttribute('open', '');
+  (door ?? document.getElementById('home-title'))?.focus({ preventScroll: true });
+  const stand = () => window.scrollTo({ top: from.y, behavior: 'instant' });
+  stand();
+  // Home's own bottom bar on a phone can be a line taller; the page is long enough only once it's been measured.
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => { if (view === 'home') stand(); }));
 }
 /**
  * This week's sections that live in the big date's panels now (hub final review): the headliner's shortlist in the
@@ -5780,12 +5813,12 @@ function toStepDesk(): void {
 }
 /**
  * After a Change door's answer is taken back (afterChange): the step it reopened, shown. The cards on the Card tab, the
- * Office on the Office tab when that's where Change was pressed, any other step in its panel. Nothing is rendered.
+ * Office on its own (I524), any other step in its panel. Nothing is rendered.
  */
-function landOn(to: 'desk' | 'office'): void {
+function landOn(): void {
   const s = step;
   if (atCardsStep()) { view = 'card'; return; }
-  if ((game?.demoOpening || to === 'office') && s?.kind === 'decision' && s.decision.kind === 'owner') { view = 'office'; return; }
+  if (stepKindOf(s) === 'owner') { dropPanel(); view = 'office'; return; }
   if (!s || s.kind === 'done') return;
   const lk = letterStepKey();
   if (lk) { view = 'inbox'; inboxOpen = lk; focusDesk = false; focusAfter = `inbox-${domId(lk)}`; return; }
@@ -5820,8 +5853,7 @@ function openCallCard(c: Call, opener = callButtonId(c)): void {
     else { resultsOpen = true; render(); document.getElementById('fp-also')?.scrollIntoView({ block: 'center' }); }
     return;
   }
-  // The underpaid and the prices are the Office's: its desk while the Office is the step, else the Office as answered.
-  const k: PanelKey = c.panel === 'office' && step?.kind === 'decision' && step.decision.kind === 'owner' ? 'step' : c.panel;
+  const k = c.panel;
   if (k === 'call' && view === 'card' && atCardsStep()) { toCard(); return; }
   // The call's panel opens on the call's own heading, as Call the finish and a reload's Continue once did (hub T6).
   openPanel(k, opener, c, k === 'call' ? 'call-title' : 'panel-title');
@@ -5894,8 +5926,6 @@ try {
     else if (type === 'click') endLook();
   }, true);
 } catch { /* no document */ }
-/** The Office before its step this week, in a panel or on its tab: what comes first, with a link. */
-function officeOffStep(where: 'panel' | 'tab'): HTMLElement { return stepElsewhere('office', where === 'tab' ? 'office' : 'office-panel'); }
 /** The submitted cards on the Card tab. Change restores both cards before selecting the requested one. */
 function cardsOffStep(): HTMLElement {
   const g = game!, cards = g.answers.cards, office = g.answers.owner;
@@ -5942,13 +5972,12 @@ function cardsOffStep(): HTMLElement {
     h('h2', {}, 'This week’s cards'), h('div', { class: 'ab-bills' }, show(cards.loop), cards.big && show(cards.big)));
 }
 /** What each panel hosts (spec §3): today's section renderers, unchanged. */
-function panelContent(k: PanelKey): { title: string; nodes: Node[] } {
+function panelContent(k: SidePanel): { title: string; nodes: Node[] } {
   const s = step!, t = panelCall?.title;
   const some = (...xs: Array<HTMLElement | null>): Node[] => xs.filter((x): x is HTMLElement => x !== null);
   switch (k) {
     case 'step': return { title: t ?? deskTitle(s), nodes: [desk()] };
     case 'call': return { title: t ?? 'Call the main event', nodes: atCardsStep() ? [desk('call')] : [] };
-    case 'office': return { title: t ?? 'The office', nodes: [officeOffStep('panel')] };
     // The big date's panels (spec §2): the headliner's shortlist leads while no plan exists, then the goals; each carries
     // this week's feud panels (the scenario's goal, the Classic strip) and the goals, today's This week content.
     case 'headliner': return { title: t ?? 'December headliner', nodes: some(weekFeudPanels(), goalsPanel()) };
@@ -6012,6 +6041,8 @@ function runNext(a: NextAction): void {
     return;
   }
   const c = firstOwed(calls);
+  // On the Office's own page the button is its Confirm (I524).
+  if (a.id === 'week-confirm') { confirmOffice(); return; }
   // Confirm office changes confirms them from wherever it's pressed; a change that can't stand opens the Office on it.
   if (c?.kind === 'office' && weekFacts().office === 'changing' && s?.kind === 'decision' && s.decision.kind === 'owner') { confirmOffice(); return; }
   if (c) { openCallCard(c, a.id); return; }
@@ -7455,7 +7486,7 @@ function viewPanel(v: Exclude<View, 'home'>): HTMLElement {
     // The Card and Office tabs (hub T5): the desk at their step; before it, what comes first; after it, the answer as
     // taken, read-only, with Change. Visiting never changes an answer.
     : v === 'card' ? [step?.kind === 'decision' && at === 'cards' ? desk() : stepBefore('cards') ? stepElsewhere('card') : cardsOffStep()]
-    : [step?.kind === 'decision' && at === 'owner' ? desk() : officeOffStep('tab')];
+    : [step?.kind === 'decision' && at === 'owner' ? desk() : stepElsewhere('office')];
   return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, tabindex: -1, 'aria-label': title }, ...body);
 }
 /** The engine's order: a broken finish, the renewals, the Office, the cards, a refusal, the broadcast pick, the run. */
@@ -10016,7 +10047,7 @@ const decemberOpen = (): boolean => {
  */
 let shortlistBack: string | null = null;
 /** The panel the shortlist was in (hub T6: the big date's, from its tile), reopened by the way back. */
-let shortlistPanel: { k: PanelKey; opener: string } | null = null;
+let shortlistPanel: { k: SidePanel; opener: string } | null = null;
 function openShortlistFeud(a: string, b: string, running: boolean, start: number): void {
   shortlistBack = `cand-${a}-${b}`;
   shortlistPanel = panel ? { k: panel, opener: panelOpener ?? 'home-title' } : null;
@@ -11677,8 +11708,8 @@ function errorPanel(message: string): HTMLElement {
  */
 function changeAnswer(key: string, reviewOrder = false): void {
   if (!game) return;
-  // The step taken back is shown again (hub T5): the Office on the Office tab where Change was pressed there, else its desk.
-  landing = key === 'owner' && view === 'office' ? 'office' : 'desk';
+  // The step taken back is shown again (hub T5).
+  landing = true;
   const kept = key === 'cards' ? game.answers.cards : undefined;
   const aired = key === 'broadcast' ? game.answers.air : undefined;
   const office = key === 'owner' ? game.answers.owner : undefined;
@@ -15873,11 +15904,8 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   });
   // On the results screen the control is on the next week's desk: continue there and land on it (Codex R12).
   const go = (to: string) => (opener: string) => {
-    // The guided review is on Home. Its Ticket price link needs the Office panel, with focus back on this link.
-    if (g.guide?.step === 'result' && view === 'home') {
-      openPanel('step', opener, callsFor(weekFacts()).find(c => c.kind === 'office') ?? null, to);
-      return;
-    }
+    // The guided review is on Home, and its Ticket price link opens the Office on the price.
+    if (g.guide?.step === 'result' && view === 'home') { openPanel('step', opener, null, to); return; }
     if (!document.getElementById(to) && document.getElementById('results-screen') && game) { delete game.resultsDue; resultsOpen = false; focusAfter = to; save(); render(); }
     const el = document.getElementById(to); el?.scrollIntoView({ block: 'center' }); el?.focus();
   };
