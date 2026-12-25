@@ -711,7 +711,7 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 
 ### 207. One wrestler, one skin (raised 2026-12-24)
 
-**Status:** built as Version 378 (I512, `build/one-skin-378`), waits for GitHub's checks and the go-ahead. The owner, on a lock-up drawing on Home: "Some shading still needs to be reviewed and audited."
+**Status:** built as Version 378 (I512, `build/one-skin-378`), passed GitHub's checks 8 of 8, waits for the go-ahead. The owner, on a lock-up drawing on Home: "Some shading still needs to be reviewed and audited."
 
 **What the audit found:** the lock-up's arms lay on one line with a pale copy of hands pasted over them; the paintings' own orange skin was left above boots, beside a belt and on fingertips; shine showed as white chalk on dark wrestlers; thirty of the show's bodies had specks of trunks colour on the skin; and the moving bodies had pale strips above the boots. All of it came from cutting the paintings up, so nothing needs repainting.
 
@@ -743,7 +743,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 209. The wrong picture for an instant (raised 2026-12-24)
 
-**Status:** being built as Version 379 (I513, checks 1820–1829). The owner: "The game will occasionally hiccup and upload the wrong photo for an instant, or otherwise the screen just takes a second to refresh. Consider whether we want to add a short, even 1-2 second, loading screen in between each screen."
+**Status:** built as Version 379 (I513, `build/pictures-stay-379`), passed GitHub's checks 8 of 8, waits for the go-ahead. The owner: "The game will occasionally hiccup and upload the wrong photo for an instant, or otherwise the screen just takes a second to refresh. Consider whether we want to add a short, even 1-2 second, loading screen in between each screen."
 
 **The cause.** Every ringside drawing showed two portraits first and then became the drawing. It did so again on each press of the booking page, even when the drawing was already made: up to 0.3 seconds here, and 0.4 to 0.7 on a processor four times slower.
 
@@ -751,7 +751,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 210. The Office opens as the Office (raised 2026-12-25)
 
-**Status:** being built as Version 381 (I515, checks 1840–1849). The owner: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen." The tab opens on the full Office. Looking and leaving changes nothing: the card in progress stays as it was, with nothing to confirm.
+**Status:** built as Version 381 (I515, `build/office-opens-381`), GitHub's first run failed on the checks' own helper, not on the page; the fix is pushed and waits for GitHub and the go-ahead. The owner: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen." The tab opens on the full Office. Looking and leaving changes nothing: the card in progress stays as it was, with nothing to confirm.
 
 ### 211. The Office, in pictures (raised 2026-12-25)
 
@@ -768,6 +768,40 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 - One offer, one answer. A refusal ends the talks and he leaves.
 - By the formula, an average man refuses a counter a dollar under his ask about 12 times in 100.
 - His ask is his Drawing Power, the town gates and his temper. It doesn't know about his place on the card, a title, a rival office or what the man beside him earns.
+
+### 213. What the game says is what happened (raised 2026-12-25)
+
+**Status:** built as Version 382 (I516, `build/what-happened-382`), waits for GitHub's checks and the go-ahead. First of three sets from the cold review.
+
+The owner had a reader who had never seen the game play eight weeks on Veteran and write down everything that felt off: fifteen points, and one line for a forum, "Payoff: nobody in this game knows what happened in this game." Every point was checked against the code before anything was changed. Fourteen hold up in whole or in part.
+
+- **Fixed here:** the poster that sells somebody on wins that never came; a belt letter in the third person with a date that moves; mail that says the same thing with the names swapped; the Courier's one-line account of the biggest nights; a week when every town came down reported as a triumph; a first sellout missed; "no better or worse for it"; two crowd lines for one match; the same verdict on 25 of 28 new wrestlers; a story about The Weasel told of somebody not called that.
+- **Not so:** *What Worked* and *What Didn't* aren't close to random. They're a fixed ranking of one cause at a time. Nothing on the page said so, which is fixed.
+- **Deliberate:** the belt letter stays under Invitations after it's answered (Ringside A04). Only its words and date changed.
+- **Not fixed here:** a two-out-of-three-falls match booked for 20 minutes can still run 10 on the night. The page now says it's the booking that has the minimum. A floor on the night is an engine change.
+- **The deeper answer** is the paper's memory in 129, which this makes room for.
+
+### 214. Buttons, numbers and one booker (raised 2026-12-25)
+
+**Status:** next, as Version 383 (I517, checks 1860–1869). Second set from the cold review.
+
+- **Buttons:** *Finish card* with an empty slot changes nothing you can see, and "the bar below" is at the end of the page. It should go to the button that fills the card, with that bar in view. (*Confirm office changes* and *Review cards* were fixed by 210.)
+- **The booker argues with himself:** the opening line names whoever has less Drawing Power as the one to gain, with no floor, and doesn't know his own pick in the builder. "If you go with" the booker sometimes shows the player's winner. Give him one opinion, own the repeat when he picks one, and say "Your winner, his finish" when that's what it is.
+- **Choices:** hide *The office's price* while it equals the road's. Keep a road price the player set, and make the office's change a suggestion with its reason; today the first week of a month can put it back unasked. On the winner buttons show both changes on each. When the finishes leave about the same heat, name the one that wins on Drawing Power or the crowd.
+- **Money:** "short" in the bookkeeper's memo means short of payoffs and rent, which the page should say. *Room to hire* leaves out every other cost: call it what it is, and once there are books show what the last four weeks really made.
+- **The first ten minutes:** say why somebody took less money for points, use a word other than *Prospect* for a veteran low on the card, and show what the booker's fourteen leave each week where the choice is made.
+- **Belongs elsewhere:** what a price does to the money is Review 25 in 117; the money page is 186; the introduction is 150.
+
+### 215. Pictures that agree (raised 2026-12-25)
+
+**Status:** after 214, as Version 384 (I518, checks 1870–1879). Third set from the cold review.
+
+- **The road** is snowy only in December. January and February are winter too.
+- **Two bouts running** can open on the same drawing in the show. The next bout should know what the last one showed.
+- **The referee** has black hair in the lock-ups and gray in six finishes. Darken the six.
+- **The falls slip** in the show prints names in nearly the paper's color in the dark theme.
+- **Not so:** the *Roster averages* heading measures 15.9 to 1. Look at it on screen before closing it.
+- **An art job later:** each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Winter streets for Fairview and Cedar Falls, and a bare one for Millbrook.
 
 ## Long term
 

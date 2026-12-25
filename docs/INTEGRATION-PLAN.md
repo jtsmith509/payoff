@@ -224,7 +224,10 @@ The release owner edits this table. Everyone else reads it.
 | Pictures that stay put (BACKLOG 209) | 379 | I513 | 1820–1829 |
 | What a loss does to Drawing Power (BACKLOG 208), waits for the owner's yes | 380 | I514 | 1830–1839 |
 | The Office opens as the Office (BACKLOG 210) | 381 | I515 | 1840–1849 |
-| Next free | 382 | I516 | 1850 onward |
+| What the game says is what happened (BACKLOG 213) | 382 | I516 | 1850–1859 |
+| Buttons, numbers and one booker (BACKLOG 214) | 383 | I517 | 1860–1869 |
+| Pictures that agree (BACKLOG 215) | 384 | I518 | 1870–1879 |
+| Next free | 385 | I519 | 1880 onward |
 
 ## Shared files
 
