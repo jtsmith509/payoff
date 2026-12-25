@@ -3743,15 +3743,15 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
    44×44 tap. Buttons, summaries, selects and fields grow to 44 px; an inline link keeps its text where it is and grows an
    invisible hit area around it. */
 @media (max-width: 640px) {
-  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) :is(button:not(.link, .name), select, input:not([type=checkbox], [type=radio], [type=hidden])) { min-height: 44px; }
-  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) button:not(.link, .name) { min-width: 44px; }
-  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) summary { min-height: 44px; align-content: center; }
+  :is(#home, #view-card, #view-office, dialog.panel, #action-bar, .layout[data-view="week"] main) :is(button:not(.link, .name), select, input:not([type=checkbox], [type=radio], [type=hidden])) { min-height: 44px; }
+  :is(#home, #view-card, #view-office, dialog.panel, #action-bar, .layout[data-view="week"] main) button:not(.link, .name) { min-width: 44px; }
+  :is(#home, #view-card, #view-office, dialog.panel, #action-bar, .layout[data-view="week"] main) summary { min-height: 44px; align-content: center; }
   /* A box or a radio: its whole label row is the target, 44 px tall, reaching 14 px to the left of the box itself. */
-  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) label:has(> input:is([type=checkbox], [type=radio])) {
+  :is(#home, #view-card, #view-office, dialog.panel, #action-bar, .layout[data-view="week"] main) label:has(> input:is([type=checkbox], [type=radio])) {
     display: flex; align-items: center; gap: 6px; min-height: 44px; margin-inline-start: -14px; padding-inline-start: 14px;
   }
-  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) button:is(.link, .name), #next-show { position: relative; }
-  :is(#home, #view-card, dialog.panel, #action-bar, .layout[data-view="week"] main) button:is(.link, .name)::after, #next-show::after {
+  :is(#home, #view-card, #view-office, dialog.panel, #action-bar, .layout[data-view="week"] main) button:is(.link, .name), #next-show { position: relative; }
+  :is(#home, #view-card, #view-office, dialog.panel, #action-bar, .layout[data-view="week"] main) button:is(.link, .name)::after, #next-show::after {
     content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) min(-4px, calc((100% - 44px) / 2));
   }
   /* The heat chip's figure is a link: room under it, so its hit area stays off Other ways. */

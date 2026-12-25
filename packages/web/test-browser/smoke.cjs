@@ -382,14 +382,18 @@ function shimResults(page) {
       if (await $('#call-lock')) await takeCall(page);
       return click('#approve-run', opts);
     }
-    if (typeof sel === 'string' && /^#tab-/.test(sel)) atOffice = false;
+    const tab = typeof sel === 'string' && /^#tab-/.test(sel), was = tab || !!(await $('#view-office'));
+    if (tab) atOffice = false;
     if (sel === '#intro-close' && opened && (left || (await $('dialog.panel[open]')))) { const was = opened; left = false; await shut(); await click(sel, opts); await toStep(was); return; }
     await panelLast(sel); await openMenu(sel); await openRowFor(sel);
     // An answer to a refusal is a cross in its box, and then word is sent (I521).
     if (typeof sel === 'string' && /^#refusal-(pay|change_finish|threaten|call_bluff)$|^button\[id\^="refusal-"\]/.test(sel)) { await click(sel, opts); return click('#refusal-send', opts); }
     // A Lock that stays grey says why under it: the reason belongs in the failure, with the last presses the page saw
     // (Version 368: check 305 stuck once on GitHub and never again; Version 370: the call's Lock did, in check 94).
-    return click(sel, opts).catch(async (e) => { throw sel === '#lock-bout' || sel === '#call-lock' ? new Error(`${e.message}\n${await stuckLock(page)}`) : e; });
+    const done = await click(sel, opts).catch(async (e) => { throw sel === '#lock-bout' || sel === '#call-lock' ? new Error(`${e.message}\n${await stuckLock(page)}`) : e; });
+    // A door on another page led to the Office (the card's Change, a letter's link): Home is one press away again.
+    if (!was && (await $('#view-office'))) atOffice = true;
+    return done;
   };
   // A tap on a panel's control waits out the panel's first 600 ms, when it ignores taps (A3c), however it came to be open.
   const tap = page.tap.bind(page);
@@ -10524,6 +10528,7 @@ async function webkitOffice(browser) {
       await page.click('#scenario-tv-bids');
       await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.raw.click('#tab-home');
       const intro = await page.evaluate(() => ({ offers: document.querySelectorAll('#intro-offers li').length, endings: document.querySelectorAll('#intro-endings li').length,
         classic: document.querySelector('#intro-classic')?.textContent ?? '', booker: !!document.querySelector('#intro-booker') }));
       if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -11674,6 +11679,7 @@ async function webkitOffice(browser) {
     await sat.page.click('#scenario-three-saturdays');
     await sat.page.click('#start-scenario, #start-promotion');
     await sat.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await sat.page.raw.click('#tab-home');
     const open = await sat.page.evaluate(() => { const t = document.querySelector('#intro-terms'), b = document.querySelector('#intro-see-terms');
       return { terms: t?.textContent ?? '', samePanel: !!t && !!b && !!t.closest('.panel') && t.closest('.panel') === b.closest('.panel'), endings: document.querySelectorAll('#intro-endings li').length, intro: document.querySelector('#intro')?.textContent ?? '' }; });
     await sat.page.click('#mast-crest');
@@ -13913,6 +13919,9 @@ async function webkitOffice(browser) {
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
+    // The Office's own action bar stays in the page; the rest is read on Home.
+    const officeBars = await page.evaluate(() => [...document.querySelectorAll('.action-bar')].map((e) => window.getComputedStyle(e).position));
+    await page.raw.click('#tab-home');
     const prestige = (await saved(page)).world.promotion.prestige;
     const want = `Prestige ${Math.max(0, Math.round(prestige)).toLocaleString('en-US')}`;
     const read = () => page.evaluate(() => {
@@ -13947,7 +13956,7 @@ async function webkitOffice(browser) {
     }));
     const ok = (x) => !!x && x.brand.length === 5 && x.prestige === want && /^Before the .*Classic \d+ cards?$/.test(x.countdown) && x.menu.length === 4
       && x.tabs.join() === 'tab-home,tab-card,tab-roster,tab-feuds,tab-circuit,tab-books,tab-inbox,tab-office' && x.home === 'true'
-      && x.primaries.length === 1 && x.primaries[0] && x.fits && x.out.length === 0 && x.bars.length > 0 && x.bars.every((p) => !/sticky|fixed/.test(p));
+      && x.primaries.length === 1 && x.primaries[0] && x.fits && x.out.length === 0 && officeBars.length > 0 && [...officeBars, ...x.bars].every((p) => !/sticky|fixed/.test(p));
     const phoneOk = phone.bottombar && !phone.circuit && phone.page <= 700;
     check(ok(wide) && ok(narrow) && narrow.below && phoneOk && errors.length === 0,
       `the frame on a desktop: top bar, ${want}, the menu, the tabs and the week button at 1100 and 800 px; the phone layout at 700 (${JSON.stringify({ wide, narrow, phone, errors }).slice(0, 900)})`);
@@ -13995,6 +14004,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const wb = () => weekButton(page);
+    await page.raw.click('#tab-home');
     const labels = [await wb()];
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#call-lock', { timeout: 60000 });
@@ -20851,6 +20861,7 @@ async function webkitOffice(browser) {
     const saveAs = async (name) => { await page.click('#save-as'); await page.fill('#save-name', name); await page.click('#save-confirm'); await page.waitForTimeout(300); };
     const notice = () => page.evaluate(() => { const n = document.getElementById('start-notice'); return n ? { text: n.textContent, kind: n.dataset.kind, role: n.getAttribute('role'), live: n.getAttribute('aria-live') } : null; });
     const saidSaved = () => page.evaluate(() => window.__said.filter((t) => /Saved as “A03 save”/.test(t)).length);
+    await page.raw.click('#tab-home');
     await saveAs('A03 save');
     const first = await notice(), said1 = await saidSaved();
     // A re-render on the same screen: the top star's file opens over Home and closes.
@@ -22043,8 +22054,8 @@ async function webkitOffice(browser) {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
         await page.setViewportSize({ width, height: 850 });
         const issues = await page.evaluate(sel => {
-          const section = document.querySelector(sel), dialog = section?.closest('dialog');
-          if (!dialog) return ['panel missing'];
+          const section = document.querySelector(sel), dialog = section?.closest('dialog') ?? section?.closest('#view-office');
+          if (!dialog) return ['page missing'];
           const clipped = [document.documentElement, dialog, section, ...section.querySelectorAll('.scroll, fieldset, .bid-letter, .bc-option')].filter(e =>
             e.clientWidth && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className);
           const small = window.innerWidth > 430 ? [] : [...section.querySelectorAll('button, select, summary, label.check-row, label.bc-row')].filter(e => {
@@ -23749,9 +23760,14 @@ async function webkitOffice(browser) {
       await page.raw.waitForSelector('#confirm-owner');
       const applied = await saved(page);
       check(!applied.answers.owner && applied.draft.value.release === pick.slice('row-release-'.length) && applied.draft.value.price === before.answers.owner.ticketPrice, 'Only Apply reopens the Office with the same admission price');
+      // The Office is a page (I524): Escape goes Home, as on every tab, and the Roster tab returns to the roster he came from.
       await page.keyboard.press('Escape');
       await page.waitForTimeout(120);
-      check(await page.evaluate(() => document.activeElement.id === 'talent-tab-roster'), 'Closing the reopened Office comes back to the roster');
+      const home = await page.evaluate(() => !!document.querySelector('#tab-home[aria-pressed="true"]') && !document.querySelector('dialog[open]'));
+      // The page takes a second press this soon after Apply for a stray one.
+      await page.waitForTimeout(700);
+      await page.raw.click('#tab-roster');
+      check(home && await page.evaluate(() => !!document.querySelector('#talent-tab-roster.on, #talent-tab-roster[aria-pressed="true"], #talent-tab-roster[aria-selected="true"], #talent-tab-roster[aria-current]')), 'Escape leaves the reopened Office for Home, and the Roster tab returns to the roster');
     }
     check(!errors.length, `The review of booked wrestlers runs without page errors (${errors})`);
     await ctx.close();
