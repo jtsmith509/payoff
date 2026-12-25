@@ -22,7 +22,7 @@ Look at [the six wide drawings as they are](../../design/ringside-necks/today.jp
 
 ## Files
 
-Start from **`origin/build/one-skin-378`**, not `main`: it holds the newest body layers and the clean-up in `packages/web/art/body-layers.ts`.
+Start from `origin/main`. It holds the newest body layers and the clean-up in `packages/web/art/body-layers.ts` (Version 378, live since 2026-12-25).
 
 - Masters and manifest: `packages/web/art/flashes/` (1920 × 1152 WebP). Straining heads go in `packages/web/art/flashes/heads-strain/`, named as in `heads/`.
 - Rebuild with `pnpm -s art:flashes`. Look with `?sheet` on the address and `window.__flashSheet.render(id, a, b)`, as [the inked heads' README](../../design/inked-heads/batch/README.md) shows.
