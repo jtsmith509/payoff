@@ -794,6 +794,25 @@ The owner: "Make the Classic count." Q90 found that the last show of the story n
 - **Keep** how often each level of play wins the ending today, the other two endings, and what the money plan says about the gap (Version 336).
 - **New stories only.** One under way keeps its $26,500.
 
+### 227. A small, cheap roster makes too much money (raised 2026-12-25)
+
+**Status:** found while building the owner's cap (224). Needs a study, then a design with the owner.
+
+Twelve new careers (seeds 1–12) run by the booker for two years, each played three ways: no cap, a cap of 45 points, and the lowest cap the page allows (32 to 43 points).
+
+| | No cap | 45 points | Lowest cap |
+|---|---|---|---|
+| Cash after two years, median | $97,835 | $190,937 | $332,480 |
+| Gate and refreshments, against no cap | | 1% lower | 5% lower |
+| Wrestlers at the end, median | 11 | 11 | 9 |
+
+The lowest cap finished richer in all twelve careers. The crowd hardly notices the smaller, cheaper roster, so nearly everything saved on pay is kept. The cap only made it easy to see: anybody can sign that roster by hand today.
+
+- **Check first** that it holds over more territories and a longer career, and when a player, not the booker, runs the cards.
+- **Then find out why the gate barely moves:** how much a card's draw rests on its top two or three wrestlers, what the men underneath add, and whether towns tire of seeing the same nine.
+- **Judge it against** what the owner wants from pay: a roster that costs more should be able to earn it back.
+- **Goes with** the salary talks (212, Version 389) and the share of the gate (139), which both change what a point costs.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
