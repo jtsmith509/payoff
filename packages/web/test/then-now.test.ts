@@ -29,9 +29,9 @@ describe('Opening and current', () => {
     expect(townComparisonRows(g, town, [])).toMatchObject([{ cells: ['Cool', '—', '—'] }]);
     expect(townComparisonRows(g, town, nights.slice(2))).toHaveLength(1);
     expect(townComparisonRows(g, { ...town, popularity: 57 }, nights)).toMatchObject([
-      { label: 'Opening', cells: ['Cool', '350.0', '$700'] },
-      { label: 'Current', cells: ['Warm', '600.0', '$1,200'] },
-      { label: 'Change', cells: ['↑', '+250.0', '+$500'] },
+      { label: 'Opening', cells: ['Cool', '350', '$700'] },
+      { label: 'Current', cells: ['Warm', '600', '$1,200'] },
+      { label: 'Change', cells: ['↑', '+250', '+$500'] },
     ]);
   });
 

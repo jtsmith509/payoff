@@ -134,7 +134,7 @@ import { refundLine } from './allowance-copy';
 import { keptFalls } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { crewLine, FALL_WORDS, officialResult } from './official';
-import { metSoFar, saturdayLead } from './saturday-lead';
+import { fewWords, metSoFar, saturdayLead } from './saturday-lead';
 import { bigNews, type NewsLine } from './big-news';
 import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finish-change';
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves, withoutFactor } from './running-order';
@@ -154,8 +154,8 @@ import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, po
 import { sameSide, soldFor, type AirReason } from '@payoff/engine';
 import { crowdWords } from './crowd-words';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
-import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
-import { replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
+import { isTheAsk, payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
+import { fixLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
 import { afterShow, appetite, appetiteNote, crowdFrom, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, suiting, boutReaction, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
@@ -169,7 +169,10 @@ import { compareHouses } from './card-advice';
 import { plainName } from './plain-name';
 import { heatChange } from './pair-heat';
 import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
-import { airNews, chooseEdition, readEditions, mentions, newsBout, newsLine, onBill, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews } from './courier';
+import { airNews, chooseEdition, mentions, newsBout, newsLine, onBill, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews, type RoadEdition } from './courier';
+import { bigShowOf, isTold, readEditions, saysWho, type Editions } from './paper-choice';
+import { peopleIn, tell } from './paper-tell';
+import { weekStory } from './paper-week';
 import { printedRange, rangeText } from './expected';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -191,7 +194,7 @@ import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, type RingMoment } from './moment';
 import { trunksOf } from './trunks';
 import { parlorFor, parlorSvg } from './parlor';
-import { arenaInsideSvg, buildingSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, paintedBust, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneGround, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, paintedBust, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, sceneGround, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { showGoals } from './ui/Panel';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
@@ -199,7 +202,9 @@ import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, Pan
 import { callsFor, underpaidGroups } from './hub/calls';
 import { crowningChoices, proposalDue, proposalLetter, SUGGESTED_CROWNING } from './belt-proposal';
 import { addWarning, noticeShown, type Notice } from './notice';
-import { beltLetter, complaintPaper, deskLetters, emptyDeskLine, inboxGroups, letterSeen, type DeskInput, type DeskLetter, type RaiseFacts } from './desk-letters';
+import { deskTitle as paperCount, pieceName, pieceTitle, shortDate, sortDesk, spikeWord, type DeskMail, type Placed } from './inbox-desk';
+import { deskPiece, pen, penChoice, sendOff, type Party } from './screens/promoters-desk';
+import { beltLetter, complaintPaper, deskLetters, emptyDeskLine, letterSeen, type DeskInput, type DeskLetter, type RaiseFacts } from './desk-letters';
 import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
 import { groupChoices, type LedgerRow as ListRow } from './books-ledger';
@@ -2541,7 +2546,7 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
   view = tab === 'calendar' ? 'feuds' : tab === 'talent' ? 'roster' : tab;
   // A tab is a page of its own: a panel open over Home closes (hub T5).
   dropPanel();
-  // A tab opens the pile on the newest paper; showInboxItem opens it on the one it asks for.
+  // The tab opens on the desk with nothing open; showInboxItem opens it on the paper it asks for.
   if (view === 'inbox' && !keepInboxOpen) inboxOpen = null;
   booksMemoNight = memoNight;
   booksTowns = view === 'books' && towns.length ? [...new Set(towns)] : null;
@@ -2825,15 +2830,15 @@ function afterChange(): void {
   // An answer closes its panel and returns Home (hub T5, spec §3); a Change door shows the step it took back.
   view = 'home';
   dropPanel();
-  // An answer given on a letter's slip keeps the Inbox open (audit pass 2): on the next owed letter, else the stamped one.
+  // An answer given on its paper keeps the Inbox open (audit pass 2): on the next letter the week waits for, else on the
+  // clear desk, the answered one on its spike (I521).
   if (answeredOn) {
     const was = answeredOn;
     answeredOn = null;
     view = 'inbox';
-    inboxOpen = deskLettersNow().find((l) => l.waiting && l.owed)?.key ?? was;
+    inboxOpen = deskLettersNow().find((l) => l.waiting && l.owed)?.key ?? null;
     focusDesk = false;
-    // Focus stays on the paper (final review): the letter now open, as opening a letter focuses it.
-    focusAfter = `inbox-${domId(inboxOpen)}`;
+    focusAfter = inboxOpen ? `inbox-${domId(inboxOpen)}` : nextOnDesk(was);
   }
   if (landing) { const to = landing; landing = null; landOn(to); }
   if (game.demoOpening && builds.loop && !builds.loop.call && atCardsStep()) view = 'card';
@@ -3460,19 +3465,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
   g.pay = recordPay(g.pay, rep.week, result.ledger, result.events);
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   if (!rebuilding) g.briefFrom ??= rep.week;
-  // Only stories that reached the front page count. Older careers keep the editions their weeks originally used.
-  if (!rep.cancelled.length && !frontNews(rep) && rep.nights.every(n => n.kind === 'loop')) {
-    if (!g.editions) {
-      g.editions = {};
-      for (const r of g.reports) {
-        const old = !r.cancelled.length && !frontNews(r) && chooseEdition(r.nights, r.week);
-        if (old) g.editions[r.week] = old;
-      }
-    }
-    const resting = Object.entries(g.editions).filter(([week]) => rep.week - Number(week) <= 52).map(([, e]) => e);
-    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1), resting, g.world.identity.seed, g.reports);
-    if (edition) g.editions[rep.week] = edition;
-  }
+  if (!rebuilding) printPaper(g, rep, result); // a rebuilt save keeps the papers it was saved with
   if (rep.forecast?.causes) rep.forecast.causes.rest = restingCauses(rep.week, g.reports);
   g.reports.push(rep);
   // A rebuild or a delegated start can reach the first commit without opening the Office.
@@ -3535,6 +3528,16 @@ function awardWin(g: Save): void {
 /** A rebuild's replay is running: it never earns and never writes (Promotion Mode §7.3). */
 let rebuilding = false;
 
+/**
+ * What the paper runs this week, chosen once and saved with the facts it prints (I522): the rarest true story it hasn't told
+ * lately, about the big show when there was one. News that has to lead leads. A road week without a story gets a plain account.
+ */
+function printPaper(g: PrintedSave, rep: WeekReport, result: TickResult): void {
+  const editions: Editions = g.editions ??= {}, plain = Object.values(editions).filter((e): e is RoadEdition => !isTold(e));
+  const print = weekStory(rep, g.reports, result, classicShort().replace(/^the /, ''), editions, !!mainChange(rep))
+    ?? (!rep.cancelled.length && !frontNews(rep) && rep.nights.every((n) => n.kind === 'loop') ? chooseEdition(rep.nights, rep.week, plain) : null);
+  if (print) editions[rep.week] = print;
+}
 function commitWeek(result: TickResult, office?: OfficeDecision): void {
   if (!game) return;
   // The one plan check (I141): the week's decisions stay as they are, and the desk shows the question.
@@ -3811,13 +3814,8 @@ function renderScreen(): void {
     // A whole step comes into view above the bar where it fits (the page's scroll padding is the bar's height), so its
     // options aren't cut off under the bar on a phone; anything else is centred on its focus.
     if (el && at && at !== el && at.getBoundingClientRect().height <= window.innerHeight * 0.6) { el.focus({ preventScroll: true }); at.scrollIntoView({ block: 'nearest' }); return; }
-    // The next memo can be taller than the screen. Start with the running payroll in view.
-    const group = el?.matches('article.paper') ? el.querySelector('.contracts-due') : null;
-    if (el && group) {
-      el.focus({ preventScroll: true });
-      group.scrollIntoView({ block: 'start', behavior: 'instant' });
-      return;
-    }
+    // The next paper on the desk can be taller than the screen: start at its top.
+    if (el?.matches('#inbox-paper > *')) { el.focus({ preventScroll: true }); showPaper(el); return; }
     el?.focus();
     // The next question comes up whole, its choices clear of the result strip, where the window has the room (I500).
     const step = at === el ? el?.closest<HTMLElement>('.bout-step') : null, strip = document.querySelector('.action-bar.with-result')?.getBoundingClientRect().height ?? 0;
@@ -7934,7 +7932,7 @@ function courierPicture(a: string, b: string, label: string, cls: string): HTMLE
 }
 /** The paper's cover picture on Home's Courier tile, after a big show: the same match in the same finish, cage and all (I491). */
 function courierPhoto(r: WeekReport): HTMLElement | null {
-  const cover = r.nights.some((n) => n.kind !== 'loop') ? coverShot(r, { town: game!.editions?.[r.week]?.town, featuredBout, idByName }) : null;
+  const cover = r.nights.some((n) => n.kind !== 'loop') ? coverShot(r, { told: toldOf(r)?.t, town: plainOf(r)?.town, featuredBout, idByName }) : null;
   return cover && h('figure', { class: `fp-photo${firstReveal(`photo:${r.week}`) ? ' settle' : ''}` }, courierStill(cover.a, cover.b, cover.top, cover.shot, cover.night));
 }
 const courierStill = (a: string, b: string, top: string, shot: RingShot, night: StillNight): HTMLElement => ringStill([paintedFighter(a), paintedFighter(b)], top, shot,
@@ -8385,14 +8383,12 @@ function clipPhoto({ id, channel, subjects }: { id?: string; channel?: string; s
   const pair = subjects.slice(0, 2).map(s => ({ id: s, ...portraitOpts(s) }));
   return sceneSvg(() => clippingPhotoSvg(id ?? subjects.join('|'), pair), 'clip-photo-wrap');
 }
-/** The open paper in the Inbox's pile (Parking lot 73): its item's key, or null for the newest. */
+/** The paper lying open on the desk (I521): its key, or null when nothing is. */
 let inboxOpen: string | null = null;
 /** Set while showInboxItem opens the Inbox, so opening it keeps the paper it asked for. */
 let keepInboxOpen = false;
 /** A switchboard slip's four boxes, in the pad's order. */
 const SLIP_BOXES: ReadonlyArray<readonly [SlipBox, string]> = [['telephoned', 'Telephoned'], ['please_call', 'Please call'], ['called', 'Called to see you'], ['will_call', 'Will call again']];
-/** A paper's date on its row in the pile: "March 14". */
-const rowDate = (d: string) => d.replace(/, \d{4}$/, '');
 /** A paper's date as the girl at the switchboard writes it: "3/14". */
 const slipDate = (d: string) => ((m) => (m && MONTH_NAMES.includes(m[1]!) ? `${MONTH_NAMES.indexOf(m[1]!) + 1}/${m[2]}` : d))(/^(\w+) (\d+), \d{4}$/.exec(d));
 /** Lines with a break between them. */
@@ -8451,7 +8447,7 @@ function paperEl(p: Paper, opts: { compact?: boolean; id?: string; channel?: str
           opts.photo,
           h('p', { class: 'headline' }, p.headline),
           p.deck ? h('p', { class: 'deck' }, p.deck) : null,
-          h('div', { class: 'story' }, paras(p.story)),
+          h('div', { class: p.story.join('').length < 240 ? 'story' : 'story long' }, paras(p.story)),
         ];
     }
   };
@@ -8470,79 +8466,173 @@ function mailOf(r: WeekReport): WeekReport['items'] {
     .map((it) => asMail(it.id, it.channel, it.subjects, renderItem(it, directory(g.world))));
   return extra.length ? [...r.items, ...extra] : r.items;
 }
+/** A piece of mail as the Inbox keeps it: the week whose post it came in, the item it was made from, a stamp of its own. */
+interface InboxMail extends DeskMail { it?: MailItem; payStamp?: string }
+type OnDesk = Placed<InboxMail>;
+/** What lies on the desk, on the spike and in the drawers, as last drawn; and the drawer standing open. */
+let onDesk = new Map<string, OnDesk>();
+let drawerOpen: string | null = null;
+/** What the player put on the spike this week: mail read and filed, and a pay letter sent back. Kept for this browser, like the price's stamp. */
+interface Filed { run: string; week: number; keys: string[] }
+const FILED_KEY = 'payoff-mail-filed';
+let filedNow: Filed | null = null;
+function mailFiled(): string[] {
+  const week = (game?.world.week ?? -1) + 1, ours = (v: Filed | null) => (v?.run === runOf() && v.week === week && Array.isArray(v.keys) ? v.keys : null);
+  try { return ours(filedNow) ?? ours(JSON.parse(localStorage.getItem(FILED_KEY) ?? 'null') as Filed | null) ?? []; } catch { return ours(filedNow) ?? []; }
+}
+function fileMail(key: string, on: boolean): void {
+  filedNow = { run: runOf(), week: (game?.world.week ?? -1) + 1, keys: [...mailFiled().filter((k) => k !== key), ...(on ? [key] : [])] };
+  try { localStorage.setItem(FILED_KEY, JSON.stringify(filedNow)); } catch { /* filing is a convenience */ }
+}
+/** What's marked on a paper and not yet sent: a page drawn again keeps it, and it goes when the paper does. */
+let marked: { at: string; on: Map<string, unknown> } | null = null;
+function markOn<T>(key: string, init: () => T): { v: T } {
+  const at = `${runOf()}|${game?.world.week}`;
+  if (marked?.at !== at) marked = { at, on: new Map() };
+  const held = marked.on.get(key) as { v: T } | undefined ?? { v: init() };
+  marked.on.set(key, held);
+  return held;
+}
+const wipeMarks = (key: string) => { marked?.on.delete(key); };
+/** Every piece of mail the career still holds, each once: the last eight weeks keep theirs. */
+function inboxMail(): InboxMail[] {
+  const g = game!, seen = new Set<string>();
+  const all = [...bidsMail().map((it, k) => ({ it, week: g.world.week, k })), ...[...g.reports].reverse().flatMap((r) => mailOf(r).map((it, k) => ({ it, week: r.week, k })))]
+    .filter(({ it }) => !it.id || (!seen.has(it.id) && !!seen.add(it.id)));
+  return newestFirst([...all.map(({ it, week, k }) => ({ it, week, key: it.id ?? `n${week}-${k}`, paper: mailPaper(it, week, firstNight(week)) })), ...earlierPayLetters(g.reports)]);
+}
 /**
- * The Inbox as a desk (Parking lot 73; audit pass 2): the masthead, then the letters that need an answer, then everything
- * else newest first, and the one picked lying open beside the list (above it on a phone). A question someone put to the
- * promoter (a renewal, a refusal, the underpaid, Stan's price) is a letter made here from the owed call, with the reply on
- * a slip under it, stamped once it's answered. The rows are buttons in tab order; the arrow keys move between them.
+ * The Inbox as the promoter's desk (I521, backlog 219). What came lies on the blotter as the thing it is: an envelope, a
+ * memo on a pin, a contract, a telephone slip, a wire. Opening one lays its paper on the blotter with the rest pushed
+ * aside; the answer goes on the paper itself, and the paper goes on the spike until the week runs. Older mail is in the
+ * drawer for its month. Nothing is redrawn to open or close a paper, so half an answer is still there on coming back.
  */
 function inboxFile(): HTMLElement {
-  const g = game!;
-  // The last three weeks' mail, newest first, each item once.
-  const seenIds = new Set<string>();
-  const entries = [...bidsMail().map((it) => ({ it, week: g.world.week })), ...g.reports.slice(-3).reverse().flatMap((r) => mailOf(r).map((it) => ({ it, week: r.week })))]
-    .filter(({ it }) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
-  const mail: InboxEntry[] = newestFirst([
-    ...entries.map(({ it, week }, k) => ({ it, key: it.id ?? `n${k}`, paper: mailPaper(it, week, firstNight(week)) })),
-    ...earlierPayLetters(g.reports.slice(-3)),
-  ]);
-  const letters = deskLettersNow();
-  const { waiting, invites, earlier } = inboxGroups(mail, letters);
-  const asEntry = (x: InboxEntry | DeskLetter): InboxEntry => ('kind' in x && 'waiting' in x ? { key: x.key, paper: x.paper, letter: x } : x as InboxEntry);
-  const top: InboxEntry[] = waiting.map(asEntry), inv: InboxEntry[] = invites.map(asEntry), rest: InboxEntry[] = earlier.map(asEntry), all = [...top, ...inv, ...rest];
-  const mast = [inboxMasthead(), reportEntry(true)];
-  if (!all.length) {
-    const sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
-    return h('div', { class: 'stack inbox-desk' }, mast,
-      h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, !sat && g.bookerMail?.length ? 'No other mail.' : emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))),
-      g.verdict ? null : h('p', { class: 'note' }, 'Check back after the next show.'));
-  }
-  const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? inv[0] ?? all[0]!;
-  inboxOpen = open.key;
-  // The belt letter lying open is seen (Ringside A04): Home's envelope tile goes.
-  if (open.key === 'belt') markBeltSeen(false);
-  // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to that file (D181).
-  const dealOf = (it: MailItem | undefined) => (it ? ((id) => (/^Re: .+'s (deal|contract)$/.test(it.headline) && id && g.world.wrestlers[id] ? id : null))(it.subjects?.at(-1)) : null);
-  const pick = (key: string) => {
-    if (key !== inboxOpen && all.find((m) => m.key === key)?.paper.kind === 'wire') uiSound('wire-desk');
-    inboxOpen = key;
-    if (key === 'belt') markBeltSeen(false);
-    for (const m of all) {
-      const on = m.key === key;
-      document.getElementById(`inbox-row-${domId(m.key)}`)?.setAttribute('aria-current', String(on));
-      const a = document.getElementById(`inbox-${domId(m.key)}`);
-      if (a) a.hidden = !on;
-    }
-    if (window.matchMedia('(max-width: 760px)').matches) document.getElementById('inbox-desk')?.scrollIntoView({ block: 'start' });
-  };
-  const step = (e: KeyboardEvent, key: string) => {
-    const k = all.findIndex((m) => m.key === key);
-    const to = e.key === 'ArrowDown' ? k + 1 : e.key === 'ArrowUp' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1;
-    if (to < 0 || to >= all.length || to === k) return;
+  const g = game!, mail = inboxMail(), letters = deskLettersNow(mail), written = new Set(letters.map((l) => l.key));
+  const { desk, spike, drawers } = sortDesk({ letters, mail: mail.filter((m) => !written.has(m.key)), week: g.world.week, filed: mailFiled() });
+  onDesk = new Map([...desk, ...spike, ...drawers.flatMap((d) => d.items)].map((x) => [x.key, x]));
+  if (inboxOpen !== null && !onDesk.has(inboxOpen)) inboxOpen = null;
+  drawerOpen = drawers.find((d) => d.items.some((x) => x.key === inboxOpen))?.id ?? drawerOpen;
+  const rowId = (x: OnDesk) => `inbox-row-${domId(x.key)}`;
+  const step = (e: KeyboardEvent) => {
+    const by = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: -99, End: 99 } as Record<string, number>)[e.key];
+    if (!by) return;
+    const all = [...document.querySelectorAll<HTMLElement>('#inbox-rows > :not([hidden])')], k = all.indexOf(e.currentTarget as HTMLElement);
     e.preventDefault();
-    document.getElementById(`inbox-row-${domId(all[to]!.key)}`)?.focus();
+    all[Math.min(all.length - 1, Math.max(0, k + by))]?.focus();
   };
-  const row = (m: InboxEntry) => h('li', {},
-    h('button', { class: `mail-row${m.letter?.waiting ? ' waiting' : ''}`, id: `inbox-row-${domId(m.key)}`, 'aria-controls': `inbox-${domId(m.key)}`, 'aria-current': String(m === open), onclick: () => pick(m.key), onkeydown: (e: KeyboardEvent) => step(e, m.key) },
-      h('span', { class: 'd' }, rowDate(m.paper.date)),
-      m.letter?.waiting ? h('span', { class: `k due${m.letter.owed ? ' owed' : ''}` }, m.letter.owed ? 'Answer owed' : 'When you\'re ready') : m.letter?.stamp ? h('span', { class: 'k stamped' }, m.letter.stamp) : h('span', { class: 'k' }, PAPER_KIND_LABEL[m.paper.kind]),
-      h('span', { class: 's' }, m.paper.subject), h('span', { class: 'f' }, m.paper.from)));
-  const group = (id: string, title: string, xs: InboxEntry[]) => xs.length ? h('section', { class: 'mail-group', id, 'aria-labelledby': `${id}-title` },
-    h('h3', { class: 'label', id: `${id}-title` }, title), h('ul', { class: 'mail-rows' }, xs.map(row))) : null;
-  return h('div', { class: 'stack inbox-desk' }, mast,
-    h('div', { class: 'pile', id: 'inbox-pile' },
-      h('div', { class: 'mail-list', id: 'inbox-rows' }, group('inbox-waiting', 'Needs your answer', top), group('inbox-invites', 'Invitations', inv),
-        group('inbox-earlier', top.length || inv.length ? 'Earlier' : 'Your mail', rest)),
-      h('div', { class: 'mail-desk', id: 'inbox-desk' }, all.map((m, k) => {
-        const link = ((id) => (id ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: `inbox-file-${k}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `inbox-file-${k}` }; render(); } }, `Open ${nameOf(id)}'s file`)) : null))(dealOf(m.it));
-        const el = paperEl(m.paper, { id: `inbox-${domId(m.key)}`, ...(m.it?.channel ? { channel: m.it.channel } : {}), ...(m.it ? { photo: clipPhoto(m.it) } : {}), extra: m.letter ? replySlip(m.letter) : m.payStamp ? h('p', { class: 'reply-stamp' }, m.payStamp) : link });
-        el.hidden = m !== open;
-        return el;
+  const listed = (x: OnDesk, ...kids: Child[]) => h('li', {}, h('button', { class: 'ib-listed', id: rowId(x), 'aria-label': pieceName(x), onclick: () => openPaper(x.key) }, h('b', {}, pieceTitle(x)), ' ', h('span', {}, `${x.paper.from || 'The office'} · ${shortDate(x.paper.date)}`)), kids);
+  const waiting = desk.filter((x) => x.letter?.waiting && !x.letter.invite).length, sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
+  const promo = g.world.promotion;
+  const el = h('div', { class: 'ib-room' }, inboxMasthead(), h('div', { class: 'ib-grid' },
+    h('section', { class: `ib-blotter${inboxOpen === null ? '' : ' reading'}`, id: 'inbox-desk', 'aria-labelledby': 'inbox-title', onkeydown: (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || inboxOpen === null || delegateOpen || helpOpen()) return;
+      e.preventDefault();
+      openPaper(null);
+    } },
+      h('i', { class: 'ib-corners', 'aria-hidden': 'true' }), h('span', { class: 'ib-dry hand', 'aria-hidden': 'true' }, bookerName()), promo ? h('span', { class: 'ib-dry b hand', 'aria-hidden': 'true' }, price(promo.ticketPrice)) : null,
+      h('h2', { id: 'inbox-title', tabindex: -1 }, paperCount(waiting, desk.length)),
+      h('div', { class: `ib-lay n${Math.min(desk.length, 4)}`, id: 'inbox-rows' }, desk.map((x) => deskPiece(x, { id: rowId(x), controls: 'inbox-paper', ...(x.letter?.kind === 'renewal' ? { party: partyTo(x.letter) } : {}), onclick: () => openPaper(x.key), onkeydown: step }))),
+      desk.length ? null : h('p', { class: 'ib-clear', id: 'inbox-empty' }, emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null)),
+      h('div', { class: 'ib-open', id: 'inbox-paper' })),
+    h('aside', { class: 'ib-rail', 'aria-label': 'Files' },
+      h('section', { class: 'ib-spike', id: 'inbox-spike', 'aria-labelledby': 'inbox-spike-title' }, h('span', { class: 'ib-needle', 'aria-hidden': 'true' }, spike.map((_, k) => h('i', { style: `--i:${k}` }))),
+        h('div', {}, h('h3', { id: 'inbox-spike-title' }, 'Answered'), spike.length ? h('ul', {}, spike.map((x) => listed(x, h('span', { class: 'ib-stamp' }, spikeWord(x.letter?.stamp ?? null, !!x.filed)), takeBack(x)))) : h('p', {}, 'Your answers go on the spike until the week runs.'))),
+      reportFolder(),
+      drawers.map((d) => {
+        const open = d.id === drawerOpen, list = h('ul', { id: `ib-in-${d.id}`, hidden: !open }, d.items.map((x) => listed(x)));
+        const front = h('button', { class: 'ib-front', id: `ib-drawer-${d.id}`, 'aria-expanded': String(open), 'aria-controls': `ib-in-${d.id}`, onclick: () => {
+          drawerOpen = drawerOpen === d.id ? null : d.id;
+          list.hidden = drawerOpen !== d.id;
+          front.setAttribute('aria-expanded', String(!list.hidden));
+        } }, h('span', { class: 'ib-label' }, d.label), h('i', { 'aria-hidden': 'true' }), h('span', {}, `${Cap(fewWords(d.items.length))} ${d.items.length === 1 ? 'piece' : 'pieces'}`));
+        return h('div', { class: 'ib-drawer' }, front, list);
       }))));
+  layPaper(el, inboxOpen);
+  return el;
 }
-/** One row on the desk: a piece of mail, or one of the week's letters. */
-interface InboxEntry { key: string; paper: Paper; it?: MailItem; letter?: DeskLetter; payStamp?: string }
-/** The Inbox's masthead: the promotion, the promoter's office, the week's Monday. */
+/** Lay one paper on the blotter and push the rest aside, or put it back; a paper is made the first time it's opened. */
+function layPaper(root: ParentNode, key: string | null): HTMLElement | null {
+  const x = key === null ? undefined : onDesk.get(key), at = root.querySelector('#inbox-paper')!, id = x ? `inbox-${domId(x.key)}` : '';
+  if (x && !at.querySelector(`#${id}`)) at.append(deskPaper(x, id));
+  for (const a of at.children) (a as HTMLElement).hidden = a.id !== id;
+  for (const p of root.querySelector('#inbox-rows')!.children) (p as HTMLElement).hidden = !!x && p.id === `inbox-row-${domId(x.key)}`;
+  root.querySelector('#inbox-desk')!.classList.toggle('reading', !!x);
+  // The belt letter lying open is seen (Ringside A04): Home's envelope tile goes.
+  if (key === 'belt') markBeltSeen(false);
+  return x ? at.querySelector<HTMLElement>(`#${id}`) : null;
+}
+/** Open a paper where the desk stands, or put the open one back: the focus follows the paper, and comes back to its piece. */
+function openPaper(key: string | null): void {
+  const was = inboxOpen;
+  inboxOpen = key;
+  const paper = layPaper(document, key);
+  if (paper) {
+    if (paper.classList.contains('paper-wire')) uiSound('wire-desk');
+    // Only a paper being opened rises: one drawn again with its page lies still.
+    paper.classList.add('rise');
+    paper.focus({ preventScroll: true });
+    showPaper(paper);
+    return;
+  }
+  const back = document.getElementById(was === null ? 'inbox-title' : `inbox-row-${domId(was)}`) ?? document.getElementById('inbox-title');
+  back?.focus({ preventScroll: true });
+  back?.scrollIntoView({ block: 'nearest' });
+}
+/** The paper's top edge in view, under the pinned bar. */
+function showPaper(paper: HTMLElement): void {
+  const top = paper.getBoundingClientRect().top;
+  if (top < parseFloat(getComputedStyle(paper).scrollMarginTop) || top > window.innerHeight * 0.45) paper.scrollIntoView({ block: 'start' });
+}
+/** Where the focus goes once a paper has left the blotter: the next piece that wants an answer, else the desk's heading. */
+const nextOnDesk = (gone: string): string => ((l) => (l ? `inbox-row-${domId(l.key)}` : 'inbox-title'))(deskLettersNow().find((l) => l.waiting && l.key !== gone));
+/** A piece read and put on the spike, or taken off it again. */
+function filePiece(key: string, on: boolean): void {
+  if (on) sendOff(document.getElementById(`inbox-${domId(key)}`), 'sent');
+  fileMail(key, on);
+  inboxOpen = null;
+  focusAfter = on ? nextOnDesk(key) : `inbox-row-${domId(key)}`;
+  render();
+}
+/** The foot of a paper: what sends it, and the way to put it down unanswered. */
+const paperFoot = (key: string, send: Child, quiet = 'Leave it for now', ...more: Child[]) => h('div', { class: 'ib-foot' }, send, h('button', { class: 'link', id: `ib-back-${domId(key)}`, onclick: () => openPaper(null) }, quiet), more);
+/** One paper, opened: the paper itself, then whatever answers it. */
+function deskPaper(x: OnDesk, id: string): HTMLElement {
+  const l = x.letter, it = x.mail?.it, stamp = l?.stamp ?? x.mail?.payStamp ?? null;
+  const spiked = !!x.filed || (!!l?.stamp && !l.invite), old = !l && !!x.mail && x.mail.week < game!.world.week;
+  if (l?.kind === 'renewal') { const c = contractPaper(l, id); if (c) return c; }
+  // A contract memo is about one wrestler (its last subject, as the engine discloses it): it links to that file (D181).
+  const who = it && /^Re: .+'s (deal|contract)$/.test(it.headline) ? it.subjects?.at(-1) : undefined, link = `inbox-file-${domId(x.key)}`;
+  const quiet = spiked ? 'Put it back on the spike' : old || l?.stamp ? 'Put it back in the drawer' : 'Put it back';
+  const file = !l?.waiting && !l?.stamp && !spiked && !old ? h('button', { class: 'primary', id: `ib-file-${domId(x.key)}`, onclick: () => filePiece(x.key, true) }, 'File it') : null;
+  return paperEl(x.paper, { id, ...(it?.channel ? { channel: it.channel } : {}), ...(it ? { photo: clipPhoto(it) } : {}), extra: [
+    stamp ? h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${stamp}` }, stamp) : null,
+    who && game!.world.wrestlers[who] ? h('p', { class: 'paper-links' }, h('button', { class: 'link', id: link, onclick: () => { dialogFor = { kind: 'wrestler', id: who, back: link }; render(); } }, `Open ${nameOf(who)}'s file`)) : null,
+    // The belt's letter and the paper's proposal hold buttons of their own: the way to put them down goes under those.
+    (l && !x.filed ? ((slip) => slip && (l.kind === 'belt' || l.kind === 'proposal') ? [slip, paperFoot(x.key, null, quiet)] : slip)(replySlip(l)) : null) ?? paperFoot(x.key, file, quiet)] });
+}
+/** Take an answer off the spike, where it can still be changed: the paper comes back to the blotter. */
+function takeBack(x: OnDesk): HTMLElement | null {
+  const l = x.letter, key = x.key, go = x.filed ? () => filePiece(key, false)
+    : l?.kind === 'renewal' ? ((how) => (how ? () => reviseRenewal(key, how) : null))(canRevise())
+    : l?.kind === 'refusal' ? (step?.kind === 'decision' || step?.kind === 'done' ? () => changeAnswer(key) : null)
+    : l?.kind === 'underpaid' ? () => sendRaises(key, new Set())
+    : l?.kind === 'station' ? () => { if (officeFromDesk(() => ({ television: null }))) { focusAfter = `inbox-row-${domId(key)}`; render(); } }
+    // A price put back is the Office's to set again; one that was kept is only a stamp.
+    : l?.kind === 'prices' && pricesAnswer()?.kept ? () => { clearPricesAnswer(); focusAfter = 'inbox-row-prices'; render(); } : null;
+  return go ? h('button', { class: 'link', id: `ib-undo-${domId(key)}`, onclick: () => { inboxOpen = null; go(); } }, 'Take it back', h('span', { class: 'visually-hidden' }, ` · ${pieceTitle(x)}`)) : null;
+}
+/** Answer at the Office from the desk: on its own draft, the Office opened again if it was confirmed. The player stays at the Inbox. */
+function officeFromDesk(change: (o: OwnerDraft) => Partial<OwnerDraft>): boolean {
+  if (!officeStep()) reopenOffice();
+  const d = officeStep();
+  if (!d) return false;
+  const o = weekOfficeDraft(d);
+  setDraft(d.key, { ...o, ...change(o) }, false);
+  view = 'inbox';
+  dropPanel();
+  return true;
+}
 /** A filed report is a reading of the office on that morning. Never rebuild one while drawing a page. */
 function fileReport(): void {
   const g = game!, w = g.world, p = w.promotion, week = w.week + 1;
@@ -8576,7 +8666,7 @@ function fileReport(): void {
   const town = next <= horizon() ? hall(next)?.name : undefined;
   const road = g.scenario.id === ROAD.id ? roadEvidence(w, hall(end)?.capacity ?? 0, undefined) : null;
   const objective = road || scorecard() ? undefined : tvRun() ? tvGateText(week, false) : satRun() ? nextTourDate() : goalLine();
-  const saturday = g.reports.findLast(r => r.week < week && r.nights.some(n => n.day === 'Sat'))?.nights.find(n => n.day === 'Sat');
+  const ran = g.reports.findLast(r => r.week < week && r.nights.some(n => n.day === 'Sat')), saturday = ran?.nights.find(n => n.day === 'Sat');
   const top = saturday?.matches.at(-1);
   const r = issueReport({ week, office: p.name, from: bookerName(), level: level(), takeover,
     star: best && { id: best.id, name: best.name, power: Math.round(best.starPower) },
@@ -8585,7 +8675,7 @@ function fileReport(): void {
       forecast: f ? starRange(f) : undefined } : undefined,
     newFeud: !!(a && b && pick?.program && previous?.rivals !== JSON.stringify([a.id, b.id].sort())),
     show: town ? { week: next, town } : undefined,
-    saturday: saturday && top && top.official !== null ? { town: saturday.town, attendance: saturday.attendance,
+    saturday: ran && saturday && top && top.official !== null ? { week: ran.week, town: saturday.town, attendance: saturday.attendance,
       capacity: saturday.capacity, a: top.a, b: top.b, stars: top.official } : undefined,
     cash: p.cash, costs: weeklyCost(w.history), change: previous?.balance === undefined ? undefined : p.cash - previous.balance,
     classic: road ? { name: classic(), needed: road.needed, target: road.target, week: end,
@@ -8631,18 +8721,25 @@ function checkHeadlinerMail(): void {
   if (mail.length) g.bookerMail = mail;
 }
 
-function reportEntry(archive = false): HTMLElement | null {
+/** The booker's reports, in their folder beside the desk (I521). */
+function reportFolder(): HTMLElement | null {
+  const mail = game!.bookerMail;
+  if (!mail?.length) return null;
+  const issue = reportPick(mail)!, urgent = issue.alert && !issue.closed && !issue.dismissed, n = Cap(fewWords(mail.length)), last = shortDate(dateFull(openDate(mail.at(-1)!.week)));
+  const el = h('button', { id: 'report-archive', class: 'ib-folder', 'aria-haspopup': 'dialog', onclick: () => showReport(el, mail, issue) }, h('span', { class: 'ib-tab', 'aria-hidden': 'true' }, 'Reports'),
+    h('span', { class: 'ib-fold' }, h('b', {}, `${bookerShort(bookerName())}’s reports`), ' ', h('span', {}, mail.length === 1 ? `One, on ${last}` : `${n}, the last on ${last}`), urgent ? h('em', {}, 'Urgent') : null));
+  return el;
+}
+function reportEntry(): HTMLElement | null {
   const mail = game!.bookerMail;
   if (!mail?.length) return null;
   const issue = reportPick(mail)!;
-  if (!archive && (issue.dismissed || issue.closed)) return null;
-  const urgent = issue.alert && !issue.closed && !issue.dismissed;
-  const id = archive ? 'report-archive' : 'report-home';
-  const read = h('button', { id, class: 'link' + (urgent ? ' urgent' : ''), 'aria-haspopup': 'dialog',
+  if (issue.dismissed || issue.closed) return null;
+  const urgent = issue.alert;
+  const read = h('button', { id: 'report-home', class: 'link' + (urgent ? ' urgent' : ''), 'aria-haspopup': 'dialog',
     onclick: () => showReport(read, mail, issue) },
-    urgent ? 'Urgent · ' : '', archive ? 'Booker’s reports (' + mail.length + ')' :
-      'Booker’s report · ' + dayDate(openDate(issue.week)));
-  return h('div', { class: 'report-entry' }, read, archive ? null :
+    urgent ? 'Urgent · ' : '', 'Booker’s report · ' + dayDate(openDate(issue.week)));
+  return h('div', { class: 'report-entry' }, read,
     h('button', { class: 'ghost', id: 'report-dismiss', 'aria-label': 'Dismiss report', onclick: () => {
       issue.dismissed = true;
       save();
@@ -8708,24 +8805,21 @@ function showReport(opener: HTMLElement, mail: Issue[], initial: Issue): void {
   dialog.showModal();
 }
 
+/** The brass plate on the desk, and the day on the tear-off calendar: the week's Monday, or the first day of a career. */
 function inboxMasthead(): HTMLElement {
-  const g = game!, wk = g.world.week + 1;
-  return h('header', { class: 'inbox-mast', id: 'inbox-masthead' },
-    h('span', { class: 'im-name' }, g.world.promotion?.name ?? 'The promotion'), h('span', { class: 'im-office' }, 'Office of the Promoter'), h('span', { class: 'im-date num' }, dateFull(openDate(wk))));
+  const g = game!, on = openDate(g.world.week + 1), [month = '', day = ''] = shortDate(dateFull(on)).split(' ');
+  return h('header', { class: 'ib-head', id: 'inbox-masthead' },
+    h('div', { class: 'ib-plate' }, h('span', { class: 'im-name' }, g.world.promotion?.name ?? 'The promotion'), ' ', h('span', { class: 'im-office' }, 'Office of the Promoter')),
+    h('div', { class: 'ib-cal' }, h('span', { class: 'im-date visually-hidden' }, dateFull(on)), h('span', { 'aria-hidden': 'true' }, h('small', {}, month), h('b', {}, day), h('small', {}, dayName(on)))));
 }
-/** Open the Inbox with one item lying open (D119 item 11); an item no longer in it leaves the first waiting letter open. */
+/** Open the Inbox with one paper lying open (D119 item 11); a paper no longer in it leaves the desk as it stands. */
 function showInboxItem(itemId: string): void {
   inboxOpen = itemId;
   keepInboxOpen = true;
   try { openFile('inbox'); } finally { keepInboxOpen = false; }
-  const el = document.querySelector<HTMLElement>('#inbox-desk > article.paper:not([hidden])');
-  if (!el) return;
-  // A click that jumps to a telegram opens it on the wire desk (the Regulars).
-  if (el.classList.contains('paper-wire') && el.id === `inbox-${domId(itemId)}`) uiSound('wire-desk');
-  el.scrollIntoView({ block: 'start' });
-  el.focus({ preventScroll: true });
+  if (inboxOpen === itemId) openPaper(itemId); else document.getElementById('inbox-title')?.focus({ preventScroll: true });
 }
-/** A question put to the promoter, opened where it's answered: its letter in the Inbox (audit pass 2). */
+/** A letter opened from the week button, or from its call on Home: the same way as any other paper. */
 function openLetter(key: string): void { showInboxItem(key); }
 /** The step's own letter, when the step is a question someone put to the promoter (a renewal, a refusal). */
 const letterStepKey = (): string | null => (step?.kind === 'decision' && (step.decision.kind === 'renewal' || step.decision.kind === 'refusal') ? step.decision.key : null);
@@ -8749,12 +8843,15 @@ function pricesAnswer(): PricesAnswer | null {
 function setPricesAnswer(v: Omit<PricesAnswer, 'run' | 'week'>): void {
   try { localStorage.setItem(PRICES_KEY, JSON.stringify({ run: runOf(), week: (game?.world.week ?? -1) + 1, ...v })); } catch { /* the stamp is a convenience */ }
 }
-/** A complaint that is no longer current stays under Earlier, once, with its date and the answer actually given. */
-function earlierPayLetters(reports: WeekReport[]): InboxEntry[] {
+function clearPricesAnswer(): void {
+  try { localStorage.removeItem(PRICES_KEY); } catch { /* the stamp is a convenience */ }
+}
+/** A complaint that is no longer current goes in its month's drawer, once, with its date and the answer actually given. */
+function earlierPayLetters(reports: WeekReport[]): InboxMail[] {
   const keyOf = (names: readonly { id: string }[]) => JSON.stringify(names.map((p) => p.id).sort());
   const current = screen === 'play' && step ? underpaidGroups(payWriters(game!.world.week + 1)) : [];
   const seen = new Set(current.map((grp) => keyOf(grp.people)));
-  const out: InboxEntry[] = [];
+  const out: InboxMail[] = [];
   for (const r of [...reports].reverse()) {
     for (const [index, group] of (r.payLetters ?? []).entries()) {
       const key = keyOf(group);
@@ -8763,7 +8860,8 @@ function earlierPayLetters(reports: WeekReport[]): InboxEntry[] {
       const paper = complaintPaper(dateFull(openDate(r.week)), group.map((p) => p.name));
       const raised = group.filter((p) => p.raised);
       const payStamp = !raised.length ? undefined : raised.length === group.length ? 'RAISED' : `Raised · ${listNames(raised.map((p) => p.name))}`;
-      out.push({ key: `underpaid-old-${r.week}-${index}`, paper, payStamp });
+      // It lay on the desk the week it was written, so it came with the post before.
+      out.push({ key: `underpaid-old-${r.week}-${index}`, paper, payStamp, week: r.week - 1 });
     }
   }
   return out;
@@ -8794,7 +8892,7 @@ function raiseFacts(id: string, champ: boolean, wk: number): RaiseFacts {
     since: short >= 8 && short <= 44 && short < wk ? MONTH_NAMES[nightDate(wk - short, 'Mon').getUTCMonth()]! : '' };
 }
 /** This week's letters (audit pass 2), made from the owed calls and the answers already given. Nothing is saved. */
-function deskLettersNow(): DeskLetter[] {
+function deskLettersNow(mail: readonly InboxMail[] = inboxMail()): DeskLetter[] {
   const g = game;
   if (!g || !step || screen !== 'play') return [];
   const wk = g.world.week + 1, d = step.kind === 'decision' ? step.decision : null, a = g.answers;
@@ -8807,16 +8905,24 @@ function deskLettersNow(): DeskLetter[] {
   const refusals: DeskInput['refusals'][number][] = Object.entries(a.refusals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.split(':')[2] ?? ''), answer, pending: false }));
   if (d?.kind === 'refusal' && !refusals.some((r) => r.key === d.key)) refusals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
   const wf = weekFacts();
-  const underpaid = underpaidGroups(wf.underpaid).map(({ key, people }) => ({ key, names: people.map((p) => ({
+  const filed = mailFiled(), underpaid = underpaidGroups(wf.underpaid).map(({ key, people }) => ({ key, sent: filed.includes(key), names: people.map((p) => ({
     id: p.id, name: p.name, raisable: p.state === 'raise' || p.state === 'raised', raised: p.state === 'raised', said: raiseFacts(p.id, p.champ, wk),
   })) }));
   const pa = pricesAnswer(), promo = g.world.promotion;
   const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
     : pa?.changed ? { key: 'prices' as const, was: price(pa.changed.was), now: price(pa.changed.now), kept: false, changed: true } : null;
   const monday = openDate(wk);
-  const belt = beltNow(), proposal = proposalNowLetter();
+  const belt = beltNow(), proposal = proposalNowLetter(), station = stationLetter(mail);
+  // The station's letter waits for the contracts and refusals ahead of it, so it lies under them.
   return [...deskLetters({ date: dateFull(monday), stampDate: dateShort(monday), booker: bookerName(), promoter: 'The Boss', office: promo?.name ?? '',
-    renewals, refusals, underpaid, prices }, dollars), ...(belt ? [belt] : []), ...(proposal ? [proposal] : [])];
+    renewals, refusals, underpaid, prices }, dollars), ...(station ? [station] : []), ...(belt ? [belt] : []), ...(proposal ? [proposal] : [])];
+}
+/** The station's offer, waiting on its own letter while the Office can still answer it (I521), or stamped with the answer. */
+function stationLetter(mail: readonly InboxMail[]): DeskLetter | null {
+  const g = game!, at = tvOfferDue(g.world) ? mail.find((m) => m.it?.id === 'tv-offer' && m.week === g.world.week) : undefined;
+  if (!at) return null;
+  const said = officeNow()?.television;
+  return { key: at.key, kind: 'station', paper: at.paper, waiting: !said, owed: !said, stamp: said === 'accept' ? 'ACCEPTED' : said === 'decline' ? 'DECLINED' : null };
 }
 /**
  * Stan's belt letter (Promotion Mode §5.3), for a promotion open without championships: from the story's introduction week,
@@ -8970,7 +9076,7 @@ function fileBelt(): void {
 /** The belt letter's buttons. */
 function beltSlip(l: DeskLetter): HTMLElement {
   const go: Record<string, () => void> = { play: beginDetour, again: beginDetour, carry: fileBelt, 'new-promotion': () => leaveFinale(() => toSetup(PROMOTION.id)) };
-  return h('div', { class: 'row', id: 'belt-actions', style: 'gap: 8px; flex-wrap: wrap' }, (l.actions ?? []).map((a) => h('button', { class: a.id === 'play' || a.id === 'again' ? 'primary' : '', id: `belt-${a.id}`, onclick: go[a.id] }, a.label)));
+  return h('div', { class: 'row', id: 'belt-actions', style: 'gap: 8px; flex-wrap: wrap' }, (l.actions ?? []).map((a) => h('button', { class: a.id === 'play' || a.id === 'again' ? 'primary' : 'secondary', id: `belt-${a.id}`, onclick: go[a.id] }, a.label)));
 }
 /** The filed proposal's button: back to the Office, where the same panel is. */
 function proposalSlip(l: DeskLetter): HTMLElement {
@@ -9001,7 +9107,18 @@ function backToPromotion(rp: { id: string }): void {
   if (!game) { loadAutoRow(PROMO_PREFIX + rp.id); return; }
   leaveFinale(() => loadAutoRow(PROMO_PREFIX + rp.id));
 }
-/** Keep the group on the pending contract, then on the last memo answered this week. */
+/** How an answered contract can still be changed: before the Office is touched, or behind an Office and a card nobody has touched. Never over the player's own work. */
+function canRevise(): 'plain' | 'auto' | null {
+  const g = game!, d = step?.kind === 'decision' ? step.decision : null;
+  if (d?.kind === 'cards' && g.officeAuto === g.world.week + 1 && !g.draft && !touched(builds.loop) && !touched(builds.big)) return 'auto';
+  return d?.kind === 'renewal' || (d?.kind === 'owner' && !officeTouched()) ? 'plain' : null;
+}
+function reviseRenewal(key: string, how: 'plain' | 'auto'): void {
+  const g = game!;
+  if (how === 'auto') { delete g.officeAuto; g.answers = answersWithoutOwner(g.answers); }
+  changeAnswer(key);
+}
+/** Keep the group on the pending contract, then on the last one answered this week. */
 function renewalGroup(key: string): HTMLElement | null {
   const g = game!, d = step?.kind === 'decision' ? step.decision : null;
   const answers = g.answers.renewals ?? {};
@@ -9009,16 +9126,7 @@ function renewalGroup(key: string): HTMLElement | null {
   if (key !== (current ?? Object.keys(answers).at(-1)) || lastOwnerView?.calendar.week !== g.world.week + 1) return null;
   const { rows, left, change } = contractsDue(lastOwnerView.roster, g.world.wrestlers, g.world.week + 1, answers);
   if (rows.length < 2) return null;
-  // Once the player has moved on, the group is a receipt. Never discard an Office edit or work on the card.
-  const auto = d?.kind === 'cards' && g.officeAuto === g.world.week + 1 && !g.draft && !touched(builds.loop) && !touched(builds.big);
-  const editable = current || (d?.kind === 'owner' && !officeTouched()) || auto;
-  const revise = (k: string) => {
-    if (auto) {
-      delete g.officeAuto;
-      g.answers = answersWithoutOwner(g.answers);
-    }
-    changeAnswer(k);
-  };
+  const how = canRevise();
   return h('section', { class: 'contracts-due', 'aria-label': 'Contracts due' },
     h('div', { class: 'pay-line' }, h('b', {}, 'Contracts due'), h('b', {}, left ? `${left} left` : 'All answered')),
     h('div', { class: 'note num' }, `Renewals · ${signedDollars(change)} a week`),
@@ -9028,177 +9136,216 @@ function renewalGroup(key: string): HTMLElement | null {
       return h('li', { class: 'pay-line', 'data-id': id, 'aria-current': k === current ? 'step' : null },
         h('div', {}, h('b', {}, nameOf(id)), h('div', { class: 'note num' }, `${dollars(deal.guarantee)} a week · ${pointsText(deal.points)} pts`)),
         h('span', {}, status),
-        answer && editable ? h('button', { class: 'link tap44', 'aria-label': `Change · ${nameOf(id)}`, onclick: () => revise(k) }, 'Change') : null);
+        answer && how ? h('button', { class: 'link tap44', 'aria-label': `Change · ${nameOf(id)}`, onclick: () => reviseRenewal(k, how) }, 'Change') : null);
     })));
 }
 
-/** A letter's reply slip (audit pass 2): the answer's own controls while it's open, its stamp once it's answered. */
-function replySlip(l: DeskLetter): HTMLElement {
-  const stamp = l.stamp ? h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${l.stamp}` }, l.stamp) : null;
+/** What answers a letter, on the letter: null when nothing does any more. */
+function replySlip(l: DeskLetter): HTMLElement | null {
   const d = step?.kind === 'decision' ? step.decision : null;
-  const body = l.kind === 'renewal' && d?.kind === 'renewal' && d.key === l.key && !l.stamp ? renewalSlip(d)
-    : l.kind === 'refusal' && d?.kind === 'refusal' && d.key === l.key && !l.stamp ? refusalSlip(d)
-    : l.kind === 'underpaid' ? underpaidSlip(l)
-    : l.kind === 'prices' && !l.stamp ? pricesSlip()
+  const body = l.kind === 'refusal' && d?.kind === 'refusal' && d.key === l.key && !l.stamp ? refusalSlip(d)
+    : l.kind === 'underpaid' ? paySlipFor(l)
+    : l.kind === 'prices' && !l.stamp ? pricesSlip(l)
+    : l.kind === 'station' && !l.stamp ? stationSlip(l)
     : l.kind === 'belt' ? beltSlip(l)
     : l.kind === 'proposal' ? proposalSlip(l)
     : null;
-  // The week's own step answered on its letter keeps the week's Delegate… beside the reply (the desk isn't drawn for it),
-  // so handing the week to the office and playing ahead stay a tap away.
-  const menu = d && (l.kind === 'renewal' || l.kind === 'refusal') && d.kind === l.kind && d.key === l.key && !l.stamp ? h('div', { class: 'row end reply-delegate' }, delegateMenu(`${game!.world.week}:${d.key}`)) : null;
-  return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp,
+  if (!body) return null;
+  return h('section', { class: 'reply-slip', ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' },
     !l.stamp && l.kind === 'underpaid' ? laterTip('contract', domId(l.key)) : null,
-    l.waiting && !l.stamp && (l.kind === 'belt' || l.kind === 'proposal') ? laterTip('title', domId(l.key)) : null,
-    l.kind === 'renewal' ? renewalGroup(l.key) : null, body, menu);
+    l.waiting && (l.kind === 'belt' || l.kind === 'proposal') ? laterTip('title', domId(l.key)) : null, body);
 }
-/** The dressing room's reply is local to the open letter. Only Apply changes the week's Office. */
-function groupPaySlip(people: ReturnType<typeof payWriters>): HTMLElement {
-  const week = game!.world.week + 1;
+/** The week's own step, answered on its paper, keeps the week's Delegate… beside the reply: handing the week to the office stays a tap away. */
+const letterMenu = (key: string) => h('div', { class: 'reply-delegate' }, delegateMenu(`${game!.world.week}:${key}`));
+/**
+ * The pay letter (I521): a box to tick beside each name, whatever they're short by, and the letter goes back signed. The
+ * raises go on the Office's own list, so the Roster and the Office show the same ones.
+ */
+function paySlipFor(l: DeskLetter): HTMLElement | null {
+  const people = underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.key === l.key)?.people;
+  if (!people) return null;
+  const week = game!.world.week + 1, many = people.length > 1;
   const rows = people.map(({ id, r, name, sore }) => ({ id, name, sore, r, deal: r.deal!, ...underpaidNow(r, week) }));
-  const eligible = rows.filter(x => x.state === 'raise' || x.state === 'raised');
-  const selected = new Set(eligible.filter(x => x.state === 'raised').map(x => x.id));
-  const cost = (picks: typeof rows) => weeklyRaiseCost(level(), picks.map(x => x.deal), dollars);
-  const choices = h('div', { class: 'pay-choices' });
-  const sheet = h('div', { id: 'pay-sheet', hidden: true });
+  const eligible = rows.filter((x) => x.state === 'raise' || x.state === 'raised'), given = new Set(eligible.filter((x) => x.state === 'raised').map((x) => x.id)), ticked = markOn(`${l.key}|${[...given].join()}`, () => new Set(given)).v;
+  const cost = (picks: typeof rows) => weeklyRaiseCost(level(), picks.map((x) => x.deal), dollars);
+  const total = h('p', { id: 'pay-total', class: 'num', role: 'status', 'aria-atomic': 'true' });
+  const send = h('button', { id: 'pay-apply', class: 'primary', onclick: () => sendRaises(l.key, ticked) }, 'Send it back signed') as HTMLButtonElement;
+  const boxes = new Map<string, HTMLElement>();
   const all = h('button', { id: 'pay-all', class: 'link', onclick: () => {
-    if (selected.size === eligible.length) selected.clear();
-    else for (const x of eligible) selected.add(x.id);
-    update(all);
+    const on = ticked.size < eligible.length;
+    for (const x of eligible) if (on) ticked.add(x.id); else ticked.delete(x.id);
+    update();
   } });
-  const total = h('div', { id: 'pay-total', class: 'pay-line num', role: 'status', 'aria-atomic': 'true' });
-  const review = h('button', { id: 'pay-review', class: 'primary', onclick: reviewPay }, 'Review raises') as HTMLButtonElement;
-  const buttons = new Map<string, HTMLElement>();
-  let last = all;
-  const list = h('ul', { id: 'underpaid-list' }, rows.map(({ id, name, deal, r, sore, state }) => {
-    const canPick = state === 'raise' || state === 'raised';
-    const pick = h('button', { id: `pay-pick-${id}`, 'aria-describedby': `pay-info-${id}`, onclick: () => {
-      if (selected.has(id)) selected.delete(id); else selected.add(id);
-      update(pick);
-    } });
-    if (canPick) buttons.set(id, pick);
-    const reason = canPick ? null : payControls(r, 'office') ?? h('span', { class: 'note' },
-      deal.endsWeek <= week ? 'At renewal' : 'No raise due');
-    return h('li', { class: 'pay-line' },
-      h('div', {}, h('b', {}, name),
-        h('div', { class: 'note num', id: `pay-info-${id}` },
-          h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), ` ${deal.weeksShort} wk`,
-          tradeCredit(deal) ? h('div', { class: 'note' }, tradeCredit(deal)) : null,
-          canPick ? h('div', { class: 'pay-cost' }, weeklyRaiseCost(level(), [deal], dollars)) : reason)),
-      canPick ? pick : null);
+  const list = h('ul', { id: 'underpaid-list' }, rows.map(({ id, name, deal, r, sore, state, renewalWeek }) => {
+    const late = h('small', {}, sore ? h('b', { class: 'error' }, 'Sore. ') : null, `Behind for ${deal.weeksShort} ${deal.weeksShort === 1 ? 'week' : 'weeks'}.`, tradeCredit(deal) ? ` ${tradeCredit(deal)}` : '');
+    if (state !== 'raise' && state !== 'raised') return h('li', { class: 'ib-raise', 'data-id': id }, face(id, 40), h('span', {}, h('b', {}, name), late), h('span', { class: 'note' }, state === 'none' ? namesFor(officeNow(), 'release').includes(r.id) ? 'Being released this week' : 'No raise due' : state === 'before-office' && step?.kind === 'decision' && step.decision.kind === 'renewal' ? 'After the contract' : fixLine(state, renewalWeek)));
+    const box = h('button', { type: 'button', role: 'checkbox', class: 'ib-raise', id: `pay-pick-${id}`, onclick: () => { if (ticked.has(id)) ticked.delete(id); else ticked.add(id); update(); } },
+      face(id, 40), h('span', {}, h('b', {}, name), late), h('span', { class: 'num' }, cost([rows.find((x) => x.id === id)!]) || 'More a week'), h('i', { class: 'ib-box', 'aria-hidden': 'true' }));
+    boxes.set(id, box);
+    return h('li', { 'data-id': id }, box);
   }));
-  function update(at?: HTMLElement): void {
-    all.textContent = selected.size === eligible.length ? 'Clear all' : 'Select all';
-    for (const { id, name } of eligible) {
-      const button = buttons.get(id)!;
-      const on = selected.has(id);
-      button.textContent = on ? 'Undo' : 'Select';
-      button.setAttribute('aria-pressed', String(on));
-      button.setAttribute('aria-label', `${button.textContent} · ${name}`);
+  function update(): void {
+    for (const [id, box] of boxes) {
+      const on = ticked.has(id), i = box.querySelector('.ib-box')!;
+      box.setAttribute('aria-checked', String(on));
+      if (on && !i.firstChild) i.append(pen('tick')); else if (!on) i.replaceChildren();
     }
-    total.replaceChildren(h('b', {}, `${selected.size} selected`), h('b', { class: 'pay-cost' }, cost(eligible.filter(x => selected.has(x.id)))));
-    review.disabled = !eligible.some(x => selected.has(x.id) !== (x.state === 'raised'));
-    if (at) {
-      last = at;
-      at.focus({ preventScroll: true });
-      if (review.disabled && at !== all) keepInView(at);
-    }
-  }
-  // Returning the week button changes the dock before its height reaches the sticky bar.
-  function keepInView(button: HTMLElement): void {
-    const rect = button.getBoundingClientRect();
-    const top = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-    const bar = review.closest('.action-bar')!.getBoundingClientRect();
-    const dock = document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight;
-    if (rect.bottom + 4 > Math.min(bar.top, dock - bar.height) || rect.top < top + 4) {
-      button.closest('li')?.scrollIntoView({ block: 'center', behavior: 'instant' });
-    }
-  }
-  function apply(): void {
-    if (!officeStep()) reopenOffice();
-    const d = officeStep();
-    if (!d) return;
-    const o = weekOfficeDraft(d);
-    const raises = replaceRaises(o.raises ?? [], eligible.map(x => x.id), selected);
-    setDraft(d.key, { ...o, raises }, false);
-    if (view === 'inbox') {
-      landOn('desk');
-      panelOpener = 'inbox-underpaid';
-    }
-    focusAfter = 'confirm-owner';
-    render();
-  }
-  function reviewPay(): void {
-    const y = window.scrollY;
-    const picks = eligible.filter(x => selected.has(x.id));
-    const withdrawn = eligible.filter(x => x.state === 'raised' && !selected.has(x.id));
-    const od = officeStep(), office = od?.view ?? lastOwnerView;
-    const draft = od ? weekOfficeDraft(od) : game!.answers.owner;
-    const figures = office?.pointLimit && draft ? rosterFigures(office, { ...draft,
-      raises: replaceRaises(draft.raises ?? [], eligible.map(x => x.id), selected) }) : null;
-    const tooMany = !!(figures && figures.remaining < 0);
-    const title = h('h3', { tabindex: -1 }, 'Weekly payroll');
-    const back = () => {
-      sheet.hidden = true;
-      choices.hidden = false;
-      last.focus({ preventScroll: true });
-      window.scrollTo({ top: y, behavior: 'instant' });
-    };
-    sheet.replaceChildren(h('div', { class: 'pay-summary' }, title, h('p', {}, 'Raises for one year'),
-      figures ? h('p', { class: tooMany ? 'error' : 'num' }, `${figures.room}${tooMany ? '. Take back a raise or make room on the roster.' : ''}`) : null,
-      h('ul', {}, picks.map(x => h('li', { class: 'pay-line' }, h('span', {}, x.name), h('b', { class: 'num' }, cost([x]))))),
-      withdrawn.length ? h('p', { class: 'pay-withdraw' }, h('b', {}, 'Withdraw raises'), ' · ', withdrawn.map(x => x.name).join(', ')) : null,
-      h('div', { class: 'pay-line pay-sum num' }, h('b', {}, `${picks.length} selected`), h('b', {}, cost(picks)))),
-      actionBar({ where: 'raises', status: 'Starts when the week runs.', actions: [
-        h('button', { id: 'pay-back', onclick: back }, 'Back to the letter'),
-        h('button', { id: 'pay-apply', disabled: tooMany, class: 'primary', onclick: apply }, 'Apply raises'),
-      ] }, 'pay-review-bar'));
-    choices.hidden = true;
-    sheet.hidden = false;
-    title.focus({ preventScroll: true });
-    sheet.closest('article')?.scrollIntoView({ block: 'start', behavior: 'instant' });
-  }
-  choices.append(h('div', { class: 'pay-line' }, h('b', {}, 'Raises for one year'), eligible.length ? all : null), list);
-  if (eligible.length) {
-    const bar = actionBar({ where: 'raises', status: [total, h('span', { class: 'note' }, 'Starts when the week runs.')], actions: [review] }, 'pay-bar');
-    choices.append(bar);
-    // A browser can Tab behind a sticky footer even though the button is in the viewport.
-    list.addEventListener('focusin', (event) => {
-      const button = event.target;
-      if (!(button instanceof HTMLButtonElement) || !button.matches(':focus-visible')) return;
-      last = button;
-      keepInView(button);
-    });
+    all.textContent = ticked.size === eligible.length ? 'Clear every box' : 'Tick every box';
+    const office = officeStep()?.view ?? lastOwnerView, o = officeNow();
+    const figures = office?.pointLimit && o ? rosterFigures(office, { ...o, raises: replaceRaises(o.raises ?? [], eligible.map((x) => x.id), ticked) }) : null;
+    const over = !!figures && figures.remaining < 0, n = ticked.size, sum = cost(eligible.filter((x) => ticked.has(x.id)));
+    total.className = over ? 'num error' : 'num';
+    total.textContent = over ? `${figures.room}. Clear a box, or make room on the roster.`
+      : n ? `${Cap(fewWords(n))} ${n === 1 ? 'raise' : 'raises'}, for one year${sum ? `: ${sum} on the payroll` : ''}. They start when the week runs.`
+      : given.size ? 'No raise after all: the letter goes back unsigned.' : many ? 'Tick a box to give the raise.' : 'Tick the box to give the raise.';
+    send.textContent = n ? 'Send it back signed' : given.size ? 'Take the raises back' : 'Send it back signed';
+    send.disabled = over || !eligible.some((x) => ticked.has(x.id) !== given.has(x.id));
   }
   update();
-  return h('div', { class: 'pay-letter' }, choices, sheet);
+  return h('div', { class: 'ib-raises' }, h('div', { class: 'ib-legend' }, h('h4', {}, 'Raises for one year'), eligible.length > 1 ? all : null), list, eligible.length ? total : null,
+    paperFoot(l.key, eligible.length ? send : l.waiting || l.stamp ? null : h('button', { class: 'primary', id: `ib-file-${domId(l.key)}`, onclick: () => filePiece(l.key, true) }, 'File it'), l.stamp ? 'Put it back on the spike' : 'Leave it for now'));
 }
-
-function underpaidSlip(l: DeskLetter): HTMLElement | null {
-  const group = underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.key === l.key);
-  if (!group) return null;
-  if (group.people.length > 1) return groupPaySlip(group.people);
-  return h('ul', { class: 'plain underpaid', id: l.waiting ? `underpaid-list${l.key === 'underpaid' ? '' : `-${domId(l.key)}`}` : undefined }, group.people.map(({ r, name, sore }) => {
-    const dl = r.deal!;
-    return h('li', { class: 'stack', style: 'gap: 4px' },
-      h('span', { class: 'row', style: 'gap: 6px' }, face(r.id, 24), group.people.length > 1 ? h('b', {}, name) : null,
-        h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`)),
-      tradeCredit(dl) ? h('span', { class: 'note' }, tradeCredit(dl)) : null,
-      payControls(r, 'office'));
-  }));
+/** The Office as it stands: its draft while it's open, else its answer. */
+const officeNow = (): OwnerDraft | OwnerDecisions | undefined => ((d) => (d ? weekOfficeDraft(d) : game!.answers.owner))(officeStep());
+/** The letter goes back: the ticked raises on the Office's list, the others off it. */
+function sendRaises(key: string, ticked: ReadonlySet<string>): void {
+  const week = game!.world.week + 1, people = underpaidGroups(payWriters(week)).find((grp) => grp.key === key)?.people ?? [];
+  const eligible = people.filter(({ r }) => ['raise', 'raised'].includes(underpaidNow(r, week).state)).map((x) => x.id), paper = document.getElementById(`inbox-${domId(key)}`);
+  if (ticked.size) sendOff(paper, 'sent');
+  if (!officeFromDesk((o) => ({ raises: replaceRaises(o.raises ?? [], eligible, ticked) }))) return;
+  marked = null;
+  fileMail(key, ticked.size > 0);
+  inboxOpen = null;
+  focusAfter = ticked.size ? nextOnDesk(key) : `inbox-row-${domId(key)}`;
+  render();
 }
-/** Stan's price memo's slip: keep his price, or go back to last week's, which reopens the Office with it drafted. */
-function pricesSlip(): HTMLElement | null {
-  const g = game!, o = g.answers.owner, promo = g.world.promotion;
+/** The price memo: ring the price you want, and it goes back to the booker. Last week's price opens the Office with it drafted. */
+function pricesSlip(l: DeskLetter): HTMLElement | null {
+  const o = game!.answers.owner, promo = game!.world.promotion;
   if (!o || !promo) return null;
   const was = promo.ticketPrice, now = o.ticketPrice;
-  return h('div', { class: 'row', style: 'gap: 8px' },
-    h('button', { class: 'primary', id: 'prices-keep', onclick: () => { setPricesAnswer({ kept: true }); render(); } }, `Keep ${price(now)}`),
-    h('button', { id: 'prices-back', onclick: () => {
-      setPricesAnswer({ changed: { was, now } });
-      reopenOffice();
-      const od = officeStep();
-      if (od) setDraft(od.key, { ...weekOfficeDraft(od), price: was });
-    } }, `Go back to ${price(was)}`));
+  const pick = markOn<'keep' | 'back' | null>(l.key, () => null), said = h('p', { id: 'prices-said', role: 'status' });
+  const send = h('button', { class: 'primary', id: 'prices-send', onclick: () => {
+    wipeMarks(l.key);
+    sendOff(document.getElementById('inbox-prices'), 'sent');
+    inboxOpen = null;
+    focusAfter = nextOnDesk(l.key);
+    if (pick.v === 'keep') setPricesAnswer({ kept: true });
+    else { setPricesAnswer({ changed: { was, now } }); officeFromDesk(() => ({ price: was })); }
+    render();
+  } }, `Send it back to ${bookerShort(bookerName())}`) as HTMLButtonElement;
+  const show = () => {
+    send.disabled = !pick.v;
+    said.textContent = !pick.v ? 'Ring the one you want.' : pick.v === 'keep' ? `Tickets stay at ${price(now)}.` : `Tickets go back to ${price(was)}. The Office opens again for it.`;
+  };
+  show();
+  return h('div', {}, penChoice('Your answer', 'ib-rings', [{ value: 'keep', id: 'prices-keep', body: `Keep ${price(now)}` }, { value: 'back', id: 'prices-back', body: `Go back to ${price(was)}` }], 'ring', pick.v, (v) => { pick.v = v; show(); }), said, paperFoot(l.key, send));
+}
+/** The station's reply card (I521): the same answer the Office takes, on the letter that asks for it. */
+function stationSlip(l: DeskLetter): HTMLElement {
+  const open = !!officeStep() || !!game!.answers.owner;
+  const pick = markOn<'accept' | 'decline' | null>(l.key, () => null);
+  const send = h('button', { class: 'primary', id: 'station-send', disabled: !pick.v, onclick: () => {
+    sendOff(document.getElementById(`inbox-${domId(l.key)}`), 'sent');
+    if (!officeFromDesk(() => ({ television: pick.v }))) return;
+    wipeMarks(l.key);
+    inboxOpen = null;
+    focusAfter = nextOnDesk(l.key);
+    render();
+  } }, 'Mail the card') as HTMLButtonElement;
+  return h('div', { class: 'ib-card' }, h('small', {}, 'Detach and return'), open ? penChoice('Your answer', 'ib-reply', [{ value: 'accept', id: 'station-yes', body: 'We’ll do it' }, { value: 'decline', id: 'station-no', body: 'No, thank you' }], 'cross', pick.v, (v) => { pick.v = v; send.disabled = false; })
+    : h('p', { id: 'station-first' }, 'Answer the contract on the desk first. The station can have its answer after that.'),
+    paperFoot(l.key, open ? send : null));
+}
+/** The two names on a contract, and whose note is clipped to it. */
+function partyTo(l: DeskLetter): Party {
+  const id = l.key.slice('renewal:'.length).split('/')[0] ?? '', g = game!;
+  return { legal: g.world.wrestlers[id]?.name ?? nameOf(id), billed: nameOf(id), office: g.world.promotion?.name ?? 'The promotion', from: bookerName() };
+}
+/**
+ * A renewal as the contract itself (I521): the old terms, his ask, and the line you write in. It starts at the ask, so
+ * signing it as it lies takes the ask; write in less and signing it is an offer he can turn down. Answered, it shows what
+ * went in. Null when the week can't say what was asked: the memo stands in for it.
+ */
+function contractPaper(l: DeskLetter, elId: string): HTMLElement | null {
+  const d = step?.kind === 'decision' && step.decision.kind === 'renewal' && step.decision.key === l.key && !l.stamp ? step.decision : null;
+  const s = renewalAsked(l.key, step?.kind === 'decision' ? step.decision : null);
+  if (!s) return null;
+  const id = s.wrestlerId, x = pro(id), t = PAYROLL[d?.view.pointLimit ? 2 : 1], p = partyTo(l), said = game!.answers.renewals?.[l.key];
+  const title = game!.world.promotion?.title?.name ?? 'championship', ask = { guarantee: s.ask.guarantee / 100, points: offerablePoints(s.ask.points) };
+  const row = (label: string, pay: Child, points: Child, cls?: string) => h('tr', { class: cls }, h('th', { scope: 'row' }, label), h('td', { class: 'num' }, pay), h('td', { class: 'num' }, points));
+  const terms = (...rows: Child[]) => h('table', { class: 'ib-terms', id: d ? 'deal-terms' : undefined }, h('thead', {}, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, 'A week'), h('th', { scope: 'col' }, 'Points'))),
+    h('tbody', {}, row(`${x.His} deal now`, dollars(s.deal.guarantee), pointsText(s.deal.points)), row(`What ${x.he} asks`, dollars(s.ask.guarantee), pointsText(s.ask.points)), rows));
+  const page = (...kids: Child[]) => h('article', { class: 'paper paper-contract item', id: elId, tabindex: -1, 'aria-label': `Contract for ${p.billed}` }, kids);
+  const opening = [h('h3', {}, 'Agreement'), h('p', {}, 'between ', h('b', {}, p.office), ' and ', h('b', {}, p.legal), p.legal === p.billed ? null : [', billed as ', h('b', {}, p.billed), ','], ' for fifty-two weeks. ', l.stamp ? null : `${x.His} old deal runs out this week.`)];
+  if (!d) {
+    const paid = said?.kind === 'accept' ? s.ask : said?.kind === 'counter' ? said : null;
+    return page(opening, terms(paid ? row('What you wrote', dollars(paid.guarantee), pointsText(paid.points), 'you') : null), h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${l.stamp}` }, l.stamp), renewalGroup(l.key), paperFoot(l.key, null, 'Put it back on the spike'));
+  }
+  const p0 = d.proposal, room = renewalRoom(d.view, id), above = s.ask.points > room;
+  type Terms = { guarantee: number; points: number };
+  const current = () => draftFor<Terms>(d.key, () => ask);
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  // What's written in, what's wrong with it, and what the office makes of it.
+  const assess = (c: Terms) => {
+    const offer = { guarantee: Math.round(c.guarantee * 100), points: c.points }, full = isTheAsk(s.ask, offer);
+    if (full) return { offer, full, problem: null, read: above ? null : `That’s ${x.his} ask, and ${x.he} signs.` };
+    const problem = d.view.pointLimit && offer.points !== offerablePoints(offer.points) ? 'offer points to the nearest hundredth'
+      : offer.points > room ? `only ${pointsText(room)} points are available`
+      : counterProblem(s.ask, offer)?.replaceAll('his ask', 'the ask') ?? null;
+    const est = problem ? null : counterEstimate(s.ask, { guarantee: offer.guarantee, points: counterPoints(s.ask, offer.points) } as never, s.mood, t);
+    const read = !est ? null
+      : `Less than ${x.he} asks. ${level() === 'easy' ? `The office reckons ${x.he}’d take it about ${pct(est.mid)} of the time.`
+      : level() === 'standard' ? `The office reckons ${x.he}’d take it somewhere between ${pct(est.low)} and ${pct(est.high)} of the time.`
+      : `${bookerName()}: “${est.mid >= 0.7 ? `${x.He}’ll take that.` : est.mid >= 0.4 ? `${x.He} might take that. ${x.He} might not.` : `${x.He} won’t take that.`}”`}`;
+    return { offer, full, problem, read };
+  };
+  type Read = ReturnType<typeof assess>;
+  // A held offer says why beside it, with a link back to the figures (audit pass 2).
+  const lineOf = (a: Read) => a.problem ? h('p', { class: 'error', id: 'counter-problem' }, `${Cap(a.problem)}. `,
+    h('button', { type: 'button', class: 'link', id: 'counter-fix', onclick: () => document.getElementById('counter-guarantee')?.focus() }, 'Change the offer')) : h('p', { id: 'counter-read' }, a.read);
+  const choose = (r: RenewalAnswer, how: 'signed' | 'torn') => {
+    sendOff(document.getElementById(elId), how);
+    answerOnLetter(d.key, (a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
+  };
+  const line = h('div', { id: 'counter-line', 'aria-live': 'polite' });
+  // One line to sign on. At the ask it takes the ask; under it, it makes the offer. Each is its own button, one shown at a time.
+  const accept = h('button', { class: 'ib-sign', id: 'renewal-accept', disabled: above, 'aria-describedby': above ? 'renewal-room' : null, onclick: () => choose({ kind: 'accept' }, 'signed') }, h('span', {}, 'Sign here'),
+    h('span', { class: 'visually-hidden' }, `: ${dollars(s.ask.guarantee)} a week and ${pointsText(s.ask.points)} points, ${x.his} ask`)) as HTMLButtonElement;
+  const counter = h('button', { class: 'ib-sign', id: 'renewal-counter', 'aria-describedby': 'counter-line', onclick: () => { const a = assess(current()); if (!a.problem) choose({ kind: 'counter', guarantee: a.offer.guarantee as never, points: a.offer.points }, 'signed'); } }) as HTMLButtonElement;
+  const patch = () => {
+    const a = assess(current());
+    line.replaceChildren(lineOf(a));
+    accept.hidden = !a.full;
+    counter.hidden = a.full;
+    counter.disabled = a.problem !== null;
+    counter.replaceChildren(h('span', {}, 'Sign the offer'), h('span', { class: 'visually-hidden' }, a.problem ? '' : `: ${dollars(a.offer.guarantee)} a week and ${pointsText(a.offer.points)} points`));
+  };
+  // Writing keeps the draft and patches the line and the button in place, so one press signs (salary review P2).
+  const write = (next: Partial<Terms>) => { setDraft(d.key, { ...current(), ...next }, false); patch(); };
+  const input = (id2: string, label: string, value: number, max: number, stepBy: number, key: keyof Terms) => h('label', {}, h('span', { class: 'visually-hidden' }, label), key === 'guarantee' ? '$' : null,
+    h('input', { type: 'number', id: id2, min: stepBy, step: stepBy, max, value: String(value), 'aria-describedby': 'counter-line', oninput: (e: Event) => write({ [key]: Number((e.target as HTMLInputElement).value) }) })) as HTMLElement;
+  const draft = current(), pay = input('counter-guarantee', 'Dollars a week', draft.guarantee, ask.guarantee, 1, 'guarantee'), pts = input('counter-points', 'Points', draft.points, ask.points, 0.01, 'points');
+  const his = p0.kind === 'counter' ? h('button', { class: 'link', id: 'renewal-advice', onclick: () => {
+    pay.querySelector('input')!.value = String(p0.guarantee / 100);
+    pts.querySelector('input')!.value = String(p0.points);
+    write({ guarantee: p0.guarantee / 100, points: p0.points });
+    counter.focus({ preventScroll: true });
+  } }, `Write in ${bookerShort(bookerName())}’s figures`) : null;
+  const help = renewalHelp({ term: t.TERM }), credit = tradeCredit({ ...s.deal, worth: s.ask.guarantee });
+  if (credit) {
+    const short = isShort(shortfall(judgedWorth(s.ask.guarantee, s.deal), s.deal.guarantee), t);
+    help.unshift({ title: 'The opening deal', text: credit + (short ? ' The guarantee still falls short.' : ' The guarantee counts as fair pay.') + ' The trade ends at renewal.' });
+  }
+  patch();
+  return page(h('aside', { class: 'ib-note', id: 'renewal-note' }, h('i', { class: 'ib-clip', 'aria-hidden': 'true' }), h('p', { class: 'hand' }, `${plainName(renewalAdvice(p0, x, dollars, pointsText))} ${x.He} seems ${MOOD_WORDS[s.mood]}.`), h('p', { class: 'hand' }, bookerShort(bookerName())), his), opening,
+    h('div', { id: 'renewal' }, terms(row('What you’ll pay', pay, pts, 'you')), line,
+      d.view.pointLimit ? h('p', { id: 'renewal-room', class: above ? 'error' : 'note' }, `${pointsText(room)} points available, including the old deal. One point pays 1% of the gate on nights worked.${above ? ' The ask exceeds the limit: write in fewer.' : ''}`) : null,
+      h('p', { class: 'note', id: 'deal-change' }, payrollLine(s.ask.guarantee - s.deal.guarantee, s.committed ?? 0, dollars)),
+      h('div', { class: 'ib-line' }, accept, counter, h('small', {}, `For ${p.office}`)),
+      paperFoot(l.key, h('button', { class: 'link red', id: 'renewal-let-go', onclick: () => choose({ kind: 'let_go' }, 'torn') }, `Tear it up and let ${x.him} go`), 'Leave it for now', helpCard('renewal-help', 'How renewals work', help)),
+      h('p', { class: 'note', id: 'renewal-gone' }, `Torn up, ${x.he} works this week as advertised, on ${x.his} old deal, and leaves at the end of it.${s.holdsTitle ? ` The ${title} is vacated when ${x.he} goes.` : ''}`),
+      renewalGroup(l.key), h('details', { class: 'files' }, h('summary', {}, `Your file on ${x.him}`), fileOn(d.view, id)), letterMenu(d.key)));
 }
 
 // ---- the desk ---------------------------------------------------------------------
@@ -15203,10 +15350,11 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
   const sun = morningAfter(r.week), main = night.matches.at(-1);
   return h('figure', { class: 'sf-clip', id: 'sf-clip' },
     h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? HOME_TOWN), h('span', {}, `${dayName(sun)}, ${dateFull(sun)}`)),
-    h('p', { class: 'sf-clip-head' }, news && !here && main ? showHeadline(r, night, main) : frontHeadline(r)),
+    // So does its headline: a story about another night, or none in particular, stays on the front page (I522).
+    h('p', { class: 'sf-clip-head' }, ((told) => told && r.nights[told.at ?? -1] !== night)(toldOf(r)?.t) || (news && !here) ? main ? showHeadline(r, night, main) : frontHeadline(r) : frontHeadline(r)),
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? courierPicture(ids[0], ids[1], `Photograph: ${f!.m.a} and ${f!.m.b}`, 'sf-clip-pic') : null,
-    h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : weekHeadline(r)),
+    h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : paperLines(r).join(' ')),
     night.crew && f?.stole ? h('p', {}, 'Main event · ', officialResult(night.matches.at(-1)!, 'press')) : null);
 }
 let printingPoster: ShowBill | null = null;
@@ -15367,88 +15515,6 @@ function underpaidCell(r: OwnerRosterEntry): HTMLElement | string {
     h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why, tradeCredit(dl) ? ' ' + tradeCredit(dl) : ''), payControls(r, 'fold'));
   return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, String(shortWeeks(dl)), short);
 }
-
-/**
- * A deal that ends this week (D156, D157; salary step 2): his deal now, his ask, what accepting does to the weekly payroll,
- * and what happens if he isn't renewed. The terms show on every level; the read on a counter follows the level: Easy an
- * estimate, Normal a range, Hard the booker's word.
- */
-function renewalSlip(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
-  const s = d.situation, id = s.wrestlerId, x = pro(id), t = PAYROLL[d.view.pointLimit ? 2 : 1];
-  const room = renewalRoom(d.view, id);
-  const above = s.ask.points > room;
-  const p0 = d.proposal;
-  type Counter = { guarantee: number; points: number };
-  const current = () => draftFor<Counter>(d.key, () => p0.kind === 'counter'
-    ? { guarantee: p0.guarantee / 100, points: p0.points }
-    : { guarantee: Math.max(t.FLOOR, Math.round((s.ask.guarantee * 0.9) / 100)), points: Math.round(s.ask.points * 0.95 * 100) / 100 });
-  const draft = current();
-  const pct = (v: number) => `${Math.round(v * 100)}%`;
-  // The offer, its problem and the office's read, for whatever is in the fields now.
-  const assess = (c: Counter) => {
-    const offer = { guarantee: Math.round(c.guarantee * 100), points: c.points };
-    const problem = d.view.pointLimit && offer.points !== offerablePoints(offer.points) ? 'offer points to the nearest hundredth'
-      : offer.points > room ? `only ${pointsText(room)} points are available`
-      : counterProblem(s.ask, offer)?.replaceAll('his ask', 'the ask') ?? null;
-    const est = problem ? null : counterEstimate(s.ask, { guarantee: offer.guarantee, points: counterPoints(s.ask, offer.points) } as never, s.mood, t);
-    const read = !est ? null
-      : level() === 'easy' ? `The office reckons ${x.he}'d take it about ${pct(est.mid)} of the time.`
-      : level() === 'standard' ? `The office reckons ${x.he}'d take it somewhere between ${pct(est.low)} and ${pct(est.high)} of the time.`
-      : `${bookerName()}: “${est.mid >= 0.7 ? `${x.He}'ll take that.` : est.mid >= 0.4 ? `${x.He} might take that. ${x.He} might not.` : `${x.He} won't take that.`}”`;
-    return { offer, problem, read };
-  };
-  const now = assess(draft);
-  // A held offer says why beside it, with a link back to the figures (audit pass 2).
-  const lineOf = (a: ReturnType<typeof assess>) => a.problem ? h('p', { class: 'error', id: 'counter-problem' }, `${Cap(a.problem)}. `,
-    h('button', { type: 'button', class: 'link', id: 'counter-fix', onclick: () => (document.getElementById('counter-guarantee') as HTMLElement | null)?.focus() }, 'Change the offer')) : h('p', { class: 'note', id: 'counter-read' }, a.read);
-  const offerLabel = (a: ReturnType<typeof assess>) => `Offer ${dollars(a.offer.guarantee)} a week and ${pointsText(a.offer.points)} points`;
-  const title = game!.world.promotion?.title?.name ?? 'championship';
-  const gone = `${x.He} works this week as advertised, on ${x.his} old deal, and leaves at the end of it.${s.holdsTitle ? ` The ${title} is vacated when ${x.he} goes.` : ''}`;
-  const change = s.ask.guarantee - s.deal.guarantee;
-  const advice = renewalAdvice(p0, x, dollars, pointsText);
-  const credit = tradeCredit({ ...s.deal, worth: s.ask.guarantee });
-  const help = renewalHelp({ term: t.TERM });
-  if (credit) {
-    const short = isShort(shortfall(judgedWorth(s.ask.guarantee, s.deal), s.deal.guarantee), t);
-    help.unshift({ title: 'The opening deal', text: credit + (short ? ' The guarantee still falls short.' : ' The guarantee counts as fair pay.') + ' The trade ends at renewal.' });
-  }
-  // Typing keeps the draft and patches the read and the offer button in place, with no re-render: the next tap lands
-  // on the same button, so one tap sends the offer (salary review P2; a re-render on blur used to eat the first tap).
-  const set = (patch: Partial<Counter>) => {
-    const next = { ...current(), ...patch };
-    setDraft(d.key, next, false);
-    const a = assess(next);
-    document.getElementById('counter-line')?.replaceChildren(lineOf(a));
-    const btn = document.getElementById('renewal-counter') as HTMLButtonElement | null;
-    if (btn) { btn.textContent = offerLabel(a); btn.disabled = a.problem !== null; }
-  };
-  const sendCounter = () => { const a = assess(current()); if (!a.problem) choose({ kind: 'counter', guarantee: a.offer.guarantee as never, points: a.offer.points })(); };
-  const choose = (r: RenewalAnswer) => () => answerOnLetter(d.key, (a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
-  // The letter says whose deal it is (audit pass 2): the slip has the terms, the advice and the reply.
-  return h('div', { class: 'stack', id: 'renewal' },
-    h('div', { class: 'screen-head' }, h('p', { class: 'note' }, `${x.He} seems ${MOOD_WORDS[s.mood]}.`), helpCard('renewal-help', 'How renewals work', help)),
-    h('table', { class: 'deal-terms', id: 'deal-terms' },
-      h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, 'Weekly guarantee'), h('th', { class: 'r' }, 'Points')),
-      h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
-      h('tr', {}, h('td', {}, h('b', {}, `${x.His} ask, for ${t.TERM} weeks`)), h('td', { class: 'r num' }, h('b', {}, dollars(s.ask.guarantee))), h('td', { class: 'r num' }, h('b', {}, pointsText(s.ask.points))))),
-    d.view.pointLimit ? h('p', { id: 'renewal-room', class: above ? 'error' : 'note' },
-      `${pointsText(room)} points available, including the old deal. One point pays 1% of the gate on nights worked.${above ? ' The ask exceeds the limit.' : ''}`) : null,
-    h('p', { class: 'ledger-line', id: 'deal-change' }, payrollLine(change, s.committed ?? 0, dollars)),
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
-    h('div', { class: 'choices' },
-      h('button', { id: 'renewal-accept', disabled: above, 'aria-describedby': above ? 'renewal-room' : null, class: `choice${p0.kind === 'accept' ? ' suggested' : ''}`, onclick: choose({ kind: 'accept' }) },
-        h('b', {}, `Sign ${x.him} at ${x.his} ask`), p0.kind === 'accept' ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, `${dollars(s.ask.guarantee)} a week and ${pointsText(s.ask.points)} points, for a year.`)),
-      h('button', { id: 'renewal-let-go', class: `choice${p0.kind === 'let_go' ? ' suggested' : ''}`, onclick: choose({ kind: 'let_go' }) },
-        h('b', {}, `Let ${x.him} go`), p0.kind === 'let_go' ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, gone))),
-    h('fieldset', { class: `stack counter${p0.kind === 'counter' ? ' suggested' : ''}`, id: 'renewal-counter-box' }, h('legend', { class: 'label' }, `Or offer ${x.him} less${p0.kind === 'counter' ? ' · the booker\'s advice' : ''}`),
-      h('div', { class: 'row' },
-        h('label', { for: 'counter-guarantee' }, 'A week $', h('input', { type: 'number', id: 'counter-guarantee', min: 1, step: 1, max: s.ask.guarantee / 100, value: String(draft.guarantee), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ guarantee: Number((e.target as HTMLInputElement).value) }) })),
-        h('label', { for: 'counter-points' }, 'Points ', h('input', { type: 'number', id: 'counter-points', min: 0.01, step: 0.01, max: offerablePoints(s.ask.points), value: String(draft.points), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ points: Number((e.target as HTMLInputElement).value) }) }))),
-      h('div', { id: 'counter-line', 'aria-live': 'polite' }, lineOf(now)),
-      h('button', { class: 'primary', id: 'renewal-counter', disabled: now.problem !== null, 'aria-describedby': 'counter-line', onclick: sendCounter }, offerLabel(now))),
-    h('details', { class: 'files' }, h('summary', {}, `Your file on ${x.him}`), fileOn(d.view, id)));
-}
-
 /** The station's run so far: episodes aired, the latest audience, and the figure it judges by (D166). */
 function stationLine(tv: Television): string {
   const eps = tv.episodes, last = eps.at(-1), season = tv.rolling && tv.status === 'renewed';
@@ -15625,14 +15691,24 @@ function refusalSlip(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
     ['threaten', `Lean on ${x.him}`, `Whether ${x.he} folds depends on your standing in the dressing room and ${x.his} pride.`],
     ['call_bluff', `Call ${x.his} bluff`, `Keep the finish. ${x.He} may double-cross you in the ring.`],
   ];
+  const pick = markOn<RefusalResponse | null>(d.key, () => null);
+  const send = h('button', { class: 'primary', id: 'refusal-send', disabled: !pick.v, onclick: () => {
+    if (!pick.v) return;
+    const r = pick.v;
+    wipeMarks(d.key);
+    sendOff(document.getElementById(`inbox-${domId(d.key)}`), 'sent');
+    answerOnLetter(d.key, (a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } }));
+  } }, 'Send word') as HTMLButtonElement;
   // The slip from the switchboard says who called (audit pass 2): the reply says where, and what each answer does.
   return h('div', { class: 'stack', id: 'refusal' }, laterTip('refusal'),
     h('p', { class: 'note', id: 'refusal-where' }, where, blowoff ? ' · a feud\'s blowoff' : ''),
-    affected,
-    h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice.reason)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
-    h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answerOnLetter(d.key, (a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
-      h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, consequence)))),
-    h('details', { class: 'files' }, h('summary', {}, 'Your files on both wrestlers'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)));
+    h('h4', {}, `Tell ${x.him}`),
+    penChoice(`What to tell ${x.him}`, 'ib-tell', options.map(([r, label, consequence]) => ({ value: r, id: `refusal-${r}`, suggested: advice.suggests === r, body: h('span', {}, h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : null, h('small', {}, consequence)) })), 'cross', pick.v, (r) => { pick.v = r; send.disabled = false; }),
+    h('p', { class: 'hand ib-quote' }, `“${plainName(advice.reason)}” ${bookerShort(bookerName())}`),
+    paperFoot(d.key, send),
+    affected ? h('details', { class: 'files' }, h('summary', {}, 'The running order'), affected) : null,
+    h('details', { class: 'files' }, h('summary', {}, 'Your files on both wrestlers'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)),
+    letterMenu(d.key));
 }
 
 /**
@@ -15843,7 +15919,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   const extras = takeaways.slice(opts.headline === false ? 1 : 0, 3);
   return h('section', { class: 'summary review week-head', id: 'week-review', 'aria-labelledby': 'review-title' },
     callLeadView(r, 'review-call', opts.headline === false ? 'next' : 'all'),
-    opts.headline === false ? null : h('p', { class: 'headline', id: 'week-headline' }, weekHeadline(r)),
+    opts.headline === false ? null : h('p', { class: 'headline', id: 'week-headline' }, paperLines(r).join(' ')),
     opts.headline === false ? null : callLines(r),
     opts.headline === false ? null : titleLines(r, 'title-lines'),
     opts.headline === false ? null : visitorLines(r, 'visitor-lines'),
@@ -15886,14 +15962,43 @@ function endedSection(r: WeekReport): HTMLElement | null {
 }
 
 /** Only an actual change to the advertised main event can lead the paper. */
-function frontNews(r: WeekReport): string | null {
+function mainChange(r: WeekReport) {
   const bill = game!.bills?.find(b => b.week === r.week && b.advertised);
-  const change = bill && billChanges(bill, r).find(c => c.id === bill.bouts[0]?.id);
-  return majorNews(r, change ?? null);
+  return (bill && billChanges(bill, r).find(c => c.id === bill.bouts[0]?.id)) ?? null;
 }
+const frontNews = (r: WeekReport): string | null => majorNews(r, mainChange(r));
+/** The story that week's paper ran (I522), printed from the facts it saved; null for a paper without one. */
+function toldOf(r: WeekReport) {
+  const t = game?.editions?.[r.week];
+  return isTold(t) ? { t, ...tell(t.n, t.v) } : null;
+}
+/** The plain account a road week ran. */
+function plainOf(r: WeekReport): RoadEdition | undefined {
+  const t = game?.editions?.[r.week];
+  return isTold(t) ? undefined : t;
+}
+const roadLead = (r: WeekReport) => r.cancelled.length ? null : loopLead(r.nights, r.week, plainOf(r), oldCopy(r));
 
 const oldCopy = (r: WeekReport) => r.week < (game?.briefFrom ?? Infinity);
 
+/** The official result of a big show's main event, with how often the two have met unless a story stands above it. */
+const officialLead = (r: WeekReport, big: Night, main: Night['matches'][number], under = false): string =>
+  saturdayLead(main, { town: big.town, day: 'Saturday', ...(big.kind === 'tentpole' ? { classic: classic() } : {}), attendance: big.attendance, capacity: big.capacity },
+    under ? null : metSoFar(main, [...(game?.reports ?? []).filter((x) => x.week < r.week), r]));
+const FINISH_BROKE = 'A finish broke down: it\'s on your desk.';
+const finishBroke = (r: WeekReport) => r.nights.some((n) => n.matches.some((m) => m.broken));
+/** The week in the paper's words: its story, with the big show's result under it when the story doesn't give it, or the plain account. */
+function paperLines(r: WeekReport): string[] {
+  const told = toldOf(r);
+  if (!told) return [weekHeadline(r)];
+  const night = bigShowOf(r), big = night && r.nights[night.at], main = big?.matches.at(-1), who = peopleIn(told.t.v);
+  const more = [night && main && !saysWho(told.t, night) ? officialLead(r, big!, main, true) : '', finishBroke(r) ? FINISH_BROKE : ''].filter(Boolean).join(' ');
+  if (!more) return [told.story];
+  // The story has named them in full, so the lines under it needn't.
+  const read = mentions([...(big ? onBill(big) : []), ...who], true);
+  read(who.join('. '));
+  return [told.story, read(more)];
+}
 /** A Saturday leads with the official result. On the road, use the whole week's record. */
 function weekHeadline(r: WeekReport): string {
   const big = r.nights.find(n => n.kind !== 'loop');
@@ -15904,7 +16009,7 @@ function weekHeadline(r: WeekReport): string {
     const house = big.attendance >= big.capacity ? 'a sold-out house' : `${big.attendance.toLocaleString('en-US')} (${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}% full)`;
     const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
     if (main && big.crew) {
-      say.push(saturdayLead(main, { town: big.town, day: 'Saturday', ...(big.kind === 'tentpole' ? { classic: classic() } : {}), attendance: big.attendance, capacity: big.capacity }, metSoFar(main, [...(game?.reports ?? []).filter((x) => x.week < r.week), r])));
+      say.push(officialLead(r, big, main));
     } else if (main) {
       const loser = main.winner === main.a ? main.b : main.a;
       const wd = worded(main);
@@ -15913,14 +16018,14 @@ function weekHeadline(r: WeekReport): string {
     }
   }
   if (!big) {
-    const series = r.cancelled.length ? null : loopLead(loop, r.week, game?.editions?.[r.week], game?.reports, oldCopy(r));
+    const series = roadLead(r);
     if (series && !frontNews(r)) say.push(series.lead);
     else if (loop.length) {
       const fullest = loop.reduce((best, n) => n.attendance > best.attendance ? n : best);
       say.push(`${fullest.town} drew ${fullest.attendance.toLocaleString('en-US')} on ${dayName(nightDate(r.week, fullest.day as Weekday))}.`);
     } else say.push('No matches this week.');
   }
-  if (r.nights.some((n) => n.matches.some((m) => m.broken))) say.push('A finish broke down: it\'s on your desk.');
+  if (finishBroke(r)) say.push(FINISH_BROKE);
   // What the headline promises comes first, then the main event or the week's best house (I490).
   const news = oldCopy(r) ? null : newsBout(r), first = news && newsLine(r, news);
   if (first) say.unshift(first);
@@ -15935,13 +16040,13 @@ function weekHeadline(r: WeekReport): string {
 // ---- the week's results screen (D140) -------------------------------------------------------------------------------
 
 /**
- * The front page's banner headline (D140; Codex R12), from the week's facts: a new champion or a vacancy, then a
+ * The front page's banner headline (D140; Codex R12): its story's (I522), or from the week's facts: a new champion or a vacancy, then a
  * cancelled Saturday, then the big show's main event, else who carried the loop.
  */
 function frontHeadline(r: WeekReport): string {
-  const news = frontNews(r);
+  const news = toldOf(r)?.headline ?? frontNews(r);
   if (news) return news;
-  const series = r.cancelled.length ? null : loopLead(r.nights, r.week, game?.editions?.[r.week], game?.reports, oldCopy(r));
+  const series = roadLead(r);
   if (series) return series.headline;
   const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
   if (main) return showHeadline(r, big!, main);
@@ -16191,7 +16296,7 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
   return illustratedPaper(r, {
     constants: C,
     level: level(), history: game!.reports, name: nameOf, face: id => face(id, 160), file: paperFile,
-    again: past ? null : watchAgain(r), headline: frontHeadline(r), story: weekHeadline(r), town: game!.editions?.[r.week]?.town, featuredBout, idByName, classicShort,
+    again: past ? null : watchAgain(r), headline: frontHeadline(r), story: paperLines(r), told: toldOf(r)?.t, town: plainOf(r)?.town, featuredBout, idByName, classicShort,
     narrow: level() === 'easy' ? EASY_NARROW : 1,
     why: (m, n) => {
       const b = weekBouts.find(x => x.id === (m.id ?? '') && x.a === m.a && x.b === m.b && x.card === n.kind);
@@ -16278,7 +16383,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
 /** The results line's headline (D180): the week's news when it's a title or a lost Saturday, else a sold-out house. */
 function resultsHeadline(r: WeekReport): string {
   const news = frontHeadline(r);
-  if (frontNews(r) || (!r.cancelled.length && loopLead(r.nights, r.week, game?.editions?.[r.week]))) return news;
+  if (toldOf(r) || frontNews(r) || roadLead(r)) return news;
   const full = [...new Set(r.nights.filter((n) => n.capacity > 0 && n.attendance >= n.capacity).map((n) => n.town))];
   return full.length ? `${listNames(full)} sold out` : news;
 }
@@ -16353,8 +16458,6 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     h('div', { class: 'section-head row', style: 'justify-content: space-between; align-items: baseline' },
       h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, weekLabel(r.week, false))),
       paperAbove ? null : h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, signedDollars(net)))),
-    !paperAbove && prefix === 'past' && !r.cancelled.length && !frontNews(r) && loopLead(r.nights, r.week, game?.editions?.[r.week])
-      ? h('div', { class: 'past-paper' }, h('h4', {}, frontHeadline(r)), h('p', {}, weekHeadline(r))) : null,
     weekMoney(r, `${prefix}-week-money`),
     r.budget ? h('p', { class: 'note' }, `December budget ${r.budget.adjusted ? 'adjusted: now' : 'committed:'} ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
     // The week's championship news, in an older week's report too (Codex R11).

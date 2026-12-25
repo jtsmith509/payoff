@@ -3,6 +3,8 @@ import type { Constants } from '@payoff/constants';
 import { h, type Child } from '../dom';
 import { business, boutGroups, newsBout, weeklyLine, storyNight } from '../courier';
 import { bigNews, type NewsLine } from '../big-news';
+import { tellsNews, type Told } from '../paper-choice';
+import { peopleIn } from '../paper-tell';
 import { paperPicks, type PaperPick } from '../recap-notes';
 import { againstForecast, heatNote, powerNote, rangeText, weekVerdict, type BoutRead } from '../expected';
 import type { WeekReport, NightLine, MatchLine } from '../report';
@@ -27,7 +29,10 @@ interface Paper {
   mast: Child;
   again: Child;
   headline: string;
-  story: string;
+  /** The week in the paper's words, a paragraph each. */
+  story: readonly string[];
+  /** The story it ran, if it ran one (I522). */
+  told?: Told;
   town?: string;
   featuredBout(n: NightLine): { m: MatchLine; stole: boolean } | null;
   idByName(name: string): string | undefined | null;
@@ -60,15 +65,17 @@ interface Paper {
 }
 
 /** The match on the cover, with its finish and what the night adds: the paper draws it, and so does Home's Courier tile (I491). */
-export function coverShot(r: WeekReport, p: Pick<Paper, 'town' | 'featuredBout' | 'idByName'>) {
+export function coverShot(r: WeekReport, p: Pick<Paper, 'told' | 'town' | 'featuredBout' | 'idByName'>) {
   const big = r.nights.find(n => n.kind !== 'loop');
   const loop = r.nights.filter(n => n.kind === 'loop');
   // The photograph shows the match the headline is about, even one below the main event (I490).
-  const news = newsBout(r);
-  const n = news?.n ?? big ?? loop.find(n => n.town === p.town) ?? storyNight(loop) ?? loop[0];
+  const news = newsBout(r), who = p.told ? peopleIn(p.told.v) : [];
+  // A story says which night it's about, and its people were in one of that night's matches.
+  const told = r.nights[p.told?.at ?? -1], theirs = told?.matches.findLast(m => who.length && who.slice(0, 2).every(x => x === m.a || x === m.b));
+  const n = news?.n ?? told ?? big ?? loop.find(n => n.town === p.town) ?? storyNight(loop) ?? loop[0];
   if (!n) return null;
-  const feature = big && !news ? p.featuredBout(n) : null;
-  const m = news?.m ?? feature?.m ?? n.matches.at(-1);
+  const feature = big && !news && !theirs && n === big ? p.featuredBout(n) : null;
+  const m = news?.m ?? theirs ?? feature?.m ?? n.matches.at(-1);
   if (!m) return null;
   const [a, b] = m.ids ?? [p.idByName(m.a), p.idByName(m.b)];
   if (!a || !b) return null;
@@ -214,9 +221,9 @@ function movers(r: WeekReport, p: Paper) {
     })));
 }
 
-/** Who left, a show called off, a program dropped (I501): beside the lead, never in place of it, so the picture still fits the headline. */
+/** Who left, a show called off, a program dropped (I501): beside the lead, never in place of it, so the picture still fits the headline. What the story has told isn't said again (I522). */
 function alsoNews(r: WeekReport, p: Paper) {
-  const lines = bigNews(r, p.name);
+  const lines = bigNews(r, p.name).filter(x => !tellsNews(p.told, { ...(x.id ? { who: p.name(x.id) } : {}), ...(x.letter ? { letter: x.letter } : {}) }));
   return !lines.length ? null : h('section', { class: 'ink-also', id: 'fp-also' }, heading('Also in the news'), lines.map((x, i) =>
     h('div', { class: 'ink-pick' + (x.id ? '' : ' no-face') },
       x.id ? h('span', { class: 'ink-thumb', 'aria-hidden': 'true' }, p.face(x.id)) : null,
@@ -234,7 +241,7 @@ export function illustratedPaper(r: WeekReport, p: Paper) {
     h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, p.headline),
     h('div', { class: 'ink-cover' + (photograph ? ' paired' : '') }, photograph,
       h('div', { class: 'ink-story' },
-        h('p', { class: 'fp-lead headline', id: 'week-headline' }, p.story),
+        h('div', { class: 'fp-lead headline', id: 'week-headline' }, p.story.map(x => h('p', {}, x))),
         h('div', { class: 'fp-money' }, h('div', { class: 'num results-money', id: 'results-money' },
           money.map((item, i) => {
             const [figure, label] = item.split(' ');

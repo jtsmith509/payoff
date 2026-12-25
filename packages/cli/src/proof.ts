@@ -5,20 +5,23 @@ import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS as ai, boutIdeas, earliestCrowning, pairKey, positionLabel, promotionProfile,
-  pronounsOf, RENEW_BAR, tick, townAtIndex, weekNights, type BoutIdea, type Pronouns, type SimHooks, type WeekCards, type Weekday,
+  pronounsOf, RENEW_BAR, tick, townAtIndex, weekNights, type BoutIdea, type Pronouns, type SimHooks, type TickResult, type WeekCards, type Weekday,
 } from '@payoff/engine';
 import { paperLead } from '@payoff/media';
 import { venueOf } from '../../web/src/bill';
 import { dayName, nightDate } from '../../web/src/civil';
 import { metSoFar, saturdayLead } from '../../web/src/saturday-lead';
 import { chooseEdition, loopLead, majorNews, mentions, onBill, type RoadEdition } from '../../web/src/courier';
+import { bigShowOf, isTold, saysWho, type Editions } from '../../web/src/paper-choice';
+import { PAPER_STORIES } from '../../web/src/paper-stories';
+import { peopleIn, tell } from '../../web/src/paper-tell';
+import { weekStory } from '../../web/src/paper-week';
 import { ideaLine, ideaReason, markedAdvice, reasonAdds } from '../../web/src/ideas';
 import { bookersMarks } from '../../web/src/booker-main';
 import { full, thisWeek } from '../../web/src/booker-lines';
 import { optionMark, premiseFor } from '../../web/src/premise';
 import { listNames } from '../../web/src/screens/formatters';
 import { nameIn, weekReport, type MatchLine, type NightLine, type WeekReport } from '../../web/src/report';
-import { STORIES, type RoadStory } from '../../web/src/road-stories';
 import { NEW_GAME, PROMOTION } from '../../web/src/scenarios';
 import { crowdHeard, crowdSay } from '../../web/src/styles';
 
@@ -106,24 +109,6 @@ export function statesEscapes(code: string, count = 0, held = false) {
   return count > 0 && (code === 'settle_payback' || (code === 'build_turn' && (held || count >= 2)));
 }
 
-interface RoadFacts {
-  finish: string; attendance: number; capacity: number; highest: boolean; best: boolean;
-  less?: boolean; main: boolean; previous: boolean[]; // Did this winner win each meeting in the preceding week?
-}
-/** A road that drew less than the week before, with as many nights: no biggest crowd to boast of (I516). */
-const roadOf = (r: WeekReport) => r.nights.filter(n => n.kind === 'loop');
-const fellFrom = (r: WeekReport, last?: WeekReport) => !!last && last.week === r.week - 1 && roadOf(last).length === roadOf(r).length &&
-  roadOf(r).reduce((a, n) => a + n.attendance, 0) < roadOf(last).reduce((a, n) => a + n.attendance, 0);
-export function roadFact(story: Pick<RoadStory, 'finish' | 'fact'>, x: RoadFacts) {
-  const sold = x.attendance === x.capacity && x.capacity > 0, thin = x.attendance * 2 < x.capacity;
-  const facts = {
-    sold, thin, biggest: x.highest && !x.less && !sold, best: x.best, ordinary: (!x.highest || !!x.less) && !x.best && !sold && !thin,
-    revenge: x.previous.length > 0 && x.previous.every(won => !won),
-    repeat: x.previous.length > 0 && x.previous.every(Boolean), main: x.main,
-  };
-  return story.finish === x.finish && facts[story.fact];
-}
-
 const situations = ['Belt won', 'Champion beaten for the belt', 'Belt kept', 'Belt vacated', 'Title rematch',
   'First broadcast', 'Renewed', 'Refused', 'Audience at or above bar', 'Audience below bar'] as const;
 type Situation = typeof situations[number];
@@ -135,15 +120,28 @@ const meetings = (r: WeekReport, pair: string) => r.nights.flatMap(n => n.matche
 const money = (n: number) => n.toLocaleString('en-US');
 
 // The two front-page slots are assembled in main.ts. Use the real writers and the same ordering here.
-function front(seed: number, r: WeekReport, past: WeekReport[], history: RoadEdition[], classic: string,
+function front(result: TickResult, r: WeekReport, past: WeekReport[], editions: Editions, classic: string,
   cards: WeekCards, name: (id: string) => string, used: Set<string>, check: Check, add: (kind: Kind, text: string) => void) {
   const big = r.nights.find(n => n.kind !== 'loop');
   const advertised = cards.big?.matches.at(-1), actual = big && lastBout(big);
   const changed = advertised && (!actual || keyOf(actual) !== pairKey(...advertised.wrestlers));
   const news = majorNews(r, null) ?? (changed ? advertised.wrestlers.map(name).join('–') + ' off the bill' : null);
-  const ed = !big && !news && !r.cancelled.length ? chooseEdition(r.nights, r.week, history, past.at(-1), history, seed, past) : null;
-  if (ed) history.push(ed);
-  const road = !big && !news && !r.cancelled.length ? loopLead(r.nights, r.week, ed ?? undefined, past) : null;
+  const told = weekStory(r, past, result, classic.replace(/^the /i, ''), editions, !!changed);
+  const ed = !told && !big && !news && !r.cancelled.length ? chooseEdition(r.nights, r.week, Object.values(editions).filter((e): e is RoadEdition => !isTold(e))) : null;
+  if (told ?? ed) editions[r.week] = told ?? ed!;
+  if (told) {
+    const { headline, story } = tell(told.n, told.v), night = bigShowOf(r), main = big && lastBout(big);
+    check('paper', headline + ' ' + story, !/[{}[\]|]|undefined|null|NaN/.test(headline + story), 'a mark nobody filled in');
+    used.add('Story');
+    add('Lead', headline);
+    add('Road', headline + ' — ' + story);
+    const read = mentions([...(big ? onBill(big) : []), ...peopleIn(told.v)], true);
+    read(peopleIn(told.v).join('. '));
+    add('Second', story + (night && big && main && !saysWho(told, night) ? ' ' + read(saturdayLead(main, { town: big.town, day: 'Saturday', ...(big.kind === 'tentpole' ? { classic } : {}), attendance: big.attendance, capacity: big.capacity }, null)) : ''));
+    for (const item of r.items.filter(x => x.channel === 'sports_page').slice(0, 4)) add('Clipping', item.headline + ' — ' + item.body);
+    return;
+  }
+  const road = !big && !news && !r.cancelled.length ? loopLead(r.nights, r.week, ed ?? undefined, false) : null;
   let headline = news ?? road?.headline;
   let second = road?.lead;
   if (big && actual) {
@@ -188,26 +186,10 @@ function front(seed: number, r: WeekReport, past: WeekReport[], history: RoadEdi
   }
   add('Second', second);
   if (road && ed) {
-    const n = r.nights.find(y => y.town === ed.town)!, m = lastBout(n);
-    const prev = past.length ? meetings(past.at(-1)!, keyOf(m)) : [];
-    const story = ed.form.startsWith('story/') ? STORIES[Number(ed.form.split('/')[1]) - 1] : undefined;
-    const best = m.critic !== null && r.nights.every(y => n === y || (lastBout(y).critic ?? Infinity) < m.critic!);
-    const highest = r.nights.every(y => n === y || y.attendance < n.attendance);
+    const m = lastBout(r.nights.find(y => y.town === ed.town)!);
     add('Road', road.headline + ' — ' + road.lead);
     check('courier', road.lead, !/\{\w+\}/.test(road.lead) && r.nights.every(y => lastBout(y).winnerId === m.winnerId &&
       lastBout(y).finish === m.finish && keyOf(lastBout(y)) === keyOf(m)), 'loop winner, finish, pair or unfilled field');
-    if (story) {
-      const read = mentions(onBill(n));
-      read(road.headline);
-      const winner = m.winner && read(m.winner);
-      check('road-stories', road.lead, roadFact(story, {
-        highest, best, less: fellFrom(r, past.at(-1)), attendance: n.attendance, capacity: n.capacity, finish: m.finish, main: prev.some(y => y.slot === 'main'),
-        previous: prev.map(y => y.winnerId === m.winnerId && y.winner === m.winner),
-      }) && (!['repeat', 'revenge'].includes(story.fact) || prev.every(y => y.winnerId && !y.broken)) &&
-        (!story.lead.includes('{Crowd}') || road.lead.includes(money(n.attendance))) &&
-        (!story.lead.includes('{Winner}') || !!winner && road.lead.toLowerCase().includes(winner.toLowerCase())) &&
-        (!story.lead.includes('{Hall}') || road.lead.includes(venueOf(n.townId!, n.town).name)), 'column claim or fill');
-    }
   }
   for (const item of r.items.filter(x => x.channel === 'sports_page').slice(0, 4)) add('Clipping', item.headline + ' — ' + item.body);
 }
@@ -220,7 +202,7 @@ function season(seed: number) {
     townMemory: true, styleFit: true, settledMemory: true, moves: true,
   });
   const used = new Set<string>();
-  const rows: Reading[] = [], issues: Issue[] = [], candidates: Candidate[] = [], history: RoadEdition[] = [];
+  const rows: Reading[] = [], issues: Issue[] = [], candidates: Candidate[] = [], editions: Editions = {};
   const checks: Record<string, number> = {}, past: WeekReport[] = [], streak = new Map<string, number>();
   const visits = new Map<string, NightLine[]>(), titlePairs = new Set<string>();
   let firstAir = true;
@@ -431,7 +413,7 @@ function season(seed: number) {
         check('media/index', text, ok, 'clipping · ' + mail?.claim + ' · ' + mail?.sender + ' · ' + mail?.occurredDay);
       }
     }
-    front(world.identity.seed, r, past, history, promotionProfile(after.promotion).tentpoleName, approved, name, used, check, add);
+    front(result, r, past, editions, promotionProfile(after.promotion).tentpoleName, approved, name, used, check, add);
     const names = [...new Set([...r.nights.flatMap(n => n.matches.flatMap(m => [m.a, m.b])),
       ...world.promotion!.roster.map(name), ...after.promotion!.roster.map(bill)])];
     const normalize = dictionary(names.flatMap(x => [x, x.split(' ').at(-1)!]), [
@@ -441,7 +423,7 @@ function season(seed: number) {
     past.push(r);
     world = after;
   }
-  return { seed, rows, issues, candidates, checks, used: [...used], columns: history.filter(x => x.form.startsWith('story/')).map(x => x.form) };
+  return { seed, rows, issues, candidates, checks, used: [...used], columns: Object.values(editions).filter(isTold).map(x => String(x.n)) };
 }
 
 type Season = ReturnType<typeof season>;
@@ -493,7 +475,7 @@ async function run() {
   const readers = Object.fromEntries(kinds.map(k => [k, readerWeeks(rows.filter(x => x.kind === k))]));
   const repeats = Object.entries(stats).flatMap(([kind, s]) => s.recent.map(r => ({ kind, ...r })))
     .sort((a, b) => b.eight - a.eight).slice(0, 5);
-  const reach = { families: [...new Set(results.flatMap(r => r.used))].sort(), authored: STORIES.length, used: new Set(columns).size, printed: columns.length,
+  const reach = { families: [...new Set(results.flatMap(r => r.used))].sort(), authored: PAPER_STORIES.length, used: new Set(columns).size, printed: columns.length,
     returns: results.reduce((n, r) => n + r.columns.length - new Set(r.columns).size, 0) };
   console.log(JSON.stringify({ seconds: (Date.now() - start) / 1000, workers, stats, readers, repeats, reach, checks,
     issues: results.flatMap(r => r.issues), situations: schedule(results) }, null, 2));

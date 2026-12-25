@@ -1,3 +1,19 @@
+# The Courier with its own stories (Version 388)
+
+**The front page has nearly stopped repeating itself.** Before, 109 of 2,080 lead headlines used a wording from the last eight weeks. Now 4 do: three are two different stories that share a headline, and one is the plain line about an injury.
+
+The same 40 promotions of one year, before and after, counting a line whose wording had already appeared in that career:
+
+| Line | In the last eight weeks | In the last year | Different wordings |
+|---|---:|---:|---:|
+| Lead headline | 109 → 4 | 255 → 27 | 110 → 287 |
+| First sentence | 44 → 3 | 90 → 5 | 426 → 736 |
+| The story | 2 → 0 | 3 → 0 | 237 → 661 |
+
+- **Nothing told twice.** Over 40 promotions of two years and 20 Roads to December, a story led 3,993 of 4,400 papers, and no story ran twice within a year. In the rest the paper gave a plain account, or led with news that has none: a canceled night, a changed main event, a second injury in a year.
+- **Nothing told wrong.** [`recount.py`](../../design/stories/recount.py) works from the saved results and shares no code with the game. It recounted every story that could have run in those careers, 37,872 of them, and found no wrong name, date, score or crowd. One story (165, about the station) never came up.
+- **Still repeating.** The clippings when a feud ends (108 of 833 within eight weeks) and the lines At ringside (1,461 of 2,731) are the same as before. They are the next writing to do.
+
 # The Courier after Version 320
 
 **The difference a player will notice is in the booker's voice.** On the main call, a reason repeated word for word in 243 of 2,080 weeks before the change and never within eight weeks afterward, while someone opening every bout still sees the same short booking decisions in 2,027 weeks.

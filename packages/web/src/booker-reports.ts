@@ -1,6 +1,7 @@
 /** Private, dated correspondence. Only the facts the office can give this player go on file. */
 import { attractionOpen, calendarWeek, type WrestlerState } from '@payoff/engine';
-import { dayDate, saturdayOf } from './civil';
+import { dateFull, dayDate, saturdayOf } from './civil';
+import { shortDate } from './inbox-desk';
 import { goalMoney } from './story-goals';
 import type { Difficulty } from './save';
 import type { Plan } from './plans';
@@ -25,7 +26,8 @@ export interface Brief extends Letterhead {
   star?: { id: string; name: string; power: number };
   pair?: { ids: string[]; names: string[]; weeks: number; last?: string; forecast?: string };
   show?: { week: number; town: string };
-  saturday?: { town: string; attendance: number; capacity: number; a: string; b: string; stars: number };
+  /** The last Saturday run, and its week: the note under the next show's date looks back on it (I521). */
+  saturday?: { week: number; town: string; attendance: number; capacity: number; a: string; b: string; stars: number };
   cash: number; costs?: number; change?: number;
   classic?: { name?: string; needed: number; target: number; week: number; margin: string };
   objective?: string;
@@ -73,12 +75,12 @@ function saturdayNote(b: Brief): string | undefined {
   const strong = s.stars >= 4;
   const advice = strong ? (full ? 'There’s a return bout worth saving for a big night.' : 'That rating belongs on the next bill.')
     : full ? 'That crowd might go for a fresh challenger.' : 'We could try another pair on top.';
-  const rating = s.stars + (s.stars === 1 ? ' star' : ' stars');
+  const rating = s.stars + (s.stars === 1 ? ' star' : ' stars'), day = shortDate(dateFull(saturdayOf(s.week)));
   return [
-    `We had ${paid} through the door in ${s.town} for ${pair}. The main event took ${rating}.`,
-    `I’ve got ${paid} on the gate sheet from ${s.town}. ${pair} earned ${rating} on top.`,
-    `${pair} went on last in ${s.town}. We drew ${paid} and the bout got ${rating}.`,
-    `My Saturday figures for ${s.town} come to ${paid} paid and ${rating} for ${pair}.`,
+    `We had ${paid} through the door in ${s.town} on ${day} for ${pair}. The main event took ${rating}.`,
+    `I’ve got ${paid} on the gate sheet for ${day} in ${s.town}. ${pair} earned ${rating} on top.`,
+    `${pair} went on last in ${s.town} on ${day}. We drew ${paid} and the bout got ${rating}.`,
+    `My figures for ${day} in ${s.town} come to ${paid} paid and ${rating} for ${pair}.`,
   ][(calendarWeek(b.week).month - 1) % 4] + ' ' + advice;
 }
 
@@ -110,7 +112,7 @@ export function issueReport(b: Brief): Issue {
       say(...BOOKS_WORDS[change && change > 0 ? 'up' : 'down'][(calendarWeek(b.week).month - 1) % 3]!)) });
   }
   if (show && show.week !== classic?.week) {
-    notes.push({ title: show.town + ' · ' + date(show.week), to: 'card', until: show.week,
+    notes.push({ title: 'Next: ' + show.town + ' · ' + date(show.week), to: 'card', until: show.week,
       text: saturdayNote(b) ?? say(star ? 'I’d save a fresh opponent for ' + star.name + '. We can sell a return bout on the road.'
         : 'I’d hold our best match for Saturday. That leaves us a thinner bill on the road.',
         `A fresh pair in ${show.town} would give us a return bout to sell.`, 'That’s our next big gate.'),

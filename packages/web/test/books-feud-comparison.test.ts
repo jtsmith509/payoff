@@ -13,17 +13,21 @@ describe('Weeks in the Books', () => {
   const current = [17, 18, 19, 20].map(i => week(i, -1550, 400, 25050));
   it('takes closing cash and averages complete weekly totals, including Saturday, before comparing printed figures', () => {
     expect(booksComparison([...opening, ...current], 1)?.rows).toMatchObject([
-      { label: 'Opening · Weeks 1–4, 1952', cells: ['$400', '$750', '375.0'] },
-      { label: 'Current · Weeks 17–20, 1952', cells: ['−$16', '$251', '400.0'] },
-      { label: 'Change', cells: ['−$416', '−$499', '+25.0'] },
+      { label: 'Opening · Weeks 1–4, 1952', cells: ['$400', '$750', '375'] },
+      { label: 'Current · Weeks 17–20, 1952', cells: ['−$16', '$251', '400'] },
+      { label: 'Change', cells: ['−$416', '−$499', '+25'] },
     ]);
+  });
+  it('prints crowds as whole people, thousands and all (I522)', () => {
+    const busy = [1, 2, 3, 4, 17, 18, 19, 20].map(i => week(i, 0, i < 5 ? 6984 : 7204 + i % 2, 0));
+    expect(booksComparison(busy, 1)?.rows.map(r => r.cells.at(-1))).toEqual(['6,984', '7,205', '+221']);
   });
   it('lines up the same four weeks a year ago, even across New Year', () => {
     const all = Array.from({ length: 106 }, (_, i) => week(i + 1, 100 * (i + 1), 100 + i, 1000 * i));
     expect(booksComparison(all, 1)?.rows).toMatchObject([
-      { label: 'Last year · Weeks 51–52, 1952 and 1–2, 1953', cells: ['$54', '$515', '151.5'] },
-      { label: 'Current · Weeks 51–52, 1953 and 1–2, 1954', cells: ['$106', '$1,035', '203.5'] },
-      { cells: ['+$52', '+$520', '+52.0'] },
+      { label: 'Last year · Weeks 51–52, 1952 and 1–2, 1953', cells: ['$54', '$515', '152'] },
+      { label: 'Current · Weeks 51–52, 1953 and 1–2, 1954', cells: ['$106', '$1,035', '204'] },
+      { cells: ['+$52', '+$520', '+52'] },
     ]);
     expect(booksComparison(all.slice(0, 55), 1)?.rows[0]?.label).toContain('Opening');
     expect(booksComparison(all.slice(0, 56), 1)?.rows[0]?.label).toBe('Last year · Weeks 1–4, 1952');
@@ -50,25 +54,25 @@ describe('Matches in one running feud', () => {
   it('excludes an earlier feud and another pair, reads week-end heat even on early nights, and subtracts rounded averages', () => {
     const old = { ...last, week: 7 };
     expect(compare([old, first, last])?.rows).toMatchObject([
-      { label: 'First two', cells: ['1.12', '250.0', '2.75★'] },
-      { label: 'Last two', cells: ['1.99', '200.5', '1.63★'] },
-      { label: 'Change', cells: ['+0.87', '−49.5', '−1.12★'] },
+      { label: 'First two', cells: ['1.12', '250', '2.75★'] },
+      { label: 'Last two', cells: ['1.99', '201', '1.63★'] },
+      { label: 'Change', cells: ['+0.87', '−49', '−1.12★'] },
     ]);
   });
   it('uses the first and latest of three and never invents a second match', () => {
     const one = { week: 8, nights: [night(150, 4, 1.32)] };
     expect(compare([])).toBeNull();
-    expect(compare([one])?.rows).toMatchObject([{ label: 'First match', cells: ['1.32', '150.0', '4.00★'] }]);
+    expect(compare([one])?.rows).toMatchObject([{ label: 'First match', cells: ['1.32', '150', '4.00★'] }]);
     expect(compare([one, last])?.rows).toMatchObject([
-      { label: 'First match', cells: ['1.32', '150.0', '4.00★'] },
-      { label: 'Latest', cells: ['1.99', '191.0', '2.25★'] },
-      { cells: ['+0.67', '+41.0', '−1.75★'] },
+      { label: 'First match', cells: ['1.32', '150', '4.00★'] },
+      { label: 'Latest', cells: ['1.99', '191', '2.25★'] },
+      { cells: ['+0.67', '+41', '−1.75★'] },
     ]);
   });
   it('uses billed names only without IDs and omits missing estimates and unrated comparisons', () => {
     const older = { week: 8, nights: [{ attendance: 42, matches: [{ a: 'B', b: 'A', critic: null }] }] };
     expect(compare([older, { week: 9, nights: [night(80, 3)] }])?.rows.map(r => r.cells))
-      .toEqual([['42.0', '—'], ['80.0', '3.00★'], ['+38.0', '—']]);
+      .toEqual([['42', '—'], ['80', '3.00★'], ['+38', '—']]);
     expect(compare([older], true)).toBeNull();
   });
   it('on Champion shows the public stars and heat grades only, with no change inside a grade', () => {

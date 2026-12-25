@@ -43,11 +43,12 @@ function tally(m: MatchLine, met: Met, over: boolean): string {
     : ` They have met ${fewWords(met.n)} times, and ${met.a > met.b ? m.a : m.b} has won ${Math.max(met.a, met.b) === met.n ? 'all of them' : fewWords(Math.max(met.a, met.b))}.`;
 }
 
-export function saturdayLead(m: MatchLine, at: { town: string; day: string; classic?: string; attendance: number; capacity: number }, met: Met): string {
+/** `met` is null under a story, which has its own way of counting (I522). */
+export function saturdayLead(m: MatchLine, at: { town: string; day: string; classic?: string; attendance: number; capacity: number }, met: Met | null): string {
   const n = at.attendance.toLocaleString('en-US'), full = at.capacity > 0 && at.attendance >= at.capacity;
   const house = full ? `with all ${n} seats sold` : at.attendance * 2 < at.capacity ? `before ${n} in a hall that holds ${at.capacity.toLocaleString('en-US')}` : `before ${n}`;
   const loser = m.winner === m.a ? m.b : m.a;
   const rating = m.critic === null ? '' : `, and our critic gave it ${starText(m.critic)}`;
   const cause = m.scene === 'break-1' && sceneFor(m) === m.scene ? ` ${loser} refused to break.` : '';
-  return `${decision(m)} in the main event ${at.classic ? `of the ${at.classic}` : `in ${at.town} on ${at.day}`}, ${house}. It went ${m.minutes} minute${m.minutes === 1 ? '' : 's'}${rating}.${cause}${m.belt ? ` ${beltDecision(m.belt)}` : ''}${tally(m, met, m.blowoff)}`;
+  return `${decision(m)} in the main event ${at.classic ? `of the ${at.classic}` : `in ${at.town} on ${at.day}`}, ${house}. It went ${m.minutes} minute${m.minutes === 1 ? '' : 's'}${rating}.${cause}${m.belt ? ` ${beltDecision(m.belt)}` : ''}${met ? tally(m, met, m.blowoff) : ''}`;
 }

@@ -90,15 +90,14 @@ export function townComparisonRows(g: Save, town: Pick<Town, 'id' | 'popularity'
   const mean = (group: Visit[], k: 'attendance' | 'gate') =>
     group.length ? group.reduce((sum, x) => sum + x.n[k], 0) / group.length : null;
   const figures = (group: Visit[], pop: number) => ({
-    mood: moodOf(pop), paid: mean(group, 'attendance')?.toFixed(1) ?? '—', gate: mean(group, 'gate'),
+    mood: moodOf(pop), paid: reading(mean(group, 'attendance'), 'crowd'), gate: mean(group, 'gate'),
   });
   const now = figures(visits.slice(0, 4), town.popularity);
   const old = figures(visits.slice(-4), first?.popularity ?? town.popularity);
-  const line = (x: typeof now) => [x.mood, x.paid, money(x.gate)];
+  const line = (x: typeof now) => [x.mood, display(x.paid, 'crowd'), money(x.gate)];
   return rows(g, visits.length >= 5 ? first?.week : undefined, line(now), () => line(old), () => {
-    const d = Number(now.paid) - Number(old.paid);
     return [now.mood === old.mood ? '=' : town.popularity > first!.popularity ? '↑' : '↓',
-      sign(d) + Math.abs(d).toFixed(1), difference(old.gate, now.gate)];
+      display(now.paid! - old.paid!, 'crowd', true), difference(old.gate, now.gate)];
   });
 }
 
@@ -107,14 +106,14 @@ type Figure = number | null;
 type Format = 'cash' | 'crowd' | 'stars' | 'heat' | 'grade';
 interface Column { label: string; format: Format; first: Figure; current: Figure }
 
-// Keep the rounded readings in hundredths (tenths for crowds), whole dollars or grade steps.
+// Keep the rounded readings in hundredths, whole people (I522), whole dollars or grade steps.
 // The difference must agree with the two printed numbers, including at a half dollar or eighth star.
 function reading(x: Figure, format: Format): Figure {
   if (x === null || !Number.isFinite(x)) return null;
   switch (format) {
     case 'grade': return LETTER_BANDS.indexOf(feudGrade(x));
     case 'cash': return Math.sign(x) * Math.round(Math.abs(x) / 100);
-    case 'crowd': return Math.round(x * 10);
+    case 'crowd': return Math.round(x);
     default: return Math.round(Number(x.toFixed(2)) * 100);
   }
 }
@@ -124,7 +123,7 @@ function display(x: Figure, format: Format, change = false): string {
   if (format === 'grade') return change ? (x > 0 ? '↑' : x < 0 ? '↓' : '=') : LETTER_BANDS[x]!.replace('-', '−');
   const v = Math.abs(x), prefix = change || x < 0 ? sign(x) : '';
   if (format === 'cash') return prefix + dollars(v * 100);
-  if (format === 'crowd') return prefix + (v / 10).toFixed(1);
+  if (format === 'crowd') return prefix + v.toLocaleString('en-US');
   return prefix + (v / 100).toFixed(2) + (format === 'stars' ? '★' : '');
 }
 
