@@ -19,6 +19,7 @@ import { createInterface } from 'node:readline/promises';
 import { parseChoice, runIncident, type Decide } from './incident';
 import { runHarness } from './harness';
 import { runDraftHarness } from './draft-harness';
+import { runPayTricks } from './pay-tricks';
 import { runPayHarness } from './pay-harness';
 import { runOpeningPayHarness } from './opening-pay-harness';
 import { runStyleHarness } from './style-harness';
@@ -261,6 +262,11 @@ async function main(argv: readonly string[]): Promise<number> {
     console.log(report);
     return 0;
   }
+  if (cmd === 'paytricks') {
+    const seeds = parseSeeds(arg(args, 'seeds') ?? '1-40');
+    console.log(await runPayTricks(seeds, arg(args, 'out') ?? 'out/paytricks', Number(arg(args, 'workers') ?? 4)));
+    return 0;
+  }
   if (cmd === 'opening-pay') {
     const seeds = parseSeeds(arg(args, 'seeds') ?? '1-40');
     console.log(runOpeningPayHarness(seeds, Number(arg(args, 'years') ?? 1), arg(args, 'out') ?? 'out/opening-pay', c));
@@ -403,7 +409,7 @@ async function main(argv: readonly string[]): Promise<number> {
     else console.log(`replay of week ${week}: reconstructed; no comparison failed, but not everything could be checked (see above) → ${files}`);
     return r.ok ? 0 : 1;
   }
-  console.error('usage:\n  sim draft --seeds 1-50 [--out out/draft]\n  sim champion --seeds 1-40 [--out out/champion]\n  sim belt --seeds 1-40 [--out out/belt]\n  sim saturdays --seeds 1-25 [--out out/saturdays]\n  sim road --seeds 1-25 [--moves on|off] [--december on|off] [--out out/road]\n  sim finishes --seeds 1-100 [--setup 1-3000] [--out out/finishes]\n  sim feuds --seeds 1-40 [--feuds on|off] [--grow 1.8] [--out out/feuds]\n  sim promos --seeds 1-40 [--policy off|booker|match|self|develop|ends[,…]] [--weeks 52] [--opener 1.04] [--closer 0.03] [--out out/promos]\n  sim rent --seeds 1-100 [--rates 0.27/0,0.3/0] [--cash 100000,30000] [--out out/rent]\n  sim air --seeds 1-120 [--weeks 104] [--plans none,booker,...] [--out out/air]\n  sim air --study ledger|heat|once|rest|lasting --seeds 901-940 [--plans booker,reader]\n  sim air --worth --seeds 1-60 [--times 1] [--out out/air]\n  sim bids --seeds 1-40 [--policies local,hour,...] [--moves on|off] [--out out/bids]\n  (champion, belt, saturdays, tv, road and bids take --moves on|off: the rules a new game starts with, with or without the move rules; --halls on|off the same for the hall rent, --admission on|off for the Saturday price, --finishes on|off for falls, draws and stipulations, --feuds on|off for declared and grown feuds, --promos on|off for the promo rules, --promo-ends on|off for the promo ends, and for sim tv --offers on|off for the offers; sim harness takes --finishes on and --promos on too)\n  sim pay --seeds 1-40 [--years 5] [--out out/pay]\n  sim dealstv --seeds 1-60 [--years 2] [--out out/dealstv]\n  sim talent --seeds 1-20 [--years 5] [--out out/talent]\n  sim booker --seeds 1-8 [--variants current,range] [--out out/booker]\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W\n  sim incident [--seed 7] [--week 104] [--choose fire|suspend:N|angle|right|verify|none|ai (combine with +)] [--then …]');
+  console.error('usage:\n  sim draft --seeds 1-50 [--out out/draft]\n  sim champion --seeds 1-40 [--out out/champion]\n  sim belt --seeds 1-40 [--out out/belt]\n  sim saturdays --seeds 1-25 [--out out/saturdays]\n  sim road --seeds 1-25 [--moves on|off] [--december on|off] [--out out/road]\n  sim finishes --seeds 1-100 [--setup 1-3000] [--out out/finishes]\n  sim feuds --seeds 1-40 [--feuds on|off] [--grow 1.8] [--out out/feuds]\n  sim promos --seeds 1-40 [--policy off|booker|match|self|develop|ends[,…]] [--weeks 52] [--opener 1.04] [--closer 0.03] [--out out/promos]\n  sim rent --seeds 1-100 [--rates 0.27/0,0.3/0] [--cash 100000,30000] [--out out/rent]\n  sim air --seeds 1-120 [--weeks 104] [--plans none,booker,...] [--out out/air]\n  sim air --study ledger|heat|once|rest|lasting --seeds 901-940 [--plans booker,reader]\n  sim air --worth --seeds 1-60 [--times 1] [--out out/air]\n  sim bids --seeds 1-40 [--policies local,hour,...] [--moves on|off] [--out out/bids]\n  (champion, belt, saturdays, tv, road and bids take --moves on|off: the rules a new game starts with, with or without the move rules; --halls on|off the same for the hall rent, --admission on|off for the Saturday price, --finishes on|off for falls, draws and stipulations, --feuds on|off for declared and grown feuds, --promos on|off for the promo rules, --promo-ends on|off for the promo ends, and for sim tv --offers on|off for the offers; sim harness takes --finishes on and --promos on too)\n  sim paytricks [--seeds 1-40] [--workers 4] [--out out/paytricks]\n  sim pay --seeds 1-40 [--years 5] [--out out/pay]\n  sim dealstv --seeds 1-60 [--years 2] [--out out/dealstv]\n  sim talent --seeds 1-20 [--years 5] [--out out/talent]\n  sim booker --seeds 1-8 [--variants current,range] [--out out/booker]\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W\n  sim incident [--seed 7] [--week 104] [--choose fire|suspend:N|angle|right|verify|none|ai (combine with +)] [--then …]');
   return 2;
 }
 
