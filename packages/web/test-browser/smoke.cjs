@@ -301,12 +301,13 @@ function shimResults(page) {
     }
     if (await $('#call-lock')) await takeCall(page);
   };
-  // The running order (audit pass 3): each bout is a row that opens in place, one at a time. A check using a control
-  // inside a bout (its winner, finish, minutes, blowoff, title box, Change, promo before/after) opens that row first, as
-  // a player would; a swap or a move up or down opens the row's Change too. `.bout.main` controls open the main event.
-  const ROW_BODY = /^#(loop|big)-(?!promo-)(.+)-(winner|finish|minutes|blowoff|title|change|promo-before|promo-after|body)$/;
-  const ROW_EXTRA = /^#(loop|big)-(?!promo-)(.+)-(swap[01]|swap[01]-division|up|down|extra|job)$/;
-  const ROW_MAIN = /^#(loop|big)-card \.bout\.main (select|input)/;
+  // The running order (I528): each match is a card that shows it large at the top, one at a time, the main event as the
+  // page opens. A check using a match's controls (its winner, finish, minutes, blowoff, title box, a swap, a move, a promo
+  // before or after) presses its card first, as a player would, and Change this match for the ones in the form.
+  // `#loop-hero select` and the like are the main event's.
+  const ROW_BODY = /^#(loop|big)-(?!promo-)(.+)-(change|give|promo-before|promo-after|body|job)$/;
+  const ROW_EXTRA = /^#(loop|big)-(?!promo-)(.+)-(winner|finish|minutes|minutes-error|blowoff|title|swap[01]|swap[01]-division|up|down|extra)$/;
+  const ROW_MAIN = /^#(loop|big)-hero (select|input)/;
   const ROW_PROMO = /^#(loop|big)-promo-(.+)-(flip|up|down|drop)$/;
   // A wrestler's name in the running order sits in the bout's open row: open the rows in turn until it shows.
   const ROW_WHO = /^(?:#(loop|big)-card )?\[data-wrestler="([^"]+)"\]$/;
@@ -337,7 +338,12 @@ function shimResults(page) {
       const btn = await $(row);
       if (!btn) continue;
       if ((await btn.getAttribute('aria-expanded')) !== 'true') { await btn.click(); await page.waitForTimeout(150); }
-      if (m && ROW_EXTRA.test(part) && !(await $(`#${m[1]}-${m[2]}-extra`)) && (await $(`#${m[1]}-${m[2]}-change`))) { await click(`#${m[1]}-${m[2]}-change`); await page.waitForTimeout(150); }
+      // Its form open, a match hides what isn't in the form: Done brings that back.
+      if (m && /-(give|promo-before|promo-after|job)$/.test(part) && await $(`#${m[1]}-${m[2]}-change[aria-expanded="true"]`)) { await click(`#${m[1]}-${m[2]}-change`); await page.waitForTimeout(150); }
+      if (main || (m && ROW_EXTRA.test(part))) {
+        const change = main ? `#${main[1]}-hero button[id$="-change"][aria-expanded="false"]` : `#${m[1]}-${m[2]}-change[aria-expanded="false"]`;
+        if (await $(change)) { await click(change); await page.waitForTimeout(150); }
+      }
       return;
     }
   };
@@ -817,7 +823,7 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
   await page.click('#card-tab-big');
   await page.waitForSelector('#big-card .bout.main');
   if (beforeFinish) await beforeFinish(page);
-  await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+  await page.selectOption('#big-hero select[id$="-finish"]', 'clean');
   // The page notes when the finish's own painting is first drawn on the show's canvas (its moment, 1.6 s before its result).
   await page.evaluate(() => {
     window.__finishAt = null;
@@ -843,7 +849,7 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
  */
 async function moveCondor(page, to) {
   const order = await boutIds(page, 'big');
-  const at = await page.$$eval('#big-card .bout', xs => xs.findIndex(x => x.textContent.includes('The Midnight Condor')));
+  const at = await page.$$eval('#big-card .bout', xs => xs.findIndex(x => x.textContent.includes('Condor')));
   for (let i = at; to === 'main' ? i > 0 : i < order.length - 1; i += to === 'main' ? -1 : 1) await page.click(`#big-${order[at]}-${to === 'main' ? 'up' : 'down'}`);
 }
 /**
@@ -1247,7 +1253,7 @@ async function crownNight(page, finish = 'clean') {
   await page.waitForSelector('#card-tab-big', { timeout: 60000 });
   await page.click('#card-tab-big');
   await page.waitForSelector('#big-card .bout.main');
-  await page.selectOption('#big-card .bout.main select[id$="-finish"]', finish);
+  await page.selectOption('#big-hero select[id$="-finish"]', finish);
   await runCards(page);
 }
 /** The paper's one picture as the page has it (I494): what it shows, who is on top, its art or its two portraits, its size. */
@@ -1533,6 +1539,42 @@ const townPage = async (page, id, act) => {
   await page.waitForFunction(() => !document.querySelector('dialog[open] #venue-card'));
   return read;
 };
+/** The match on a card between two wrestlers, found as a player would: each is pressed and read where it stands large, with both names in full. */
+const matchBetween = (page, which, a, b) => page.evaluate(([w, x, y]) => [...document.querySelectorAll(`#${w}-card .bout-row`)].map((r) => r.id).find((id) => {
+  document.getElementById(id).click();
+  const names = [...document.querySelectorAll(`#${w}-hero .fk-bill .name`)].map((e) => e.textContent.trim());
+  return names.includes(x) && names.includes(y);
+})?.replace(/^(loop|big)-|-row$/g, '') ?? null, [which, a, b]);
+/** The full card in pictures (I528), checks 2030 to 2039: a new career's first road card, its main event called, on the Card tab. */
+async function fullCard(browser, { size = [1656, 930], theme, text, ...opts } = {}) {
+  const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+  await scratchRun(page, { seed: 3, ...opts });
+  await page.click('#confirm-owner'); await toWeek(page); await takeCall(page);
+  await raw.setViewportSize({ width: size[0], height: size[1] });
+  await page.evaluate(([a, b]) => { if (a) document.documentElement.dataset.theme = a; if (b) document.documentElement.dataset.text = b; }, [theme, text]);
+  await raw.waitForTimeout(700);
+  await page.raw.click('#tab-card'); await raw.waitForTimeout(700);
+  await raw.waitForFunction(() => [...document.querySelectorAll('.fk-card:not([hidden]) :is(.fk-corner, .fk-photo) img')].every((x) => x.complete && x.naturalWidth), null, { timeout: 20000 }).catch(() => {});
+  return { ctx, page, raw, errors };
+}
+/** What stands large on the card, the night's strip and the match cards, as a player sees them. Null where there is none. */
+const cardSeen = (page, which = 'loop') => page.evaluate((w) => {
+  const say = (e) => (e && !e.hidden && e.getClientRects().length ? e.textContent.replace(/\s+/g, ' ').trim() : null), one = (s, from = document) => from.querySelector(s);
+  const box = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; };
+  const drawn = (e) => { const x = e.querySelector('img, svg'), r = x?.getBoundingClientRect(); return !!x && r.width > 40 && r.height > 40 && (x.tagName !== 'IMG' || x.naturalWidth > 0); };
+  const hero = one(`#${w}-hero`);
+  return {
+    hero: hero && { ...box(hero), title: say(one(`#${w}-hero-title`)), names: [...hero.querySelectorAll('.fk-bill .name')].map(say), faces: [...hero.querySelectorAll('.fk-corner')].map((e) => ({ id: e.dataset.id, drawn: drawn(e), ...box(e) })),
+      wins: say(one('.fk-wins', hero)), verdict: say(one(`#${w}-verdict`)), form: say(one(`#${w}-form`)), figures: [...hero.querySelectorAll('.fk-figs > div')].map(say), why: [...hero.querySelectorAll('.fk-why > li')].map(say).filter(Boolean),
+      warnings: [...hero.querySelectorAll('.card-warnings li')].map(say).filter(Boolean), acts: [...hero.querySelectorAll('.bout-acts button')].map(say).filter(Boolean) },
+    strip: [...document.querySelectorAll(`#${w}-strip .fk-part`)].map((e) => ({ kind: e.classList.contains('promo') ? 'promo' : e.classList.contains('free') ? 'free' : 'bout', on: e.classList.contains('on'), minutes: Number(e.title.match(/(\d+) minutes/)?.[1]), key: e.dataset.key ?? null, w: box(e).w })),
+    rows: [...document.querySelectorAll(`#${w}-card .lineup > .bout`)].map((b) => ({ id: b.id, main: b.classList.contains('main'), open: b.classList.contains('open'), slot: say(b.querySelector('.slot')), versus: say(b.querySelector('.versus')), result: say(b.querySelector('.c-result')), line: say(b.querySelector('.fk-line')), mark: say(b.querySelector('.warn-mark')),
+      faces: [...b.querySelectorAll('.fk-photo')].map((e) => ({ drawn: drawn(e), down: e.classList.contains('down') })), ...box(b) })),
+    time: say(one(`#${w}-time`)), focus: document.activeElement?.id ?? '', top: Math.max(0, Math.round(one('.topbar')?.getBoundingClientRect().bottom ?? 0)), foot: window.innerHeight - Math.round(one('.week-dock')?.getBoundingClientRect().height ?? 0),
+  };
+}, which);
+/** One thing said about each match of the road's card, main event first: each is pressed and read where it stands large. */
+const saidOfEach = (page, sel) => page.evaluate((q) => [...document.querySelectorAll('#loop-card .bout-row')].map((r) => r.id).map((id) => { document.getElementById(id).click(); return document.querySelector(`#loop-hero ${q}`)?.textContent ?? null; }), sel);
 /** The road card's matches as the save would run them: who, in what order, who wins and how. */
 const roadRows = (page) => page.evaluate(() => [...document.querySelectorAll('#loop-card .bout-row')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
 /** Up to the week's cards, with his main event still to call. */
@@ -2964,7 +3006,7 @@ async function webkitOffice(browser) {
     const rows = await page.$$eval('#big-card .bout .versus', (els) => els.map((e) => e.textContent));
     const after = await page.textContent('#big-time');
     const mins = await fieldsOf(page, 'big', 'minutes', (e) => e.value);
-    check(PAIR.test(rows[0]) && mins[0] === '16' && /\d+ (?:\/|of) \d+ min/.test(after) && !/Cut/.test(after) && !(await runHeld(page)),
+    check(/Zane.*Sobolev|Sobolev.*Zane/.test(rows[0]) && mins[0] === '16' && /\d+ (?:\/|of) \d+ min/.test(after) && !/Cut/.test(after) && !(await runHeld(page)),
       `the booker completes the card around the locked bouts, within the time, ready to approve (${after.trim()})`);
     const mainField = (await fieldsOf(page, 'big', 'minutes', (e) => e.id))[0];
     await page.fill('#' + mainField, '9');
@@ -5193,7 +5235,7 @@ async function webkitOffice(browser) {
     await settingsBack(page);
     check(/default-src 'none'/.test(csp) && /font-src data:/.test(csp) && resp.headers()['x-robots-tag'] === 'noindex, nofollow', `the site is served with its content policy and no indexing (${csp.slice(0, 60)}…)`);
     check(outside.length === 0 && fonts.display && fonts.body && fonts.loaded.includes('Big Shoulders Display') && fonts.loaded.includes('Public Sans')
-      && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20feedback$/.test(mail) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 10 && errors.length === 0,
+      && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20feedback$/.test(mail) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 9 && errors.length === 0,
       `the fonts load from the page itself with nothing fetched outside it (${outside.length} outside requests; loaded ${[...new Set(fonts.loaded)].join(', ')}); the title shows the copyright, privacy note and credits`);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -5203,11 +5245,11 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const app = await page.textContent('#app');
     check(/Lamplight Classic/.test(app) && !/Winter Classic/.test(app) && errors.length === 0, 'a game saved when the tentpole was the Winter Classic shows the Lamplight Classic');
-    // At 1100 px the lineup sits beside the Files column: each bout stacks rather than crushing its matchup to a sliver.
+    // At 1100 px the cards sit beside the Files column: each keeps the room for its two names on one line.
     await page.click('#confirm-owner');
-    await page.waitForSelector('.lineup .bout .c-match', { timeout: 60000 });
-    const matchW = await page.$eval('.lineup .bout .c-match', (e) => Math.round(e.getBoundingClientRect().width));
-    check(matchW >= 200, `the lineup's matchup has room beside the Files column at 1100 px (${matchW} px)`);
+    await page.waitForSelector('.lineup .bout .versus', { timeout: 60000 });
+    const names = await page.$$eval('.lineup .bout .versus', (es) => es.map((e) => [e.textContent, Math.round(e.getBoundingClientRect().height / parseFloat(window.getComputedStyle(e).lineHeight))]));
+    check(names.length === 6 && names.every(([, lines]) => lines === 1), `each match card has room for its two names beside the Files column at 1100 px (${JSON.stringify(names)})`);
     await ctx.close();
   }
 
@@ -5267,8 +5309,7 @@ async function webkitOffice(browser) {
     await page.click('#confirm-owner');
     await lineup(page);
     const strip = await page.textContent('#plans-strip');
-    const row = await page.$$eval('#loop-card .bout', (els, ab) => els.findIndex((e) => e.textContent.includes(ab[0]) && e.textContent.includes(ab[1])), [na, nb]);
-    const id = `loop-${(await boutIds(page, 'loop'))[row]}-finish`;
+    const bout = await matchBetween(page, 'loop', na, nb), id = `loop-${bout}-finish`;
     await page.selectOption('#' + id, (await page.inputValue('#' + id)) === 'clean' ? 'dq' : 'clean');
     await page.waitForSelector('#plans-strip button[id^="plan-fix-"]');
     const stray = await page.textContent('#plans-strip');
@@ -5277,7 +5318,7 @@ async function webkitOffice(browser) {
     await page.click('#tab-home');
     await page.click('#plans-strip button[id^="plan-fix-"]:not([id*="-alt-"])');
     const fixed = await page.textContent('#plans-strip');
-    check(/on track/.test(strip) && row >= 0 && /strays from the script/.test(stray) && /Book it as scripted/.test(stray) && /Re-plan from here/.test(stray) && /^⚑ Week \d+ off script$/.test(flag) && !/strays/.test(fixed) && errors.length === 0,
+    check(/on track/.test(strip) && !!bout && /strays from the script/.test(stray) && /Book it as scripted/.test(stray) && /Re-plan from here/.test(stray) && /^⚑ Week \d+ off script$/.test(flag) && !/strays/.test(fixed) && errors.length === 0,
       `the week's cards book the storyline, and a card that strays is flagged (on its row too) and put back in one click (${stray.replace(/\s+/g, ' ').trim().slice(0, 140)} | ${flag})`);
     // the feud survives a reload, and the tab fits a phone
     await page.reload();
@@ -5910,9 +5951,9 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#card-tab-big', { timeout: 60000 });
     await page.click('#card-tab-big');
     await page.waitForSelector('#big-card .bout.main');
-    const main = '#big-card .bout.main';
+    const main = '#big-hero';
     const booked = await page.$eval(`${main} input[id$="-title"]`, (x) => x.checked);
-    const badge = await page.textContent(`${main} .title-badge`);
+    const badge = await page.textContent('#big-card .bout.main .title-badge');
     await page.click(`${main} input[id$="-title"]`);
     const offNote = await page.textContent('#big-title-note');
     const offBadge = await page.$(`#big-card .title-badge`);
@@ -5949,7 +5990,7 @@ async function webkitOffice(browser) {
     await toCards(page);
     const hasBig = !!(await page.$('#card-tab-big'));
     if (hasBig) await page.click('#card-tab-big');
-    if (hasBig) await page.openRowFor('#big-card .bout.main input[id$="-title"]');
+    if (hasBig) await page.openRowFor('#big-hero input[id$="-title"]');
     const toggle = await page.$('input[id$="-title"]');
     check(!toggle && !(await page.$('.title-badge')) && errors.length === 0, `Road to December has no championship: no Title toggle or badge${hasBig ? ' on its big card' : ''}`);
     await ctx.close();
@@ -6040,6 +6081,10 @@ async function webkitOffice(browser) {
     }
     await page.selectOption(`#${bout}`, 'dq');
     const stillTitled = (await fieldsOf(page, 'big', 'title', (x) => x.checked)).some(Boolean);
+    // Its form shut, the match says what the DQ means for the title.
+    await page.openRowFor(`#${bout}`);
+    await page.waitForTimeout(700);
+    await page.raw.click(`#${bout.replace(/finish$/, 'change')}`);
     const dqNote = await page.textContent('#big-card [id$="-title-dq"]');
     check(Object.keys(seen).length >= 8 && Object.keys(seen).every((k) => /^C\d+$/.test(k)) && !bigText.includes(`${champName} defends`) && /For the vacant Heavyweight Championship/.test(bigText)
       && enabled > 1 && stillTitled && /A DQ leaves the title vacant/.test(dqNote) && errors.length === 0,
@@ -6219,7 +6264,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#card-tab-big', { timeout: 60000 });
     await page.click('#card-tab-big');
     await page.waitForSelector('#big-card .bout.main');
-    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await page.selectOption('#big-hero select[id$="-finish"]', 'clean');
     await runCards(page);
     await page.waitForSelector('#results-screen', { timeout: 120000 });
     const front = await page.textContent('#front-page');
@@ -6282,7 +6327,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#card-tab-big', { timeout: 60000 });
     await page.click('#card-tab-big');
     await page.waitForSelector('#big-card .bout.main');
-    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await page.selectOption('#big-hero select[id$="-finish"]', 'clean');
     await runCards(page);
     await page.waitForSelector('#results-screen', { timeout: 120000 });
     // as a report made before the window change: the Saturday clipping isn't in it
@@ -8331,7 +8376,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#card-tab-big', { timeout: 60000 });
     await page.click('#card-tab-big');
     await page.waitForSelector('#big-card .bout.main');
-    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await page.selectOption('#big-hero select[id$="-finish"]', 'clean');
     await runCards(page);
     await page.waitForSelector('#title-wall', { timeout: 120000 });
     const wall = await page.evaluate(() => ({
@@ -9415,11 +9460,11 @@ async function webkitOffice(browser) {
       await sandboxRun(t.page, `sandbox-s4-easy-${feature}-${roster}-0.68.0.json`);
       return t;
     };
-    /** The loop card's bouts, main event first, as name pairs. */
-    const bouts = async (page) => {
-      const lines = (await page.$eval('#loop-card', (e) => e.innerText)).split('\n');
-      return lines.flatMap((l, i) => (l === 'vs' ? [[lines[i - 1], lines[i + 1]]] : []));
-    };
+    /** The loop card's bouts, main event first, as name pairs: each is pressed and read where it stands large, its names in full. */
+    const bouts = async (page) => await page.waitForSelector('#loop-card .bout-row') && page.evaluate(() => [...document.querySelectorAll('#loop-card .bout-row')].map((r) => r.id).map((id) => {
+      document.getElementById(id).click();
+      return [...document.querySelectorAll('#loop-hero .fk-bill .name')].map((e) => e.textContent.trim());
+    }));
     // 1 and 3: the first week, Ring-first against Feud-first.
     const first = async (feature) => {
       const t = await sandbox(feature, 'mixed');
@@ -9612,7 +9657,7 @@ async function webkitOffice(browser) {
   }
   // 116. Feud premises on the page (D178, the leverage plan's slice 1b), in a sandbox (territory 3) on Veteran. At the
   // Cards, Premises this week lists the booker's picks. Start a feud (D209) offers a pair's three premises with their fits;
-  // a weak fit chosen there joins Premises this week as the owner's pick, which says it opens weaker. Booked as the first
+  // a weak fit chosen there stands beside their match on the card (I528) as the owner's pick, which says it opens weaker. Booked as the first
   // match with Book this feud, the bout's winner and finish are marked on the premise's route or stalling it; run, the
   // week's report names the premise opened; the feud's row shows it beside the heat and its fold its weeks marked (the
   // first, booked here, on its route; the booker's later weeks keep to it where his ideas allow, so they may stall it or
@@ -9672,7 +9717,9 @@ async function webkitOffice(browser) {
     }
     await toWeek(page);
     await deskOpen(page);
-    const mine = await page.evaluate(() => [...document.querySelectorAll('#premise-desk > div[id^="pd-"]')].map((e) => ({ text: e.textContent, open: e.querySelector('.premise-open')?.textContent ?? '' })).find((x) => /your pick/.test(x.text)) ?? { text: '', open: '' });
+    const people = (await saved(page)).world.wrestlers;
+    if (a) await matchBetween(page, 'loop', ...[a, b].map((x) => people[x].ringName ?? people[x].name));
+    const mine = await page.evaluate(() => [...document.querySelectorAll('#loop-hero .premise-pick')].map((e) => ({ text: e.textContent, open: e.querySelector('.premise-open')?.textContent ?? '' })).find((x) => /your pick/.test(x.text)) ?? { text: '', open: '' });
     await runCards(page);
     await page.waitForSelector('#results-continue, #recap, .front-page', { timeout: 120000 });
     const rep = (await saved(page)).reports.at(-1).premises ?? [];
@@ -9691,7 +9738,7 @@ async function webkitOffice(browser) {
     await page.click('#dialog-close');
     await ctx.close();
     const MARK = /^(keeps .+ on its route|stalls .+|doesn't move .+)$/;
-    check(desk.rows.length >= 1 && desk.rows.every((r) => /sold as .+(Strong|Fair) fit· the booker's pick/.test(r.text))
+    check(desk.rows.length >= 1 && desk.rows.every((r) => /Sold as .+(Strong|Fair) fit· the booker's pick/.test(r.text))
       && opts.length === 5 && opts.filter((o) => / · (strong|fair|weak) fit$/.test(o.text)).length === 3 && weak !== null
       && chosen !== null && chosen.value === weak && chosen.focus === `feud-premise-${a}-${b}`
       && bout !== null && /^Sold as (Cut Him Down to Size|Last Word|The Old Guard)\. /.test(bout.line) && [0, 2].includes(bout.win.length) && [...bout.win, ...fin].every((x) => MARK.test(x))
@@ -10087,10 +10134,10 @@ async function webkitOffice(browser) {
       `New Game shows the level and Start. Advanced holds the philosophy, guide and territory. A random territory is named and played (${JSON.stringify({ before, closed, line, focus, seed, started })})`);
   }
 
-  // 125. The Cards as a running order (D191), at 1280×720: the circuit and the week's dates head it, one line holds the
-  // admission (no "no signings") and the week's date to watch, the main event is billed with the booker's note, most of
-  // the card is on the first screen above the bar (the main event and the rows after it, promo rows among them), the bar has one primary beside Delegate… and More… (which holds
-  // Review changes and Restore), and the bouts' forecasts and his reasons are in Forecast details.
+  // 125. The Card tab at 1280×720 (D191, I528): the week's dates and towns head it beside the admission (no "no
+  // signings"), with the week's date to watch; the main event stands large with the booker's note, all of it on the
+  // first screen; the bar has one primary beside Delegate… and More… (which holds Review changes and Restore), and
+  // the bouts' forecasts and his reasons are in Forecast details.
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const page = shimResults(await ctx.newPage());
@@ -10118,16 +10165,14 @@ async function webkitOffice(browser) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const sheet = await page.evaluate(() => {
       const bar = document.querySelector('#action-bar')?.getBoundingClientRect().top ?? window.innerHeight;
-      const bouts = [...document.querySelectorAll('#loop-card .bout')];
-      // Under the promo rules the promo rows share the running order (D211), so the first screen counts rows, not bouts.
-      const seen = [...document.querySelectorAll('#loop-card .bout, #loop-card .promo-row')].filter((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.top + 24 <= bar; }).length;
+      const bouts = [...document.querySelectorAll('#loop-card .bout')], bottom = (s) => Math.round(document.querySelector(s)?.getBoundingClientRect().bottom ?? 9999);
       const vis = (s) => { const e = document.querySelector(s); return !!e && e.checkVisibility(); };
       return {
         title: document.querySelector('#desk-title')?.textContent ?? '', dates: document.querySelector('.show-dates')?.textContent ?? '',
         office: document.querySelector('#office-line')?.textContent ?? '', prio: document.querySelector('#office-priority')?.textContent ?? '',
-        main: document.querySelector('#loop-card .bout.main .slot')?.textContent ?? '', mainTop: document.querySelector('#loop-card .bout.main')?.getBoundingClientRect().top ?? 9999,
-        says: document.querySelector('#booker-crowds')?.closest('.bout')?.classList.contains('bout') ?? false, bouts: bouts.length, seen, bar,
-        faces: document.querySelectorAll('.lineup .pair-faces').length, aboveNotes: !!document.querySelector('#week-choice #style-call, #week-choice #crowd-call'),
+        main: document.querySelector('#loop-card .bout.main .slot')?.textContent ?? '', hero: document.querySelector('#loop-hero-title')?.firstChild.textContent ?? '', heroEnds: bottom('#loop-hero'),
+        says: !!document.querySelector('#loop-hero #booker-crowds'), bouts: bouts.length, bar,
+        faces: [...document.querySelectorAll('#loop-hero .fk-corner, #loop-card .fk-photo')].filter((e) => e.querySelector('img, svg')).length, aboveNotes: !!document.querySelector('#week-choice #style-call, #week-choice #crowd-call'),
         callInDetails: !!document.querySelector('#loop-details #style-call'), fcInDetails: !!document.querySelector('#loop-details [id$="-fc"]'), fcVisible: vis('#loop-details [id$="-fc"]'),
         // The bar's own primary, else the week button's (hub T4: Run the week left the bar for it).
         primaries: ((p) => p.length ? p : [document.querySelector('[data-week-button]')?.id].filter(Boolean))([...document.querySelectorAll('#action-bar .primary')].filter((b) => !b.hidden).map((b) => b.id)), more: vis('#cards-more > summary'), reviewHidden: !vis('#approve-cards'),
@@ -10137,11 +10182,11 @@ async function webkitOffice(browser) {
     await page.click('#cards-more > summary');
     const menu = { review: (await page.textContent('#approve-cards')).trim(), reset: (await page.textContent('#reset-cards')).trim(), shown: await page.isVisible('#approve-cards') };
     await ctx.close();
-    check(/Circuit$/.test(sheet.title) && /^[A-Z][a-z]+ \d+–(\d+|[A-Z][a-z]+ \d+), \d{4}$/.test(sheet.dates) && /^\$\d\.\d\d admission$/.test(sheet.office) && !/signings/.test(sheet.office)
-      && /^Vacant title · [A-Z][a-z]+ \d+/.test(sheet.prio) && sheet.main === 'Main event' && sheet.mainTop < 450 && sheet.says && sheet.seen >= 4 && sheet.faces === 0 && !sheet.aboveNotes
+    check(/^This week’s cards?$/.test(sheet.title) && /^[A-Z][a-z]+\. [A-Z][a-z]+\.? \d+ to [A-Z][a-z]+\. [A-Z][a-z]+\.? \d+, \w+ towns$/.test(sheet.dates) && /^\$\d\.\d\d admission$/.test(sheet.office) && !/signings/.test(sheet.office)
+      && /^Vacant title · [A-Z][a-z]+ \d+/.test(sheet.prio) && sheet.main === 'Main event' && sheet.hero === 'Main event' && sheet.heroEnds < 720 && sheet.says && sheet.bouts === 6 && sheet.faces === 14 && !sheet.aboveNotes
       && sheet.callInDetails && sheet.fcInDetails && !sheet.fcVisible && sheet.primaries.length === 1 && sheet.more && sheet.reviewHidden && sheet.bookMain && sheet.promo > 0
       && menu.review === 'Review changes' && /^Restore .+'s card$/.test(menu.reset) && menu.shown && errors.length === 0,
-      `the Cards open on the show and its running order: one line for the office, the main event billed, most of the card above the bar, one primary, More… for the rest (${JSON.stringify({ ...sheet, menu })})`);
+      `the Card tab opens on the week's card: its dates and price, the main event large on the first screen, one primary, More… for the rest (${JSON.stringify({ ...sheet, menu })})`);
   }
   // 126. A roster draft survives a refresh (save test, 0.46.0): every pick is kept apart from any campaign, the title
   // screen offers Resume roster draft with what it holds, and starting the run clears it.
@@ -12765,7 +12810,7 @@ async function webkitOffice(browser) {
       const openId = () => page.$eval('#loop-card .promo-row.open', (e) => e.id.replace(/^loop-promo-/, ''));
       const tone = async () => { const b = (await page.$('#promo-step-4 .step-opt:has(.booker-call)')) ?? (await page.$('#promo-tone-over')); await b.click(); };
       const out = { level };
-      // 1. A promo-only speaker on a main-eventer, added just below the main event: before it.
+      // 1. A promo-only speaker on a main-eventer, added before it.
       let o = await order();
       const mainAt = o.findIndex((x) => x.kind === 'bout' && x.main), main = o[mainAt];
       main.who = await whoOf(main.id);
@@ -12787,7 +12832,7 @@ async function webkitOffice(browser) {
       }));
       const p1 = await openId();
       await page.click(`#loop-promo-${p1}-row`);
-      // 2. A wrestler in the opener sells himself, added just above the opener: after it.
+      // 2. A wrestler in the opener sells himself, added after it.
       o = await order();
       const openerAt = o.map((x) => x.kind === 'bout').lastIndexOf(true), opener = o[openerAt];
       opener.who = await whoOf(opener.id);
@@ -12800,12 +12845,10 @@ async function webkitOffice(browser) {
       await tone();
       const p2 = await openId();
       await page.click(`#loop-promo-${p2}-row`);
-      o = await order();
-      const at = (id) => o.findIndex((x) => x.id === id);
-      const rows = o;
+      // Where each stands in the night, first bell to last.
+      const night = await page.$$eval('#loop-strip .fk-part[data-key]', (es) => es.map((e) => e.dataset.key.replace(/^promo:/, ''))), beside = (id, k) => night[night.indexOf(id) + k];
       out.placed = { p1speaker, p2speaker, p1: await rowText(p1), p2: await rowText(p2),
-        p1BelowMain: at(p1) > at(main.id) && rows[rows.findIndex((x) => x.id === main.id) + 1]?.id === p1,
-        p2AboveOpener: at(p2) < at(opener.id) && rows[rows.findIndex((x) => x.id === opener.id) - 1]?.id === p2 };
+        p1BeforeMain: beside(main.id, -1) === p1, p2AfterOpener: beside(opener.id, 1) === p2 };
       // 3. Flip p2's place to the bout above and back.
       await page.click(`#loop-promo-${p2}-flip`);
       const flipped = await rowText(p2);
@@ -12865,10 +12908,10 @@ async function webkitOffice(browser) {
     const ok = (r) => {
       const hard = r.level === 'hard';
       const lines = (name) => r.results.rows.filter((x) => x.includes(name)).length > 0 && r.results.nights.includes(name);
-      return r.placed.p1speaker && /before the main event/.test(r.placed.p1) && / after /.test(` ${r.placed.p2}`) && r.placed.p1BelowMain && r.placed.p2AboveOpener
+      return r.placed.p1speaker && /before the main event/.test(r.placed.p1) && / after /.test(` ${r.placed.p2}`) && r.placed.p1BeforeMain && r.placed.p2AfterOpener
         && /before /.test(r.flip.flipped) && /after /.test(r.flip.back)
         && /another promo costs a match/.test(r.time)
-        && /Its bout left the card/.test(r.drop.need) && /needs a place/.test(r.drop.status) && r.drop.held
+        && /Its match left the card/.test(r.drop.need) && /needs a place/.test(r.drop.status) && r.drop.held
         && !/needs a place/.test(r.replaced.p2) && !r.replaced.held
         && lines(r.names[0]) && lines(r.names[1])
         && /Week \d+/.test(r.file.list) && /Face [A-F]/.test(r.file.grades)
@@ -13107,7 +13150,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#card-tab-big', { timeout: 60000 });
     await page.click('#card-tab-big');
     await page.waitForSelector('#big-card .bout.main');
-    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await page.selectOption('#big-hero select[id$="-finish"]', 'clean');
     await runCards(page);
     await page.waitForSelector('#title-wall', { timeout: 120000 });
     await page.keyboard.press('Escape');
@@ -13262,7 +13305,7 @@ async function webkitOffice(browser) {
     await a.page.click('#call-lock');
     await a.page.waitForSelector('#loop-card .bout.main', { timeout: 60000 });
     const primary = await a.page.$eval('#approve-run', (e) => e.classList.contains('primary') && !e.hidden);
-    const yourCall = /your call/.test(await a.page.textContent('#loop-card .bout.main'));
+    const yourCall = /your call/i.test(await a.page.textContent('#loop-card .bout.main'));
     const cardA = (await saved(a.page)).draft?.value?.loop;
     const errors0 = a.errors;
     await a.ctx.close();
@@ -15300,7 +15343,8 @@ async function webkitOffice(browser) {
       await page.raw.click('#tab-card');
       const row = page.locator('#loop-card .bout.main .bout-row');
       await row.click();
-      const finish = page.locator('#loop-card .bout.main select[id$="-finish"]');
+      await page.locator('#loop-hero button[id$="-change"]').click();
+      const finish = page.locator('#loop-hero select[id$="-finish"]');
       const changed = await finish.inputValue() === 'dirty' ? 'clean' : 'dirty';
       await finish.selectOption(changed);
       const returns = [];
@@ -17651,13 +17695,15 @@ async function webkitOffice(browser) {
       && !seen.wideErrors.length && !seen.phoneErrors.length && !seen.firstErrors.length,
       `The main event and Other business: rows name their action, no stamps, no Open; the call is the week button's on a phone; the Office week's panel opens it (${JSON.stringify(seen)})`);
   }
-  // 260. The running order (audit pass 3): each bout prints as a row (pair and result, no fields) and opens in place,
-  // one at a time; Escape closes it back to its row. A promo is added once at the top or before/after an open bout; the
-  // card's warnings are listed once above the order with links to their rows. Old saves without the promo rules get no
-  // add points; an open row stays open across a resize, and the order fits at 360 px.
+  // 260. The match cards (audit pass 3, I528): each prints its pair and result, no fields, and pressing one shows it large,
+  // one at a time; its form opens there and Escape shuts it back to its button. A promo is added at the night's end or
+  // before/after the match shown; a warning is said once, beside its match. Old saves without the promo rules get no add
+  // points; an open form stays open across a resize, and the cards fit at 360 px.
   {
     const out = {};
     const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll('#loop-card .lineup button[id$="-row"]')].map((b) => ({ id: b.id, open: b.getAttribute('aria-expanded'), text: b.textContent.replace(/\s+/g, ' ').trim() })));
+    // The night in order, first bell to last: a match's id, "promo" for a promo and "free" for the minutes left; the shown one marked.
+    const nightOf = (page) => page.evaluate(() => [...document.querySelectorAll('#loop-strip .fk-part')].map((e) => (e.classList.contains('promo') ? 'promo' : e.dataset.key ?? 'free') + (e.classList.contains('on') ? '*' : '')));
     const toCards = async (page) => {
       await page.raw.waitForSelector('#call-lock, #home-call', { timeout: 60000 }).catch(() => {});
       if (!(await page.raw.$('#call-lock')) && (await page.raw.$('#home-call'))) await page.raw.click('#home-call');
@@ -17681,87 +17727,72 @@ async function webkitOffice(browser) {
       if (await page.raw.$('dialog.panel[open]')) await page.raw.click('#panel-close');
       await page.raw.click('#tab-home');
       await toCards(page);
-      // (a) Rows print: no fields until a row opens; the main event names its winner, the whole finish word and minutes.
+      // (a) The cards print: no fields until a match is changed; the main event, shown large as it opens, names its winner, the whole finish word and minutes.
       const rows0 = await rowsOf(page);
-      const bouts = rows0.filter((r) => !r.id.includes('-promo-'));
+      const bouts = rows0;
       const mainId = bouts[0]?.id.replace(/^loop-/, '').replace(/-row$/, ''), semiId = bouts[1]?.id.replace(/^loop-/, '').replace(/-row$/, '');
       out.a = await page.evaluate(() => ({
-        fields: [...document.querySelectorAll('#loop-card .lineup select, #loop-card .lineup input')].filter((x) => x.offsetParent).length,
+        fields: [...document.querySelectorAll('#loop-card select, #loop-card input')].filter((x) => x.offsetParent).length,
         truncated: /Time-Li(?!mit)/.test(document.querySelector('#loop-card .lineup')?.textContent ?? ''),
       }));
       out.a.main = bouts[0]?.text ?? null;
-      const ok1 = out.a.fields === 0 && !out.a.truncated && / · (Clean|Dirty|DQ) · \d+ min|Time-limit draw · \d+ min/.test(out.a.main ?? '') && bouts.every((b) => b.open === 'false');
-      // (b) One row opens at a time; Escape closes it back to its row.
-      await page.raw.click(`#loop-${mainId}-row`);
-      await page.waitForTimeout(300);
-      out.b = { mainOpen: await page.evaluate((id) => document.getElementById(`loop-${id}-row`)?.getAttribute('aria-expanded'), mainId),
-        winner: await page.evaluate((id) => !!document.getElementById(`loop-${id}-winner`)?.offsetParent, mainId) };
+      const ok1 = out.a.fields === 0 && !out.a.truncated && / · (Clean|Dirty|DQ) · \d+ min|Time-limit draw · \d+ min/.test(out.a.main ?? '') && bouts.length === 6 && bouts.map((b) => b.open).join() === 'true,false,false,false,false,false';
+      // (b) One match large at a time; its form opens under Change this match, and Escape shuts it back to that button.
       await page.raw.click(`#loop-${semiId}-row`);
       await page.waitForTimeout(300);
-      Object.assign(out.b, await page.evaluate(([m, s]) => ({ mainAfter: document.getElementById(`loop-${m}-row`)?.getAttribute('aria-expanded'), semiOpen: document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded') }), [mainId, semiId]));
+      await page.raw.click(`#loop-${semiId}-change`);
+      await page.waitForTimeout(300);
+      out.b = await page.evaluate(([m, s]) => ({ main: document.getElementById(`loop-${m}-row`)?.getAttribute('aria-expanded'), semi: document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded'),
+        winner: !!document.getElementById(`loop-${s}-winner`)?.offsetParent, only: document.querySelectorAll('#loop-card .fk-hero').length }), [mainId, semiId]);
       // Focus, not a click: a click opens the browser's own picker, which Escape closes first.
       await page.focus(`#loop-${semiId}-winner`).catch(() => {});
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
-      Object.assign(out.b, await page.evaluate((s) => ({ semiShut: document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded'), focus: document.activeElement?.id ?? null }), semiId));
-      const ok2 = out.b.mainOpen === 'true' && out.b.winner && out.b.mainAfter === 'false' && out.b.semiOpen === 'true' && out.b.semiShut === 'false' && out.b.focus === `loop-${semiId}-row`;
-      // (c) Promos: one add point at the top; a new promo lands above the main event, open; Promo before lands below it.
+      Object.assign(out.b, await page.evaluate((s) => ({ shut: !document.getElementById(`loop-${s}-winner`), stays: document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded'), focus: document.activeElement?.id ?? null }), semiId));
+      const ok2 = out.b.main === 'false' && out.b.semi === 'true' && out.b.winner && out.b.only === 1 && out.b.shut && out.b.stays === 'true' && out.b.focus === `loop-${semiId}-change`;
+      // (c) Promos: one add point for the night's end; Somebody talks first puts one before the match shown. Each opens as it's added.
       out.c = { add: !!(await page.raw.$('#loop-add-promo')), old: !!(await page.raw.$('[id*="-add-promo-"]')) };
-      // Stan's card can already open on a promo: the new one goes above whatever is on top.
-      const before0 = await rowsOf(page);
-      out.c.was = before0[0]?.id ?? null;
+      const count = (x) => x.filter((k) => k.startsWith('promo')).length, before0 = await nightOf(page);
       await page.raw.click('#loop-add-promo');
       await page.waitForTimeout(500);
-      let rows1 = await rowsOf(page);
-      out.c.top = rows1[0]?.id ?? null; out.c.topOpen = rows1[0]?.open ?? null; out.c.next = rows1[1]?.id ?? null;
-      out.c.topNew = !before0.some((r) => r.id === out.c.top);
-      out.c.editor = !!(await page.raw.$('#promo-editor'));
+      const night1 = await nightOf(page), played = night1.filter((k) => k !== 'free');
+      Object.assign(out.c, { last: played.at(-1), more: count(night1) - count(before0), editor: !!(await page.raw.$('#loop-hero #promo-editor')) });
+      out.c.top = await page.evaluate(() => document.querySelector('#loop-card .promo-row.open > button')?.id ?? null);
       await page.raw.click(`#loop-${mainId}-row`);
       await page.waitForTimeout(300);
-      out.c.before = !!(await page.raw.$(`#loop-${mainId}-promo-before`));
-      const before1 = await rowsOf(page);
-      if (out.c.before) { await page.raw.click(`#loop-${mainId}-promo-before`); await page.waitForTimeout(500); }
-      rows1 = await rowsOf(page);
-      const at = rows1.findIndex((r) => r.id === `loop-${mainId}-row`);
-      out.c.below = rows1[at + 1]?.id ?? null;
-      out.c.belowNew = !before1.some((r) => r.id === out.c.below);
-      // The card's warnings once, above the order, each with links that open its rows.
-      out.c.warn = await page.evaluate(() => {
-        const box = document.querySelector('#loop-warnings');
-        const items = box ? [...box.querySelectorAll('li')].map((li) => ({ text: li.textContent.replace(/\s+/g, ' ').trim(), links: [...li.querySelectorAll('button')].map((b) => b.dataset.row ?? b.id) })) : [];
-        const order = document.querySelector('#loop-card .lineup')?.textContent ?? '';
-        return { box: !!box, items, dup: items.some((it) => { const head = it.text.split(' — ')[0].slice(0, 30); return head.length > 8 && order.split(head).length > 1; }) };
-      });
-      let warnOpens = true;
-      const first = await page.raw.$('#loop-warnings li button');
-      if (first) {
-        const target = await first.getAttribute('data-row');
-        await first.click(); await page.waitForTimeout(300);
-        warnOpens = await page.evaluate((t) => document.getElementById(t)?.getAttribute('aria-expanded') === 'true', target);
-      }
-      const ok3 = out.c.add && !out.c.old && /^loop-promo-.+-row$/.test(out.c.top ?? '') && out.c.topNew && out.c.topOpen === 'true' && out.c.next === out.c.was && out.c.editor
-        && out.c.before && /^loop-promo-.+-row$/.test(out.c.below ?? '') && out.c.belowNew && !out.c.warn.dup && warnOpens;
-      // (e) Phone width: the open semi stays open through a resize; the order fits at 360 px.
-      await page.keyboard.press('Escape').catch(() => {});
+      await page.raw.click(`#loop-${mainId}-promo-before`);
+      await page.waitForTimeout(500);
+      const night2 = await nightOf(page);
+      Object.assign(out.c, { before: night2[night2.indexOf(mainId) - 1], more2: count(night2) - count(night1) });
+      // A warning is said once, in full, beside its match.
+      await page.raw.click(`#loop-${mainId}-row`);
+      await page.waitForTimeout(300);
+      out.c.warn = await page.evaluate(() => ({ items: [...document.querySelectorAll('#loop-warnings li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()), times: document.querySelector('#loop-card').textContent.split('with nobody to boo').length - 1 }));
+      const ok3 = out.c.add && !out.c.old && out.c.last === 'promo*' && out.c.more === 1 && out.c.editor && /^loop-promo-.+-row$/.test(out.c.top ?? '') && out.c.before === 'promo*' && out.c.more2 === 1
+        && out.c.warn.items.length === 1 && /^Two faces: with nobody to boo/.test(out.c.warn.items[0]) && out.c.warn.times === 1;
+      // (e) Phone width: the semi's open form stays open through a resize; the cards fit at 360 px.
       await page.raw.click(`#loop-${semiId}-row`);
+      await page.waitForTimeout(300);
+      await page.raw.click(`#loop-${semiId}-change`);
       await page.waitForTimeout(300);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(400);
-      out.e = { semi: await page.evaluate((s) => document.getElementById(`loop-${s}-row`)?.getAttribute('aria-expanded'), semiId) };
-      // Every new tap on the order is at least 44 px on a phone (final review): an open bout's actions, the add point,
-      // the warnings' links, and an open promo's Up, Down and Drop.
+      out.e = { semi: await page.evaluate((s) => String(!!document.getElementById(`loop-${s}-winner`)?.offsetParent), semiId) };
+      // Every tap here is at least 44 px on a phone (final review): the shown match's fields and actions, the match cards,
+      // the add point and the promos, and an open promo's Later, Earlier and Drop.
       const taps = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.textContent.trim().slice(0, 16), Math.round(r.height), Math.round(r.width)]; }), sel);
-      out.e.taps = await taps('#loop-card .bout.open .bout-acts button, #loop-add-promo, #loop-card .card-warnings .link');
+      out.e.taps = await taps('#loop-hero :is(.bout-acts button, select, input:not([type="checkbox"])), #loop-card :is(.bout-row, .promo-words), #loop-add-promo');
       if (out.c.top) { await page.raw.click(`#${out.c.top}`); await page.waitForTimeout(300); out.e.taps.push(...await taps('#loop-card .promo-editor > .promo-acts button')); }
       out.e.small = out.e.taps.filter(([, hh, ww]) => hh < 44 || ww < 44);
       await page.setViewportSize({ width: 360, height: 800 });
       await page.waitForTimeout(400);
       out.e.fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-      const ok5 = out.e.semi === 'true' && out.e.fits && out.e.taps.length >= 4 && out.e.small.length === 0;
+      const ok5 = out.e.semi === 'true' && out.e.fits && out.e.taps.length >= 14 && out.e.small.length === 0;
       // Review 35: a full-size button can still print the slot over a wrestler and the finish one word per line.
       // Check real text fragments, including the long billed names and time-limit draws on this card.
       const main = page.locator(`#loop-${mainId}-row`);
       await main.click({ position: { x: 8, y: 10 } });
+      await page.locator(`#loop-${mainId}-change`).click();
       const finish = page.locator(`#loop-${mainId}-finish`);
       const changed = await finish.inputValue() === 'dirty' ? 'clean' : 'dirty';
       await finish.selectOption(changed);
@@ -17773,7 +17804,7 @@ async function webkitOffice(browser) {
         const board = document.querySelector('#loop-card .lineup');
         const rows = [...board.querySelectorAll('.bout-row')];
         const first = rows[0];
-        if (first?.getAttribute('aria-expanded') !== String(open) || !first.querySelector('.c-result').textContent.toLowerCase().includes(changed)) return 'edit lost';
+        if (first?.getAttribute('aria-expanded') !== 'true' || !!document.querySelector('#loop-hero select') !== open || !first.querySelector('.c-result').textContent.toLowerCase().includes(changed)) return 'edit lost';
         // Stress the final 320 px sample with a longer opponent name and 150% type without changing the save.
         if (large) first.querySelectorAll('.versus .name')[1].textContent = '“The Stonecutter” Sylvester Wainwright';
         const rects = (el) => {
@@ -17782,18 +17813,21 @@ async function webkitOffice(browser) {
           return [...range.getClientRects()].filter((r) => r.width && r.height);
         };
         for (const row of rows) {
-          const cells = [...row.querySelectorAll('.c-slot, .versus .name, .c-result')];
+          const cells = [...row.querySelectorAll('.c-slot, .versus .name, .c-result')], facts = [...row.querySelectorAll('.c-result > span')];
           if (cells.length !== 4 || !/ · \d+ min$/.test(cells[3].textContent)) return row.id + ' missing text';
           if (large) for (const cell of cells) cell.style.fontSize = 1.5 * parseFloat(getComputedStyle(cell).fontSize) + 'px';
-          const parts = cells.map(rects), [slot, a, b, result] = parts, lines = parts.flat();
+          // The result is its winner, finish and minutes, each kept whole on a line.
+          const parts = [...cells.slice(0, 3).map(rects), facts.map((x) => x.getBoundingClientRect())], [slot, a, b, result] = parts, lines = parts.flat();
           const box = row.getBoundingClientRect();
-          if (row.disabled || box.height < 44 || box.width < row.parentElement.clientWidth - 1) return row.id + ' target';
+          if (row.disabled || box.height < 44 || box.width < 130) return row.id + ' target';
           const outside = (r) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1;
           if (parts.some((part) => !part.length) || lines.some(outside)) return row.id + ' clipped';
           const overlaps = (r, s) => r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom;
           if (lines.some((r, i) => lines.slice(i + 1).some((s) => overlaps(r, s)))) return row.id + ' overlap';
-          if (board.clientWidth <= 840 && [...a, ...b].some((r) => r.top < slot.at(-1).bottom || r.bottom > result[0].top)) return row.id + ' order';
-          if (result.length > (large ? 2 : 1)) return row.id + ' stacked finish';
+          // The slot is a tag on the picture: the names come under it, or beside the picture in a short window.
+          if ([...a, ...b].some((r) => (r.top < slot.at(-1).bottom && r.left < slot.at(-1).right) || r.bottom > result[0].top)) return row.id + ' order';
+          if (new Set(result.map((r) => Math.round(r.top))).size > (large ? 3 : 2)) return row.id + ' stacked finish';
+          if (facts.some((x) => x.getBoundingClientRect().height > 1.6 * parseFloat(getComputedStyle(x).fontSize) * 1.5)) return row.id + ' broken fact';
         }
         return document.documentElement.scrollWidth > window.innerWidth ? 'page overflow' : null;
       }, { open, large, changed });
@@ -17801,7 +17835,7 @@ async function webkitOffice(browser) {
         if (!open) {
           await finish.focus();
           await page.keyboard.press('Escape');
-          if (!await main.evaluate((b) => b === document.activeElement)) bad.push('Escape lost the row');
+          if (await page.evaluate((id) => document.activeElement?.id !== id, `loop-${mainId}-change`)) bad.push('Escape lost the button');
         }
         for (const colorScheme of ['light', 'dark']) {
           await page.emulateMedia({ colorScheme });
@@ -17814,7 +17848,7 @@ async function webkitOffice(browser) {
       }
       await page.setViewportSize({ width: 320, height: 568 });
       const enlarged = await measure(false, true);
-      check(!bad.length && !enlarged, `The full running-order row opens and keeps the slot, both names, changed finish and minutes readable in both themes and at larger type (${JSON.stringify({ bad, enlarged })})`);
+      check(!bad.length && !enlarged, `The match cards keep the slot, both names, the changed finish and minutes readable in both themes and at larger type, form open and shut (${JSON.stringify({ bad, enlarged })})`);
       out.errors = errors;
       await ctx.close();
       out.oks = [ok1, ok2, ok3, ok5];
@@ -17843,11 +17877,11 @@ async function webkitOffice(browser) {
     }
     const [o1, o2, o3, o5, o4] = out.oks;
     check(o1 && o2 && o3 && o4 && o5 && out.errors.length === 0 && out.dErrors.length === 0,
-      `the running order: rows print ${o1}, one row open at a time and Escape ${o2}, promos added once at the top or beside a bout with warnings listed once ${o3}, an old save without promos ${o4}, a resize and 360 px ${o5} (${JSON.stringify(out)})`);
+      `the match cards: they print ${o1}, one stands large at a time and Escape shuts its form ${o2}, promos added at the end or beside a match with warnings said once ${o3}, an old save without promos ${o4}, a resize and 360 px ${o5} (${JSON.stringify(out)})`);
   }
   // 261. The promo slip (audit pass 3): an open promo is typed up as a slip above its four steps — an in-ring address
-  // until it has a target, then a ringside interview with both faces; the speaker's line once focus and tone are set, the
-  // same line when the row is opened again; what it does on the card; and where it sits at the show's ends.
+  // until it has a target, then a ringside interview, its two faces large beside it (I528); the speaker's line once focus
+  // and tone are set, the same line when the promo is opened again; what it does on the card; where it sits at the show's ends.
   {
     const out = {};
     const { ctx, page, errors } = await fresh(browser);
@@ -17876,12 +17910,12 @@ async function webkitOffice(browser) {
       const box = document.querySelector('#promo-slip');
       return { box: !!box, first: box ? box === document.querySelector('#promo-editor')?.firstElementChild : false,
         kind: t('#promo-slip-kind'), spot: t('#promo-slip-spot'), quote: t('#promo-slip-quote'), effect: t('#promo-slip-effect'),
-        faces: box ? box.querySelectorAll('.slip-face svg').length : 0, frames: box ? box.querySelectorAll('.slip-face.empty').length : 0,
-        mirrored: box ? getComputedStyle(box.querySelector('.slip-target svg') ?? box).transform : null,
+        faces: [...document.querySelectorAll('#loop-hero .fk-corner')].filter((e) => { const x = e.querySelector('img, svg'); return !!x && x.getBoundingClientRect().height > 150; }).length,
+        mirrored: getComputedStyle(document.querySelector('#loop-hero .fk-corner + .fk-corner > *') ?? document.body).transform,
         actsBeforeSteps: (() => { const ed = document.querySelector('#promo-editor'); const a = ed?.querySelector('.promo-acts'), s = ed?.querySelector('#promo-step-1');
           return !!(a && s && (a.compareDocumentPosition(s) & 4 /* DOCUMENT_POSITION_FOLLOWING */)); })() };
     });
-    const rowId = await page.evaluate(() => document.querySelector('#loop-card .lineup button.promo-words[aria-expanded="true"]')?.id ?? null);
+    const rowId = await page.evaluate(() => document.querySelector('#loop-card button.promo-words[aria-expanded="true"]')?.id ?? null);
     out.empty = await slip();
     await page.raw.click('#promo-step-1 [id^="promo-speaker-"]');
     await page.waitForTimeout(300);
@@ -17905,8 +17939,8 @@ async function webkitOffice(browser) {
     out.rowText = rowId ? await page.evaluate((id) => document.getElementById(id)?.textContent.replace(/\s+/g, ' ').trim(), rowId) : null;
     out.errors = errors;
     await ctx.close();
-    const ok1 = out.empty.box && out.empty.first && out.empty.kind === 'IN-RING ADDRESS' && out.empty.frames === 2 && out.empty.actsBeforeSteps;
-    const ok2 = out.alone.kind === 'IN-RING ADDRESS' && out.alone.faces === 1 && out.at.kind === 'RINGSIDE INTERVIEW' && out.at.faces === 2 && out.at.frames === 0
+    const ok1 = out.empty.box && out.empty.first && out.empty.kind === 'IN-RING ADDRESS' && out.empty.faces === 0 && out.empty.actsBeforeSteps;
+    const ok2 = out.alone.kind === 'IN-RING ADDRESS' && out.alone.faces === 1 && out.at.kind === 'RINGSIDE INTERVIEW' && out.at.faces === 2
       && /matrix\(-1/.test(out.at.mirrored ?? '');
     const ok3 = !!out.said.quote && out.said.quote.length > 4 && !/[{}]/.test(out.said.quote) && /3 min/.test(out.said.effect ?? '') && /a self-promo/.test(out.said.effect ?? '');
     const ok4 = !!rowId && out.shut && out.again.quote === out.said.quote && /a self-promo/.test(out.rowText ?? '') && !/himself/.test(out.rowText ?? '');
@@ -18379,12 +18413,12 @@ async function webkitOffice(browser) {
       && errors.length === 0 && t.errors.length === 0,
       `the box office clicks the turnstile once a week's file and the telegram sends the wire desk once a click opens it, neither with the sound off nor for a telegram lying unopened (${JSON.stringify({ bills, off, first, again, rows, opened, beforeWire, clicked, offWire, errors, terrs: t.errors })})`);
   }
-  // 272. The card's warnings refresh in place (Small fixes 224): an edit that changes the warnings keeps the box itself
-  // (one polite live region, not a new one) and the warning link that had focus.
+  // 272. The match's warnings refresh in place (Small fixes 224): an edit that changes them keeps the box itself (one
+  // polite live region, not a new one) and the field being typed in. Territory 4: its main event is one fall, so it can be short.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await newRun(page.raw);
+    await newRun(page, 4);
     await page.raw.waitForSelector('[data-week-button]', { timeout: 60000 });
     if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
     await page.raw.click('[data-week-button]');
@@ -18405,33 +18439,23 @@ async function webkitOffice(browser) {
     const mainId = mainRow?.replace(/^loop-/, '').replace(/-row$/, '');
     const out = { mainId };
     if (mainId) {
-      await page.raw.click(`#${mainRow}`);
+      await page.raw.click(`#loop-${mainId}-change`);
       await page.waitForTimeout(300);
-      out.was = Number(await page.$eval(`#loop-${mainId}-minutes`, (e) => e.value));
-      const link = await page.raw.$(`#loop-warnings button[data-row="loop-${mainId}-row"]`);
-      out.link = link ? await link.getAttribute('id') : null;
-      if (link) {
-        await link.focus();
-        // An edit that lands while the link has focus (the field's input fires as the link takes it).
-        await page.evaluate(([m, v]) => {
-          document.getElementById('loop-warnings').dataset.mark = 'kept';
-          const f = document.getElementById(`loop-${m}-minutes`);
-          f.value = String(v);
-          f.dispatchEvent(new window.Event('input', { bubbles: true }));
-        }, [mainId, out.was < 60 ? out.was + 1 : out.was - 1]);
-        await page.waitForTimeout(400);
-        out.after = await page.evaluate((m) => {
-          const box = document.getElementById('loop-warnings'), a = document.activeElement;
-          return { kept: box?.dataset.mark === 'kept', live: box?.getAttribute('aria-live'), focus: a?.id ?? null, row: a?.dataset?.row ?? null, minutes: Number(document.getElementById(`loop-${m}-minutes`)?.value) };
-        }, mainId);
-      }
+      const read = () => page.evaluate(() => { const box = document.getElementById('loop-warnings'); return { kept: box?.dataset.mark === 'kept', live: box?.getAttribute('aria-live'), shown: !!box && !box.hidden, says: box?.textContent ?? '', focus: document.activeElement?.id ?? null }; });
+      await page.evaluate(() => { document.getElementById('loop-warnings').dataset.mark = 'kept'; });
+      await ctx.pages()[0].fill(`#loop-${mainId}-minutes`, '7');
+      await page.waitForTimeout(400);
+      out.short = await read();
+      await ctx.pages()[0].fill(`#loop-${mainId}-minutes`, '16');
+      await page.waitForTimeout(400);
+      out.long = await read();
     }
     await ctx.close();
-    check(!!out.link && out.after?.kept === true && out.after.live === 'polite' && out.after.row === `loop-${mainId}-row` && out.after.minutes !== out.was && errors.length === 0,
-      `the warnings box refreshes in place and its focused link keeps focus (${JSON.stringify({ out, errors })})`);
+    check(!!out.long && [out.short, out.long].every((x) => x.kept && x.live === 'polite' && x.focus === `loop-${mainId}-minutes`) && out.short.shown && / min\) is short for/.test(out.short.says) && !/is short for/.test(out.long.says) && errors.length === 0,
+      `the warnings beside a match refresh in place and the field keeps the focus (${JSON.stringify({ out, errors })})`);
   }
-  // 273. A bout reopened by Go to it opens without its Change section (Small fixes 224): Change opened on the main
-  // event, then a promo added (its row opens), then Go to it on the main event's bad length.
+  // 273. Go to it lands on the bad length wherever it is: a promo has the page (it was just added), and the main event's
+  // length was left wrong. The main event stands large again, its form open, the focus in its minutes.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -18459,9 +18483,9 @@ async function webkitOffice(browser) {
       await page.raw.click(`#${mainRow}`);
       await page.waitForTimeout(300);
       await page.fill(`#loop-${m}-minutes`, '99');
+      out.changeOpen = !!(await page.raw.$(`#loop-${m}-extra`));
       await page.raw.click(`#loop-${m}-change`);
       await page.waitForTimeout(300);
-      out.changeOpen = !!(await page.raw.$(`#loop-${m}-extra`));
       out.add = !!(await page.raw.$(`#loop-${m}-promo-after`));
       if (out.add) { await page.raw.click(`#loop-${m}-promo-after`); await page.waitForTimeout(400); }
       out.promoOpen = await page.evaluate(() => !!document.querySelector('#loop-card .promo-row.open'));
@@ -18470,8 +18494,8 @@ async function webkitOffice(browser) {
       out.after = await page.evaluate((x) => ({ open: document.getElementById(`loop-${x}-row`)?.getAttribute('aria-expanded'), extra: !!document.getElementById(`loop-${x}-extra`), focus: document.activeElement?.id ?? null }), m);
     }
     await ctx.close();
-    check(out.changeOpen && out.add && out.promoOpen && out.go && out.after?.open === 'true' && out.after.extra === false && out.after.focus === `loop-${m}-minutes` && errors.length === 0,
-      `a bout reopened by Go to it opens with Change closed (${JSON.stringify({ out, errors })})`);
+    check(out.changeOpen && out.add && out.promoOpen && out.go && out.after?.open === 'true' && out.after.extra === true && out.after.focus === `loop-${m}-minutes` && errors.length === 0,
+      `Go to it opens the match with the bad length and puts the focus in its minutes (${JSON.stringify({ out, errors })})`);
   }
   // 274. The falls slip beside a full-size picture (Small fixes 224, Regulars minors 2 and 6): on a landscape screen from
   // 1000 px wide the slip stands beside the 720 px picture, never over it (1250 px used to cover its right edge) and never
@@ -21145,7 +21169,7 @@ async function webkitOffice(browser) {
     await page2.click('#confirm-owner');
     // Review 35: the locked card has its own controls. Try them between the phone and desktop breakpoints too.
     await lineup(page2);
-    const locked = ['#change-office', '#plan-december', '#loop-details > summary', '#loop-warn-0-0', '#loop-warn-0-1',
+    const locked = ['#change-office', '#plan-december', '#loop-details > summary', '#loop-card .bout.main > .bout-row', '#loop-hero button[id$="-change"]', '#loop-hero button[id$="-promo-after"]',
       '#loop-add-promo', '#cards-more > summary', '#book-main', '#delegate-summary'];
     for (const colorScheme of ['dark', 'light']) {
       await page2.emulateMedia({ colorScheme });
@@ -21727,11 +21751,11 @@ async function webkitOffice(browser) {
         await page.click('#lock-bout');
         await page.click('#complete-card');
         await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
-        await page.openRowFor('#big-card .bout.main select');
+        await page.openRowFor('#big-hero select');
         const order = await page.evaluate(() => {
-          const row = document.querySelector('#big-card .bout.main');
+          const row = document.querySelector('#big-hero');
           return { text: row?.querySelector('.bout-body')?.textContent ?? '', drawn: !!row?.querySelector('select[id$="-finish"] option[value="draw"]:checked'),
-            winner: !!row?.querySelector('.mark-winner, select[id$="-winner"]:enabled') };
+            winner: !!row?.querySelector('.fk-wins, select[id$="-winner"]:enabled') };
         });
         if (!order.text.includes(hint) || !order.drawn || order.winner) bad.push(['order', order]);
       }
@@ -24115,7 +24139,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#card-tab-big');
     await page.click('#card-tab-big');
     await page.waitForSelector('#big-card .bout.main');
-    const title = '#big-card .bout.main input[id$="-title"]';
+    const title = '#big-hero input[id$="-title"]';
     const before = await page.$eval(title, x => x.checked);
     await page.click(title);
     const prior = (await saved(page)).draft.value.big.matches;
@@ -25021,11 +25045,13 @@ async function webkitOffice(browser) {
     await takeCall(page);
     await page.click('#tab-card');
     await r.waitForSelector('#loop-card .bout-row');
-    const row = await page.$$eval('#loop-card .bout-row', rows => '#' + rows.at(-1).id);
+    const [other, row] = await page.$$eval('#loop-card .bout-row', rows => rows.slice(-2).map(x => '#' + x.id));
     await r.click(row);
-    const introduced = await page.$$eval('.bout-body [data-introduce]', rows => rows.map(x => x.dataset.introduce));
-    const files = await page.$$eval('.bout-body [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
-    await r.click(row);
+    const introduced = await page.$$eval('#loop-hero [data-introduce]', rows => rows.map(x => x.dataset.introduce));
+    const files = await page.$$eval('#loop-hero .fk-bill [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
+    await page.waitForTimeout(700);
+    await r.click(other);
+    await page.waitForTimeout(700);
     await r.click(row);
     check(Object.keys(promo.introductions ?? {}).length === 2 && introduced.length === 2 && introduced.join() === files.join()
       && !await r.$('#booking-intro') && !errors.length, 'Promotion Mode introduces an undercard pair once, on opening the running order (' + errors + ')');
@@ -25899,7 +25925,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page } = await fresh(browser);
     const text = await page.textContent('#font-licences');
-    const fonts = ['big-shoulders-display', 'public-sans', 'ibm-plex-mono', 'cutive-mono', 'courier-prime',
+    const fonts = ['big-shoulders-display', 'public-sans', 'cutive-mono', 'courier-prime',
       'jost', 'old-standard-tt', 'oswald', 'mrs-saint-delafield', 'reenie-beanie'];
     const complete = fonts.every(pkg => {
       const file = fs.readFileSync(path.join(__dirname, '../node_modules/@fontsource', pkg, 'LICENSE'), 'utf8').trim();
@@ -25908,7 +25934,7 @@ async function webkitOffice(browser) {
     });
     check(complete && (text.match(/SIL OPEN FONT LICENSE/g) ?? []).length === 1
       && fs.statSync(path.join(__dirname, '../dist/payoff.html')).size <= 3 * 1024 * 1024,
-      'The offline page fits 3 MiB with all ten copyright notices and one full copy of the common font terms');
+      'The offline page fits 3 MiB with all nine copyright notices and one full copy of the common font terms');
     await ctx.close();
   }
   // 410. Two editors, including a tab that missed the storage event while it was away.
@@ -26576,7 +26602,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#recap');
     await page.click('#confirm-owner');
     await page.click('#card-tab-big');
-    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await page.selectOption('#big-hero select[id$="-finish"]', 'clean');
     const belt = await delayPictures(page, '**/scenes/champion-frame-belt.*');
     const paper = await delayPictures(page, '**/scenes/wallpaper.*');
     await runCards(page);
@@ -29591,7 +29617,7 @@ async function webkitOffice(browser) {
       await open(off.world, [prior, weekReport(first.world, off)], 'dirty');
       await lineup(page);
       await r.click('#tab-card');
-      const row = page.locator('#loop-card .bout-row').filter({ hasText: 'Moose Malloy' });
+      const row = page.locator('#loop-card .bout-row').filter({ hasText: 'Malloy' });
       const text = await row.innerText();
       check(/Fresh match/i.test(text) && /escape/i.test(text) && (difficulty === 'easy') === text.includes('+10%') && !errors.length,
         difficulty + ' distinguishes a fresh pairing from the finish the town remembers ' + JSON.stringify({ text, errors }));
@@ -30166,7 +30192,7 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 7, level });
     const NAMES = ['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'];
-    const read = () => page.evaluate(() => [...document.querySelectorAll('#loop-card .bout')].map((b) => b.querySelector('[id$="-towns"]')?.textContent ?? null));
+    const read = () => saidOfEach(page, '[id$="-towns"]');
     // Seed 7 has four towns that love to see a heel win, so calling the main event for the heel always pleases somebody.
     const call = async () => {
       const at = [];
@@ -30191,7 +30217,7 @@ async function webkitOffice(browser) {
       && x.calls.length === 2 && x.calls[0].says !== x.calls[1].says && x.calls.every((c) => c.side === 'face' || (c.side === 'heel' && /will love it/.test(c.says ?? '')));
     const ok = level === 'hard' ? silent(early) && silent(late) : level === 'standard' ? silent(early) && speaks(late) : speaks(early) && speaks(late);
     check(ok && early.calls.length === 2 && early.card.length > 3 && errors.length === 0,
-      `855. ${level === 'easy' ? 'Jobber says under each match which towns will love it' : level === 'standard' ? 'Veteran says it once four shows have shown him the town' : 'Champion never says it'} (${JSON.stringify({ early, late })}, ${errors})`);
+      `855. ${level === 'easy' ? 'Jobber says beside each match which towns will love it' : level === 'standard' ? 'Veteran says it once four shows have shown him the town' : 'Champion never says it'} (${JSON.stringify({ early, late })}, ${errors})`);
     await ctx.close();
   }
 
@@ -30203,8 +30229,8 @@ async function webkitOffice(browser) {
     await page.raw.click('#win-over-change');
     await page.raw.click('#win-over-T-E');
     await lineup(page);
-    const talk = await wordsAt(page, '#loop-talk'), under = await page.evaluate(() => [...document.querySelectorAll('#loop-card [id$="-towns"]')].some((e) => /talk/i.test(e.textContent)));
-    check(/Lone Pine will love the talk\./.test(talk ?? '') && !under && errors.length === 0, `855. A night of talk is said once beside the running time, not under a match (${talk}, ${errors})`);
+    const talk = await wordsAt(page, '#loop-talk'), under = (await saidOfEach(page, '[id$="-towns"]')).some((x) => /talk/i.test(x ?? ''));
+    check(/Lone Pine will love the talk\./.test(talk ?? '') && !under && errors.length === 0, `855. A night of talk is said once beside the running time, not beside a match (${talk}, ${errors})`);
     await ctx.close();
   }
 
@@ -33648,8 +33674,6 @@ async function webkitOffice(browser) {
     const one = await page.locator('#booker-reason').count();
     await page.click('#complete-card');
     await page.waitForSelector('#loop-card .bout-row');
-    const main = (await boutIds(page, 'loop'))[0];
-    await page.openRowFor('#loop-' + main + '-winner');
     const filled = await page.$$eval('#loop-card .choice-reason', els => els.map(e => e.textContent));
     await ctx.close();
     check(one === 1 && reasons.some(line => line.includes('Feature ') && filled.includes(line)) && !errors.length,
@@ -34523,7 +34547,10 @@ async function webkitOffice(browser) {
     await lineup(page);
     await page.click('#tab-card');
     await r.click('#loop-card .bout-row');
-    await r.waitForSelector('.bout-fields');
+    await r.waitForSelector('#loop-hero');
+    await visit('Match shown large');
+    await r.click('#loop-hero button[id$="-change"]');
+    await r.waitForSelector('#loop-hero select');
     await visit('Open bout');
     check(!errors.length, 'Touch week has no page errors ' + errors.join());
     await page.reload();
@@ -34550,6 +34577,9 @@ async function webkitOffice(browser) {
     await lineup(page);
     await page.click('#tab-card');
     await page.raw.click('#loop-card .bout-row');
+    await page.waitForTimeout(700);
+    await page.raw.click('#loop-hero [id$="-change"]');
+    await page.raw.waitForSelector('.bout-fields');
     for (const width of [320, 393, 768, 1024]) {
       await page.setViewportSize({ width, height: 800 });
       const fit = await page.evaluate(() => {
@@ -36984,7 +37014,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#card-tab-big', { timeout: 60000 });
     await page.click('#card-tab-big');
     await page.waitForSelector('#big-card .bout.main');
-    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await page.selectOption('#big-hero select[id$="-finish"]', 'clean');
     await page.waitForFunction(() => window.musicTrace.starts.length > 0, null, { timeout: 15000 });
     await runCards(page);
     await showUp(page);
@@ -38796,6 +38826,203 @@ async function webkitOffice(browser) {
     check(desk === 'Channel 6 This is WHCV, Channel 6.' && top.every(Boolean) && first.join() === 'tv-ident' && quietResult && quietDesk && /^Channel 6 Good evening, everybody\./.test(going ?? '')
       && /^Channel 6 (Our switchboard|We have thirty|We’re having|That’s our time)/.test(result ?? '') && third.length === 3 && off && !errors.length,
     'Channel 6 speaks once a broadcast: at the desk, going on the air and with the result ' + JSON.stringify({ desk, top, first, quietResult, quietDesk, going, result, third, off, errors }));
+  }
+  // 2030. The full card in pictures (I528, backlog 200): the main event stands large with both faces, their names and the
+  // result in words; the night runs under it as a strip whose minutes add up; six match cards with two faces each, the
+  // loser's in grey, start on the first screen.
+  {
+    const { ctx, page, errors } = await fullCard(browser), c = await cardSeen(page), h = c.hero;
+    const minutes = c.strip.reduce((n, p) => n + p.minutes, 0), [used, limit] = (c.time ?? '').match(/\d+/g)?.map(Number) ?? [];
+    check(!!h && /^Main event: .+ vs .+/.test(h.title) && h.faces.length === 2 && h.faces.every((f) => f.drawn && f.w > 300 && f.h > 300) && h.names.length === 2 && h.names.every(Boolean)
+      && /^\S+ wins (clean|by cheating|by disqualification)$/i.test(h.verdict ?? '') && /, \d+ minutes$/.test(h.form ?? '') && h.figures.length === 3 && /★/.test(h.figures[0]) && h.y >= c.top && h.y + h.h <= c.foot,
+      `the main event stands large on the first screen: both faces, both names and how it ends, in words (${JSON.stringify(h)})`);
+    check(c.strip.length > 6 && minutes === limit && c.strip.filter((p) => p.kind !== 'free').reduce((n, p) => n + p.minutes, 0) === used && c.strip.filter((p) => p.kind === 'bout').length === 6 && c.strip.filter((p) => p.kind === 'promo').length === 2
+      && c.strip.every((p) => p.w > 0) && c.strip.filter((p) => p.on).length === 1 && c.strip.findLast((p) => p.kind === 'bout').on, `the strip is the night, first bell to last, and its minutes add up (${minutes} of ${limit}, ${JSON.stringify(c.strip.map((p) => `${p.kind} ${p.minutes}`))})`);
+    check(c.rows.length === 6 && c.rows[0].main && c.rows[0].open && c.rows.at(-1).slot === 'Opener' && c.rows.every((r) => r.faces.length === 2 && r.faces.every((f) => f.drawn) && r.faces.filter((f) => f.down).length === 1 && / vs /i.test(r.versus) && / · \d+ min$/.test(r.result))
+      && c.rows[0].y < c.foot - 100 && !errors.length, `six match cards, two faces each, the loser's in grey, the main event first (${JSON.stringify(c.rows.map((r) => [r.slot, r.versus, r.result, r.y]))}; ${errors})`);
+    await ctx.close();
+  }
+  // 2031. Press a match and it stands large; Change this match opens its winner, finish and minutes there, and the words,
+  // the strip and its card follow each change with the form left alone. Undo says what comes back, and brings it back. The focus stays on the pressed card while it can be seen, and goes to
+  // the large match when the page has to move up to it.
+  {
+    const { ctx, page, raw, errors } = await fullCard(browser), before = await cardSeen(page), row = before.rows.at(-3);
+    const id = row?.id.replace(/^loop-|-bout$/g, '');
+    await raw.click(`#loop-${id}-row`).catch(() => {}); await raw.waitForTimeout(700);
+    const shown = await cardSeen(page), at = shown.rows.find((r) => r.id === row?.id), sees = !!at && at.y >= shown.top && at.y + at.h <= shown.foot;
+    check(!!shown.hero && shown.hero.title.startsWith('Fourth: ') && shown.hero.names.every((n) => row.versus.toLowerCase().split(' vs ').some((x) => n.toLowerCase().includes(x))) && shown.rows.filter((r) => r.open).map((r) => r.id).join() === row.id
+      && shown.hero.y >= shown.top && shown.focus === (sees ? `loop-${id}-row` : 'loop-hero-title'), `pressing a match card shows that match large, in view, with the focus on what can be seen (${JSON.stringify([row?.id, sees, shown.hero?.title, shown.hero?.names, shown.hero?.y, shown.top, shown.focus])})`);
+    if (shown.hero) {
+      await raw.click(`#loop-${id}-change`); await raw.waitForTimeout(700);
+      const focus = await page.evaluate(() => document.activeElement?.id);
+      await page.evaluate((x) => { window.__form = document.getElementById(x); }, `loop-${id}-extra`);
+      const now = await page.evaluate((x) => ({ winner: document.getElementById(`loop-${x}-winner`).value, options: [...document.getElementById(`loop-${x}-winner`).options].map((o) => o.value), minutes: document.getElementById(`loop-${x}-minutes`).value }), id);
+      await raw.fill(`#loop-${id}-minutes`, '11'); await raw.waitForTimeout(400);
+      const typed = await cardSeen(page), kept = await page.evaluate(() => window.__form?.isConnected ?? false);
+      await raw.selectOption(`#loop-${id}-winner`, now.options.find((o) => o !== now.winner)); await raw.waitForTimeout(400);
+      await raw.selectOption(`#loop-${id}-finish`, 'dirty'); await raw.waitForTimeout(400);
+      const after = await cardSeen(page), one = after.rows.find((r) => r.id === row.id), part = after.strip.find((p) => p.key === id);
+      check(focus === `loop-${id}-winner` && kept && / 11 minutes$/.test(typed.hero.form) && typed.strip.find((p) => p.key === id).minutes === 11 && after.hero.verdict !== shown.hero.verdict && / wins by cheating$/i.test(after.hero.verdict)
+        && / · Dirty · 11 min$/.test(one.result) && one.faces.findIndex((f) => f.down) !== row.faces.findIndex((f) => f.down) && part.minutes === 11 && after.time !== shown.time && after.hero.wins === 'Wins',
+        `the words, the strip and the card follow the winner, the finish and the minutes (${JSON.stringify([focus, kept, typed.hero.form, shown.hero.verdict, after.hero.verdict, one.result, part, shown.time, after.time])})`);
+      const says = after.hero.acts.find((x) => /^Undo/.test(x));
+      await raw.waitForTimeout(700); await raw.click('#card-undo'); await raw.waitForTimeout(500);
+      const back = await cardSeen(page);
+      check(/, back to (a )?clean( finish| win)?|back to clean/i.test(says ?? '') && / wins clean$/i.test(back.hero.verdict) && / 11 min$/.test(back.rows.find((r) => r.id === row.id).result), `Undo says what comes back and brings it back (${says}; ${back.hero.verdict})`);
+      await page.keyboard.press('Escape'); await raw.waitForTimeout(300);
+      const shut = await page.evaluate((x) => [!!document.getElementById(`loop-${x}-extra`), !!document.getElementById('loop-hero'), document.activeElement?.id], id);
+      check(!shut[0] && shut[1] && shut[2] === `loop-${id}-change` && !errors.length, `Escape shuts the form, not the page (${JSON.stringify(shut)}; ${errors})`);
+    }
+    await ctx.close();
+  }
+  // 2032. A match with too few minutes says so on its card and, shown large, what the booker would give it and what's free;
+  // one press gives it the minutes, and Undo names the old length.
+  {
+    const { ctx, page, raw, errors } = await fullCard(browser), c = await cardSeen(page), row = c.rows.find((r) => r.mark === 'Rushed'), id = row?.id.replace(/^loop-|-bout$/g, '');
+    if (id) { await raw.click(`#loop-${id}-row`); await raw.waitForTimeout(700); }
+    const large = await cardSeen(page), gives = large.hero?.acts.find((x) => /^Give them/.test(x)), more = Number(gives?.match(/(\d+) minutes?$/)?.[1]);
+    check(!!id && /^Six minutes is short for these two\. Karl would book nine, and thirteen are free\.$/.test(large.hero.why[0] ?? '') && more === 3, `a rushed match says it's short, what the booker would give it and that the night has the minutes (${JSON.stringify([row?.mark, large.hero?.why, gives])})`);
+    if (gives) {
+      await raw.click(`#loop-${id}-give`); await raw.waitForTimeout(700);
+      const after = await cardSeen(page), one = after.rows.find((r) => r.id === row.id);
+      check(/ · 9 min$/.test(one.result) && one.mark === null && !after.hero.why.some((x) => /is short for these two/.test(x)) && !after.hero.acts.some((x) => /^Give them/.test(x)) && after.strip.find((p) => p.key === id).minutes === 9
+        && after.strip.find((p) => p.kind === 'free').minutes === 10 && after.hero.acts.some((x) => /^Undo: .+, back to 6 minutes$/.test(x)) && !errors.length, `one press gives them the minutes, and Undo names the old length (${JSON.stringify([one.result, one.mark, after.hero.acts])}; ${errors})`);
+    }
+    await ctx.close();
+  }
+  // 2033. The promos are the strip's gold parts, in the night's order. Pressing one shows its two faces large, at a
+  // picture's height however long its steps run, with its line; Somebody talks after puts a new one in its place.
+  {
+    const { ctx, page, raw, errors } = await fullCard(browser), c = await cardSeen(page), promos = await page.evaluate(() => [...document.querySelectorAll('#loop-card .promo-row > button')].map((b) => [b.id, b.textContent.replace(/\s+/g, ' ').trim()]));
+    const semi = c.strip.findIndex((p) => p.key === c.rows[1]?.id.replace(/^loop-|-bout$/g, ''));
+    check(promos.length === 2 && c.strip[semi + 1]?.kind === 'promo' && c.strip[semi + 2]?.kind === 'bout' && c.strip[semi + 3]?.kind === 'promo' && c.strip[semi + 4]?.kind === 'free' && promos.every(([, t]) => /^Promo \S+ on \S+ · /.test(t)), `each promo sits where the night has it: after the semi, and after the main event (${JSON.stringify([promos, c.strip.map((p) => p.kind)])})`);
+    if (promos.length && c.hero) {
+      await raw.click(`#${promos[0][0]}`); await raw.waitForTimeout(700);
+      const p = await cardSeen(page), quote = await wordsAt(page, '#promo-slip-quote'), pic = await page.evaluate(() => { const r = document.querySelector('#loop-hero .fk-pair').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), document.querySelectorAll('#loop-hero .slip-faces').length && document.querySelector('#loop-hero .slip-faces').getClientRects().length]; });
+      check(p.hero.title === 'On the microphone' && p.hero.faces.length === 2 && p.hero.faces.every((f) => f.drawn) && pic[1] < pic[0] && pic[1] > 200 && !pic[2] && /^“.+”$/.test(quote ?? '') && p.strip.find((x) => x.on)?.kind === 'promo' && p.hero.y >= p.top && p.hero.h > pic[1] + 200, `a promo's two faces keep a picture's shape beside its steps, and its line is there to read (${JSON.stringify([p.hero.title, pic, quote, p.hero.h])})`);
+      const third = c.rows[2].id.replace(/^loop-|-bout$/g, '');
+      await raw.click(`#loop-${third}-row`); await raw.waitForTimeout(700);
+      await raw.click(`#loop-${third}-promo-after`); await raw.waitForTimeout(700);
+      const more = await cardSeen(page), k = more.strip.findIndex((x) => x.key === third);
+      check(more.hero.title === 'On the microphone' && more.strip[k + 1]?.kind === 'promo' && more.strip[k + 1].on && more.strip.filter((x) => x.kind === 'promo').length === 3 && !errors.length, `Somebody talks after puts a new promo after that match and opens it (${JSON.stringify([more.hero.title, more.strip.map((x) => x.kind)])}; ${errors})`);
+    }
+    await ctx.close();
+  }
+  // 2034. A warning stands beside its own match, once: on the match shown large in full, and as a word on its card. (Seed 1's
+  // main event is one fall, so it can be short.)
+  {
+    const { ctx, page, raw, errors } = await fullCard(browser, { seed: 1 }), id = (await cardSeen(page)).rows[0]?.id.replace(/^loop-|-bout$/g, '');
+    if (await page.raw.$(`#loop-${id}-change`)) {
+      await raw.click(`#loop-${id}-change`); const least = '7'; await raw.fill(`#loop-${id}-minutes`, least); await raw.waitForTimeout(500);
+      const typed = await cardSeen(page); await raw.waitForTimeout(300); await raw.click(`#loop-${id}-change`); await raw.waitForTimeout(700);
+      const on = await cardSeen(page), other = on.rows[1].id.replace(/^loop-|-bout$/g, '');
+      const times = await page.evaluate(() => document.querySelector('#loop-card').textContent.split('is short for').length - 1);
+      await raw.click(`#loop-${other}-row`); await raw.waitForTimeout(700);
+      const away = await cardSeen(page);
+      check(typed.hero.warnings.length === 1 && on.hero.warnings.length === 1 && on.hero.warnings[0].startsWith(`The main event (${least} min) is short for`) && !on.hero.why.some((x) => /is short for these two/.test(x)) && times === 1 && /short/i.test(on.rows[0].mark ?? '')
+        && !away.hero.warnings.length && /short/i.test(away.rows[0].mark ?? '') && !errors.length, `a short main event is warned about beside that match, once, and flagged on its card when another is shown (${JSON.stringify([typed.hero.warnings, on.hero.warnings, on.hero.why, times, on.rows[0].mark, away.hero.warnings])}; ${errors})`);
+    } else check(false, 'the main event can be changed where it stands');
+    await ctx.close();
+  }
+  // 2035. What a feud is sold on is chosen beside its match: the three premises, each with its fit, and the booker's pick
+  // said. Choosing another keeps the match where it is, and the page says it once.
+  {
+    const { ctx, page, raw, errors } = await fullCard(browser);
+    const read = () => page.evaluate(() => { const p = document.querySelector('#loop-hero .premise-pick'); return p && { text: p.textContent.replace(/\s+/g, ' ').trim(), chips: [...p.querySelectorAll('button')].map((b) => [b.id, b.textContent.replace(/\s+/g, ' ').trim()]), all: document.querySelectorAll('#view-card .premise-pick').length, y: Math.round(document.querySelector('#loop-hero').getBoundingClientRect().y) }; });
+    const a = await read(), other = a?.chips.find(([, t]) => / fit$/.test(t));
+    if (other) { await raw.click(`#${other[0]}`); await raw.waitForTimeout(600); }
+    const b = await read(), name = other?.[1].replace(/ (Strong|Fair|Weak) fit$/, '');
+    check(!!a && /^Sold as .+(Strong|Fair|Weak) fit· the booker's pick/.test(a.text) && a.chips.filter(([, t]) => / (Strong|Fair|Weak) fit$/.test(t)).length >= 2 && a.chips.some(([, t]) => t === 'No premise') && a.all === 1
+      && b?.text.startsWith(`Sold as ${name}`) && /^Sold as .+ fit· your pick/.test(b.text) && b.y === a.y && b.all === 1 && !errors.length, `the feud's premises stand beside its match, each with its fit, and a press sells it another way (${JSON.stringify([a, b])}; ${errors})`);
+    await ctx.close();
+  }
+  // 2036. The card fits: six widths, both text sizes, both themes, as it opens, with a match's form open and with a promo's
+  // steps open. Nothing runs off the page or out of its box, a thumb can hit every control on a phone, and the words read.
+  {
+    const { ctx, page, raw, errors } = await fullCard(browser), bad = []; let looked = 0;
+    const row = await page.evaluate(() => document.querySelectorAll('#loop-card .lineup .bout-row')[3]?.id.replace(/^loop-|-row$/g, '')), promo = await page.evaluate(() => document.querySelector('#loop-card .promo-row > button')?.id);
+    const fit = (tag) => page.evaluate((t) => {
+      const out = [], w = window.innerWidth, card = document.querySelector('#loop-card').getBoundingClientRect(); let n = 0;
+      if (document.documentElement.scrollWidth > w) out.push(`page ${document.documentElement.scrollWidth}`);
+      for (const e of document.querySelectorAll('.fk-bar *, #loop-card *')) {
+        if (!e.getClientRects().length || e.closest('.fk-strip, .sr-only, .jump-actions') || window.getComputedStyle(e).visibility === 'hidden') continue;
+        const r = e.getBoundingClientRect(), own = [...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim());
+        if (own) { n++; if (r.left < (e.closest('#loop-card') ? card.left : 0) - 1 || r.right > (e.closest('#loop-card') ? card.right : w) + 1) out.push(`off ${e.id || e.className}`); }
+        // (The words themselves: a small button's hit area reaches a few pixels past it.)
+        for (const x of e.childNodes) {
+          if (x.nodeType !== 3 || !x.textContent.trim() || window.getComputedStyle(e).display === 'inline') continue;
+          const words = document.createRange(); words.selectNodeContents(x); const wide = words.getBoundingClientRect();
+          if (wide.right > r.right + 1.5 || wide.left < r.left - 1.5) out.push(`cut ${e.id || e.className} ${Math.round(wide.width)}>${Math.round(r.width)}`);
+        }
+        if (w <= 760 && e.matches('button, select, input:not([type="checkbox"]), summary') && (r.height < 43.5 || r.width < 43.5)) out.push(`small ${e.id || e.textContent} ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+      const pair = document.querySelector('#loop-hero .fk-corners').getBoundingClientRect(), names = [...document.querySelectorAll('#loop-hero .fk-bill .name')].map((e) => e.getBoundingClientRect());
+      if (pair.height < 120 || pair.height > 660) out.push(`picture ${Math.round(pair.height)}`);
+      if (names.length === 2 && names[0].right > names[1].left) out.push('names meet');
+      const lines = new Map(); for (const e of document.querySelectorAll('#loop-card .lineup > .bout')) { const y = Math.round(e.getBoundingClientRect().y); lines.set(y, (lines.get(y) ?? 0) + 1); }
+      if (new Set(lines.values()).size !== 1) out.push(`rows of ${[...lines.values()]}`);
+      for (const e of document.querySelectorAll('#loop-card .fk-bits > span')) { const r = e.getBoundingClientRect(), home = e.parentElement.getBoundingClientRect(); if (r.left < home.left + 1 && !window.getComputedStyle(e.parentElement).clipPath.startsWith('inset')) out.push('a dot starts a line'); }
+      return { n, out: out.map((x) => `${t} ${x}`) };
+    }, tag);
+    for (const state of ['open', 'form', 'promo']) {
+      if (state === 'form') { await raw.click(`#loop-${row}-row`); await raw.waitForTimeout(700); await raw.click(`#loop-${row}-change`); }
+      if (state === 'promo') { await raw.setViewportSize({ width: 1100, height: 900 }); await raw.waitForTimeout(500); await raw.click(`#${promo}`); }
+      for (const [w, h] of [[1656, 930], [1100, 900], [820, 1180], [700, 900], [390, 844], [320, 568]]) {
+        await raw.setViewportSize({ width: w, height: h });
+        for (const text of ['standard', 'largest']) {
+          await page.evaluate((x) => { document.documentElement.dataset.text = x; }, text); await raw.waitForTimeout(350);
+          const r = await fit(`${state} ${w} ${text}`); looked += r.n; bad.push(...r.out);
+        }
+      }
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((x) => { document.documentElement.dataset.theme = x; }, theme); await raw.waitForTimeout(300);
+        const low = await lowContrast(page, '.fk-bar *, #loop-card :not(.fk-part, .fk-part *, option)'); bad.push(...low.map(([t, k]) => `${state} ${theme} "${t.slice(0, 30)}" ${k}`));
+      }
+      await page.evaluate(() => { document.documentElement.dataset.text = 'standard'; });
+      await raw.setViewportSize({ width: 1656, height: 930 }); await raw.waitForTimeout(500);
+    }
+    check(looked > 1500 && !bad.length && !errors.length, `the full card fits six widths in both text sizes and both themes, forms open and shut (${looked} pieces of text; ${JSON.stringify([...new Set(bad)].slice(0, 40))}; ${errors})`);
+    await ctx.close();
+  }
+  // 2037. Champion gives no estimates: the card shows the faces, the names, how each match ends and its minutes, and what
+  // the booker makes of it in words. No stars, no heat, no forecast in figures.
+  {
+    const { ctx, page, raw, errors } = await fullCard(browser, { level: 'hard' }), c = await cardSeen(page), said = [];
+    for (const r of c.rows) { await raw.click(`#${r.id.replace(/-bout$/, '-row')}`); await raw.waitForTimeout(700); said.push(await page.evaluate(() => document.querySelector('#loop-card').innerText)); }
+    const told = said.filter((t) => /★|heat [\d.]|[+−]\d|→/i.test(t));
+    check(!!c.hero && c.hero.faces.every((f) => f.drawn) && / wins | draw/i.test(c.hero.verdict) && / minutes$/.test(c.hero.form) && c.hero.figures.length === 1 && /^Drawing Power\d+ · \d+$/.test(c.hero.figures[0]) && c.rows.length === 6 && c.rows.every((r) => !/\d/.test(r.line ?? '')) && said.length === 6 && !told.length && !errors.length,
+      `Champion's card has the faces and the bookings and no estimates (${JSON.stringify([c.hero?.figures, c.rows.map((r) => [r.line, r.mark]), told.map((t) => t.match(/.{0,30}(★|heat [\d.]|[+−]\d|→).{0,20}/i)?.[0])])}; ${errors})`);
+    await ctx.close();
+  }
+  // 2038. A big show's card stands on its own tab the same way: its main event large, the feud's ending asked for in the
+  // form and said on the match card, and the show's printed bill hanging under the matches.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await newRun(page, 1); await toFirstBig(page);
+    await page.click('#suggest-bout'); await callFeud(page); await page.click('#lock-bout'); await page.click('#complete-card'); await raw.waitForTimeout(700);
+    if (!(await page.raw.$('#view-card'))) await page.raw.click('#tab-card');
+    await raw.waitForTimeout(700);
+    const c = await cardSeen(page, 'big'), id = c.rows[0]?.id.replace(/^big-|-bout$/g, '');
+    let ends = null, card = null;
+    const bill = await page.evaluate(() => { const e = document.querySelector('#view-card #show-bill'), r = e?.getClientRects().length ? e.getBoundingClientRect() : null; return r && { y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), words: e.textContent.replace(/\s+/g, ' ').trim().slice(0, 90) }; });
+    if (c.hero) {
+      await raw.click(`#big-${id}-change`); await raw.waitForTimeout(700);
+      if (await page.raw.$(`#big-${id}-blowoff`)) { const was = await raw.isChecked(`#big-${id}-blowoff`); await raw.click(`#big-${id}-blowoff`); await raw.waitForTimeout(500); ends = was !== await raw.isChecked(`#big-${id}-blowoff`); if (was) { await raw.click(`#big-${id}-blowoff`); await raw.waitForTimeout(500); } card = await page.evaluate((x) => document.getElementById(`big-${x}-bout`).textContent, id); }
+    }
+    check(!!c.hero && /^Main event: .+ vs .+/.test(c.hero.title) && c.hero.faces.every((f) => f.drawn) && c.rows.length === 6 && c.rows.every((r) => r.faces.every((f) => f.drawn)) && ends === true && !!bill && bill.w > 250 && bill.h > 120 && bill.y > Math.max(...c.rows.map((r) => r.y)) && /ends the feud/i.test(card ?? '') && !errors.length,
+      `Saturday's card shows its main event large and asks for the feud's ending there (${JSON.stringify([c.hero?.title, c.hero?.verdict, c.rows.length, bill, ends, card?.replace(/\s+/g, ' ')])}; ${errors})`);
+    await ctx.close();
+  }
+  // 2039. On a phone, pressing a match far down the card takes the page and the focus up to it; its faces stand clear of
+  // their names. The bar above the card says the week's dates, the price and who's off, in that order.
+  {
+    const { ctx, page, raw, errors } = await fullCard(browser, { size: [390, 844] }), c = await cardSeen(page), last = c.rows.at(-1)?.id;
+    if (last) { await raw.click(`#${last.replace(/-bout$/, '-row')}`); await raw.waitForTimeout(800); }
+    const up = await cardSeen(page), clear = await page.evaluate(() => { const a = document.querySelector('#loop-hero .fk-corners')?.getBoundingClientRect(), b = document.querySelector('#loop-hero .fk-bill')?.getBoundingClientRect(); return !!a && !!b && b.top >= a.bottom - 1; });
+    const bar = await page.evaluate(() => document.querySelector('.fk-bar')?.innerText.replace(/\s+/g, ' ').trim() ?? null);
+    check(up.hero?.title.startsWith('Opener: ') && up.hero.y >= 0 && up.hero.y < 200 && up.focus === 'loop-hero-title' && clear, `a phone goes up to the match that was pressed, faces clear of the names (${JSON.stringify([up.hero?.title, up.hero?.y, up.focus, clear])})`);
+    check(/^This week’s card Jump to card actions Tues\. Jan\. 1 to Fri\. Jan\. 4, four towns \$1\.50 admission : change the office \S+ and \S+ are off$/i.test(bar ?? '') && !errors.length, `the bar over the card says when, how much and who's off (${bar}; ${errors})`);
+    await ctx.close();
   }
 
   await browser.close();

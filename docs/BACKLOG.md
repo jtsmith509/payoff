@@ -580,26 +580,6 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 **To settle:** what it's made of (the paper's last front page, the office wall coming down, the people who were there), how long it runs, and what a promotion that went broke gets.
 
-### 200. The full card, in pictures (raised 2026-12-24)
-
-**Status:** next of the approved pages: the owner raised it again on 2026-12-25 with a new screenshot ("This page needs a UI/UX/visual polish and upgrade."). First, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 394 (I528, checks 2030–2039).
-
-This is the Card tab once the bouts are booked, the last look before *Approve & Run*. It's the one booking screen still made of text.
-
-**What's wrong with it, from the owner's screen (1,000 px wide):**
-
-- **The card starts halfway down.** The road's name, its first date, the price, *Winning over*, the premises, the minutes, the undo button, the warnings and *Add a promo* all come before the main event.
-- **Nobody is pictured** except two tiny pairs in the premises. The main event is a line of type.
-- **Things sit far from what they're about.** Two warnings at the top are about the third bout and the fifth. Each premise is about one match, and one was for a pair who weren't booked against each other at all.
-- **The order misleads.** The promo row stands above the main event and says it comes after it.
-- **Small faults to fix with it:** a warning says "in the third bout" and then "(third)"; it has a bullet and a triangle; the main event's forecast begins with a stray dot; the undo button floats alone in the middle.
-
-**To draw:** the main event large with both faces, every other bout with its faces, each warning and premise on its own match, the promos where they happen in the night, and the minutes as one strip. Reads at 320 px.
-
-**Seen on the newer screenshot** (1,000 px wide, main event open), to keep working in the new page: the winner, finish and minutes can be changed in place; *Promo before* and *Promo after*; the two wrestlers' files; the three premises to choose from with the fit of each; *Undo*; *Forecast details*. The undo button there named a match (*Stranger vs Talbot*) that isn't on the page in view, so it should say what it brings back.
-
-Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter first screens) asks for a Card tab that opens on the match.
-
 ### 201. Start a feud, in pictures (raised 2026-12-24)
 
 **Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 395 (I529, checks 2040–2049).
@@ -3848,6 +3828,26 @@ Tully's retirement was only in his file. A cancellation was only in the Inbox. B
 **Shipped:** in Version 341 (I505), on 2026-12-24: 66,956 bytes freed.
 
 **Being built with Version 341** (I505): four long lists of words and figures travel squeezed beside the script, which frees 66,956 bytes. The page opens as fast, and an older browser opens it too. More files can follow, one line each: the blocked names, the office's cards, the booker's and the station's lines come to about 34 KB more.
+
+### 200. The full card, in pictures (raised 2026-12-24)
+
+**Shipped:** in Version 394 (I528), on 2026-12-25.
+
+This is the Card tab once the bouts are booked, the last look before *Approve & Run*. It's the one booking screen still made of text.
+
+**What's wrong with it, from the owner's screen (1,000 px wide):**
+
+- **The card starts halfway down.** The road's name, its first date, the price, *Winning over*, the premises, the minutes, the undo button, the warnings and *Add a promo* all come before the main event.
+- **Nobody is pictured** except two tiny pairs in the premises. The main event is a line of type.
+- **Things sit far from what they're about.** Two warnings at the top are about the third bout and the fifth. Each premise is about one match, and one was for a pair who weren't booked against each other at all.
+- **The order misleads.** The promo row stands above the main event and says it comes after it.
+- **Small faults to fix with it:** a warning says "in the third bout" and then "(third)"; it has a bullet and a triangle; the main event's forecast begins with a stray dot; the undo button floats alone in the middle.
+
+**To draw:** the main event large with both faces, every other bout with its faces, each warning and premise on its own match, the promos where they happen in the night, and the minutes as one strip. Reads at 320 px.
+
+**Seen on the newer screenshot** (1,000 px wide, main event open), to keep working in the new page: the winner, finish and minutes can be changed in place; *Promo before* and *Promo after*; the two wrestlers' files; the three premises to choose from with the fit of each; *Undo*; *Forecast details*. The undo button there named a match (*Stranger vs Talbot*) that isn't on the page in view, so it should say what it brings back.
+
+Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter first screens) asks for a Card tab that opens on the match.
 
 ### 205. Pages that fit the window (raised 2026-12-24)
 

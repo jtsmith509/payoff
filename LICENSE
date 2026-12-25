@@ -8,13 +8,12 @@ permission.
 Third-party material
 --------------------
 
-The web build includes ten typefaces, each licensed under the SIL Open Font
+The web build includes nine typefaces, each licensed under the SIL Open Font
 License, Version 1.1 (https://openfontlicense.org), and taken from the Fontsource
 package of the same name (@fontsource/big-shoulders-display and so on):
 
   - Big Shoulders Display: third-party/fonts/big-shoulders-display-OFL.txt
   - Public Sans: third-party/fonts/public-sans-OFL.txt
-  - IBM Plex Mono: third-party/fonts/ibm-plex-mono-OFL.txt
   - Cutive Mono: third-party/fonts/cutive-mono-OFL.txt
   - Courier Prime: third-party/fonts/courier-prime-OFL.txt
   - Jost: third-party/fonts/jost-OFL.txt
