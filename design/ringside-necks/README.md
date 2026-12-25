@@ -1,4 +1,6 @@
-# Lock-up study · Q119
+# Faces and necks at ringside · Q119
+
+## The lock-up
 
 [480 px](lockup-480.jpg) · [865 px](lockup-865.jpg) · [1,440 px](lockup-1440.jpg)
 
@@ -22,13 +24,15 @@ The neck now narrows under the ear. The ink follows the shoulder uphill and the 
 
 Distances are master pixels. The compositor aligns the crown vector before applying the turn. The smaller forward tilt lets the two wrestlers look across the grip. The giant’s taller neck needed more room under the chin on A, while the near forearm already covered B’s jaw.
 
-## The eight faces
+## All 95 faces
 
 [Portraits and both views at 200 px](faces-200.jpg)
 
-Read across from the portrait to the two A views, then the two B views. Each pair goes from resting to straining. The face turns inward, with the brow lowered and a narrow flash of teeth. The gold hood on `m-giant-any-mask-02` leaves both the eyes and mouth clear. Only those openings change.
+Read each numbered group from the portrait to the two A views, then the two B views. Each pair goes from resting to straining. The face turns inward, with the brow lowered and a narrow flash of teeth. The gold hood on `m-giant-any-mask-02` leaves both the eyes and mouth clear. Only those openings change.
 
-The [eight separate strips](../../packages/web/art/flashes/heads-strain/) keep the 736 × 352 canvas, the 368 px cells, the original alpha and the same chin and crown. The full-frame previews substitute the trial strips in memory. The game still loads the original expressions.
+Groups 1–21 are the smiles and smirks, 22–69 the rest of the unmasked men, 70–79 the other masked men, 80–87 the remaining women and 88–95 the approved trial. Look at the gap in Weasel’s teeth (21), the rims of Kruger’s glasses (64) and the gaze through Phantom Terror’s hood (79).
+
+The [95 separate strips](../../packages/web/art/flashes/heads-strain/) keep the 736 × 352 canvas, the 368 px cells, the original alpha and the same chin and crown. The full-frame previews substitute the alternate strips in memory. The game still loads the original expressions.
 
 I’d use strain on both sides of a contested lock-up. In a headlock, chinlock, rope choke or close pin, I’d reserve it for the trapped wrestler. The steady face on the other side helps show who has control. Leave a clean blow for a separate reaction.
 
