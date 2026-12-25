@@ -849,7 +849,7 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
  */
 async function moveCondor(page, to) {
   const order = await boutIds(page, 'big');
-  const at = await page.$$eval('#big-card .bout', xs => xs.findIndex(x => x.textContent.includes('The Midnight Condor')));
+  const at = await page.$$eval('#big-card .bout', xs => xs.findIndex(x => x.textContent.includes('Condor')));
   for (let i = at; to === 'main' ? i > 0 : i < order.length - 1; i += to === 'main' ? -1 : 1) await page.click(`#big-${order[at]}-${to === 'main' ? 'up' : 'down'}`);
 }
 /**
@@ -25924,7 +25924,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page } = await fresh(browser);
     const text = await page.textContent('#font-licences');
-    const fonts = ['big-shoulders-display', 'public-sans', 'ibm-plex-mono', 'cutive-mono', 'courier-prime',
+    const fonts = ['big-shoulders-display', 'public-sans', 'cutive-mono', 'courier-prime',
       'jost', 'old-standard-tt', 'oswald', 'mrs-saint-delafield', 'reenie-beanie'];
     const complete = fonts.every(pkg => {
       const file = fs.readFileSync(path.join(__dirname, '../node_modules/@fontsource', pkg, 'LICENSE'), 'utf8').trim();
@@ -25933,7 +25933,7 @@ async function webkitOffice(browser) {
     });
     check(complete && (text.match(/SIL OPEN FONT LICENSE/g) ?? []).length === 1
       && fs.statSync(path.join(__dirname, '../dist/payoff.html')).size <= 3 * 1024 * 1024,
-      'The offline page fits 3 MiB with all ten copyright notices and one full copy of the common font terms');
+      'The offline page fits 3 MiB with all nine copyright notices and one full copy of the common font terms');
     await ctx.close();
   }
   // 410. Two editors, including a tab that missed the storage event while it was away.

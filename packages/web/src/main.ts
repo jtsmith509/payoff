@@ -14647,11 +14647,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const [line, priority] = [showLine()].flat();
     return h('div', { class: 'stack fk' },
       h('div', { class: 'fk-bar show-head' },
-        h('h2', { id: 'desk-title', tabindex: -1 }, latest().big ? 'This week’s cards' : 'This week’s card'),
+        h('h2', { id: 'desk-title', tabindex: -1 }, latest().big ? 'This week’s cards' : 'This week’s card'), jumpToActions(),
         h('span', { class: 'show-dates num', id: `${active}-card-title`, tabindex: -1 }, cardDates(active)),
         line, active === 'loop' ? ((x) => h('span', { id: 'loop-expect', class: 'fk-chip num', hidden: !x }, x))(expectShort()) : null,
-        ((off) => (off ? h('span', { class: 'note', id: 'card-off' }, off) : null))(offWords(active)),
-        jumpToActions()),
+        ((off) => (off ? h('span', { class: 'note', id: 'card-off' }, off) : null))(offWords(active))),
       priority, cardCoach(), panel === 'plans' ? null : plansStrip(),
       winOverBox(d, latest()),
       ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
