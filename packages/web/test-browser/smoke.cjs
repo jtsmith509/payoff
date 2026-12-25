@@ -29379,7 +29379,7 @@ async function webkitOffice(browser) {
         `${label} keeps every focus clear of the bars at 640 × 360 both ways (${counts}, ${JSON.stringify(bad.slice(0, 6))})`);
     };
     await scratchRun(page);
-    await tour('Office', 'dialog.panel[open]');
+    await tour('Office', '#view-office');
     await page.focus('#delegate-summary');
     await page.keyboard.press('Enter');
     await r.waitForSelector('#play-ahead summary');
@@ -38261,12 +38261,14 @@ async function webkitOffice(browser) {
     let read = 0;
     await raw.keyboard.press('Escape');
     await raw.addStyleTag({ content: 'table :is(td, th) { min-width: 0 !important; }' });
-    for (const [w, h] of [[2000, 1100], [1656, 930], [1024, 768], [820, 1180], [700, 900]]) for (const text of ['standard', 'largest']) {
+    for (const [w, h] of [[2000, 1100], [1656, 930], [1024, 768], [820, 1180], [700, 900], [390, 844]]) for (const text of ['standard', 'largest']) {
       await page.setViewportSize({ width: w, height: h });
       await page.evaluate((x) => { document.documentElement.dataset.text = x; }, text);
       await raw.click('#tab-roster');
       for (const tab of ['roster', 'free']) {
         await raw.click(`#talent-tab-${tab}`);
+        const compare = await raw.$('[id$="-view-compare"]'); // a phone opens on rows; Compare is the table
+        if (compare && await compare.isVisible()) await compare.click();
         for (const v of ['booking', 'scouting', 'contracts', 'performance', 'all']) {
           if (!(await raw.isVisible(`#talent-view-${v}`))) continue; // a narrow window lists rows, not columns
           await raw.click(`#talent-view-${v}`);
@@ -38283,11 +38285,11 @@ async function webkitOffice(browser) {
             return { cells: cells.length, cut, tall: Math.round(Math.max(0, ...[...document.querySelectorAll('.talent .sim-table tbody tr')].map((r) => r.getBoundingClientRect().height)) / scale) };
           });
           read += m.cells;
-          if (m.cut.length || m.tall > 150) bad.push([w, text, tab, v, m.tall, m.cut.slice(0, 3)]);
+          if (m.cut.length || m.tall > (w < 641 ? 260 : 150)) bad.push([w, text, tab, v, m.tall, m.cut.slice(0, 3)]);
         }
       }
     }
-    check(read > 500 && bad.length === 0 && errors.length === 0, `no name on the Roster is cut in two at five widths (${JSON.stringify({ read, bad: bad.length, first: bad.slice(0, 5), errors })})`);
+    check(read > 500 && bad.length === 0 && errors.length === 0, `no name on the Roster is cut in two at six widths (${JSON.stringify({ read, bad: bad.length, first: bad.slice(0, 5), errors })})`);
     await ctx.close();
   }
   // 1983. Back leaves the Office for the door on Home it was opened by, where Home stood, with the price changed and

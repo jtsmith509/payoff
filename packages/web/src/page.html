@@ -1527,6 +1527,7 @@ aside.talent-side { position: sticky; top: calc(var(--top-h, 60px) + 12px); padd
 .sim-table td:first-child { min-width: 170px; }
 /* Safari ignores a table cell's own minimum, so the width stands on what's in the cell, and a word is never cut in two (I524). */
 .sim-table .tw-cell { min-width: calc(154px * var(--type-scale)); }
+.tw-booked { gap: 6px; flex-wrap: nowrap; }
 .talent[data-view="all"] .sim-table .tw-cell { min-width: calc(236px * var(--type-scale)); }
 @media (max-width: 640px) {
   #roster-board-body tr:has(.pay-open:focus-visible) > td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
@@ -3452,6 +3453,8 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
     overscroll-behavior: contain; scroll-padding-block: 6px;
   }
   #delegate-menu .play-ahead:has(:focus-visible) > .stack { max-width: none; }
+  /* On the Office's own page the phone's bottom bar would lie over the end of it (I524). */
+  :root:has(#delegate-menu[open] .dm-panel :focus-visible) .week-dock { visibility: hidden; }
 }
 /* On a narrow card More can wrap to the far right. Pin its menu to the action row instead of the word. */
 @media (max-width: 640px) {
@@ -4732,8 +4735,9 @@ table.price-halls .num { text-align: right; white-space: nowrap; }
 @media (max-width: 760px), (pointer: coarse) { :is(.of-men-head, .of-one) .link { min-width: 44px; min-height: 44px; } }
 /* I483. Keep the reading size on touch screens, with a floor for Safari focus zoom. */
 @media (max-width: 640px) {
-  /* The booked marker must leave the portrait (40), gap (8) and name (44) their own space. */
-  .sim-table .tw-cell, .talent[data-view="all"] .sim-table .tw-cell { min-width: 92px; }
+  /* The booked marker goes under the name, so the name has the column (I524). */
+  .sim-table .tw-cell, .talent[data-view="all"] .sim-table .tw-cell { min-width: 154px; }
+  .sim-table .tw-booked { flex-wrap: wrap; } .sim-table .tw-booked > .tw-cell { flex: 1 1 100%; }
 }
 @media (max-width: 760px), (pointer: coarse) {
   :root :is(select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden])) {

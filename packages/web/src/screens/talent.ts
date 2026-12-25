@@ -444,7 +444,7 @@ export function talentScreen(): HTMLElement {
   const booked = page.bookedThisWeek();
   if (page.talentTab === 'roster') {
     body = !rows ? h('p', { class: 'note' }, 'The roster appears with your first decision of the week.') : simTable<RosterRow>('roster-board', rows, [
-      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)) },
+      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => (booked.has(x.r.id) ? h('span', { class: 'row tw-booked' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)) },
       { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => sideCell(x.r, o) },
       styleCol<RosterRow>(),
       ...divCols<RosterRow>(),
@@ -495,7 +495,7 @@ export function talentScreen(): HTMLElement {
       // Underpaid on, the deal first and Raise on the row. Every figure is the table's own text.
       phone: {
         key: (x) => x.r.id, name: (x) => x.name, skip: ['name'],
-        title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)),
+        title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row tw-booked' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)),
         items: (x, on) => {
           const grades = gradeCols<RosterRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
           const sp = { key: 'star', label: 'DP', text: String(Math.round(x.r.starPower)), crowd: crowdMark(x.r.id)?.direction };
