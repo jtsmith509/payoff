@@ -1574,13 +1574,3 @@ export function buildingSvg(townId: string, label: string, width = 160): string 
   s += `</g><rect x="${px}" y="18" width="2" height="54" fill="${SH.pole}"/><rect x="${px - 4}" y="20" width="10" height="1" fill="${SH.pole}"/><path d="M0 26Q${Math.round(W / 2)} 34 ${px + 1} 20.5" stroke="${SH.pole}" stroke-width=".6" fill="none" shape-rendering="auto"/>`;
   return `${s}</svg>`;
 }
-
-/** An empty wire letter tray on the desk (audit pass 2): the Inbox with nothing in it. Decorative. */
-export function trayArt(): string {
-  return '<svg viewBox="0 0 160 72" width="160" height="72" aria-hidden="true" focusable="false">'
-    + '<path d="M14 30 L30 62 H130 L146 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>'
-    + '<path d="M30 62 L36 68 H124 L130 62" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" opacity=".6"/>'
-    + '<g stroke="currentColor" stroke-width="1.4" opacity=".45">'
-    + [42, 58, 74, 90, 106, 122].map((x) => `<line x1="${x - 8}" y1="34" x2="${x - 2}" y2="60"/>`).join('')
-    + '</g><line x1="8" y1="30" x2="152" y2="30" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
-}
