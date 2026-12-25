@@ -1,6 +1,6 @@
 /**
  * The action bar's guard against a stray second press (the mobile playtest, High 01). On a phone the bar's next action
- * takes the place of the one just pressed (Review cards becomes Run the booker's card), so the second half of a quick
+ * takes the place of the one just pressed (Confirm office becomes Call the main event), so the second half of a quick
  * double tap, or of a mouse double-click, used to press a button the player never saw. Such a press is ignored; a
  * press on the same button, elsewhere on the bar, or after the moment has passed goes through.
  */

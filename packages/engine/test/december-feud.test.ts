@@ -191,6 +191,20 @@ describe('Road to December', () => {
     expect(now.world.decemberRules).toBe('feud-v1');
   });
 
+  it('plays the same season whichever goals it is judged on (I509)', () => {
+    const play = (decemberRules: 'feud-v1' | 'feud-v2') => {
+      let world = startRoadToDecember(identity(5, PINNED), PINNED, {
+        economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, halls: true, admission: true,
+        finishes: true, feuds: true, promos: true, promoEnds: true, decemberRules }).world;
+      while (world.week < 44 && world.status === 'running') world = tick(world, { constants: PINNED, hooks: DEFAULT_HOOKS }).world;
+      return world;
+    };
+    const { decemberRules: was, ...before } = play('feud-v1');
+    const { decemberRules: now, ...after } = play('feud-v2');
+    expect([was, now]).toEqual(['feud-v1', 'feud-v2']);
+    expect(after).toEqual(before);
+  });
+
   it('a game without the rules carries nothing new', () => {
     expect('decemberRules' in readyAtTheClassic(3, false).world).toBe(false);
   });

@@ -153,7 +153,7 @@ export interface BookerView {
   /** The night decides (I411): his forecast gives a likely length, a gamble's wider range and a stipulation's lift. */
   readonly nightRules?: 'night-v1';
   /** A payoff at every December Classic (I489): he makes sure a feud is ready for it. */
-  readonly decemberRules?: 'feud-v1';
+  readonly decemberRules?: World['decemberRules'];
   /** The broadcast's offers (I439), with a deal: the office's read of each face on the air, and how far off (0–1) its read of their Talk could be. */
   readonly presence?: Readonly<Record<string, PresenceRead>>;
   readonly talkDoubt?: Readonly<Record<string, number>>;

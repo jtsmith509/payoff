@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { NEW_GAME } from '../src/scenarios';
+import { NEW_GAME, ROAD_RULES } from '../src/scenarios';
 import { bidsNext, championCountdown, championSchedule, goalMoney, powerAt, roadGoals, stationNext, VACANT_FINISH } from '../src/story-goals';
 
 describe('story goals in play', () => {
   it('reads both December requirements from the run, including a legacy house share', () => {
-    expect(roadGoals(NEW_GAME)).toEqual({
+    expect(roadGoals(ROAD_RULES)).toEqual({
       house: 'Sell out the Week 51 Classic.',
-      payoff: 'Book a feud payoff rated at least 3.25 official stars on that card.',
+      payoff: 'Book a feud payoff rated at least 3.75 official stars on that card.',
     });
+    // A season begun before the goals went up (I509) keeps its own.
+    for (const rules of [NEW_GAME, { ...NEW_GAME, decemberRules: 'feud-v1' as const }]) expect(roadGoals(rules).payoff).toContain('3.25');
     expect(roadGoals({})).toEqual({
       house: 'Fill at least 90% of the house at the Week 51 Classic.',
       payoff: 'Book a feud payoff rated at least 4 official stars on that card.',

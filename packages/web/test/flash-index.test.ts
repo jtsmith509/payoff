@@ -13,7 +13,7 @@ const DIR = join(ART, 'derived');
 const idx = JSON.parse(readFileSync(join(DIR, 'index.json'), 'utf8')) as FlashIndex;
 const manifest = JSON.parse(readFileSync(join(ART, 'manifest.json'), 'utf8')) as { flashes: { id: string; kind: string; sound: string }[] };
 const IDS: FlashId[] = ['lockup', 'strike', 'hold', 'nearfall', 'comeback', 'cheat', 'bell', 'chop', 'mat', 'count', 'crowd', 'crowd-hush', 'crowd-two'];
-const BUILDS = ['light', 'heavy', 'giant', 'lean', 'strong'];
+const BUILDS = ['light', 'heavy', 'giant', 'lean', 'strong'] as const;
 const doc = (text: string | null) => ({ getElementById: (id: string) => (id === 'flash-data' && text !== null ? { textContent: text } : null) });
 
 describe('readFlashIndex', () => {
@@ -53,6 +53,14 @@ describe('the committed derived index', () => {
     if (f.kind === 'wide') {
       expect(f.figures && f.ref && f.order).toBeTruthy();
       for (const side of ['a', 'b'] as const) expect(Object.keys(f.figures![side]).sort()).toEqual([...BUILDS].sort());
+    }
+  });
+
+  it('names the arm drawn over both bodies among the lock-up\'s files', () => {
+    const f = idx.frames.lockup, files = flashFiles(f);
+    for (const b of BUILDS) {
+      expect(f.figures!.a[b]!.front, b).toBeUndefined();
+      for (const l of [f.figures!.b[b]!.front, f.figures!.b[b]!.frontSkin]) expect(files, b).toContain(l!.file);
     }
   });
 

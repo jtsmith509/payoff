@@ -109,6 +109,12 @@ describe('the promo forecast', () => {
     expect(self.ranges.starPower[1]).toBeGreaterThan(self.starPower);
   });
 
+  it('counts the repeat it clears: without the promo the towns would charge for the same finish', () => {
+    const plain = promoForecast(v, as({ focus: 'match' }), s2.id, C), again = promoForecast(v, as({ focus: 'match' }), s2.id, C, { repeats: 4 });
+    expect(again.heatAfter).toBe(plain.heatAfter);
+    expect(again.heatWithout!).toBeLessThan(plain.heatWithout! - 0.02);
+  });
+
   it('a self push at a feud rival shows him up', () => {
     const self = promoForecast(v, as({ focus: 'self' }), s2.id, C);
     expect(self.targetStarPower).toBeCloseTo(-PROMO_SHOWUP_SP * self.starPower, 9);

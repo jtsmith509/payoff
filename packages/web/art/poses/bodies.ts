@@ -3,6 +3,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { patches } from '../body-layers';
 import { women } from './women';
 
 type Mark = [x: number, y: number];
@@ -280,6 +281,7 @@ async function wrestler(sheet: Sheet, build: typeof builds[number], n: number, s
   const badge = build === 'giant' ? giant!.badges?.[n] : woman ? women[sheet.name]!.badges?.[build][n] : sheet.badges?.[build][n];
   const src = await pixels(source.name);
   const skin = Buffer.alloc(w * h * 4), kit = Buffer.alloc(skin.length), trim = Buffer.alloc(skin.length);
+  const lightAt = (k: number) => .4 * src[k]! + .5 * src[k + 1]! + .1 * src[k + 2]!;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = x0 + i, y = y0 + j, k = 4 * (1536 * y + x), d = 4 * (w * j + i);
     const alpha = src[k + 3]!;
@@ -308,10 +310,51 @@ async function wrestler(sheet: Sheet, build: typeof builds[number], n: number, s
     const under = cy + 6 - Math.abs(behind - 4) * .35;
     const collar = Math.max(0, Math.min(1, (under + 3 - y) / 5, (32 - Math.abs(behind)) / 10, (y - cut) / 9));
     const shade = y < cy + 4 - Math.abs(behind - 2) * .5 ? 123 : 169;
-    const tone = flesh(src, k, .4 * r + .5 * g + .1 * b, j);
+    const tone = flesh(src, k, lightAt(k), j);
     const grey = red ? byte(r * 1.48) : byte(tone + collar * (shade - tone));
     dst[d] = dst[d + 1] = dst[d + 2] = grey;
     dst[d + 3] = alpha;
+  }
+  // The boot line and the title plate are cut as a level and an oval. Skin on the far side is still skin: follow it from
+  // the lit skin it touches until the outline of the boot, the plate or a finger stops it. It goes only where the light is
+  // five pixels broad, so not into a lace, and only just past the cut, so not into the gold.
+  const source4 = (p: number) => 4 * (1536 * (y0 + Math.floor(p / w)) + x0 + p % w);
+  const bare = Uint8Array.from({ length: w * h }, (_, p) => {
+    const k = source4(p), warm = src[k]! - src[k + 2]!, x = x0 + p % w, y = y0 + Math.floor(p / w);
+    const plate = badge ? ((x - badge[0]) / 54) ** 2 + ((y - badge[1]) / 27) ** 2 : 1;
+    return src[k + 3]! > 200 && lightAt(k) > 128 && warm > 35 && warm < 150 && plate > .6 && (y < boot + 40 || Boolean(rear)) ? 1 : 0;
+  });
+  const broad = (p: number) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!bare[p + j * w + i]) return false; return true; };
+  const onto = (p: number) => {
+    skin.fill(flesh(src, source4(p), lightAt(source4(p)), Math.floor(p / w)), 4 * p, 4 * p + 3);
+    skin[4 * p + 3] = trim[4 * p + 3]!;
+    trim[4 * p + 3] = 0;
+  };
+  const queue: number[] = [], reached: number[] = [];
+  for (let p = 0; p < w * h; p++) if (skin[4 * p + 3]! > 200 && bare[p]) queue.push(p);
+  for (let p = queue.pop(); p !== undefined; p = queue.pop()) for (const q of [p - w, p + w, p - 1, p + 1]) {
+    if (!trim[4 * q + 3] || !broad(q)) continue;
+    onto(q);
+    queue.push(q);
+    reached.push(q);
+  }
+  for (const p of reached) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const q = p + j * w + i; if (bare[q] && trim[4 * q + 3]) onto(q); }
+  // What's left of the head this body came with hangs in the air beside the raised arms, by a thread too faint to see.
+  const most = (p: number) => Math.max(skin[4 * p + 3]!, kit[4 * p + 3]!, trim[4 * p + 3]!);
+  const pieces = patches(Uint8Array.from({ length: w * h }, (_, p) => (most(p) > 100 ? 1 : 0)), w), body = Math.max(...pieces.map(p => p.length));
+  const wipe = (p: number) => { skin[4 * p + 3] = kit[4 * p + 3] = trim[4 * p + 3] = 0; };
+  for (const piece of pieces) if (piece.length < body / 20) for (const p of piece) {
+    wipe(p);
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const q = p + j * w + i; if (q >= 0 && q < w * h && most(q) <= 100) wipe(q); }
+  }
+  // Both sides of a cut soften when the sheet is made smaller, and the ring showed through. Run the skin on beneath.
+  for (let n = 0; n < 2; n++) {
+    const next: [number, number][] = [];
+    for (let p = w; p < w * h - w; p++) if (!skin[4 * p + 3] && kit[4 * p + 3]! + trim[4 * p + 3]! > 200) {
+      const from = [p - 1, p + 1, p - w, p + w].find(q => skin[4 * q + 3]! > 200);
+      if (from !== undefined) next.push([p, skin[4 * from]!]);
+    }
+    for (const [p, grey] of next) skin.fill(grey, 4 * p, 4 * p + 3).fill(255, 4 * p + 3, 4 * p + 4);
   }
   const panels = await Promise.all([skin, kit, trim].map(data => panel(data, w, h, ox - x0, y0, s, pos, sole, 360)));
   const anchor = [Math.round(pos + (cx - ox) * s) + (side === 'a' ? 0 : 360),

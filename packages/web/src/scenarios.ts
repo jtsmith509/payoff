@@ -137,7 +137,9 @@ export const runIdentity = (seed: number, c: Constants) => ({ seed, scenarioId: 
 
 /** The bars a new game is judged on: a new game starts under the hall rules (D198), the admission rules (D199), the finishes rules (D207), the feud rules (D209), the promo rules (D211) and the promo ends (D218), so its goals are theirs (I276); the move rules are parked (D203). */
 export const NEW_GAME = { halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true, starPowerRules: 'walk-v1', repeatRules: 'rotate-v1', nightRules: 'night-v1', townRules: 'tastes-v1', tvRules: 'offers-v1' } as const;
-const NEW_ROAD = roadGoals(NEW_GAME);
+/** Road to December's own on top of them: a payoff ready for every Classic (I489), judged on the goals raised for it (I509). */
+export const ROAD_RULES = { ...NEW_GAME, decemberRules: 'feud-v2' } as const;
+const NEW_ROAD = roadGoals(ROAD_RULES);
 const TOUR = barsOf(THREE_SATURDAYS, NEW_GAME);
 const BIDS_BARS = barsOf(TV_BIDS, NEW_GAME);
 const count = (n: number) => n === 3 ? 'three' : n === 6 ? 'six' : String(n);

@@ -50,6 +50,15 @@ clamps to [0, 255], and `mix(a,b,t) = a*(1-t) + b*t` per channel.
 `slam-2` and `decisive-2` both use `knee-2`. On `women.jpg` the completed `knee-2`
 row was copied into both slots.
 
+### Cleaning the cut (Version 378, I512)
+
+The scripts clean every body before they shrink it (`art/body-layers.ts`), so the masters stay as approved.
+A light patch of the painting's own flesh left in the ink joins the skin, see-through shine becomes a solid
+lighter grey, and specks of trunks go back to the skin or the outline. Where the rule can't tell a strap or a
+belt from a stray, the build says so in the manifest: `named.cloth` keeps a patch, `named.stray` removes one and
+`named.flesh` gives one to the skin. A build may also carry `bend`, which moves an arm drawn on top of another's,
+and `front`, the part that lies over both bodies. Look at the result on the lightest and the darkest skin.
+
 ### Grey layers
 
 **Skin is measured, not multiplied (Version 360, I493).** The game's skin layers treat a grey of

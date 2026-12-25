@@ -184,7 +184,7 @@ The release owner edits this table. Everyone else reads it.
 | [Two more picture cards](queue/Q93-two-more-cards.md) (BACKLOG 63) · **shipped** | 339 | I472 | 1420–1429 |
 | [Three small leftovers](queue/Q94-three-leftovers.md) (BACKLOG 52, 60 and 94) · **shipped** | 340 | I473 | 1430–1439 |
 | [The Circuit Report](queue/Q95-circuit-report.md) (BACKLOG 117, Review 24), with room in the page (BACKLOG 199) · **shipped** | 341 | I474, I505 | 1440–1449, 1740 |
-| [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (BACKLOG 117, Review 19) | 342 | I475 | 1450–1459 |
+| [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (BACKLOG 117, Review 19) · **shipped** | 342 | I475 | 1450–1459 |
 | [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) | 343 | I476 | 1460–1469 |
 | [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) | 344 | I477 | 1470–1479 |
 | [A date you pinned is a date he keeps](queue/Q104-the-dropped-feud.md) (BACKLOG 160) · **shipped** | 345 | I478 | 1480–1489 |
@@ -214,16 +214,16 @@ The release owner edits this table. Everyone else reads it.
 | Smaller fixes from the owner's testing (BACKLOG 198: contract memos, undone feuds, the hero cast as the cheat, one match in both lists, the Points column) · **shipped** | 369 | I502 | 1710–1719 |
 | Export or delete several saves at once (BACKLOG 179) · **shipped** | 370 | I503 | 1720–1729 |
 | The halls' signs are painted on (BACKLOG 184) · **shipped** | 371 | I504 | 1730–1739 |
-| The sound of show night (BACKLOG 170) | 372 | I506 | 1750–1759 |
-| Portraits on the finished card (BACKLOG 182, the quick step) | 373 | I507 | 1760–1769 |
-| How Payoff was made, in Credits (BACKLOG 165) | 374 | I508 | 1770–1779 |
-| Road to December's goals (BACKLOG 161, D249) | 375 | I509 | 1780–1789 |
-| Pages that fit the window (BACKLOG 205) | 376 | I510 | 1790–1799 |
-| One press picks a wrestler and his opponent (BACKLOG 206) | 377 | I511 | 1800–1809 |
-| One wrestler, one skin (BACKLOG 207) | 378 | I512 | 1810–1819 |
-| Pictures that stay put (BACKLOG 209) | 379 | I513 | 1820–1829 |
+| The sound of show night (BACKLOG 170) · **shipped** | 372 | I506 | 1750–1759 |
+| Portraits on the finished card (BACKLOG 182, the quick step) · **shipped** | 373 | I507 | 1760–1769 |
+| How Payoff was made, in Credits (BACKLOG 165) · **shipped** | 374 | I508 | 1770–1779 |
+| Road to December's goals (BACKLOG 161, D249) · **shipped** | 375 | I509 | 1780–1789 |
+| Pages that fit the window (BACKLOG 205) · **shipped** | 376 | I510 | 1790–1799 |
+| One press picks a wrestler and his opponent (BACKLOG 206) · **shipped** | 377 | I511 | 1800–1809 |
+| One wrestler, one skin (BACKLOG 207) · **shipped** | 378 | I512 | 1810–1819 |
+| Pictures that stay put (BACKLOG 209) · **shipped** | 379 | I513 | 1820–1829 |
 | What a loss does to Drawing Power (BACKLOG 208), waits for the owner's yes | 380 | I514 | 1830–1839 |
-| The Office opens as the Office (BACKLOG 210) | 381 | I515 | 1840–1849 |
+| The Office opens as the Office (BACKLOG 210) · **shipped** | 381 | I515 | 1840–1849 |
 | What the game says is what happened (BACKLOG 213) | 382 | I516 | 1850–1859 |
 | Buttons, numbers and one booker (BACKLOG 214) | 383 | I517 | 1860–1869 |
 | Pictures that agree (BACKLOG 215) | 384 | I518 | 1870–1879 |

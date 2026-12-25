@@ -2,7 +2,7 @@ import { withPose } from './ringside-poses';
 /**
  * One flash frame for two fighters (the match-show plan, Task 3): the finishes' draw steps, drawn unchanged by
  * `drawPainting`. A wide frame lays base (thin for a thin house), react, then each figure whole in `order` as the
- * painted finish does, ropes, and the cage last; an insert lays base then each fighter's part (b first, so the striking a is on top), the women's version for
+ * painted finish does, the arm one figure lays over both, ropes, and the cage last; an insert lays base then each fighter's part (b first, so the striking a is on top), the women's version for
  * women. `a` is the side on top at that beat.
  * Painted fallback heads live in the finishes' folder (`heads`), all ink in the flashes' (`files`). The cage layer comes
  * from the caller and its file is in neither list, the caller loads it.
@@ -71,6 +71,13 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
       if (f.over) layer(f.over);
       tinted(f.overSkin, tone.head.skin, true);
       tinted(f.overTrunks, tone.trunks);
+    }
+    // With both bodies down, the arm that lies over the other man's, whole and in its own colour.
+    for (const s of ['a', 'b'] as const) {
+      const f = frame.figures?.[s][who[s].fighter.build];
+      if (!f?.front) continue;
+      layer(f.front);
+      tinted(f.frontSkin, who[s].head.skin, true);
     }
     if (frame.ropes) layer(frame.ropes);
     if (o.cage) layer(o.cage);

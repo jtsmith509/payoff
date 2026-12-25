@@ -71,6 +71,8 @@
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--p-paper) var(--p-stock) repeat; background-blend-mode: multiply; color: var(--ink); font: 14px/1.45 var(--body); }
 .wrap { max-width: 1480px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); }
+/* On a wide window the page ends just under its last line, so it doesn't scroll only to show empty paper (I510). */
+@media (min-width: 761px) { .wrap { padding-bottom: 20px; } }
 h1, h2, h3 { font-family: var(--body); margin: 0; line-height: 1.25; font-weight: 650; letter-spacing: -.005em; text-wrap: balance; }
 h1 { font-size: 22px; } h2 { font-size: 20px; } h3 { font-size: 15px; }
 p { margin: 0; }
@@ -333,7 +335,8 @@ ul.plain.underpaid { list-style: none; padding-left: 0; gap: 6px; }
 .views button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--ink); }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 940px; margin: 0 auto; }
 .layout > main { min-width: 0; display: grid; gap: 14px; align-content: start; }
-.view-panel { display: grid; gap: 22px; align-content: start; min-width: 0; padding-bottom: 32px; }
+.view-panel { display: grid; gap: 22px; align-content: start; min-width: 0; }
+@media (max-width: 760px) { .view-panel { padding-bottom: 32px; } }
 .view-panel .feud-list, .view-panel .calendar { max-width: 940px; }
 .view-feuds .map-figure { max-width: 560px; }
 #desk-title, [id^="tab-"] { scroll-margin-top: 56px; }
@@ -1954,6 +1957,18 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 .help-card h4 { margin: 10px 0 2px; font: 600 13.5px/1.3 var(--body); color: var(--ink); }
 .help-card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
 .ledger-line { margin: 0; font-variant-numeric: tabular-nums; }
+/* A pair's file (I475): the help card's shape on plain paper, since it's their record and not how the game works. */
+.pair-file { border-color: var(--line-2); border-top-color: var(--accent-text); background: var(--surface); }
+.pair-file :is(.help-kicker, .help-close) { color: var(--muted); }
+.pair-file ul { margin: 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.pair-file li + li, .pair-file p + p, .pair-file p + ul { margin-top: 4px; }
+.pair-file li b, .pair-file p b { color: var(--ink); }
+.pair-file .again { padding-left: 8px; border-left: 3px solid var(--warn); }
+.pair-file .note { margin-top: 6px; font-size: 12.5px; }
+#pair-file-open { text-align: inherit; }
+@media (max-width: 640px) { .last-meeting #pair-file-open { display: flex; } }
+/* The longest finish keeps its word whole on the narrowest phones, however large the text. */
+@media (max-width: 359px) { #step-finish .ft-name b { --type-scale: 1; } }
 /* ---- dialogs ---- */
 .file-dialog { border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 18px 20px; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; display: grid; gap: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
 .file-dialog::backdrop { background: rgba(10, 12, 18, .5); }
@@ -2056,7 +2071,7 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 /* Settings (BACKLOG 94 pass 1): the system's own screen in the title's navy, tabs down the side (a row on a phone),
    Sound and Motion as switches. The same navy in either theme. */
 body:has(.settings) { background: #142337; }
-.settings { --ink: #f3ead8; --ink-2: #e6dcc6; --muted: #aab6c8; --line: rgba(243, 234, 216, .16); --line-2: rgba(243, 234, 216, .32); --surface: #1b2d45; --sunken: #20354f; --accent-text: #f0b9a3; --focus: #f0b9a3;
+.settings { --ink: #f3ead8; --ink-2: #e6dcc6; --muted: #aab6c8; --line: rgba(243, 234, 216, .16); --line-2: rgba(243, 234, 216, .32); --surface: #1b2d45; --sunken: #20354f; --accent-text: #f0b9a3; --focus: #f0b9a3; --raised: #20354f; --hover: #2b4363; --pressed: #101c2e; --ink-line: #8794a8;
   color: var(--ink); max-width: 880px; margin: 0 auto; padding-top: 18px; display: grid; gap: 18px; }
 .settings-head { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
 .settings-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; line-height: 1; }
@@ -2073,6 +2088,8 @@ body:has(.settings) { background: #142337; }
 .settings-pane p { margin: 0; }
 .settings-pane a { color: var(--accent-text); }
 .settings-pane .title-foot, .settings-pane #credits { display: grid; gap: 10px; font-size: 14px; color: var(--ink-2); }
+.settings-pane #credits h3 { margin: 6px 0 -4px; }
+.settings-pane #how-made { font-size: 16px; line-height: 1.5; max-width: 62ch; color: inherit; }
 .set-head { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; color: var(--muted); }
 #show-length { min-height: 44px; width: auto; max-width: 100%; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -2885,6 +2902,9 @@ button:disabled .kbd-hint { opacity: .5; }
 .match-show .ms-night { margin: 0; font-size: 11.5px; letter-spacing: .3em; text-transform: uppercase; color: #d8b46a; font-weight: 700; }
 .match-show .ms-bout { margin: 0; min-height: 2.6em; display: grid; align-items: end; max-width: 720px; line-height: 1.3; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
 .match-show .ms-canvas { display: block; width: min(100%, 720px, calc((100dvh - 250px - var(--ms-note, 0px)) * 5 / 3)); aspect-ratio: 5 / 3; height: auto; background: #0b0f18; border: 1px solid #3a3426; border-radius: 4px; cursor: pointer; overflow: hidden; box-shadow: 0 0 60px rgba(255, 214, 140, .12), 0 10px 40px rgba(0, 0, 0, .6); }
+.match-show .ms-canvas, .match-show .ms-hall { grid-row: 3; grid-column: 1; }
+.match-show .ms-hall { box-sizing: border-box; width: min(100%, 720px, calc((100dvh - 250px - var(--ms-note, 0px)) * 5 / 3)); aspect-ratio: 5 / 3; border: 1px solid #3a3426; border-radius: 4px; overflow: hidden; pointer-events: none; }
+.match-show .ms-hall svg { display: block; width: 100%; height: 100%; }
 .match-show .ms-result { margin: 0; max-width: 720px; min-height: 2.6em; font-size: 15px; font-weight: 650; }
 .match-show .ms-note { display: block; font-weight: 400; }
 .match-show[data-notes] { --ms-note: 20px; } /* the row below, taken off the picture's height where it stands above the words */
@@ -2898,7 +2918,7 @@ button:disabled .kbd-hint { opacity: .5; }
   .match-show #ms-skip { grid-column: span 2; }
   .match-show #ms-pause { min-width: 44px; }
   .match-show[open] { gap: 6px; overflow-y: auto; align-content: safe center; }
-  .match-show .ms-canvas { width: min(100%, 720px, calc((100dvh - 282px - var(--ms-note, 0px)) * 5 / 3)); }
+  .match-show :is(.ms-canvas, .ms-hall) { width: min(100%, 720px, calc((100dvh - 282px - var(--ms-note, 0px)) * 5 / 3)); }
 }
 #watch-again { align-self: center; justify-self: center; min-height: 44px; }
 .match-show #ms-speed { padding: 3px; }
@@ -2907,7 +2927,7 @@ button:disabled .kbd-hint { opacity: .5; }
 .match-show #ms-sound:hover { color: #fff; }
 @media (orientation: landscape) and (max-height: 520px) {
   .match-show[open] { grid-template-columns: minmax(0, 1fr) minmax(268px, 36%); grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "pic ." "pic night" "pic bout" "pic result" "pic bar" "pic ."; column-gap: 16px; row-gap: 8px; align-content: stretch; }
-  .match-show .ms-canvas { grid-area: pic; align-self: center; width: min(100%, calc((100dvh - 24px) * 5 / 3)); }
+  .match-show :is(.ms-canvas, .ms-hall) { grid-area: pic; align-self: center; width: min(100%, calc((100dvh - 24px) * 5 / 3)); }
   .match-show .ms-night { grid-area: night; letter-spacing: .1em; } .match-show .ms-bout { grid-area: bout; font-size: 17px; } .match-show .ms-result { grid-area: result; font-size: 14px; } .match-show .ms-bar { grid-area: bar; }
 }
 /* The falls slip (the Regulars, spec §4): the owner's fall-slip design as game paper (cream stock, navy rules, the red label
@@ -3524,6 +3544,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .mail-row .s { grid-column: 1 / -1; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
 .mail-row .f { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
 .mail-desk { display: flex; justify-content: center; min-width: 0; padding: 4px 0 24px; }
+@media (min-width: 761px) { .mail-desk { padding-bottom: 6px; } }
 @media (max-width: 760px) { .pile { grid-template-columns: minmax(0, 1fr); } .mail-rows { position: static; } }
 /* The Inbox as a desk (audit pass 2): masthead, answers first, the reply slip under a letter, an empty tray. */
 .inbox-mast { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 0 0 10px; margin: 0 0 14px; border-bottom: 2px solid var(--line-2); }
@@ -3542,13 +3563,6 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .reply-delegate { margin-top: 12px; }
 .feuds-empty { margin: 4px 0 0; font-size: 16px; }
 .reply-delegate .delegate-menu .dm-panel { position: static; width: auto; max-height: none; margin-top: 8px; }
-.office-report { padding: 16px 18px; }
-.office-report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.office-report-head h3 { margin: 0; font-family: var(--courier); font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
-.office-report-head .reply-stamp { margin: 0; }
-.office-report-rows { width: 100%; margin-top: 10px; border-collapse: collapse; }
-.office-report-rows th { text-align: left; font-weight: 600; padding: 4px 16px 4px 0; width: 8.5em; vertical-align: top; }
-.office-report-rows td { padding: 4px 0; overflow-wrap: anywhere; }
 .reply-slip ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .inbox-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 12px; color: var(--muted); text-align: center; }
 .tray-art { color: var(--line-2); }
@@ -3760,6 +3774,8 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .heat-by.bad { color: var(--red-corner); }
 .mu-tile[aria-pressed="true"] .heat-by { color: inherit; }
 :is(#wall-warning, .mu-warning), #wall-unavailable { color: var(--belt); }
+.ww-ring .pair-file { text-align: left; }
+.ww-ring #pair-file-open { display: block; width: 100%; min-height: 32px; text-align: center; color: #f9edd5; }
 .ww-versus button:not(.link) { max-width: 100%; font-size: 19px; color: #111a34; background: var(--red-corner); border: none; padding: 8px; }
 .ww-versus button:not(.link):hover { background: #ffab9f; }
 #wall-reset { color: inherit; text-decoration-color: currentColor; }
@@ -3994,10 +4010,12 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 #step-finish .ft-row .ft-picked { display:inline; color:inherit; font-size:12px; margin-left:0; }
 #step-finish .ft-row .premise-mark { padding:6px 7px 0; margin-top:auto; color:inherit; border-top:1px solid currentColor; }
 #step-finish .ft-row.on .note { color:inherit; }
+.ft-again { margin-top:auto; padding:6px 7px 0; border-top:1px solid currentColor; font-size:12px; font-weight:700; line-height:1.3; }
 .ring-still { position:relative; display:flex; width:100%; aspect-ratio:5/3; overflow:hidden; background:linear-gradient(160deg,#354566,#10182c); }
 .ring-still > img { width:100%; height:100%; position:absolute; inset:0; }
 .ring-still > span { display:grid; width:50%; place-items:center; }
 .ring-still .down { filter:grayscale(1) brightness(.6); }
+.ring-still.waiting > span { opacity:0; }
 .ring-still .pt { width:90%; box-shadow:none; }
 .ring-still svg { width:100%; height:auto; }
 #step-stip .step-opt, #step-minutes .step-opt { border-radius:0; min-height:44px; }
@@ -4402,7 +4420,7 @@ dialog.panel #call #step-winner .pick-side { align-items:stretch; }
   :root select:not([multiple], [size]) { height: max(44px, 2em); overflow: hidden; text-overflow: ellipsis; }
   #talent-row .label #open-talent { height: 44px; min-height: 44px; }
   :is(#app, dialog) :is(button:not(.link, .name), summary):where(:not(.tab, .crest, #more-open)),
-  :is(#app, dialog) :is(.feud-toggle, .business-line .link, .pay-open, .tw-ring .name, .feud-names .name, .wc-town button, [id^="office-reopen"]),
+  :is(#app, dialog) :is(.feud-toggle, .business-line .link, .pay-open, .tw-ring .name, .feud-names .name, .wc-town button),
   .draft-table th button.sort, .draft-table button.name, #fp-records,
   #next-show, #change-office, #office-change, #priority-go, .draft-table td label {
     min-height: 44px; min-width: 44px; align-content: center;

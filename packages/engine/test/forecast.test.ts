@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, boutForecast, freshness, heatForecast, occasionLift, positionLabel, recommendedMinutes, startRoadToDecember, stepWeek, type BookerView, type Card, type WeekAnswers, type WeekCards } from '../src';
+import { ENGINE_VERSION, RULESET_VERSION, REPEAT_BEAT, STANDARD_SCENARIO, boutForecast, freshness, heatForecast, heatValue, occasionLift, positionLabel, recommendedMinutes, startRoadToDecember, stepWeek, type BookerView, type Card, type WeekAnswers, type WeekCards } from '../src';
 
 const C = loadPinnedConstants();
 describe('the booker\'s bout forecast', () => {
@@ -111,6 +111,13 @@ it('recommends the slot\'s ideal length within the pair\'s stamina, projects hea
   const poor = heatForecast(view!, feud.a, feud.b, [{ stars: 1, finish: 'dirty', blowoff: false, townId: 't' }], false, C)!;
   const end = heatForecast(view!, feud.a, feud.b, [{ stars: 3.5, finish: 'clean', blowoff: true, townId: 't' }], false, C)!;
   expect(good.after).toBeGreaterThan(poor.after);
+  // A finish the towns have seen (D182 release 2) is charged as the week charges it, on the exponent, and shown on the
+  // heat's own scale (I475). A blowoff is charged nothing.
+  const again = heatForecast(view!, feud.a, feud.b, [{ stars: 2.5, finish: 'dirty', blowoff: false, townId: 't' }], false, C, undefined, undefined, 3)!;
+  const was = Math.log(good.after) / Math.log(feud.estBase);
+  expect(again.after).toBeCloseTo(heatValue(feud.estBase, Math.max(0, was - 3 * REPEAT_BEAT)), 10);
+  expect(good.after - again.after).toBeGreaterThan(0);
+  expect(heatForecast(view!, feud.a, feud.b, [{ stars: 3.5, finish: 'clean', blowoff: true, townId: 't' }], false, C, undefined, undefined, 3)!.after).toBe(end.after);
   expect(end.ends).toBe(true);
   expect(end.after).toBeLessThan(good.after);
   expect([1, 4, 9, 10, 11].map((k) => freshness(k, C))).toEqual(['building', 'ready', 'peaking', 'peaking', 'stale']);

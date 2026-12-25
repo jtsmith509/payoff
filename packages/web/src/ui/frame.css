@@ -17,11 +17,14 @@ header.topbar button.crest:focus-visible { outline: 2px solid var(--focus); outl
 .tb-title { display: grid; gap: 1px; min-width: 0; }
 .tb-title .promo { font-family: var(--display); font-weight: 800; font-size: 21px; line-height: 1.05; text-transform: uppercase; letter-spacing: .04em; color: var(--p-on-band); }
 .tb-when { font-size: 13px; opacity: .85; }
-/* On the wide bar the save state can share the date line, keeping the main event in view. */
+/* The wide bar is one row (I510): the save state stands under the date, not beside it, so a big show's longer date no
+   longer pushes the week button onto a second row. Below 1440 px its stage goes: the week button beside it says the same.
+   The bar may still wrap when it has to (a long button, the largest text). */
 @media (min-width: 1280px) {
-  .tb-title:has(#save-state) { grid-template-columns: minmax(0, 1fr) max-content; column-gap: 8px; }
-  .tb-title :is(.promo, #back-to-promotion) { grid-column: 1 / -1; }
-  .tb-title #save-state { border-left: 1px solid var(--line-2); padding-left: 8px; }
+  header.topbar { gap: 8px 16px; padding: 8px 0; }
+  header.topbar .tb-stats { gap: 18px; }
+  header.topbar .tb-stat small { letter-spacing: .06em; }
+  header.topbar .week-button button.primary { padding-inline: 18px; }
 }
 .tb-week b { font-weight: 700; font-variant-numeric: tabular-nums; }
 #mast-dates::before { content: '· '; }
@@ -29,6 +32,17 @@ header.topbar button.crest:focus-visible { outline: 2px solid var(--focus); outl
 .tb-next .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
 /* The next show's label over its date, as the stats' labels sit over their figures, so the bar keeps one row at 1280 px. */
 .tb-next { flex: 0 1 auto; min-width: 0; max-width: 210px; }
+@media (min-width: 1280px) and (max-width: 1439px) { .tb-stage { display: none; } .tb-next { max-width: 180px; } }
+/* With the week's own review and Saturday's beside the button, the next big show gives them its place: the card on the
+   page names the same night. */
+@media (min-width: 1280px) { header.topbar:has(.week-reviews, #review-saturday) .tb-next { display: none; } }
+@media (min-width: 1280px) and (max-width: 1439px) {
+  header.topbar:has(.week-reviews, #review-saturday) { column-gap: 12px; }
+  header.topbar:has(.week-reviews, #review-saturday) .tb-stats { gap: 14px; }
+  header.topbar:has(.week-reviews, #review-saturday) .tb-stat small { letter-spacing: 0; }
+  header.topbar:has(.week-reviews, #review-saturday) .tb-act { gap: 8px; }
+  header.topbar:has(.week-reviews, #review-saturday) .week-button button.primary { padding-inline: 12px; }
+}
 .tb-stats { display: flex; align-items: flex-end; gap: 22px; margin-left: auto; }
 .tb-stat { display: grid; gap: 1px; white-space: nowrap; }
 .tb-stat small { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
@@ -65,7 +79,7 @@ header.topbar .tb-act { display: flex; align-items: center; gap: 12px; margin-le
 @keyframes sheet-in { from { opacity: 0; transform: translateY(-6px); } }
 
 /* ---- the tabs (spec §1, §7): folder tabs on the paper, below the top bar ---- */
-nav.frame-tabs { display: flex; gap: 4px; margin: 0 0 16px; padding-top: 14px; border-bottom: 2px solid var(--p-ink); overflow-x: auto; scrollbar-width: none; }
+nav.frame-tabs { display: flex; gap: 4px; margin: 0 0 12px; padding-top: 10px; border-bottom: 2px solid var(--p-ink); overflow-x: auto; scrollbar-width: none; }
 nav.frame-tabs::-webkit-scrollbar { display: none; }
 nav.frame-tabs .tab { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; margin-bottom: -2px; padding: 9px 16px; border: 2px solid var(--p-ink); border-bottom: 0; border-radius: 0;
   background: var(--p-tab); color: var(--p-ink); font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
@@ -174,7 +188,21 @@ button.business-row:hover .business-act, button.business-row:focus-visible .busi
 /* ---- the home screen (spec §2, the approved poster mock): the big panel and the calls side by side, five tiles beneath ---- */
 #home.layout { max-width: 1180px; }
 .home-strips { display: grid; gap: 10px; margin: 0 0 14px; }
-.home-strips > div { display: contents; }
+.home-strips > div, .strip-notes { display: contents; }
+/* The short notices stand on one line where they fit: what was just filed, its Undo and the booker's report (I510). */
+@media (min-width: 901px) {
+  .strip-notes, .strip-notes > .stack { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+  .strip-notes > :is(.home-commit, .stack), .strip-notes > .stack > .home-commit { flex: 1 1 260px; margin: 0; }
+  .strip-notes > .stack > button { flex: none; width: auto; }
+}
+/* The road's picture and the week's short notices share a row (I510): stacked, they pushed Home's own panel past the
+   bottom of a laptop's window. Anything longer (the opening letter, a recap) takes the full width under them. */
+@media (min-width: 901px) {
+  .home-strips.paired { grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); gap: 10px 16px; align-items: center; }
+  .home-strips.paired > div > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+  .home-strips.paired > div > :is(.week-turn, .fold-wrap) { grid-column: 1; grid-row: 1; }
+  .home-strips.paired > div > .strip-notes { grid-column: 2; grid-row: 1; display: grid; gap: 2px; align-content: center; }
+}
 .home-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .home-grid > .home-main { grid-column: 1 / 4; min-width: 0; }
 /* The side column (the home layout, 2026-12-15): this week's calls, then the tiles two across beneath them (the
@@ -270,6 +298,22 @@ button.tile-letter:hover { background: #ece4cf; }
 .tile-courier-body .fp-photo .ring-still > img { object-position: 50% 30%; }
 .tile-courier .last-week-line { margin: 0; padding: 0; border: 0; background: none; }
 .tile-courier #lw-headline { font-family: 'Old Standard TT', Georgia, serif; font-size: 19px; }
+/* A short window (a small laptop's): the pictures give up some height so the week's calls, tiles and buttons stay in view. */
+@media (min-width: 1001px) and (max-height: 800px) {
+  .wrap { padding-bottom: 14px; }
+  .fo-bust { width: 124px; }
+  .big-panel { min-height: 340px; }
+  .big-foot { gap: 5px 18px; padding-block: 7px; }
+  .home-strips { margin-bottom: 10px; }
+  /* The sign and the car both stay in: only sky comes off the road's picture. */
+  .week-turn.turn-road { padding-block: 4px; }
+  .week-turn.turn-road .venue-pic { height: 76px; overflow: hidden; }
+  .week-turn.turn-road .venue-pic .road-scene { margin-top: -18px; }
+  .home-side { gap: 12px; }
+  .home-side .tile { padding-block: 11px; }
+  .home-side .tile-head { margin-bottom: 4px; }
+  .tile-courier-body .fp-photo .ring-still { height: 88px; }
+}
 @media (max-width: 1000px) { .home-side, .home-tiles { display: contents; } .home-tiles > .tile { min-height: 190px; } }
 @media (max-width: 1000px) and (min-width: 761px) {
   .home-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -415,8 +459,13 @@ header.topbar:has(.goals-button) .tb-stats { gap: 12px; }
 .finished-card .fc-main:hover { box-shadow: 0 0 0 3px var(--fc-flash); }
 .fc-ring, .fc-pair, .fc-street { display: flex; position: relative; overflow: hidden; }
 .fc-ring { flex: 1; align-items: center; background: #10172c; }
-.fc-ring .ring-still { aspect-ratio: 1.86; }
-.fc-ring .ring-still > img { object-fit: cover; object-position: center 44%; }
+/* Two portraits, one to a corner. Most were painted looking a little to the right, so the second is turned to face the first. */
+.fc-corners { display: flex; flex: 1; align-self: stretch; aspect-ratio: 1.86; background: var(--fc-flash); }
+.fc-corner { flex: 1; min-width: 0; background: #243453; clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); margin-right: -11px; }
+.fc-corner + .fc-corner { clip-path: polygon(26px 0, 100% 0, 100% 100%, 0 100%); margin: 0 0 0 -11px; }
+.fc-corner > * { display: block; height: 100%; }
+.fc-corner + .fc-corner > * { transform: scaleX(-1); }
+.fc-corner :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 12%; }
 .fc-ring .face-off {
   position: absolute; inset: auto 0 0; padding: 48px 16px 14px; color: var(--fc-text); background: linear-gradient(transparent, #090e1fef);
   text-shadow: 1px 2px 3px #080c18;
@@ -473,7 +522,7 @@ header.topbar:has(.goals-button) .tb-stats { gap: 12px; }
   .fc-stake b, .fc-foot b { font-size: 18px; }
   .fc-ring { flex-direction: column; }
   .fc-main .fc-ribbon { position: static; order: -1; align-self: stretch; }
-  .fc-ring .ring-still { aspect-ratio: 5 / 3; }
+  .fc-corners { width: 100%; aspect-ratio: 5 / 3; }
   .fc-ring .face-off { padding: 36px 8px 8px; }
   .fc-main :is(.fc-line, .fc-stats) { padding: 7px; font-size: 13px; }
   .fc-matches { grid-template-columns: repeat(auto-fit, minmax(min(47%, 154px), 1fr)); gap: 6px; }

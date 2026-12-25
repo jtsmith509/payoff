@@ -24,6 +24,7 @@ The thirteen [transparent masters](cels/) are lossless WebP sheets, 1536 × 1024
 
 - Cut the head away along the collar, separate the red cloth, keep the boots and the title plate in their original colours, then fit the figure into its 360 × 432 half. Each role and build has a 1080 × 1296 strip. The rows are successive drawings and the columns are skin, trunks and fixed details. The referee has a 720 × 1296 strip over the two wrestlers. His fingers meet the same wrist on both builds. The cage goes last.
 - Skin grey 169 gives the exact head swatch, 29 gives ink. Multiply the cloth separately by the trunks colour or mask swatch. Each anchor records chin x and y on the full stage, height to crown and turn in degrees. Keep the taper below the ear local to these bodies.
+- Skin lit above a boot or beside the title plate is followed past the cut, where it's at least five pixels broad, so no strip keeps the painting's own orange. Laces, boots and gold stay in the details (Version 378).
 - Use the original hit and hit plus 230 ms, or 250 and 525 ms for a result. Hold the middle drawing of the moment and the last of the result. Keep the whole earlier picture for a beat missing either strip, either body or the official.
 - All thirty new files together take 2,350,712 bytes. The game requests just the needed layers. Other builds, other finishes and missing strips retain the previous rules.
 

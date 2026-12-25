@@ -16,13 +16,12 @@ interface MatchList {
   d: CardsDecision;
   availablePairs(): Iterable<readonly [string, string]>;
   programOf(a: string, b: string): FeudProgram;
-  metNote(kind: Card['kind'], a: string, b: string): string | null;
   hasAlternative(): boolean;
 }
 
 export function matchups(
   picker: PairPicker,
-  { base, d, availablePairs, programOf, metNote, hasAlternative }: MatchList,
+  { base, d, availablePairs, programOf, hasAlternative }: MatchList,
 ): HTMLElement {
   const { usable, feuds, assist, b, projectPair, cur, cleanHeat, warningFor, pickPair } = picker;
   const wk = page.game!.world.week + 1;
@@ -70,13 +69,14 @@ export function matchups(
       const suggest = document.getElementById('suggest-bout') as HTMLButtonElement | null;
       if (suggest) suggest.disabled = hide && !cur.wrestlers && !hasAlternative();
     },
+    wear: m => picker.wear(m.a, m.b), file: m => picker.file([m.a, m.b]),
     reason: m => {
       const a = m.a, other = m.b, prog = byPair.get(page.pairKeyOf(a, other));
       const weeks = prog && page.C.BLOWOFF_MIN_WEEKS - prog.weeks;
       const owed = prog && !prog.canBlowoff && (weeks && weeks > 0
         ? `${weeks} more week${weeks === 1 ? '' : 's'}` : matchesShort(page.matchesOwed(programOf(a, other))));
       const line = prog ? `Feud in week ${prog.weeks} · ${page.freshnessWords[freshness(prog.weeks, page.C)]}` : page.noFeudLine(a, other);
-      return [line, owed, metNote(base.kind, a, other), page.tvTag(a, other, d.view.calendar.week), ...reasons.forPair(a, other)].filter(Boolean).join(' · ');
+      return [line, owed, page.tvTag(a, other, d.view.calendar.week), ...reasons.forPair(a, other)].filter(Boolean).join(' · ');
     },
   });
 }

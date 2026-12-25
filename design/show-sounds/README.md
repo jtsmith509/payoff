@@ -1,6 +1,6 @@
 # Show-night sounds
 
-The originals for [backlog 170](../../docs/BACKLOG.md), exactly as the owner's generator made them. Nothing in the game plays them yet. When it does, a script will trim them and bring them to one loudness, as it does for the office tunes.
+The originals for [backlog 170](../../docs/BACKLOG.md), exactly as the owner's generator made them. `packages/web/art/derive-show-sounds.ts` cuts them, brings them to one loudness and writes the game's copies to `packages/web/art/sounds/show/` (Version 372).
 
 ## Music
 

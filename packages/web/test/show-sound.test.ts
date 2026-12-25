@@ -1,10 +1,10 @@
 /** The match show's mixer (Task 4): the setting, the folder, and a mixer that never throws. */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserSwitch } from '../src/browser-switch';
 import { flashBase } from '../src/flash-index';
-import { SHOW_GAIN, SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, SOUND_KEY } from '../src/show-sound';
+import { SHOW_GAIN, SHOW_SOUNDS, SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, SOUND_KEY } from '../src/show-sound';
 
 describe('browser switches', () => {
   it('keeps a failed choice ahead of a stale value until writes recover', () => {
@@ -269,7 +269,7 @@ describe('playDesk', () => {
 
 describe('the Sound setting (copy release 2)', () => {
   it('labels the one switch for the match show and the desk without listing cues', () => {
-    expect(SOUND_SETTING_TEXT).toBe('Sound');
+    expect(SOUND_SETTING_TEXT).toBe('Sound on show night');
   });
 });
 
@@ -281,5 +281,77 @@ describe('firstForWeek (Small fixes 224)', () => {
     expect(firstForWeek(seen, 'run-a', 4)).toBe(true);
     expect(firstForWeek(seen, 'run-b', 3)).toBe(true);
     expect(firstForWeek(seen, 'run-b', 3)).toBe(false);
+  });
+});
+
+describe('the announcer and the band', () => {
+  /** A context that remembers every gain's moves and every source that started. */
+  const studio = (seconds: Record<string, number>) => {
+    const gains: { moves: [string, number, number][]; to: unknown }[] = [], sources: { id: string; out: unknown; stopped: number | null | undefined }[] = [];
+    const clock = { now: 10 }, order: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => { order.push(url.replace(/^.*\/|\.mp3$/g, '')); return { ok: true, arrayBuffer: async () => new ArrayBuffer(4) }; });
+    const ctx = {
+      get currentTime() { return clock.now; }, state: 'running', destination: 'out',
+      createGain: () => {
+        const moves: [string, number, number][] = [], g = { moves, to: null as unknown };
+        gains.push(g);
+        return { gain: { value: 1, setValueAtTime: (v: number, t: number) => moves.push(['set', v, t]), linearRampToValueAtTime: (v: number, t: number) => moves.push(['ramp', v, t]), cancelScheduledValues() {} }, connect(x: unknown) { g.to = x; } };
+      },
+      createBufferSource: () => { const s = { id: '', out: null as unknown, stopped: undefined as number | null | undefined }; return { set buffer(b: { id: string; duration: number }) { s.id = b.id; Object.assign(this, { held: b }); }, get buffer() { return (this as unknown as { held: { id: string; duration: number } }).held; }, connect(x: unknown) { s.out = x; }, start() { sources.push(s); }, stop(t?: number) { s.stopped = t ?? null; } }; },
+      decodeAudioData: async () => { const id = order.shift()!; return { id, duration: seconds[id] ?? 1 }; },
+    } as unknown as AudioContext;
+    return { ctx, clock, gains, sources };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('says how long a string of calls takes, and nothing when one is missing or the sound is off', async () => {
+    const { ctx } = studio({ 'say-main': 3, 'say-cage': 2.5 }), m = makeMixer('/', ctx);
+    expect(m.length(['say-main'])).toBe(0);
+    await m.ready(['say-main']); await m.ready(['say-cage']);
+    expect(m.length(['say-main', 'say-cage'])).toBe(5500);
+    expect(m.length(['say-main', 'say-llt'])).toBe(0);
+    expect(m.length([])).toBe(0);
+    m.mute(true);
+    expect(m.length(['say-main'])).toBe(0);
+  });
+  it('drops the house under a call, then brings it back', async () => {
+    const { ctx, gains, sources } = studio({ 'say-winner': 2 }), m = makeMixer('/', ctx);
+    await m.ready(['say-winner']);
+    m.say('say-winner', 2000);
+    expect(sources.map(x => x.id)).toEqual(['say-winner']);
+    const shots = gains[0]!.moves;
+    expect(shots.some(([k, v, t]) => k === 'ramp' && v < SHOW_GAIN && t < 10.3)).toBe(true);
+    const last = shots.at(-1)!;
+    expect(last[1]).toBe(SHOW_GAIN);
+    expect(last[2]).toBeGreaterThanOrEqual(12);
+  });
+  it('plays the band once, through a new scene, and fades it when asked', async () => {
+    const { ctx, clock, sources } = studio({ champion: 37 }), m = makeMixer('/', ctx);
+    await m.ready(['champion']);
+    m.band('champion');
+    expect(m.bandLeft()).toBe(37000);
+    clock.now = 17;
+    m.stop();
+    expect(sources[0]!.stopped).toBeUndefined();
+    expect(m.bandLeft()).toBe(30000);
+    m.band(null, 1000);
+    expect(sources[0]!.stopped).toBe(18);
+    expect(m.bandLeft()).toBe(0);
+    m.band('champion');
+    m.mute(true);
+    expect(sources[1]!.stopped).toBeNull();
+    expect(m.bandLeft()).toBe(0);
+  });
+  it('keeps every show sound on file, with its origin and its real length', () => {
+    const dir = join(__dirname, '../art/sounds/show');
+    const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')) as { id: string; from: string; seconds: number; bytes: number }[];
+    expect(new Set(index.map(x => x.id))).toEqual(new Set(SHOW_SOUNDS));
+    for (const x of index) {
+      expect(readFileSync(join(dir, x.id + '.mp3')).length, x.id).toBe(x.bytes);
+      expect(existsSync(join(__dirname, '../../../design/show-sounds', x.from)), x.from).toBe(true);
+    }
+    // The band and the new champion's piece are the long ones. A call never holds a match up for long.
+    for (const x of index.filter(y => y.id.startsWith('say-'))) expect(x.seconds, x.id).toBeLessThan(4.5);
+    expect(index.reduce((n, x) => n + x.bytes, 0)).toBeLessThan(2_000_000);
   });
 });

@@ -22,6 +22,9 @@ export interface StoryWindow { readonly story: 'first-champion'; readonly featur
 /** The career record: the mode, the features earned, the last turn and the story window. (Not `Opening`: `withOpening` is the hall cash.) */
 export interface CareerOpening { readonly draw?: 'names-v1'; readonly market?: 'living-v1'; readonly mode: 'promotion-1952-v1'; readonly openingPay?: 'trade-v1'; readonly features: readonly CareerFeature[]; readonly lastTurn: 416; readonly window: StoryWindow }
 
+/** The December rules' versions (I489, I509). */
+export type DecemberRules = 'feud-v1' | 'feud-v2';
+
 /**
  * The world state (brief §5). Grows with each build step; character traits,
  * relationships and estimates arrive in steps 3, 4 and 8.
@@ -168,9 +171,11 @@ export interface World {
   readonly tvRules?: 'offers-v1';
   /**
    * A payoff at every December Classic (D241, I489): the booker starts a third feud in time for it, or keeps one of his past
-   * the usual ten weeks. Absent: he settles and drops feuds as before, which keeps every older world's hashes.
+   * the usual ten weeks. Absent: he settles and drops feuds as before, which keeps every older world's hashes. He books the
+   * same under both versions: 2 marks a Road to December begun since its goals went up (I509), so a season under way keeps
+   * the ones it started with.
    */
-  readonly decemberRules?: 'feud-v1';
+  readonly decemberRules?: DecemberRules;
   /**
    * The feud rules (D209): absent keeps every older world's hashes, where any pair that works together is a program and a
    * week apart ends it; version 1 makes a feud something declared or grown past a heat line.

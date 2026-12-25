@@ -21,6 +21,9 @@ export interface PairPicker {
   warningFor(a: string, other: string): string | null;
   cleanHeat(pair: readonly [string, string], f: BoutForecast): HeatForecast | null;
   pickPair(a: string, other: string): void;
+  /** The same match on last week's road card, by name; and the pair's file, with the link that opens it (I475). */
+  wear(a: string, other: string): string | null;
+  file(pair: readonly [string, string]): { link: HTMLElement; card: HTMLElement } | null;
 }
 
 export function wallPeople(
@@ -74,9 +77,13 @@ export function pickWrestlers(picker: PairPicker, set: (patch: BoutPlan | null) 
     pick: id => {
       page.focusAfter = `wall-face-${id}`;
       set({ one: id });
-      requestAnimationFrame(() => document.querySelector('.ww-ring')?.scrollIntoView({ block: 'nearest', behavior: page.motionOn() ? 'smooth' : 'instant' }));
+      requestAnimationFrame(() => {
+        document.querySelector('.ww-ring')?.scrollIntoView({ block: 'nearest', behavior: page.motionOn() ? 'smooth' : 'instant' });
+        const foe = document.querySelector('#wall-choice') && document.querySelector('.ww-right .ww-info strong')?.textContent;
+        if (foe) page.announce(`${page.nameOf(id)} against ${foe}, the booker’s pick.`);
+      });
     },
     reset: () => { page.focusAfter = 'wrestler-wall'; set(null); },
-    book: pickPair,
+    book: pickPair, wear: picker.wear, file: (a, id) => picker.file([a, id]),
   });
 }

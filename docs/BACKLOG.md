@@ -406,12 +406,6 @@ One line for the week, one row above the tabs, a Card tab that opens on the matc
 
 **A tester, after eight seasons** (2026-12-24): "The interface can become overwhelming. Important features are buried beneath expandable menus". That was said of the whole game, not only the phone. Before the sketch, list every fold on Home, Card, Feuds and Talent, with what's in it and how often a career needs it.
 
-### 165. Say how the game is made (raised 2026-12-24, from the forum scan)
-
-**Status:** the owner approved the words on 2026-12-24 (D249). Built for Version 374 (I508, checks 1770–1771, branch `build/portraits-373`), 8/8 on GitHub, waiting for the go-ahead. The announcer and the crowd join the words with Version 372.
-
-Players' angriest complaint is finding AI pictures nobody told them about. Credits lists the typefaces and says every name is invented, but not that the pictures were made with AI. One plain line in Credits, and the same on the store page if there is one. Steam asks for it there. Music (143) belongs in the same line, and so do the code, the voices and the writing: it is the short version of the disclosure in 175, in the same words.
-
 ### 166. Look like nobody else (raised 2026-12-24, from the forum scan)
 
 **Status:** on the list at the owner’s request. It needs a sketch and the owner’s yes before anything is built.
@@ -431,25 +425,6 @@ It joins 163 on a phone. See [the scan](PHONE-REVIEW.md#what-players-complain-ab
 **Status:** on the list at the owner’s request. Ready to sketch.
 
 People assume an AI-made game was made in a weekend and left. Payoff has had more than 300 versions, but a new player can't see that anybody is minding it. One short page, reached from the title and Settings: dated entries in plain words, three or four lines each, about what changed for the player and why. Newest first, small fixes left out, no version numbers a player wouldn't use. It opens by itself for nobody. Entries come from the releases that shipped, and each release adds its own.
-
-### 170. The sound of show night (raised 2026-12-24)
-
-**Status:** approved by the owner on 2026-12-24 (D249), as proposed below. **Built as Version 372** (I506, checks 1750–1752, branch `build/show-sound-372`). It passes GitHub's checks and waits for the owner's go-ahead.
-
-The owner bought credits "to make more songs or sound effects. Ring announcing, etc." The office music (143) stops when a show starts, and the show has only a bell, a crowd and impacts.
-
-**In hand** ([originals and notes](../design/show-sounds/README.md)): a big band for before the bell, a short piece for a new champion, an opening for the December Classic, and nineteen calls by a ring announcer, with a welcome for each of the five towns. The crowd came on 2026-12-24: waiting, a cheer, a boo, a gasp, an uneasy murmur, a swell and a level roar (the owner: "That recording sounds great"). Today's crowd is built from cloth, footsteps and filtered instruments, because no free recording of a real crowd was found (89).
-
-**Proposed**
-- *Before the first bell:* the band plays under the night's title. The Classic has its own opening. The announcer welcomes the town.
-- *Each match:* "This contest is scheduled for one fall", or the call for its kind of match. The main event gets its own.
-- *At the finish:* the winner, a disqualification, a draw, and "still" or "new champion". The page prints the names, because every career makes up new ones.
-- *A new champion* gets the short piece, once, over the belt.
-- *Quiet in between.* Matches keep the crowd and the bell. Double speed stays silent.
-- *One switch.* The Sound switch covers all of it. The announcer needs his own only if he wears thin.
-- *Loaded when needed,* like the tunes, so the page doesn't grow.
-
-**Ties:** 89 (sound), 93 (the big nights), 143 (office music), 165 (an honest line in Credits, which has to cover the voice too).
 
 ### 175. How Payoff was made (raised 2026-12-24)
 
@@ -552,7 +527,7 @@ Measured on 774 pairs from twelve territories, a plain main event in the middle 
 
 ### 182. The heads look pasted on (raised 2026-12-24)
 
-**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step is approved (D249) and built for Version 373 (I507, check 1760, branch `build/portraits-373`), 8/8 on GitHub, waiting for the go-ahead: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md), a trial first.
+**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md), a trial first.
 
 **What's wrong,** from the owner's picture and the bare drawing:
 
@@ -695,28 +670,6 @@ Most of this was read through search results, because the sites themselves are b
 
 Shows went out live then, so the page's words stay live: no tape (`era-words.test.ts` holds this).
 
-### 205. Pages that fit the window (raised 2026-12-24)
-
-**Status:** built as Version 376 (I510, `build/fits-the-window-376`), waits for the go-ahead. The owner, on Home in week four: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this."
-
-**What pushed pages past the bottom:** in a big show's week the top bar wrapped onto a second row; Home stacked three notices over its own panel; and every page ended in up to 88 px of empty paper.
-
-**Left for their own items:** the Card (200), the Roster (202), the Books' week (186) and the finished card on Home (164) hold more than one screen of real content.
-
-### 206. One press picks a wrestler and his opponent (raised 2026-12-24)
-
-**Status:** built as Version 377 (I511, `build/preselected-opponent-377`), waits for the go-ahead. The owner, on *Pick wrestlers*: "Once you select a wrestler here, it should preselect the recommended opponent."
-
-**What changes:** the first press picks the wrestler and puts the booker's opponent across the ring, with the pair's rating, heat and *Book this match* ready. Anyone else takes that place with one press. On Champion the box stays empty, because the booker keeps his opinions to himself there.
-
-### 207. One wrestler, one skin (raised 2026-12-24)
-
-**Status:** built as Version 378 (I512, `build/one-skin-378`), passed GitHub's checks 8 of 8, waits for the go-ahead. The owner, on a lock-up drawing on Home: "Some shading still needs to be reviewed and audited."
-
-**What the audit found:** the lock-up's arms lay on one line with a pale copy of hands pasted over them; the paintings' own orange skin was left above boots, beside a belt and on fingertips; shine showed as white chalk on dark wrestlers; thirty of the show's bodies had specks of trunks colour on the skin; and the moving bodies had pale strips above the boots. All of it came from cutting the paintings up, so nothing needs repainting.
-
-**Left for 182:** the necks on the wide drawings, which do need repainting. The referee's bare arms are a stronger orange than any wrestler's, as they were painted.
-
 ### 208. What a loss does to Drawing Power (raised 2026-12-24)
 
 **Status:** studied, with a proposal; waits for the owner's yes. The owner: "Does it make sense that Drawing Power is always an inverse relationship between winner and loser? … In real life, it seems like most matches will increase the drawing power of the loser, even at least a little. … There are circumstances, like a monster heel getting beaten cleanly by a low ranked face, that should result in lower star power. But it needs to be dynamic across a range of variables."
@@ -740,18 +693,6 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 | Average roster power after two years | 499 | 496 |
 
 It changes the engine, so new careers only, with a full calibration (Version 380, I514, checks 1830–1839).
-
-### 209. The wrong picture for an instant (raised 2026-12-24)
-
-**Status:** built as Version 379 (I513, `build/pictures-stay-379`), passed GitHub's checks 8 of 8, waits for the go-ahead. The owner: "The game will occasionally hiccup and upload the wrong photo for an instant, or otherwise the screen just takes a second to refresh. Consider whether we want to add a short, even 1-2 second, loading screen in between each screen."
-
-**The cause.** Every ringside drawing showed two portraits first and then became the drawing. It did so again on each press of the booking page, even when the drawing was already made: up to 0.3 seconds here, and 0.4 to 0.7 on a processor four times slower.
-
-**No loading screen.** On that slow processor nearly every page opens in 0.1 to 0.4 seconds, so a fixed wait would make each one slower. A drawing that's made stays on the page, the next ones are made while Home is up, and a first picture waits as a plain frame.
-
-### 210. The Office opens as the Office (raised 2026-12-25)
-
-**Status:** built as Version 381 (I515, `build/office-opens-381`), all of GitHub's checks passed on its second push (the first failed on the checks' own helper, not on the page). Waits for the go-ahead. The owner: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen." The tab opens on the full Office. Looking and leaving changes nothing: the card in progress stays as it was, with nothing to confirm.
 
 ### 211. The Office, in pictures (raised 2026-12-25)
 
@@ -1569,7 +1510,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Partly shipped at [Version 267](https://github.com/jtsmith509/payoff/tree/1780670d12b2ff435e0a7822f1e158d9be3dcbdf). Keep all 42 decisions numbered 00–40 and 35A. [Reviews 00–07](#117-booking-review-the-reviews-that-shipped) shipped in Versions 250–257 (I383–I390). Version 256 (I389) closed A–D with save recovery, booking controls, archived names and campaign verdicts. The opening and Goals handoffs are closed too. All 14 phone findings are covered in 259, 261 and 263 (I392, I395, I396). See the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) for checks and branch evidence.
 
-[The Circuit Report](queue/reports/Q95.md) (Review 24) shipped in Version 341 (I474). [When a pairing wears thin](queue/reports/Q96.md) (Review 19) is **built for Version 342** (I475) and waits for the owner's go-ahead. **Queued:** [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
+[The Circuit Report](queue/reports/Q95.md) (Review 24) shipped in Version 341 (I474). [When a pairing wears thin](queue/reports/Q96.md) (Review 19) shipped in Version 342 (I475) on 2026-12-25. **Queued:** [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
 
 **Open:** The [remaining work from these assignments](BOOKING-REVIEW-STATUS.md) covers physical-device and player trials (35), transfers (35A), broader recovery (36), the optional campaign review and attempt comparisons (31) and the rest of the design work (40). E (historical records) and F (Millbrook and the five towns) remain unassigned. Follow the [integration gates](INTEGRATION-PLAN.md#gates-between-the-tracks) and [reservations](INTEGRATION-PLAN.md#reservations). Apply 35 and 40 to visible changes. Public discovery under 39 remains a separate decision.
 
@@ -3535,6 +3476,12 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 
 "Let's do an audit of the iPhone mobile layout. The buttons and text are still a little confusing, and haven't adapted perfectly." This is the first of three releases: the Card tab's overlapping boxes, the bell over HOME, the More sheet's cut row, the boxes that make Safari zoom, and buttons too small for a thumb.
 
+### 165. Say how the game is made (raised 2026-12-24, from the forum scan)
+
+**Shipped:** in Version 374 (I508) on 2026-12-25, in the words the owner approved (D249). The announcer and the crowd joined them with Version 372.
+
+Players' angriest complaint is finding AI pictures nobody told them about. Credits lists the typefaces and says every name is invented, but not that the pictures were made with AI. One plain line in Credits, and the same on the store page if there is one. Steam asks for it there. Music (143) belongs in the same line, and so do the code, the voices and the writing: it is the short version of the disclosure in 175, in the same words.
+
 ### 168. Five places where two pages disagree (raised 2026-12-24, from Q109 and the Version 331 playtest)
 
 **Shipped:** in Version 355 (I488), on 2026-12-24, from [Q115's brief](queue/Q115-one-answer.md).
@@ -3560,6 +3507,25 @@ Two more from the playtest are already fixed on the next release: what happened 
 - Two opposite reasons open the same page about a hall, and neither names the match behind it.
 - A steel cage match gets a picture with open ropes.
 - One line calls a pairing fresh and says it's wearing thin. This goes into [Q96](queue/Q96-when-a-pairing-wears-thin.md).
+
+### 170. The sound of show night (raised 2026-12-24)
+
+**Shipped:** in Version 372 (I506) on 2026-12-25, as proposed below (D249).
+
+The owner bought credits "to make more songs or sound effects. Ring announcing, etc." The office music (143) stops when a show starts, and the show has only a bell, a crowd and impacts.
+
+**In hand** ([originals and notes](../design/show-sounds/README.md)): a big band for before the bell, a short piece for a new champion, an opening for the December Classic, and nineteen calls by a ring announcer, with a welcome for each of the five towns. The crowd came on 2026-12-24: waiting, a cheer, a boo, a gasp, an uneasy murmur, a swell and a level roar (the owner: "That recording sounds great"). Today's crowd is built from cloth, footsteps and filtered instruments, because no free recording of a real crowd was found (89).
+
+**Proposed**
+- *Before the first bell:* the band plays under the night's title. The Classic has its own opening. The announcer welcomes the town.
+- *Each match:* "This contest is scheduled for one fall", or the call for its kind of match. The main event gets its own.
+- *At the finish:* the winner, a disqualification, a draw, and "still" or "new champion". The page prints the names, because every career makes up new ones.
+- *A new champion* gets the short piece, once, over the belt.
+- *Quiet in between.* Matches keep the crowd and the bell. Double speed stays silent.
+- *One switch.* The Sound switch covers all of it. The announcer needs his own only if he wears thin.
+- *Loaded when needed,* like the tunes, so the page doesn't grow.
+
+**Ties:** 89 (sound), 93 (the big nights), 143 (office music), 165 (an honest line in Credits, which has to cover the voice too).
 
 ### 171. Heat as a number in the list of matches (raised 2026-12-24)
 
@@ -3759,3 +3725,37 @@ Tully's retirement was only in his file. A cancellation was only in the Inbox. B
 **Shipped:** in Version 341 (I505), on 2026-12-24: 66,956 bytes freed.
 
 **Being built with Version 341** (I505): four long lists of words and figures travel squeezed beside the script, which frees 66,956 bytes. The page opens as fast, and an older browser opens it too. More files can follow, one line each: the blocked names, the office's cards, the booker's and the station's lines come to about 34 KB more.
+
+### 205. Pages that fit the window (raised 2026-12-24)
+
+**Shipped:** in Version 376 (I510), on 2026-12-25. The owner, on Home in week four: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this."
+
+**What pushed pages past the bottom:** in a big show's week the top bar wrapped onto a second row; Home stacked three notices over its own panel; and every page ended in up to 88 px of empty paper.
+
+**Left for their own items:** the Card (200), the Roster (202), the Books' week (186) and the finished card on Home (164) hold more than one screen of real content.
+
+### 206. One press picks a wrestler and his opponent (raised 2026-12-24)
+
+**Shipped:** in Version 377 (I511), on 2026-12-25. The owner, on *Pick wrestlers*: "Once you select a wrestler here, it should preselect the recommended opponent."
+
+**What changes:** the first press picks the wrestler and puts the booker's opponent across the ring, with the pair's rating, heat and *Book this match* ready. Anyone else takes that place with one press. On Champion the box stays empty, because the booker keeps his opinions to himself there.
+
+### 207. One wrestler, one skin (raised 2026-12-24)
+
+**Shipped:** in Version 378 (I512), on 2026-12-25. The owner, on a lock-up drawing on Home: "Some shading still needs to be reviewed and audited."
+
+**What the audit found:** the lock-up's arms lay on one line with a pale copy of hands pasted over them; the paintings' own orange skin was left above boots, beside a belt and on fingertips; shine showed as white chalk on dark wrestlers; thirty of the show's bodies had specks of trunks colour on the skin; and the moving bodies had pale strips above the boots. All of it came from cutting the paintings up, so nothing needs repainting.
+
+**Left for 182:** the necks on the wide drawings, which do need repainting. The referee's bare arms are a stronger orange than any wrestler's, as they were painted.
+
+### 209. The wrong picture for an instant (raised 2026-12-24)
+
+**Shipped:** in Version 379 (I513), on 2026-12-25. The owner: "The game will occasionally hiccup and upload the wrong photo for an instant, or otherwise the screen just takes a second to refresh. Consider whether we want to add a short, even 1-2 second, loading screen in between each screen."
+
+**The cause.** Every ringside drawing showed two portraits first and then became the drawing. It did so again on each press of the booking page, even when the drawing was already made: up to 0.3 seconds here, and 0.4 to 0.7 on a processor four times slower.
+
+**No loading screen.** On that slow processor nearly every page opens in 0.1 to 0.4 seconds, so a fixed wait would make each one slower. A drawing that's made stays on the page, the next ones are made while Home is up, and a first picture waits as a plain frame.
+
+### 210. The Office opens as the Office (raised 2026-12-25)
+
+**Shipped:** in Version 381 (I515), on 2026-12-25. The owner: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen." The tab opens on the full Office. Looking and leaving changes nothing: the card in progress stays as it was, with nothing to confirm.

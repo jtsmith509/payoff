@@ -257,8 +257,9 @@ export function segmentsOf(drafts: readonly PromoDraft[], bouts: readonly BoutRe
 const pairOf = (b: BoutRef | undefined) => (b?.wrestlers ? [...b.wrestlers].sort().join('|') : null);
 
 /**
- * A card rebuilt with new bout ids: each promo goes to its pairing's new bout, the same side of it; a pairing gone leaves
- * it unplaced and marked `left` (not anchored to the old id, which the new card may give another bout).
+ * A card rebuilt with new bout ids: each promo goes to its pairing's new bout, the same side of it. With that pairing gone,
+ * one between two who still meet goes after their own bout (I475); any other is unplaced and marked `left` (not anchored
+ * to the old id, which the new card may give another bout).
  */
 export function remapPromos(drafts: readonly PromoDraft[], from: readonly BoutRef[], to: readonly BoutRef[]): PromoDraft[] {
   return drafts.map((p) => {
@@ -267,7 +268,9 @@ export function remapPromos(drafts: readonly PromoDraft[], from: readonly BoutRe
     const key = pairOf(from.find((b) => b.id === a.id));
     const next = key ? to.find((b) => pairOf(b) === key) : undefined;
     const { at: _at, left: _left, ...rest } = p;
-    return next ? { ...rest, at: a.when === 'after' ? { after: next.id } : { before: next.id } } : { ...rest, left: true };
+    if (next) return { ...rest, at: a.when === 'after' ? { after: next.id } : { before: next.id } };
+    const own = p.wrestlerId && p.targetId ? to.find((b) => b.wrestlers?.includes(p.wrestlerId!) && b.wrestlers.includes(p.targetId!)) : undefined;
+    return own ? { ...rest, at: { after: own.id } } : { ...rest, left: true };
   });
 }
 
