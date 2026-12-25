@@ -38359,6 +38359,234 @@ async function webkitOffice(browser) {
       `Back leaves the Office for the door it was opened by, the price kept (${touch ? 'phone' : 'desk'}: ${JSON.stringify({ from, opened, changed, file, under, back, door, kept, done, errors })})`);
     await ctx.close();
   }
+  // 1990. A cap set on the draft holds the picks to it, says how far over they are, offers to go up to what they need, and opens the career (I525).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await tradeDraft(page);
+    const look = () => page.evaluate(() => ({ strip: document.getElementById('points-cap').innerText.replace(/\s+/g, ' '), foot: document.getElementById('draft-status').innerText.replace(/\s+/g, ' '),
+      held: document.getElementById('draft-start').disabled, way: document.getElementById('cap-raise')?.innerText ?? null, value: document.getElementById('cap-value')?.value ?? null, focus: document.activeElement.id,
+      why: document.getElementById(document.getElementById('draft-start').getAttribute('aria-describedby'))?.innerText.replace(/\s+/g, ' ') ?? null }));
+    const off = await look();
+    await page.click('#cap-on');
+    const on = await look(), promised = Number(/^([\d.]+) points promised/.exec(on.strip)[1]);
+    const top = await page.evaluate(() => document.getElementById('cap-less').getBoundingClientRect().top);
+    while (Number((await look()).value) > promised - 3) await page.click('#cap-less');
+    const over = await look(), still = await page.evaluate(() => document.getElementById('cap-less').getBoundingClientRect().top) === top;
+    await page.reload();
+    await page.raw.waitForSelector('#continue, #resume-draft, #draft-table');
+    await page.evaluate(() => (document.getElementById('resume-draft') ?? document.getElementById('continue'))?.click());
+    await page.waitForSelector('#draft-table');
+    const kept = await look();
+    await page.click('#draft-booker');
+    const his = await look(), hisPoints = Number(/^([\d.]+) points promised/.exec(his.strip)[1]);
+    await page.click('#draft-clear');
+    for (const id of await page.$$eval('[id^="draft-pick-"]', (xs) => xs.slice(0, 14).map((x) => x.id))) await page.evaluate((x) => document.getElementById(x).click(), id);
+    const mine = await look(), needs = Number(/^([\d.]+) points promised/.exec(mine.strip)[1]);
+    await page.click('#cap-raise');
+    const raised = await look();
+    await page.click('#draft-start');
+    await page.waitForSelector('#home', { timeout: 60000 });
+    const g = await saved(page), cap = Number(over.value);
+    check(/^[\d.]+ points promised · [\d.]+ left\./.test(off.strip) && !off.held && Number(on.value) % 5 === 0 && Number(on.value) >= promised && on.focus === 'cap-value' && /left under your cap/.test(on.strip) && !on.held,
+      `1990. A cap opens at the next five above what's promised (${JSON.stringify({ off: off.strip, on: on.strip })})`);
+    check(over.held && still && new RegExp(`${(promised - cap).toFixed(2)} over your cap`).test(over.strip) && /points over your cap/.test(over.foot) && /over your own cap of/.test(over.why ?? '') && over.way === `Raise your cap to ${Math.ceil(promised)}`,
+      `1990. Picks over the cap are held, with how far over and the way out, and the step stays under the finger (${JSON.stringify({ over, still })})`);
+    check(kept.value === over.value && kept.held && hisPoints <= cap && !his.held, `1990. The cap is kept over a reload, and the booker picks inside it (${JSON.stringify({ cap, kept: kept.value, hisPoints })})`);
+    check(mine.held && !raised.held && raised.focus === 'cap-value' && Number(raised.value) === Math.ceil(needs) && g.world.promotion.pointsCap === Math.ceil(needs) && !errors.length,
+      `1990. Raised from the foot, the career opens with it (${JSON.stringify({ needs, raised: raised.value, saved: g.world.promotion.pointsCap, errors })})`);
+    await ctx.close();
+  }
+  // 1991. On the Roster a signing past the cap is stopped, with how far over it is and both ways out, and the Office's bar shows the cap (I525).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const roster = async (tab) => { await ctx.pages()[0].click('#tab-roster'); await page.raw.click(`#talent-tab-${tab}`); await page.raw.waitForSelector('#points-cap'); };
+    const look = () => page.evaluate(() => ({ strip: document.getElementById('points-cap').innerText.replace(/\s+/g, ' '), bar: document.getElementById('roster-points')?.innerText ?? null, red: !!document.querySelector('#roster-points.error'),
+      apply: document.getElementById('roster-apply')?.disabled ?? null, alert: document.querySelector('dialog[open] [role="alert"]')?.innerText.replace(/\s+/g, ' ') ?? null, ways: [...document.querySelectorAll('[id^="cap-raise"]')].map((b) => b.innerText) }));
+    await roster('roster');
+    const start = await look();
+    await page.raw.click('#cap-on');
+    await ctx.pages()[0].fill('#cap-value', '54'); await ctx.pages()[0].keyboard.press('Tab');
+    await page.waitForTimeout(700);
+    await page.raw.click('#talent-tab-free');
+    await page.raw.click('[id^="row-sign-"]');
+    const over = await look();
+    await page.waitForTimeout(700);
+    await page.raw.click('#roster-review');
+    const review = await look();
+    await page.raw.click('#cap-raise-review');
+    await page.raw.waitForSelector('dialog[open] #roster-apply');
+    const after = await look();
+    await page.waitForTimeout(700);
+    await page.raw.click('#roster-apply');
+    await page.raw.waitForSelector('#confirm-owner');
+    const office = await page.evaluate(() => ({ bar: document.getElementById('office-promised').innerText.replace(/\s+/g, ' '), held: document.getElementById('confirm-owner').disabled }));
+    // The cap lowered again with the signing still unconfirmed: the Office is held, and says what would free it.
+    await page.waitForTimeout(700); await roster('roster');
+    await ctx.pages()[0].fill('#cap-value', '54'); await ctx.pages()[0].keyboard.press('Tab'); await page.waitForTimeout(700);
+    await ctx.pages()[0].click('#tab-office'); await page.raw.waitForSelector('#confirm-owner');
+    const held = await page.evaluate(() => ({ off: document.getElementById('confirm-owner').disabled, line: document.getElementById('owner-commit-line').innerText.replace(/\s+/g, ' ') }));
+    await page.raw.click('#owner-commit-line #cap-raise');
+    const free = await page.evaluate(() => ({ off: document.getElementById('confirm-owner').disabled, focus: document.activeElement.id }));
+    await page.waitForTimeout(700); await page.raw.click('#confirm-owner'); await page.raw.waitForSelector('#home');
+    const g = await saved(page);
+    check(/^53\.15 points promised · 21\.85 left\. Set a cap on points The game stops at 75\. Coming free as deals end: \d/.test(start.strip), `1991. The Roster shows what's promised, what's left and what comes free (${start.strip})`);
+    check(/4\.17 more with this week’s changes · 3\.32 over your cap\./.test(over.strip) && /57\.32\/54 points · 3\.32 points over your cap/.test(over.bar) && over.red && over.ways.join() === 'Raise your cap to 58'
+      && review.apply === true && /3\.32 points over your cap\. Release a wrestler or undo a signing\. Raise your cap to 58/.test(review.alert ?? ''), `1991. A signing past the cap is stopped with both ways out (${JSON.stringify({ over, review })})`);
+    check(after.apply === false && after.alert === null && /your cap: 58¢/.test(office.bar) && !office.held && held.off && /over your cap.*Change roster Raise your cap to 58/.test(held.line) && !free.off && free.focus === 'confirm-owner'
+      && g.world.promotion.pointsCap === 58 && !errors.length, `1991. Raised in the review or on the Office, it goes through (${JSON.stringify({ after, office, held, free, cap: g.world.promotion.pointsCap, errors })})`);
+    await ctx.close();
+  }
+  // 1992. A cap below what's already promised cancels nobody: the week runs, a release is allowed, a signing isn't, and a reload and a rebuild from the log keep it (I525).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const raw = ctx.pages()[0], setCap = async (n) => { await raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster'); if (await page.raw.$('#cap-on')) await page.raw.click('#cap-on'); await ctx.pages()[0].fill('#cap-value', String(n)); await raw.keyboard.press('Tab'); await page.waitForTimeout(700); };
+    await setCap(45);
+    const strip = await page.evaluate(() => ({ says: document.getElementById('cap-left').innerText, red: document.getElementById('points-cap').classList.contains('over') }));
+    const roster = (g) => g.world.promotion.roster.length;
+    const before = await saved(page);
+    await page.raw.click('#talent-tab-free'); await page.raw.click('[id^="row-sign-"]');
+    const sign = await page.evaluate(() => !!document.querySelector('#roster-points.error'));
+    await page.waitForTimeout(700); await page.raw.click('[id^="row-sign-"]'); await page.waitForTimeout(700);
+    await page.raw.click('#talent-tab-roster');
+    const out = await page.evaluate(() => document.querySelector('[id^="row-release-"]').id);
+    await page.raw.click('#' + out);
+    const release = await page.evaluate(() => !!document.querySelector('#roster-points.error'));
+    await page.waitForTimeout(700); await page.raw.click('#' + out); await page.waitForTimeout(700);
+    await openOffice(page);
+    const office = await page.evaluate(() => ({ held: document.getElementById('confirm-owner').disabled, bar: document.getElementById('office-promised').innerText.replace(/\s+/g, ' ') }));
+    await playOfficeWeek(page);
+    await setCap(60);
+    await openOffice(page); await playOfficeWeek(page);
+    await raw.click('#tab-roster'); await page.raw.click('#talent-tab-roster'); await page.raw.click('#cap-off'); await page.waitForTimeout(700);
+    await openOffice(page); await playOfficeWeek(page);
+    await setCap(62);
+    const facts = (s) => JSON.stringify({ week: s.world.week, cap: s.world.promotion.pointsCap ?? null, log: s.log.map((e) => e.pointsCap), roster: s.world.promotion.roster, cash: s.world.promotion.cash,
+      nights: s.reports.map((r) => r.nights.map((n) => [n.town, n.attendance, n.matches.map((m) => [m.a, m.b, m.winner])])) });
+    const g = await saved(page);
+    await page.reload(); await continueRun(page); await page.raw.waitForSelector('#home');
+    const again = facts(await saved(page)) === facts(g);
+    await page.evaluate((text) => {
+      for (const x of Object.keys(localStorage)) if (x === 'payoff-last' || x.startsWith('payoff-promo-')) localStorage.removeItem(x);
+      localStorage.setItem('payoff-road-to-december', text);
+    }, JSON.stringify({ ...g, engine: '0.16.0', world: { ...g.world, identity: { ...g.world.identity, constantsHash: 'older' } } }));
+    await page.reload();
+    await page.click('#load-game'); await page.click('#load-auto'); await page.raw.waitForSelector('#home', { timeout: 120000 });
+    const rebuilt = await saved(page);
+    check(strip.says === '8.15 over your cap. Every deal you have stands, but no new one fits until you’re back under it.' && !strip.red && sign && !release && !office.held && /over your cap/.test(office.bar) && roster(g) === roster(before),
+      `1992. A cap below what's promised stops only a new promise (${JSON.stringify({ strip, sign, release, office, men: [roster(before), roster(g)] })})`);
+    check(JSON.stringify(g.log.map((e) => e.pointsCap ?? (e.pointsCap === null ? 'off' : '-'))) === '[45,60,"off"]' && g.world.promotion.pointsCap === 62 && again && rebuilt.engine === g.engine && facts(rebuilt) === facts(g) && !errors.length,
+      `1992. Set, raised, taken off and set again, it comes back from a reload and a rebuild, week for week (${JSON.stringify({ log: g.log.map((e) => e.pointsCap), again, engine: rebuilt.engine, same: facts(rebuilt) === facts(g), errors })})`);
+    await ctx.close();
+  }
+  // 1993. A contract under the cap: the booker says the cap is why, the room is what the cap leaves, and raising it there lets the ask be signed (I525).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const base = await saved(page), id = base.world.promotion.roster.find((x) => base.world.wrestlers[x].deal), sum = (g) => g.world.promotion.roster.reduce((n, x) => n + (g.world.wrestlers[x].deal?.points ?? 0), 0);
+    const others = sum(base) - base.world.wrestlers[id].deal.points, out = [];
+    for (const cap of [Math.floor(others), Math.floor(others) + 2]) {
+      const g = globalThis.structuredClone(base); g.world.promotion.pointsCap = cap; g.world.wrestlers[id].deal.endsWeek = 1; g.draft = null; g.answers = {};
+      await page.evaluate((text) => { for (const x of Object.keys(localStorage)) if (x === 'payoff-last' || x.startsWith('payoff-promo-')) localStorage.removeItem(x); localStorage.setItem('payoff-road-to-december', text); }, JSON.stringify(g));
+      await page.reload(); await continueRun(page); await page.raw.click('[data-week-button]'); await page.raw.waitForSelector('#renewal');
+      const look = () => page.evaluate(() => ({ note: document.getElementById('renewal-note').innerText.replace(/\s+/g, ' '), room: document.getElementById('renewal-room').innerText.replace(/\s+/g, ' '), held: document.getElementById('renewal-accept').disabled, focus: document.activeElement.id }));
+      const at = await look(), ask = await page.evaluate(() => Number(document.getElementById('counter-points').value));
+      await ctx.pages()[0].fill('#counter-points', String(Math.max(0, ask - 0.1).toFixed(2)));
+      const lower = await page.evaluate(() => document.getElementById('counter-problem')?.innerText.replace(/\s+/g, ' ') ?? null);
+      await ctx.pages()[0].fill('#counter-points', String(ask));
+      await page.raw.click('#cap-raise');
+      const raised = await look();
+      await page.waitForTimeout(700); await page.raw.click('#renewal-accept');
+      await page.waitForTimeout(700);
+      out.push({ cap, ask, need: Math.ceil(others + ask - 1e-9), at, lower, raised, now: (await saved(page)).world.promotion.pointsCap });
+    }
+    const [none, some] = out;
+    check(/There's no room for \w+ under your cap\. Raise it, or let \w+ go\./.test(none.at.note) && !/losing money/.test(none.at.note) && /^Your cap of \d+ is full/.test(none.at.room) && none.at.held && /^Your cap is full\./.test(none.lower ?? ''), `1993. A full cap is given as the reason (${JSON.stringify(none)})`);
+    check(/^[\d.]+ points fit under your cap of \d+, including the old deal/.test(some.at.room) && /doesn’t fit: write in fewer\. Raise your cap to/.test(some.at.room) && some.at.held && /^Only [\d.]+ points fit under your cap\./.test(some.lower ?? ''), `1993. A cap with a little room says how much (${JSON.stringify(some)})`);
+    check(out.every((x) => !x.raised.held && x.now === x.need && x.raised.focus === 'renewal-accept') && !errors.length, `1993. Raised there, his ask can be signed (${JSON.stringify({ now: out.map((x) => [x.now, x.need]), errors })})`);
+    await ctx.close();
+  }
+  // 1994. Raises on the pay letter count against the cap: past it the letter can't go back, and raising the cap there keeps the boxes ticked (I525).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const g = await saved(page), men = g.world.promotion.roster.filter((x) => g.world.wrestlers[x].deal).slice(0, 4), sum = g.world.promotion.roster.reduce((n, x) => n + (g.world.wrestlers[x].deal?.points ?? 0), 0);
+    for (const x of men) { const w = g.world.wrestlers[x]; w.weeksShort = 3; w.deal.guarantee = 2000; w.deal.points = Math.round(100 * (w.deal.points - 1)) / 100; w.deal.endsWeek = 60; delete w.deal.traded; }
+    const cap = Math.ceil(sum - men.length); g.world.promotion.pointsCap = cap; g.draft = null; g.answers = {};
+    await promotionRun(page, g);
+    await openLetterWith(page, '#pay-all');
+    const look = () => page.evaluate(() => ({ total: document.getElementById('pay-total').innerText.replace(/\s+/g, ' '), held: document.getElementById('pay-apply').disabled, ticked: document.querySelectorAll('[id^="pay-pick-"][aria-checked="true"]').length }));
+    await page.raw.click('#pay-all');
+    const over = await look();
+    await page.raw.click('#pay-total #cap-raise');
+    const raised = await look(), focus = await page.evaluate(() => document.activeElement.id);
+    await page.waitForTimeout(700); await page.raw.click('#pay-apply'); await page.waitForTimeout(700);
+    await openOffice(page);
+    const bar = await page.evaluate(() => ({ text: document.getElementById('office-promised').innerText.replace(/\s+/g, ' '), held: document.getElementById('confirm-owner').disabled }));
+    const now = (await saved(page)).world.promotion.pointsCap;
+    check(over.held && over.ticked === men.length && /points over your cap\. Clear a box, or make room on the roster\. Raise your cap to \d+$/.test(over.total), `1994. Raises past the cap are held, with the ways out (${JSON.stringify({ cap, over })})`);
+    check(!raised.held && raised.ticked === men.length && focus === 'pay-apply' && now === Number(/to (\d+)$/.exec(over.total)?.[1]) && !bar.held && new RegExp(`your cap: ${now}¢`).test(bar.text) && !errors.length, `1994. Raised on the letter, the ticks stay and it goes back (${JSON.stringify({ raised, focus, now, bar, errors })})`);
+    await ctx.close();
+  }
+  // 1995. The cap reads at every width and text size, on the draft and the Roster, with none, one that fits and one that's passed: nothing cut, off the page or under a finger's size, and every word at 4.5 to 1 (I525).
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true, coarse: true });
+    const raw = ctx.pages()[0], bad = []; let looked = 0;
+    const sweep = async (where) => {
+      for (const [w, h] of [[320, 568], [390, 844], [700, 900], [768, 1024], [850, 700], [1280, 800]]) for (const text of ['standard', 'largest']) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate(([x, t]) => { document.documentElement.dataset.text = x; document.documentElement.dataset.theme = t; }, [text, text === 'largest' ? 'dark' : 'light']);
+        await page.waitForTimeout(260); // a theme's colors fade over
+        const m = await page.evaluate(() => {
+          const s = document.getElementById('points-cap'), r = s.getBoundingClientRect(), out = [];
+          const seen = [...s.querySelectorAll('*')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width);
+          for (const e of seen) { const b = e.getBoundingClientRect(); if (b.left < r.left - 1 || b.right > r.right + 1 || b.top < r.top - 1 || b.bottom > r.bottom + 1) out.push([e.id || e.className || e.tagName, 'outside']); if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && !e.closest('.cap-bar')) out.push([e.id || e.className, 'cut']); }
+          for (const e of s.querySelectorAll('button, input')) if (e.checkVisibility()) { const b = e.getBoundingClientRect(); if (b.width < 43.5 || b.height < 43.5) out.push([e.id, Math.round(b.width), Math.round(b.height)]); }
+          if (document.documentElement.scrollWidth > window.innerWidth) out.push(['page', document.documentElement.scrollWidth]);
+          return { out, n: seen.length };
+        });
+        const low = await lowContrast(page, '#points-cap :is(b, span, p, label, button)');
+        looked += m.n;
+        if (m.out.length || low.length) bad.push([where, w, text, ...m.out.slice(0, 4), ...low.slice(0, 3)]);
+      }
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await page.evaluate(() => { document.documentElement.dataset.text = 'standard'; });
+    };
+    await tradeDraft(page); await sweep('draft, none');
+    const first = await page.evaluate(() => 1);
+    await page.click('#cap-on'); await sweep('draft, fits');
+    await raw.fill('#cap-value', '45'); await raw.keyboard.press('Tab'); await page.waitForTimeout(700); await sweep('draft, passed');
+    await page.click('#cap-raise'); await page.waitForTimeout(700); await page.click('#draft-start'); await page.waitForSelector('#home', { timeout: 60000 });
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await raw.click('#tab-roster'); await page.raw.waitForSelector('#points-cap'); await sweep('roster, fits');
+    await page.raw.click('#talent-tab-free'); await page.raw.click('[id^="row-sign-"]'); await page.waitForTimeout(700); await sweep('roster, passed');
+    await page.raw.click('#cap-off'); await page.waitForTimeout(700); await sweep('roster, none');
+    check(first && looked > 600 && bad.length === 0 && !errors.length, `1995. The cap fits and reads everywhere (${JSON.stringify({ looked, bad: [...new Set(bad.map((b) => JSON.stringify(b)))].slice(0, 9), n: bad.length, errors })})`);
+    await ctx.close();
+  }
+  // 1996. The booker keeps to the cap when he runs the Office himself: played ahead to the summer, he signs, raises and renews inside it, and says nothing about a cap where none is set (I525).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const played = {};
+    for (const cap of [40, 46, null]) {
+      await scratchRun(page, { seed: 3 });
+      if (cap) {
+        const g = await saved(page);
+        g.world.promotion.pointsCap = cap; g.answers = {}; g.draft = null;
+        await promotionRun(page, g);
+      }
+      await page.raw.click('#tab-home');
+      await playAheadTo(page, 'Week 27 ', '#recap');
+      const g = JSON.parse(await page.evaluate((t) => window.__payoffExpand(t), JSON.stringify(await saved(page)))), sum = (ids) => Math.round(100 * ids.reduce((n, x) => n + (g.world.wrestlers[x].deal?.points ?? 0), 0)) / 100;
+      const deals = g.world.promotion.roster.filter((x) => (g.world.wrestlers[x].deal?.signedWeek ?? 0) > 1).length;
+      played[cap ?? 'free'] = { week: g.world.week, cap: g.world.promotion.pointsCap ?? null, points: sum(g.world.promotion.roster), deals, men: g.world.promotion.roster.length };
+      await page.reload();
+    }
+    const { free, ...capped } = played, all = Object.values(capped);
+    check(all.length === 2 && all.every((x) => x.week >= 20 && x.points <= x.cap && x.men >= 10) && all.some((x) => x.deals > 0) && free.cap === null && free.points > 40 && !errors.length, `1996. The booker keeps to the cap when he plays ahead (${JSON.stringify({ played, errors })})`);
+    await ctx.close();
+  }
 
   await browser.close();
   server.close();

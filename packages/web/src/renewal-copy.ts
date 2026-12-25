@@ -17,7 +17,9 @@ export const isTheAsk = (ask: DealTerms, offer: { readonly guarantee: number; re
  * The booker's advice. The office lets a wrestler go only when it is losing money, its cash is under its buffer, and his
  * draw for what he'd cost at his ask is below the roster's middle (engine `ai/owner.ts`), so that is what he says.
  */
-export function renewalAdvice(p: Proposal, x: Pronouns, dollars: (cents: number) => string, points: (p: number) => string): string {
+export function renewalAdvice(p: Proposal, x: Pronouns, dollars: (cents: number) => string, points: (p: number) => string, full?: 'cap' | 'limit'): string {
+  // With nothing left to promise, that's the reason, whatever the books say (I525).
+  if (p.kind === 'let_go' && full) return full === 'cap' ? `There's no room for ${x.him} under your cap. Raise it, or let ${x.him} go.` : `There are no points left to give ${x.him}. Let ${x.him} go.`;
   if (p.kind === 'accept') return `Sign ${x.him}. We can carry it.`;
   if (p.kind === 'let_go') return `Let ${x.him} go. We're losing money, and for what ${x.he} costs ${x.he} draws less than most of the roster.`;
   return `Offer ${dollars(p.guarantee)}/week and ${points(p.points)} points.`;

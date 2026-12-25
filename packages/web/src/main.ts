@@ -28,8 +28,10 @@ import { downloadPoster } from './poster';
 import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
-import { boutTaste, nameTown, renewalRoom, TASTE, type TownTaste } from '@payoff/engine';
-import { batch, choices, namesFor, sampleWeek, contractsDue, type RosterMoves } from './contracts';
+import { boutTaste, capFloor, capPoints, nameTown, pointsCapOf, renewalRoom, sumPoints, TASTE, type TownTaste } from '@payoff/engine';
+import { capNow, rosterCap, type CapInput } from './points-cap';
+import { capStrip, capWay, type SetCap } from './screens/cap-strip';
+import { choices, namesFor, sampleWeek, contractsDue, type RosterMoves } from './contracts';
 import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
@@ -157,7 +159,7 @@ import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { isTheAsk, payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { fixLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
 import { homeNames } from './port-quinlan';
-import { callRecordOk, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
+import { callRecordOk, capOf, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
 import { afterShow, appetite, appetiteNote, crowdFrom, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, suiting, boutReaction, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, runway, under, weeklyCost, weeklyLoss } from './ahead';
@@ -2221,6 +2223,11 @@ function winOverChanged(g: Save): Pick<WeekLog, 'winOver'> {
   const now = winOverNow(g.world), last = g.log?.findLast((e) => e.winOver)?.winOver ?? { town: null };
   return JSON.stringify(now) === JSON.stringify(last) ? {} : { winOver: now };
 }
+/** The owner's own cap on points (I525) for the week about to commit, when it differs from the last one logged. */
+function capChanged(g: Save): Pick<WeekLog, 'pointsCap'> {
+  const now = pointsCapOf(g.world), last = g.log?.findLast((e) => e.pointsCap !== undefined)?.pointsCap ?? null;
+  return now === last ? {} : { pointsCap: now };
+}
 /** Drop one answer the engine refused, so the office's or booker's choice stands in for it (D132 K1). */
 /** The decisions this week's answers cover, by key: the Office, the cards, and each refusal and broken-finish answer. */
 const answerKeys = (a: WeekAnswers): string[] => [...Object.keys(a.renewals ?? {}), ...(a.owner ? ['owner'] : []), ...(a.cards ? ['cards'] : []), ...(a.broadcast || a.air ? ['broadcast'] : []), ...Object.keys(a.refusals ?? {}), ...Object.keys(a.recoveries ?? {})];
@@ -2300,6 +2307,9 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
       // The town he was winning over that week (I418), logged when it changed.
       const over = game.world.townRules ? winOverOf(entry.winOver, game.world.towns) : null;
       if (over) game.world = nameTown(game.world, over.town, over.keep);
+      // The owner's own cap that week (I525).
+      const cap = capOf(entry.pointsCap);
+      if (cap !== undefined) game.world = capPoints(game.world, cap, C);
       let a = entry.answers, done: TickResult | null = verified?.[entry.week - world.week - 1] ?? null;
       if (verified && !done) throw new Error('Missing week');
       for (let k = 0; k < 40 && !done; k++) {
@@ -2340,6 +2350,8 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
       game.world = nameTown(game.world, over?.town ?? null, over?.keep);
       if (next) game.winOverNext = { town: next.town };
     }
+    // And a cap set since then (I525).
+    game.world = capPoints(game.world, capOf((raw.world as World).promotion?.pointsCap) ?? null, C);
     // The replay must reach the week the save was at, or the run is incomplete and the original stands (Codex, I141).
     const target = (raw.world as { week: number }).week;
     if (game.world.week !== target) throw new Error(`the replay stopped at week ${calendarWeek(game.world.week + 1).weekOfYear}, short of week ${calendarWeek(target + 1).weekOfYear}`);
@@ -2624,7 +2636,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
   setupError = '';
   confirmReplace = false;
   render();
-  const drafted0 = drafted;
+  const drafted0 = drafted, cap = drafting?.cap ?? null;
   // A promotion keeps its own autosave key, beside every other game's (Promotion Mode): a new one never backs up or
   // overwrites another key. A storyline uses the story autosave. A test position keeps its own.
   const prevKey = autosaveKey();
@@ -2634,7 +2646,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
       if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
       const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules, nightRules, townRules, tvRules, decemberRules } = inherit ?? openingRules(def);
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}), ...(decemberRules ? { decemberRules } : {}) });
+      const { world: opened, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}), ...(decemberRules ? { decemberRules } : {}) });
+      const world = capPoints(opened, cap, C);
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = promoId ? null : readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -3400,7 +3413,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
   delete g.planPick;
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1), with the plan the
   // owner chose that week (the 0.58.0 review), so a rebuild restores it.
-  g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g), ...winOverChanged(g), ...(pick ? { pick: { plan: pick.plan, ...(pick.set ? { set: true as const } : {}) } } : {}) }];
+  g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g), ...winOverChanged(g), ...capChanged(g), ...(pick ? { pick: { plan: pick.plan, ...(pick.set ? { set: true as const } : {}) } } : {}) }];
   // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
   // Its result is the first week's: a later week played (Play ahead, the Office's Delegate) ends the guide (the 0.64.0
   // playtest: it lingered to the Classic unless dismissed).
@@ -4725,6 +4738,8 @@ interface LiveDraft {
   desc: boolean;
   rules: RunRules;
   contracts?: DraftContracts;
+  /** The owner's own cap on points (I525), which the career opens with. */
+  cap?: number;
   saved: string | null;
   /** Until the first successful write, the saved copy belongs to the previous roster. */
   replacing?: boolean;
@@ -4739,13 +4754,13 @@ let drafting: LiveDraft | null = null;
 const DRAFT_KEY = 'payoff-roster-draft';
 /** Why a kept draft couldn't be reopened, said once on the title screen. */
 let draftNotice = '';
-interface StoredDraft { v: 1 | 2; seed: number; recipe: DraftRecipe; picks: string[]; /** Hundredths of a point left, or cents of the old allowance, for the title screen. */ left: number; sort: DraftSort; desc: boolean; rules?: RunRules; setup: { scenarioId: string; difficulty: Difficulty; guide: boolean; style: StyleChoice } }
+interface StoredDraft { v: 1 | 2; seed: number; recipe: DraftRecipe; picks: string[]; /** Hundredths of a point left, or cents of the old allowance, for the title screen. */ left: number; sort: DraftSort; desc: boolean; rules?: RunRules; /** The owner's own cap on points (I525). */ cap?: number; setup: { scenarioId: string; difficulty: Difficulty; guide: boolean; style: StyleChoice } }
 const draftRecipe = (): DraftRecipe => (MIXED_DEV ? 3 : DRAFT_POOL_VERSION);
 /** Use integer hundredths for points as for money, so a full book of contracts reads exactly zero. */
 function draftBudget(pool: DraftPool, picks: readonly string[], contracts?: DraftContracts) {
   if (!contracts) return draftSpend(pool, picks);
   const spent = Math.round(100 * draftPoints(contracts, picks));
-  return { spent, left: Math.round(100 * contracts.limit) - spent };
+  return { spent, left: Math.round(100 * Math.min(contracts.limit, contracts.cap ?? Infinity)) - spent };
 }
 function draftRoom(left: number, points: boolean): string {
   const n = Math.abs(left);
@@ -4786,9 +4801,11 @@ function changeDraft(d: LiveDraft, next: string | null): boolean {
   else { setupError = 'The saved draft couldn’t be removed. Try again.'; focusAfter = 'draft-error'; }
   return false;
 }
+/** The draft's contracts, with the owner's own cap on them. */
+const cappedContracts = (d: LiveDraft): DraftContracts | undefined => d.contracts && { ...d.contracts, ...(d.cap ? { cap: d.cap } : {}) };
 function keepDraft(): boolean {
   const d = drafting!, picks = [...d.picks].sort();
-  const out: StoredDraft = { v: 2, seed: d.seed, recipe: d.recipe, picks, left: draftBudget(d.pool, picks, d.contracts).left, sort: d.sort, desc: d.desc, rules: d.rules,
+  const out: StoredDraft = { v: 2, seed: d.seed, recipe: d.recipe, picks, ...(d.cap ? { cap: d.cap } : {}), left: draftBudget(d.pool, picks, cappedContracts(d)).left, sort: d.sort, desc: d.desc, rules: d.rules,
     setup: { scenarioId: setup.scenarioId, difficulty: setup.difficulty, guide: setup.guide, style: setup.style } };
   return changeDraft(d, JSON.stringify(out));
 }
@@ -4865,7 +4882,7 @@ function prepareDraft(seed: number, saved: string | null, inherit?: RunRules, re
       const rules = inherit ?? openingRules(scenarioDef(setup.scenarioId)!, !!resume);
       const contracts = draftContracts(pool, C, rules.economy, rules.careerRecord?.openingPay);
       const picks = resume ? resume.picks.filter(id => Object.hasOwn(pool.wrestlers, id)) : officeDraft(pool, 'booker', contracts);
-      drafting = { seed, recipe, pool, ...(rules.careerRecord?.market ? { faces: draftFaces(pool) } : {}), picks: new Set(picks), sort: resume?.sort ?? 'tier', desc: resume?.desc ?? false, rules, contracts,
+      drafting = { seed, recipe, pool, ...(rules.careerRecord?.market ? { faces: draftFaces(pool) } : {}), picks: new Set(picks), sort: resume?.sort ?? 'tier', desc: resume?.desc ?? false, rules, contracts, ...((cap) => (contracts && cap ? { cap } : {}))(capOf(resume?.cap)),
         saved, replacing: !resume && saved !== null, status: 'saved' };
       // Recheck after building the pool. Resuming must leave the original text (including old rules) alone.
       if (!resume) keepDraft();
@@ -4919,7 +4936,7 @@ function draftScreen(): HTMLElement[] {
   }
   const drafter = pool.characters.find((c) => c.id === pool.staff.booker.id);
   const mixed = isMixed(pool);
-  const contracts = d.contracts;
+  const contracts = cappedContracts(d);
   const trades = contracts && d.rules.careerRecord?.openingPay === 'trade-v1';
   const { spent, left } = draftBudget(pool, picks, contracts);
   const problem = draftProblem(pool, picks, contracts);
@@ -4979,7 +4996,10 @@ function draftScreen(): HTMLElement[] {
   const opening = eco && !terms ? draftOpeningPay(pool, C, eco) : null;
   const weekly = terms ? terms.reduce((sum, deal) => sum + deal.guarantee, 0)
     : opening ? picks.reduce((sum, id) => sum + opening[id]!, 0) : n * C.RETAINER_WEEKLY * 100;
-  const room = draftRoom(left, !!contracts);
+  const room = draftRoom(left, !!contracts) + (d.cap ? left < 0 ? ' your cap' : ' under your cap' : '');
+  const setCap: SetCap = (points, focus) => { if (points === null) delete d.cap; else d.cap = points; keepDraft(); focusAfter = focus; render(); };
+  const cap: CapInput | null = contracts ? { now: spent / 100, after: spent / 100, limit: contracts.limit, cap: d.cap ?? null, fresh: true } : null;
+  const way = cap && capWay(capNow(cap).raiseTo, cap.limit, setCap, 'cap-value');
   const cost = `${eco ? '' : 'about '}${dollars(weekly)} a week`;
   const cash = HALL_OPENING_CASH * 100;
   const sample = terms && n >= DRAFT.MIN ? sampleWeek(terms, cash) : null;
@@ -4989,8 +5009,9 @@ function draftScreen(): HTMLElement[] {
     mixed ? h('p', { class: 'msg warn', id: 'draft-mixed' }, 'Mixed divisions (development build): bouts stay within a division from cycle 2; until then the booker may still book a mixed bout.') : null,
     setupError ? h('p', { class: 'msg bad', id: 'draft-error', role: 'alert', tabindex: -1 }, setupError) : null,
     mixed ? h('p', { class: 'note', id: 'draft-cover' }, coverLine(picks.map((id) => draftDivision(pool, id)), C.MAX_CARD_MATCHES)) : null,
-    problem || warnings.length ? h('div', { class: 'stack', id: 'draft-warnings', role: 'status' },
-      problem ? h('p', { class: 'msg bad', id: 'draft-problem' }, `${Cap(problem)}.`) : null,
+    (problem && !way) || warnings.length ? h('div', { class: 'stack', id: 'draft-warnings', role: 'status' },
+      // A cap that stops the picks says so beside itself and at the foot: a message up here would push its steps from under the finger (I525).
+      problem && !way ? h('p', { class: 'msg bad', id: 'draft-problem' }, `${Cap(problem)}.`) : null,
       warnings.map((w) => h('p', { class: 'msg warn' }, w))) : null,
     h('div', { class: 'draft-tools' },
       detailsBox('draft-help', 'How contracts work', [
@@ -4998,7 +5019,7 @@ function draftScreen(): HTMLElement[] {
           contracts ? `One point pays 1% of the gate each night a wrestler works. The bench counts toward the ${contracts.limit} points.`
             : `Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
         h('div', { class: 'draft-meters', id: 'draft-meters' },
-          h('div', { class: 'meter-box' }, h('span', { class: 'label' }, contracts ? `Contract points · limit ${contracts.limit}` : 'Allowance'),
+          h('div', { class: 'meter-box' }, h('span', { class: 'label' }, contracts ? `Contract points · ${d.cap ? `your cap ${d.cap}` : `limit ${contracts.limit}`}` : 'Allowance'),
             h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(Math.min(spent, total) / 100), 'aria-label': contracts ? 'Points committed' : 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
             contracts ? h('span', { class: 'note num', id: 'draft-spent' }, `${(spent / 100).toFixed(2)} points committed`) : null,
             h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, room), contracts ? null : h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
@@ -5019,7 +5040,8 @@ function draftScreen(): HTMLElement[] {
       ]),
       h('div', { class: 'row draft-actions' },
         h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker', contracts)); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
-        h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear'))),
+        h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
+      cap ? capStrip(cap, { floor: capFloor(Object.values(contracts!.terms).map((t) => t.points), DRAFT.MIN), set: setCap }) : null),
     h('div', { class: 'scroll draft-scroll' }, h('table', { class: trades ? 'draft-table trades' : 'draft-table', id: 'draft-table' },
       h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Drawing Power', 'r', 'DP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
       rows.map((id, index) => {
@@ -5048,11 +5070,11 @@ function draftScreen(): HTMLElement[] {
         h('div', { class: 'draft-profile' }, h('b', {}, 'Averages'),
           h('dl', { id: 'draft-averages', 'aria-label': 'Roster averages' },
             measures.map(k => h('div', {}, h('dt', {}, k === 'star' ? [h('span', { class: 'wide-only' }, measureName[k]), h('span', { class: 'narrow-only' }, 'DP')] : measureName[k]), h('dd', {}, readingText(profile, k, setup.difficulty)))))),
-        problem ? h('p', { class: 'bad' }, `${Cap(problem)}.`) : null,
+        problem ? h('p', { class: 'bad', id: way ? 'draft-problem' : undefined }, `${Cap(problem)}.`, way ? [' ', way] : null) : null,
         warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
       h('button', { class: 'ghost', id: 'draft-back', 'aria-haspopup': 'dialog', onclick: () => draftDialog() }, ic('back', 14), 'Back'),
       h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null || d.status === 'unsaved', 'aria-describedby': d.status === 'unsaved' ? 'draft-unsaved' : problem ? 'draft-problem' : undefined,
-        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker', dd.contracts); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(dd.rules.careerRecord ? { careerRecord: dd.rules.careerRecord } : {}), ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
+        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker', cappedContracts(dd)); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(dd.rules.careerRecord ? { careerRecord: dd.rules.careerRecord } : {}), ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */
 /** The booker's read of a draft candidate's potential: nothing seen on your cards yet. */
@@ -7399,6 +7421,21 @@ function cardsInHand(): boolean {
 }
 /** The town the player last named, whether he starts on it this week or next. */
 const namedTown = (): string | null => (game!.winOverNext ? game!.winOverNext.town : winOverNow(game!.world).town);
+/**
+ * The owner's own cap on points, set or taken off (I525). The office's suggestions and a contract's room follow it at once.
+ * Nothing signed or already confirmed changes, and neither does anything half done on the page.
+ */
+function setPointsCap(points: number | null, focus: string): void {
+  const g = game!;
+  g.world = capPoints(g.world, points, C);
+  const cap = pointsCapOf(g.world);
+  if (step?.kind === 'decision' && (step.decision.kind === 'owner' || step.decision.kind === 'renewal')) step = stepScripted(g.world, g.answers);
+  if (lastOwnerView) { const { pointsCap: _was, ...v } = lastOwnerView; lastOwnerView = cap === null ? v : { ...v, pointsCap: cap }; }
+  announce(cap === null ? `Your cap is off. The game stops at ${C.CONTRACT_POINT_CAP} points.` : `Your cap is ${cap} points.`);
+  focusAfter = focus;
+  save();
+  render();
+}
 /** Whether a town may be named yet at this level. */
 const canName = (t: Town): boolean => mayName(level(), townNights(t.id).length);
 /** Name a town for the booker to win over, or nobody (I418): his cards for this week are proposed again while they're untouched, else he starts next week. */
@@ -9224,10 +9261,10 @@ function paySlipFor(l: DeskLetter): HTMLElement | null {
     all.textContent = ticked.size === eligible.length ? 'Clear every box' : 'Tick every box';
     const office = officeStep()?.view ?? lastOwnerView, o = officeNow();
     const figures = office?.pointLimit && o ? rosterFigures(office, { ...o, raises: replaceRaises(o.raises ?? [], eligible.map((x) => x.id), ticked) }) : null;
-    const over = !!figures && figures.remaining < 0, n = ticked.size, sum = cost(eligible.filter((x) => ticked.has(x.id)));
+    const over = !!figures?.stopped, n = ticked.size, sum = cost(eligible.filter((x) => ticked.has(x.id)));
     total.className = over ? 'num error' : 'num';
-    total.textContent = over ? `${figures.room}. Clear a box, or make room on the roster.`
-      : n ? `${Cap(fewWords(n))} ${n === 1 ? 'raise' : 'raises'}, for one year${sum ? `: ${sum} on the payroll` : ''}. They start when the week runs.`
+    if (over) total.replaceChildren(`${figures!.room}. Clear a box, or make room on the roster. `, capWay(figures!.raiseTo, office!.pointLimit!, setPointsCap, 'pay-apply') ?? '');
+    else total.textContent = n ? `${Cap(fewWords(n))} ${n === 1 ? 'raise' : 'raises'}, for one year${sum ? `: ${sum} on the payroll` : ''}. They start when the week runs.`
       : given.size ? 'No raise after all: the letter goes back unsigned.' : many ? 'Tick a box to give the raise.' : 'Tick the box to give the raise.';
     send.textContent = n ? 'Send it back signed' : given.size ? 'Take the raises back' : 'Send it back signed';
     send.disabled = over || !eligible.some((x) => ticked.has(x.id) !== given.has(x.id));
@@ -9314,6 +9351,9 @@ function contractPaper(l: DeskLetter, elId: string): HTMLElement | null {
     return page(opening, terms(paid ? row('What you wrote', dollars(paid.guarantee), pointsText(paid.points), 'you') : null), h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${l.stamp}` }, l.stamp), renewalGroup(l.key), paperFoot(l.key, null, 'Put it back on the spike'));
   }
   const p0 = d.proposal, room = renewalRoom(d.view, id), above = s.ask.points > room;
+  // The owner's own cap (I525), when it leaves him less room than the game does: how far it would have to go to carry his ask.
+  const cap = d.view.pointsCap, capped = cap !== undefined && cap < d.view.pointLimit!, noRoom = room > 0 ? undefined : capped ? 'cap' as const : 'limit' as const;
+  const raise = capped && above ? capWay(Math.min(d.view.pointLimit!, Math.ceil(sumPoints([cap, -room, s.ask.points]))), d.view.pointLimit!, setPointsCap, 'renewal-accept') : null;
   type Terms = { guarantee: number; points: number };
   const current = () => draftFor<Terms>(d.key, () => ask);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -9322,7 +9362,7 @@ function contractPaper(l: DeskLetter, elId: string): HTMLElement | null {
     const offer = { guarantee: Math.round(c.guarantee * 100), points: c.points }, full = isTheAsk(s.ask, offer);
     if (full) return { offer, full, problem: null, read: above ? null : `That’s ${x.his} ask, and ${x.he} signs.` };
     const problem = d.view.pointLimit && offer.points !== offerablePoints(offer.points) ? 'offer points to the nearest hundredth'
-      : offer.points > room ? `only ${pointsText(room)} points are available`
+      : offer.points > room ? noRoom ? capped ? 'your cap is full' : 'there are no points left' : `only ${pointsText(room)} points ${capped ? 'fit under your cap' : 'are available'}`
       : counterProblem(s.ask, offer)?.replaceAll('his ask', 'the ask') ?? null;
     const est = problem ? null : counterEstimate(s.ask, { guarantee: offer.guarantee, points: counterPoints(s.ask, offer.points) } as never, s.mood, t);
     const read = !est ? null
@@ -9369,9 +9409,9 @@ function contractPaper(l: DeskLetter, elId: string): HTMLElement | null {
     help.unshift({ title: 'The opening deal', text: credit + (short ? ' The guarantee still falls short.' : ' The guarantee counts as fair pay.') + ' The trade ends at renewal.' });
   }
   patch();
-  return page(h('aside', { class: 'ib-note', id: 'renewal-note' }, h('i', { class: 'ib-clip', 'aria-hidden': 'true' }), h('p', { class: 'hand' }, `${plainName(renewalAdvice(p0, x, dollars, pointsText))} ${x.He} seems ${MOOD_WORDS[s.mood]}.`), h('p', { class: 'hand' }, bookerShort(bookerName())), his), opening,
+  return page(h('aside', { class: 'ib-note', id: 'renewal-note' }, h('i', { class: 'ib-clip', 'aria-hidden': 'true' }), h('p', { class: 'hand' }, `${plainName(renewalAdvice(p0, x, dollars, pointsText, noRoom))} ${x.He} seems ${MOOD_WORDS[s.mood]}.`), h('p', { class: 'hand' }, bookerShort(bookerName())), his), opening,
     h('div', { id: 'renewal' }, terms(row('What you’ll pay', pay, pts, 'you')), line,
-      d.view.pointLimit ? h('p', { id: 'renewal-room', class: above ? 'error' : 'note' }, `${pointsText(room)} points available, including the old deal. One point pays 1% of the gate on nights worked.${above ? ' The ask exceeds the limit: write in fewer.' : ''}`) : null,
+      d.view.pointLimit ? h('p', { id: 'renewal-room', class: above ? 'error' : 'note' }, noRoom ? capped ? `Your cap of ${cap} is full, with the old deal’s points counted back in.` : 'No points are left, with the old deal’s counted back in.' : `${pointsText(room)} points ${capped ? `fit under your cap of ${cap}` : 'available'}, including the old deal. One point pays 1% of the gate on nights worked.${above ? capped ? ' The ask doesn’t fit: write in fewer.' : ' The ask exceeds the limit: write in fewer.' : ''}`, raise ? [' ', raise] : null) : null,
       h('p', { class: 'note', id: 'deal-change' }, payrollLine(s.ask.guarantee - s.deal.guarantee, s.committed ?? 0, dollars)),
       h('div', { class: 'ib-line' }, accept, counter, h('small', {}, `For ${p.office}`)),
       paperFoot(l.key, h('button', { class: 'link red', id: 'renewal-let-go', onclick: () => choose({ kind: 'let_go' }, 'torn') }, `Tear it up and let ${x.him} go`), 'Leave it for now', helpCard('renewal-help', 'How renewals work', help)),
@@ -12046,7 +12086,7 @@ function budgetChange(cal: OwnerView['calendar'], o: OwnerDraft) {
 const overBudget = (d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft) => (isEventBudgetWeek(d.view.calendar, C) && ownerTotal(o) * 100 > d.view.cash)
   || (eventAdjustRates(d.view.calendar, C).raise > 0 && ((b) => b.tooDeep || b.paid - b.refund > d.view.cash)(budgetChange(d.view.calendar, o)));
 function ownerOver(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft): boolean {
-  return overBudget(d, o) || (d.view.pointLimit !== undefined && batch(d.view.roster, d.view.pool, o).points > d.view.pointLimit);
+  return overBudget(d, o) || (d.view.pointLimit !== undefined && capNow(rosterCap(d.view, o, game!.answers.owner)).stopped !== null);
 }
 function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft): OwnerDecisions {
   return {
@@ -12275,7 +12315,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
   const over = () => overBudget(d, o);
   const figures = v.pointLimit ? rosterFigures(v, o) : null;
-  const tooMany = figures && figures.remaining < 0;
+  const tooMany = !!figures?.stopped;
   const unanswered = () => tvOfferDue(game!.world) && !o.television;
   const totalLine = () => over() ? `${dollars(ownerTotal(o) * 100)}: more than the ${dollars(v.cash)} you have` : `${dollars(ownerTotal(o) * 100)} · leaves ${dollars(v.cash - ownerTotal(o) * 100)}`;
   /** Typing in a budget field updates the figures in place, so the Confirm button stays put for the next click. */
@@ -12335,7 +12375,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // Why Confirm office is held, beside it, with a link to the field that frees it (audit pass 2).
   const goTo = (to: string, then?: string) => () => { const el = document.getElementById(to); el?.scrollIntoView({ block: 'center' }); (document.getElementById(then ?? to) as HTMLElement | null)?.focus({ preventScroll: true }); };
   const commitLine = () => h('p', { class: 'ab-next', id: 'owner-commit-line' }, tooMany
-    ? [h('span', { class: 'error' }, figures.room + '.'), ' ', h('button', { type: 'button', class: 'link', id: 'owner-commit-fix', onclick: goTo('talent-row', 'open-talent') }, 'Change roster')]
+    ? [h('span', { class: 'error' }, figures!.room + '.'), ' ', h('button', { type: 'button', class: 'link', id: 'owner-commit-fix', onclick: goTo('talent-row', 'open-talent') }, 'Change roster'), ' ', capWay(figures!.raiseTo, v.pointLimit!, setPointsCap, 'confirm-owner')]
     : over()
     ? [h('span', { class: 'error' }, `The budget is more than the ${dollars(v.cash)} you have.`), ' ', h('button', { type: 'button', class: 'link', id: 'owner-commit-fix', onclick: goTo('prod') }, 'Lower it')]
     : unanswered() ? [`Answer ${game!.world.tv!.station.name}'s offer first.`, ' ', h('button', { type: 'button', class: 'link', id: 'owner-commit-fix', onclick: goTo('tv-offer', 'tv-accept') }, 'Answer it')]
@@ -17214,7 +17254,7 @@ const feudPage: BoardPage = {
   get heldCards() { return heldCards; }, get panel() { return panel; }, get playing() { return screen === 'play'; },
   set panelOpener(id: string | null) { panelOpener = id; },
   noPotential: NO_POT, recordShort: RECORD_SHORT, tradeHelp: TRADE_HELP,
-  level, weekOfficeDraft, ownerDraftOf, setDraft, actionBar, changeAnswer, reopenOffice, landOn, stepBefore,
+  level, weekOfficeDraft, ownerDraftOf, setDraft, actionBar, changeAnswer, reopenOffice, setPointsCap, landOn, stepBefore,
   pro, bandRank, tradeLine, potentialFor, styleShort, mixedGame, shortWeeks, underpaidCell, dropPanel,
   statusWord, dealText, bookedThisWeek, mark, worthText, openPay, shortOf, profile, stepElsewhere, detailsBox,
   sheetNow, underpaidNow,

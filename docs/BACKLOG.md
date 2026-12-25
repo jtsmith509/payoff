@@ -743,21 +743,6 @@ The owner: *"Could the game use background sound effects during page or screen t
 - Two or three takes of each, so none of them wears thin. As easy to turn off as the music.
 - Some can be cut from the recordings we have; the others need a short recording prompt for the owner.
 
-### 224. Set your own cap on what you promise the wrestlers (raised 2026-12-25)
-
-**Status:** next after Version 390, as Version 391 (I525).
-
-The owner: *"I want the booker to be able to set a maximum percentage of the gate available to promise wrestlers, and I want the drafting and roster screens to show scheduled expenditure against that cap, and flag an error if the player tries to spend above the cap. This has nothing to do with revenue or profit, just to guide the player so that if they want to set a global salary cap for promotion, they can."*
-
-Today the only limit is the game's own 75 points (one point is 1% of the gate on a night worked).
-
-- **Setting it.** On the draft and on the Roster, beside the figure it governs. Anything from what the smallest legal roster costs up to 75. Off until the player sets it, and theirs to change in any week.
-- **What it shows.** What's promised, what the changes waiting for review would add, and what's left under the cap, with the game's 75 still marked. On the Roster, also what comes free as deals end.
-- **Going over.** A signing, a raise or a renewal that would pass the cap is stopped, and the message says by how much. It offers both ways out: promise less, or raise the cap there.
-- **A cap set below what's already promised** cancels nobody's deal. The screens say how far over it is, and nothing more can be promised until it's back under.
-- **The booker keeps to it** when he runs the Office for you or plays ahead.
-- It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.
-
 ### 225. The Feuds tab, in pictures (raised 2026-12-25)
 
 **Status:** to draw for the owner's yes, as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
@@ -3912,3 +3897,18 @@ Three messages from the owner, each with a picture of the live game:
 - *"The Office can't be a sliding page like this. It needs to be a full page."* Home's week button, its rows, the guide's link and the Roster's Apply opened the Office in a panel over Home. Only the Office tab opened the page.
 - *"A button isn't visible on a white background."* "Not yet" on the championship letter. In dark mode the letter set its own dark ink and left the button the page's dark navy: a contrast of 1.2 to 1.
 - *"Layout problems."* The Roster's "All" view in Safari. Safari ignores a table cell's own minimum width, so the name column gave way to every other column and names broke in the middle of a word.
+
+### 224. Set your own cap on what you promise the wrestlers (raised 2026-12-25)
+
+**Shipped:** in Version 391 (I525), on 2026-12-25.
+
+The owner: *"I want the booker to be able to set a maximum percentage of the gate available to promise wrestlers, and I want the drafting and roster screens to show scheduled expenditure against that cap, and flag an error if the player tries to spend above the cap. This has nothing to do with revenue or profit, just to guide the player so that if they want to set a global salary cap for promotion, they can."*
+
+Today the only limit is the game's own 75 points (one point is 1% of the gate on a night worked).
+
+- **Setting it.** On the draft and on the Roster, beside the figure it governs. Anything from what the smallest legal roster costs up to 75. Off until the player sets it, and theirs to change in any week.
+- **What it shows.** What's promised, what the changes waiting for review would add, and what's left under the cap, with the game's 75 still marked. On the Roster, also what comes free as deals end.
+- **Going over.** A signing, a raise or a renewal that would pass the cap is stopped, and the message says by how much. It offers both ways out: promise less, or raise the cap there.
+- **A cap set below what's already promised** cancels nobody's deal. The screens say how far over it is, and nothing more can be promised until it's back under.
+- **The booker keeps to it** when he runs the Office for you or plays ahead.
+- It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.
