@@ -75,7 +75,7 @@ import { cageLayer, fightersOf, planFinish, readFinishIndex, type Build as Paint
 import { changeFinish, type WinTransferInput } from '@payoff/engine';
 import { powerForecast, spSigned, spMoved } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
-import { planFlash, type FlashPlan } from './flash-plan';
+import { planFlash, planHall, type FlashPlan, type HallPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { openingFiles, playShow, type PlayOpts } from './show-play';
 import { openingFor } from './show-cues';
@@ -7995,7 +7995,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     opening: {
       ...openingFor(big.town, big.kind === 'tentpole'),
       title: big.kind === 'tentpole' ? classic() : venueOf(big.townId ?? '', big.town).name,
-      hall: () => sceneSvg(() => arenaInsideSvg({ key: `show-${r.week}`, attendance: big.attendance, capacity: big.capacity, label: 'The hall before the first bell' }), 'ms-hall pv-anim'),
+      hall: () => drawnHall(planHall(flashes.frames.nearfall, state), flashDir),
     },
     name: (id) => nameOf(id),
     // The falls slip's heading: the promotion, then the night's weekday and year in the calendar's words.
@@ -8003,6 +8003,17 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     matches: big.matches,
     onEnd: () => matchShowEnded(g, r.week),
   };
+}
+/** The hall the show opens on (I537): the matches' own house and ropes, the lights coming up, and a sellout getting to its feet. It fills in when its picture arrives; without one it stays dark under the night's name. */
+function drawnHall(p: HallPlan, base: string): HTMLElement {
+  const layer = (plan: PaintingPlan, cls: string) => {
+    const c = h('canvas', { class: cls, width: 720, height: 432 }) as HTMLCanvasElement;
+    return { c, draw: (images: ReadonlyMap<string, CanvasImageSource>) => { const x = c.getContext('2d'); if (x) drawPainting(x, plan, images, { react: 1 }); } };
+  };
+  const all = [layer(p.house, 'mh-house'), ...(p.up ? [layer(p.up, 'mh-up')] : [])];
+  const el = h('div', { class: 'ms-hall', role: 'img', 'aria-label': 'The hall before the first bell' }, ...all.map((x) => x.c));
+  void loadImages(p.files, base).then((images) => { for (const x of all) x.draw(images); el.classList.add('lit'); }).catch(() => {});
+  return el;
 }
 /**
  * The match show is over, played out or skipped (spec: the order of screens): always the results from the top, with
@@ -8023,11 +8034,15 @@ function prefetchHeads(ids: readonly (string | undefined)[] | undefined): void {
   const files = ids.flatMap((id) => {
     const k = id ? paintedRef(game!.world, id, portraitsOnPage())?.key : undefined;
     const ink = k ? flashIndex()?.heads?.[k] : undefined;
-    if (ink) { prefetch([ink.file], flashBase(location)); return []; }
+    // Straining too: who's in trouble isn't known until the bell (I536).
+    if (ink) { prefetch([ink.file, ...(ink.strain ? [ink.strain] : [])], flashBase(location)); return []; }
     const head = k ? index.heads[k] : undefined;
     return head ? [head.file] : [];
   });
   if (files.length) prefetch(files, finishBase(location));
+  // The hall it opens on.
+  const f = flashIndex()?.frames.nearfall;
+  if (f) prefetch([f.base.file], flashBase(location));
   // The band and the welcome too, so they're ready when the lights go down.
   const n = sound.on() ? weekNights(calendarWeek(game.world.week + 1)).find(x => x.card === 'big') : undefined, t = n && townAtIndex(game.world, n.townIndex);
   if (n && t) void showMixer().ready(openingFiles(openingFor(t.name, n.cardKind === 'tentpole')));

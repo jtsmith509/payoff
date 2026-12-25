@@ -15,12 +15,13 @@ import { fileURLToPath } from 'node:url';
 import { portraitParts } from '../src/art';
 import { MASKED_NAMED, NAMED_PORTRAITS } from '../src/portraits';
 import { alphaBox, FINISH_SCALE, FINISH_SIZE, packBuilds, rasterTools, scaled, type Build, type ManifestBuild, type Pixels, type Pt } from './raster';
+import { refereeSkin, type RefereeMarks } from './referee-skin';
 
 export { FINISH_SCALE, FINISH_SIZE };
 
 interface ManifestFinish {
   id: string; same?: string; hit: number; base?: string; thin?: string; react?: string; ropes?: string; cage?: string; order?: string[];
-  figures?: { a: { builds: Partial<Record<Build, ManifestBuild>> }; b: { builds: Partial<Record<Build, ManifestBuild>> }; ref: { ink: string } };
+  figures?: { a: { builds: Partial<Record<Build, ManifestBuild>> }; b: { builds: Partial<Record<Build, ManifestBuild>> }; ref: { ink: string } & RefereeMarks };
 }
 interface Manifest { heads: { file: string; portrait: string; chin: Pt; crown: Pt }[]; finishes: ManifestFinish[] }
 
@@ -91,7 +92,7 @@ export async function deriveFinishes(root: string): Promise<{ files: number; byt
     const figs = need(f.figures, 'figures');
     const [base, react, ropes, ref] = await pack(f.id, [
       await load(need(f.base, 'base'), false), await load(need(f.react, 'react'), true),
-      await load(need(f.ropes, 'ropes'), true), await load(figs.ref.ink, true),
+      await load(need(f.ropes, 'ropes'), true), await load(figs.ref.ink, true, (master) => refereeSkin(master, figs.ref)),
     ]);
     paintings[f.id] = {
       id: f.id, hit: f.hit, order: f.order, base, ...(f.thin ? { thin: await one('thin', f.thin, false) } : {}), react, ropes,

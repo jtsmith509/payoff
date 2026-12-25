@@ -1397,7 +1397,9 @@
           }
         },
         "ref": {
-          "ink": "belt-1-ref.webp"
+          "ink": "belt-1-ref.webp",
+          "skin": [[1050, 565, 1210, 625]],
+          "leave": [[1288, 568, 1336, 606]]
         }
       },
       "contacts": {
@@ -2805,7 +2807,8 @@
           }
         },
         "ref": {
-          "ink": "slam-1-ref.webp"
+          "ink": "slam-1-ref.webp",
+          "leave": [[1715, 335, 1772, 388]]
         }
       },
       "contacts": {
@@ -3046,7 +3049,8 @@
           }
         },
         "ref": {
-          "ink": "stoppage-1-ref.webp"
+          "ink": "stoppage-1-ref.webp",
+          "leave": [[155, 600, 220, 665]]
         }
       },
       "contacts": {

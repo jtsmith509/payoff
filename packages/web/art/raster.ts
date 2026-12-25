@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { apart, cleanBody, inside, type Bend, type Named } from './body-layers';
+import { evenGrey } from './skin-tone';
 
 /** The copy's size as a share of the masters': 720 / 1920. */
 export const FINISH_SCALE = 0.375;
@@ -36,12 +37,12 @@ export async function rasterTools(root: string, out: string) {
   const { default: sharp } = await import('sharp');
   const sizes = new Map<string, number>();
 
-  /** A whole master at the copy's size, its arms bent apart first when the drawing asks for it. */
-  const whole = async (file: string, bend?: Bend): Promise<Pixels> => {
+  /** A whole master at the copy's size, its arms bent apart or its colours changed first when the drawing asks for it. */
+  const whole = async (file: string, bend?: Bend, repaint?: (master: Pixels) => Pixels): Promise<Pixels> => {
     let art = sharp(join(root, file)).ensureAlpha();
-    if (bend) {
+    if (bend || repaint) {
       const { data, info } = await art.raw().toBuffer({ resolveWithObject: true });
-      const bent = apart({ data, w: info.width, h: info.height }, bend);
+      const master = { data, w: info.width, h: info.height }, bent = repaint ? repaint(master) : apart(master, bend!);
       art = sharp(bent.data, { raw: { width: bent.w, height: bent.h, channels: 4 } });
     }
     const { data, info } = await art.resize(FINISH_SIZE[0], FINISH_SIZE[1], { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
@@ -55,7 +56,7 @@ export async function rasterTools(root: string, out: string) {
     const part = await sharp(data, { raw: { width: full.w, height: full.h, channels: 4 } }).extract({ left: box.x, top: box.y, width: box.w, height: box.h }).raw().toBuffer();
     return { pixels: { data: part, w: box.w, h: box.h }, at: [box.x, box.y] };
   };
-  const load = async (file: string, trim: boolean): Promise<Part> => cut(await whole(file), trim);
+  const load = async (file: string, trim: boolean, repaint?: (master: Pixels) => Pixels): Promise<Part> => cut(await whole(file, undefined, repaint), trim);
 
   /** Lays the parts in a row, writes the file named for its content, and gives each part's layer. */
   const pack = async (part: string, parts: Part[]): Promise<Layer[]> => {
@@ -96,6 +97,7 @@ export async function packBuilds(tools: Awaited<ReturnType<typeof rasterTools>>,
       full.front = inside(full.ink, shape);
       full.frontSkin = inside(full.skin, shape);
     }
+    evenGrey([full.skin, full.overSkin, full.frontSkin].filter((p) => p !== undefined));
     const names = (['ink', 'skin', 'trunks', 'over', 'overSkin', 'overTrunks', 'front', 'frontSkin'] as const).filter((k) => full[k]);
     const layers = await tools.pack(`${part}-${build}`, await Promise.all(names.map((k) => tools.cut(full[k]!, true))));
     out[build] = {

@@ -3,7 +3,8 @@
  * packed, content-hashed WebP files at 720 × 432 and an index of where every layer sits, written to `flashes/derived/`
  * (the same method as the finishes, `derive-finishes.ts`). One file per frame's shared layers (base, thin house, react,
  * burst, ropes, referee), one per frame-figure-build, one per insert part and its women's version. Each head strip
- * holds two independent views of one portrait, registered at the same chin and crown. Committed, so the build needs no image library.
+ * holds two independent views of one portrait, registered at the same chin and crown, and has a straining twin of the same
+ * size and marks (`heads-strain/`, I536). Committed, so the build needs no image library.
  *
  *   pnpm art:flashes
  */
@@ -11,7 +12,8 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isSkin } from '../src/finish-draw';
-import { facePixels, mainTone } from './skin-tone';
+import { refereeSkin, type RefereeMarks } from './referee-skin';
+import { evenGrey, facePixels, mainTone } from './skin-tone';
 import { FINISH_SCALE, FINISH_SIZE, packBuilds, rasterTools, scaled, type Build, type ManifestBuild, type Pt } from './raster';
 
 interface ManifestHead { file: string; portrait: string; chin: Pt; crown: Pt }
@@ -19,7 +21,7 @@ interface ManifestPart { ink: string; skin?: string; trunks?: string; w?: { ink:
 interface ManifestFlash {
   id: string; kind: 'wide' | 'insert'; hit: number; sound: string; base: string; thin?: string; react?: string; burst?: string; ropes?: string;
   order?: string[];
-  figures?: { a: { builds: Partial<Record<Build, ManifestBuild>> }; b: { builds: Partial<Record<Build, ManifestBuild>> }; ref: { ink: string } };
+  figures?: { a: { builds: Partial<Record<Build, ManifestBuild>> }; b: { builds: Partial<Record<Build, ManifestBuild>> }; ref: { ink: string } & RefereeMarks };
   parts?: { a?: ManifestPart; b?: ManifestPart };
 }
 
@@ -35,7 +37,9 @@ export async function deriveFlashes(root: string): Promise<{ files: number; byte
   /** An insert part's ink, skin and trunks as one pack. */
   const part = async (name: string, p: { ink: string; skin?: string; trunks?: string }) => {
     const names = (['ink', 'skin', 'trunks'] as const).filter((k) => p[k]);
-    const layers = await pack(name, await Promise.all(names.map((k) => load(p[k]!, true))));
+    const parts = await Promise.all(names.map((k) => load(p[k]!, true)));
+    evenGrey(parts.filter((_, i) => names[i] === 'skin').map((x) => x.pixels));
+    const layers = await pack(name, parts);
     return Object.fromEntries(names.map((k, i) => [k, layers[i]]));
   };
 
@@ -46,7 +50,7 @@ export async function deriveFlashes(root: string): Promise<{ files: number; byte
       ['base', f.base, false], ['thin', f.thin, false], ['react', f.react, true], ['burst', f.burst, true], ['ropes', f.ropes, true], ['ref', f.figures?.ref.ink, true],
     ] as const;
     const present = shared.filter((s): s is readonly [typeof s[0], string, boolean] => s[1] !== undefined);
-    const layers = await pack(f.id, await Promise.all(present.map(([, file, trim]) => load(file, trim))));
+    const layers = await pack(f.id, await Promise.all(present.map(([k, file, trim]) => load(file, trim, k === 'ref' ? (master) => refereeSkin(master, f.figures!.ref) : undefined))));
     const common = Object.fromEntries(present.map(([k], i) => [k, layers[i]]));
     const figures = f.figures ? { a: await packBuilds(tools, `${f.id}-a`, f.figures.a.builds), b: await packBuilds(tools, `${f.id}-b`, f.figures.b.builds) } : undefined;
     const parts: Record<string, unknown> = {};
@@ -63,22 +67,28 @@ export async function deriveFlashes(root: string): Promise<{ files: number; byte
   // One master per portrait. The two equal cells use local coordinates, just like a single cut-out.
   const { default: sharp } = await import('sharp');
   const heads: Record<string, unknown> = {};
+  const views = async (file: string) => {
+    const strip = sharp(join(root, file));
+    const { width, height } = await strip.metadata();
+    if (width % 2) throw new Error(`Unequal views in ${file}`);
+    const w = Math.round(width / 2 * FINISH_SCALE), h = Math.round(height * FINISH_SCALE);
+    return Promise.all([0, width / 2].map(async left => {
+      const data = await strip.clone().extract({ left, top: 0, width: width / 2, height })
+        .resize(w, h, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
+      return { pixels: { data, w, h }, at: [0, 0] as Pt };
+    }));
+  };
   for (const h of manifest.heads) {
     const key = h.portrait.replace(/^.*\//, '').replace(/\.webp$/, '');
-    const strip = sharp(join(root, h.file));
-    const { width, height } = await strip.metadata();
-    if (width % 2) throw new Error(`Unequal views in ${h.file}`);
-    const w = Math.round(width / 2 * FINISH_SCALE), heightOut = Math.round(height * FINISH_SCALE);
-    const parts = await Promise.all([0, width / 2].map(async left => {
-      const data = await strip.clone().extract({ left, top: 0, width: width / 2, height })
-        .resize(w, heightOut, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
-      return { pixels: { data, w, h: heightOut }, at: [0, 0] as Pt };
-    }));
+    const parts = await views(h.file);
     const [a, b] = await pack(`ink-${key}`, parts);
+    const [strain, twin] = await pack(`ink-${key}-strain`, await views(h.file.replace(/^heads\//, 'heads-strain/')));
+    // One set of marks serves both, so the page swaps only the file.
+    if (JSON.stringify([strain!.src, twin!.src]) !== JSON.stringify([a!.src, b!.src])) throw new Error(`${key} strains at another size`);
     // The tone its skin is painted in, so the game can bring it to the wrestler's own colour. A mask that hides the skin has none.
     const chin = scaled(h.chin), crown = scaled(h.crown);
-    const tone = mainTone(parts.flatMap((p) => facePixels(p.pixels.data, w, chin, crown, isSkin)));
-    heads[key] = { file: a!.file, src: { a: a!.src, b: b!.src }, chin, crown, ...(tone ? { tone: `#${tone.map((v) => v.toString(16).padStart(2, '0')).join('')}` } : {}) };
+    const tone = mainTone(parts.flatMap((p) => facePixels(p.pixels.data, p.pixels.w, chin, crown, isSkin)));
+    heads[key] = { file: a!.file, strain: strain!.file, src: { a: a!.src, b: b!.src }, chin, crown, ...(tone ? { tone: `#${tone.map((v) => v.toString(16).padStart(2, '0')).join('')}` } : {}) };
   }
 
   writeFileSync(join(out, 'index.json'), `${JSON.stringify({ version: 1, size: FINISH_SIZE, frames, heads }, null, 1)}\n`);

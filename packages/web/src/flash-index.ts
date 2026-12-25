@@ -16,7 +16,7 @@ export interface FlashFrame {
   figures?: { a: Partial<Record<Build, FigureBuild>>; b: Partial<Record<Build, FigureBuild>> };
   parts?: { a?: InsertPart; b?: InsertPart };
 }
-export type FlashHead = Pick<Head, 'file' | 'chin' | 'crown' | 'tone'> & { src: Record<'a' | 'b', Rect> };
+export type FlashHead = Pick<Head, 'file' | 'chin' | 'crown' | 'tone'> & { src: Record<'a' | 'b', Rect>; /** The same head straining, on the same marks (I536). */ strain?: string };
 export interface FlashIndex {
   version: 1; size: [720, 432]; frames: Record<FlashId, FlashFrame>;
   heads?: Record<string, FlashHead>;
