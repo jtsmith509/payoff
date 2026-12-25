@@ -29642,7 +29642,8 @@ async function webkitOffice(browser) {
     await page.click('#pick-wrestlers');
     const [a, b] = await wallIds(page);
     await wallPick(page, 'a', a);
-    const drawn = await page.$('.ww-bust .fo-drawn svg') && !await page.$('.ww-grid image, .ww-bust img');
+    // The frame waits a moment for a picture file before it draws the face itself.
+    const drawn = await page.raw.waitForSelector('.ww-bust .fo-drawn svg', { timeout: 5000 }).catch(() => null) && !await page.$('.ww-grid image, .ww-bust img');
     await wallPick(page, 'b', b);
     check(drawn && !!await page.$('#step-winner') && !errors.length, 'The lite game books a pair with drawn portraits (' + errors + ')');
   });
