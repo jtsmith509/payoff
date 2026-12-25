@@ -361,12 +361,53 @@ async function wrestler(sheet: Sheet, build: typeof builds[number], n: number, s
     Math.round(floor + (cy - sole) * s), sheet === crown && n > 0 ? 46 : topRow ? 55 : build === 'giant' ? 49 : 51, tilt];
   return { panels, anchor };
 }
+/** Where each official's head is on his sheet: the middle of it, spots of shine on the forehead that aren't hair, and hair the walk below can't reach. */
+const HEADS: Record<string, { x: number; skin?: [number, number, number]; also?: [number, number] }[]> = {
+  wave: [{ x: 271 }, { x: 751 }, { x: 1268 }, { x: 273, skin: [53, 15, 4], also: [68, 27] }, { x: 748, also: [71, 27] }, { x: 1268, skin: [53, 15, 5] }],
+  announce: [{ x: 264 }, { x: 763, skin: [28, 21, 5] }, { x: 1278 }, { x: 272 }, { x: 766 }, { x: 1268 }],
+  official: [{ x: 271 }, { x: 717 }, { x: 1235 }, { x: 264, skin: [37, 14, 4] }, { x: 770, skin: [50, 13, 4] }, { x: 1270 }],
+};
+/** The three sheets drew the official grey. Every other picture of him has dark hair (I518), so his is inked dark here: the grey
+ *  that joins on to the crown, and none of the shine on his face. */
+function darkHair(data: Buffer, w: number, h: number, left: number, head: { x: number; skin?: [number, number, number]; also?: [number, number] }): void {
+  const cx = head.x - left, W = 97, H = 66;
+  let top = 0;
+  while (top < h && !Array.from({ length: 61 }, (_, j) => data[4 * (top * w + cx - 30 + j) + 3]!).some((a) => a > 200)) top++;
+  const at = (i: number, j: number) => 4 * ((top - 4 + i) * w + cx - 48 + j);
+  const inside = (i: number, j: number) => i >= 0 && j >= 0 && i < H && j < W && top - 4 + i >= 0;
+  const read = (i: number, j: number) => {
+    const o = at(i, j), r = data[o]!, g = data[o + 1]!, b = data[o + 2]!, max = Math.max(r, g, b);
+    return { a: data[o + 3]!, sat: (max - Math.min(r, g, b)) / Math.max(max, 1), light: 0.3 * r + 0.59 * g + 0.11 * b };
+  };
+  const shine = (i: number, j: number) => !!head.skin && Math.hypot(j - head.skin[0], i - head.skin[1]) <= head.skin[2];
+  // Skin is orange, hair is grey and ink is dark. A thin link between hair and face doesn't count: every neighbour has to pass too.
+  const ok = (i: number, j: number) => { if (!inside(i, j) || shine(i, j)) return false; const p = read(i, j); return p.a > 60 && (p.sat < 0.4 || p.light < 62); };
+  const around = (i: number, j: number): [number, number][] => [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]];
+  const solid = (i: number, j: number) => ok(i, j) && around(i, j).every(([u, v]) => ok(u, v));
+  const key = (i: number, j: number) => i * W + j;
+  const queue: [number, number][] = [];
+  for (const i of [6, 8]) for (let j = 18; j < 79; j++) if (solid(i, j)) queue.push([i, j]);
+  if (head.also) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (solid(head.also[1] + i, head.also[0] + j)) queue.push([head.also[1] + i, head.also[0] + j]);
+  let hair = new Set(queue.map(([i, j]) => key(i, j)));
+  while (queue.length) for (const [u, v] of around(...queue.pop()!)) if (solid(u, v) && !hair.has(key(u, v))) { hair.add(key(u, v)); queue.push([u, v]); }
+  for (let grow = 0; grow < 3; grow++) {
+    const more = new Set(hair);
+    for (const k of hair) for (const [u, v] of around(Math.floor(k / W), k % W)) if (inside(u, v) && !shine(u, v) && (grow === 2 || ok(u, v))) more.add(key(u, v));
+    hair = more;
+  }
+  for (const k of hair) {
+    const i = Math.floor(k / W), j = k % W, o = at(i, j), { sat, light } = read(i, j);
+    const share = Math.max(0, Math.min(1, (0.47 - sat) / 0.1)), ink = 14 + (light / 255) ** 1.7 * 128;
+    for (const [c, tone] of [ink * 0.93, ink * 0.95, ink * 1.12 + 4].entries()) data[o + c] = Math.round(data[o + c]! * (1 - share) + Math.min(tone, data[o + c]! + 6) * share);
+  }
+}
 async function official(scene: Scene, n: number) {
   const [x, sole, s, pos] = scene.official[n]!;
   const left = n * 512, top = scene.row ? 486 : 0;
   const src = await pixels(scene.ref);
   const data = await sharp(src, { raw: { width: 1536, height: 1024, channels: 4 } })
     .extract({ left, top, width: 512, height: scene.row ? 538 : 486 }).raw().toBuffer();
+  darkHair(data, 512, scene.row ? 538 : 486, left, HEADS[scene.ref]![n + 3 * scene.row]!);
   const actor = await panel(data, 512, scene.row ? 538 : 486, x - left, top, s, pos, sole, 720);
   const shadow = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="432">
     <defs><pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse">

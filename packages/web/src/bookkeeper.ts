@@ -61,7 +61,7 @@ const count = (n: number) => n.toLocaleString('en-US');
 const cash = (n: number) => '$' + (n / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const memoFigure = ({ night: n, short }: OfficeMemo) => short
-  ? cash(short) + ' short' : `${count(n.attendance)} paid / ${count(n.capacity)} seats`;
+  ? cash(short) + ' short of payoffs and rent' : `${count(n.attendance)} paid / ${count(n.capacity)} seats`;
 
 /** A short gate need not be a loss on the whole night. Keep concessions and other costs out of this comparison. */
 export function memoLines({ night: n, short, prior, streak, copy }: OfficeMemo): string[] {

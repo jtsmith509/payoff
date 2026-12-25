@@ -200,7 +200,7 @@ describe('the road desk', () => {
 });
 
 it('reads every column with full, masked and single names, using the actual minutes', () => {
-  expect(STORIES.length).toBe(80);
+  expect(STORIES.length).toBe(82);
   for (const [a, b] of [['Val Vale', 'Sam Hale'], ['Nina Lane', 'The Iron Cobra'], ['The Red Comet', 'Lee']] as const) {
     for (const story of STORIES) {
       const night = { ...nights[1]!, townId: 'T-B', matches: [{ ...top, a, b, winner: story.finish === 'draw' ? null : a, finish: story.finish, minutes: 17 }] };

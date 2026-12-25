@@ -24,3 +24,6 @@ export const cardsBefore = (n: number) => n <= 0 ? 'This week' : n + (n === 1 ? 
 
 /** A night's day as the page says it, from the engine's short name. */
 export const DAY_NAMES: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
+
+/** Snow on the road: December to the end of February (I518). */
+export const winter = (d: Date): boolean => [11, 0, 1].includes(d.getUTCMonth());

@@ -11,7 +11,7 @@ const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('e
 export const ROOM_WEEKS = 4;
 
 /** Weekly averages, in cents. */
-export interface Room { readonly gate: number; readonly payroll: number; readonly room: number; readonly weeks: number }
+export interface Room { readonly gate: number; readonly payroll: number; readonly room: number; readonly weeks: number; /** What the weeks really made, after every cost but a one-time one (I517). */ readonly net: number }
 
 /** The last ROOM_WEEKS weeks' average gate (every show's) and payroll (every wrestler's pay), and the gap; null with no weeks. */
 export function roomToHire(history: readonly WeekRecord[]): Room | null {
@@ -20,14 +20,14 @@ export function roomToHire(history: readonly WeekRecord[]): Room | null {
   const avg = (f: (w: WeekRecord) => number) => Math.round(last.reduce((s, w) => s + f(w), 0) / last.length);
   const gate = avg((w) => w.shows.reduce((s, x) => s + x.gate, 0));
   const payroll = avg((w) => Object.values(w.pay).reduce((s, p) => s + p, 0));
-  return { gate, payroll, room: gate - payroll, weeks: last.length };
+  const net = avg((w) => w.net + (w.oneTime ?? 0) - (w.oneTimeIn ?? 0));
+  return { gate, payroll, room: gate - payroll, weeks: last.length, net };
 }
 
-/** "Room to hire: $525 a week · gate $1,050, payroll $525 (the last 4 weeks)": figures, the explanation in the help card. */
+/** "Kept $312 a week after every cost (the last 4 weeks) · gate $1,050, pay $525": what's left to hire with, not the gate less the pay alone (I517). */
 export function roomLine(r: Room): string {
   const when = r.weeks === 1 ? 'last week' : `the last ${r.weeks} weeks`;
-  const gap = r.room >= 0 ? `${dollars(r.room)} a week` : `none, ${dollars(-r.room)} a week short`;
-  return `Room to hire: ${gap} · gate ${dollars(r.gate)}, payroll ${dollars(r.payroll)} (${when})`;
+  return `${r.net >= 0 ? `Kept ${dollars(r.net)}` : `Lost ${dollars(-r.net)}`} a week after every cost (${when}) · gate ${dollars(r.gate)}, pay ${dollars(r.payroll)}`;
 }
 
 /** The line above the Free agents while the allowance is open, said once for the table. `until` is "week 8". */

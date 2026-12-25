@@ -175,7 +175,7 @@ function draftWrestlerFile(id: string, d: DraftForFile): HTMLElement {
   const terms = deal ? draftPayLine(deal)
     : `${dollars(d.rules.economy ? draftOpeningPay(pool, page.C, d.rules.economy)[id]! : page.C.RETAINER_WEEKLY * 100)} a week · ${dollars(charge)} against the opening allowance`;
   return h('div', { class: 'tf-sheet' },
-    talentIntro({ name, photo, pf: file?.profile ?? null, story: file?.background.story, booker, assessment: openingAssessment(w.careerMatches) }),
+    talentIntro({ name, photo, pf: file?.profile ?? null, story: file?.background.story, booker, assessment: openingAssessment(w.careerMatches, { key: name, style: file?.profile.style }) }),
     talentSection('card-terms', 'Asking terms', h('p', { class: 'num' }, terms, page.tradeLine(deal))));
 }
 
@@ -188,7 +188,7 @@ export function wrestlerFile(id: string, draft: DraftForFile | null): HTMLElemen
   const background = page.backgroundOf(id);
   const rival = feud ? page.nameOf(feud.a === id ? feud.b : feud.a) : undefined;
   const { assessment, distinction, history } = careerFile({ id, name, level: page.level(), classic: page.classic(),
-    reports: g.reports, title: titleOf(g.world), rival, careerMatches: g.world.wrestlers[id]?.careerMatches, nameOf: page.nameOf });
+    reports: g.reports, title: titleOf(g.world), rival, careerMatches: g.world.wrestlers[id]?.careerMatches, style: pf?.style, nameOf: page.nameOf });
   const milestones = (entries: typeof history) => h('ol', { class: 'tf-history' }, entries.map(x =>
     h('li', {}, h('b', {}, x.date), h('span', {}, x.text))));
   // D203. A known signature belongs in the program. It has no grades or controls.

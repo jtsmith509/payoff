@@ -17,10 +17,13 @@ function verify(column: RoadStory, n: NightLine, week: WeekReport, prior?: WeekR
     (x.matches.at(-1)!.critic ?? Infinity) < m.critic!);
   const meetings = prior && prior.week + 1 === week.week ? prior.nights.flatMap(x => x.matches)
     .filter(x => x.ids && m.ids && x.ids.every(id => m.ids!.includes(id))) : [];
+  // A week the road drew less than the last has no biggest crowd to boast of (I516).
+  const road = (r?: WeekReport) => (r?.nights ?? []).filter(x => x.kind === 'loop'), paid = (r?: WeekReport) => road(r).reduce((a, x) => a + x.attendance, 0);
+  const less = !!prior && prior.week + 1 === week.week && road(prior).length === road(week).length && paid(week) < paid(prior);
   const facts = {
-    biggest: big && n.attendance < n.capacity,
+    biggest: big && !less && n.attendance < n.capacity,
     thin: n.attendance * 2 < n.capacity,
-    ordinary: !top && !big && n.attendance < n.capacity && n.attendance * 2 >= n.capacity,
+    ordinary: !top && (!big || less) && n.attendance < n.capacity && n.attendance * 2 >= n.capacity,
     best: top,
     sold: n.capacity > 0 && n.attendance === n.capacity,
     repeat: !!meetings.length && meetings.every(x => x.winner && x.winner === m.winner && x.winnerId === m.winnerId),
@@ -30,10 +33,17 @@ function verify(column: RoadStory, n: NightLine, week: WeekReport, prior?: WeekR
   if (column.finish !== m.finish || !facts[column.fact]) throw new Error('False claim in ' + column.headline);
 }
 
+/** The week's own news (I516), checked against every week so far: a first full house, or a road down in every town. */
+function verifyNews(form: string, n: NightLine, week: WeekReport, past: readonly WeekReport[]) {
+  if (form === 'first-full') return n.attendance === n.capacity && past.length > 0 && past.every(r => r.nights.every(x => x.townId !== n.townId || x.attendance < x.capacity));
+  const last = past.at(-1)!;
+  return last.week === week.week - 1 && week.nights.every(x => last.nights.some(y => y.kind === 'loop' && y.townId === x.townId && y.attendance > x.attendance));
+}
+
 it('checks sixty opening pools and sixty seasons of actual nights, including archived copies', () => {
   const constants = loadPinnedConstants();
   let cards = 0, people = 0, papers = 0, columns = 0, weeks = 0, flipped = false;
-  const gaps: number[] = [], openings: string[][] = [];
+  const gaps: number[] = [], openings: string[][] = [], news: Record<string, number> = {}, claims: string[][] = [];
   for (let seed = 1; seed <= 60; seed++) {
     let { world } = PROMOTION.start(seed, constants, undefined, {
       ...NEW_GAME, economy: { version: 2 }, tvOffers: true, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
@@ -60,17 +70,25 @@ it('checks sixty opening pools and sixty seasons of actual nights, including arc
         cards++;
       } else expect(row).toHaveLength(2);
     }
-    const history: RoadEdition[] = [], last = new Map<string, number>();
+    const history: RoadEdition[] = [], last = new Map<string, number>(), past: WeekReport[] = [];
     let previous: WeekReport | undefined;
     for (let k = 0; k < 52; k++) {
       const result = tick(world, { constants, hooks: DEFAULT_HOOKS });
       const r = weekReport(world, result);
       world = result.world;
       weeks++;
-      const edition = !r.cancelled.length && !majorNews(r, null) && chooseEdition(r.nights, r.week, history, previous, history, seed);
+      const edition = !r.cancelled.length && !majorNews(r, null) && chooseEdition(r.nights, r.week, history, previous, history, seed, past);
       if (edition) {
         papers++;
         history.push(edition);
+        if (edition.form === 'first-full' || edition.form === 'down') {
+          const n = r.nights.find(x => x.town === edition.town)!;
+          news[edition.form] = (news[edition.form] ?? 0) + 1;
+          expect(verifyNews(edition.form, n, r, past), `${edition.form} week ${r.week} seed ${seed}`).toBe(true);
+          const said = loopLead(r.nights, r.week, edition, past)!;
+          expect(said.lead).toContain(n.attendance.toLocaleString('en-US'));
+          expect(said.headline).toContain(edition.town);
+        }
         if (edition.form.startsWith('story/')) {
           columns++;
           const n = r.nights.find(x => x.town === edition.town)!;
@@ -88,8 +106,10 @@ it('checks sixty opening pools and sixty seasons of actual nights, including arc
         }
       }
       previous = r;
+      past.push(r);
       if (result.summary.folded) break;
     }
+    claims.push(history.map(e => e.form.startsWith('story/') ? STORIES[Number(e.form.slice(6)) - 1]!.fact : e.form));
     if (seed <= 40) openings.push(history.map(e => e.form).filter(x => x.startsWith('story/')).slice(0, 11));
   }
   expect(openings.every(stories => stories.length === 11)).toBe(true);
@@ -97,5 +117,7 @@ it('checks sixty opening pools and sixty seasons of actual nights, including arc
   expect(common.reduce((a, b) => a + b, 0) / common.length).toBeLessThanOrEqual(4);
   expect(flipped).toBe(true);
   expect(gaps).toHaveLength(0);
-  console.log({ cards, people, columns, papers, weeks, returns: gaps.length });
+  const again = claims.flatMap(c => c.map((f, i) => f !== 'sold' && f !== 'ordinary' && i > 0 && f === c[i - 1]));
+  expect(again.filter(Boolean).length / again.length).toBeLessThan(0.03);
+  console.log({ cards, people, columns, papers, weeks, returns: gaps.length, news, again: again.filter(Boolean).length });
 }, 180_000);

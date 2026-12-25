@@ -508,6 +508,8 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D250. The Office is built as drawn** (the owner, 2026-12-25). Shown [the clickable sketch](../design/office-pictures/README.md), the owner said: "build the Office page the way it's drawn in the sketch." That settles 211: one ticket shows where each dollar went, the halls fill beside the price, and two files replace the small Talent button. "Keep him" stops the booker asking about the same man for a month unless something changes. The parts the sketch didn't draw (a commission, a visiting star, Television Bids, December's budget) are fitted in the same style as they're built.
+
 **D249. The owner's answers of 24 December 2026.** Asked "What else are you waiting on me for? Let's resolve them.", the owner settled these:
 - **The fifteen finished versions ship** (335, 336, 338 to 341, 355, 358 and 365 to 371). The Channel 6 manager's 180 lines went out unread; the owner may strike any of them later.
 - **The sound of show night** is built as backlog 170 proposes. The announcer never says a wrestler's name, and double speed stays silent.
@@ -6614,6 +6616,39 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I518 (2026-12-25). Pictures that agree (Version 384, backlog 215).** Page only. The third set from the cold review (I516, I517): "Each picture looks made alone, by something that never saw the others."
+
+- **Winter is winter.** The road had snow only in December. It has it from December to the end of February now, on Home and on the week's turn. (`winter` in `civil.ts`.)
+- **Two bouts running don't share their pictures.** Each bout chose its drawings without knowing what the last one had shown, and every clean win on the undercard turned on the same comeback. A bout now opens on the other hold when the last one opened on this one, and turns on the winner's own hold or blow when the last one turned on a comeback. Upsets, main events, fouls and falls matches keep the pictures their story needs.
+- **One referee.** The three sheets of moving figures drew Ed Keene grey; every other picture of him has dark hair. His hair is inked dark as the figures are cut, with the same drawing and the same light. Nothing was repainted.
+- **The falls slip's names are readable in the dark theme.** They took the theme's pale ink on the slip's cream, 1.6 to 1. They're 11.6 to 1 now.
+- **Not so:** the *Roster averages* heading measures 12 to 1 or better in both themes, on the board and on the Roster changes sheet.
+- **Left for a painter:** each town's street is one painting, so Millbrook has snow in July and Fairview a summer fair in January.
+- **Checks:** 1870; unit tests in `show-plan.test.ts`, `civil.test.ts` and `ringside-poses.test.ts`.
+
+**I517 (2026-12-25). Buttons, numbers and one booker (Version 383, backlog 214).** Page only. The second set from the cold review (I516 has the first): "I thought the game was broken twice in the first two weeks", "He is the only character who talks to me, and he isn't one person", "I was going broke and couldn't tell which page to believe."
+
+- **A road price the player set stays theirs.** The office's rule moves the road's price in the first week of a month, and its proposal opened the sheet, so a player's own price went back without a word. Now the player's price opens the sheet, and Delegate and Play ahead keep it. The office's stands beside it with its reason, read from the same nights its rule reads, and one press takes it, which hands the price back to the office. A price the player never touched is still the office's. Saved as `roadMine`. Champion shows no suggestion, as it shows no other advice.
+- **The two Saturday choices say how they differ.** They print the same figure most weeks. One lets the office move it and one always follows the road, so that is what they say.
+- **The hand-over is beside its words.** "The bar below" was off the bottom of the window. The button is under the sentence, and the week button's *Finish card* goes to it when the open place is empty, so a press is seen to do something.
+- **One opinion from the booker.** On a card built by hand his opening line is his own pick, as it already was on the call. "The shine" needs somebody with 200 Drawing Power. A half-made choice is headed "Your winner, Stan's finish". When his pick is an ending a town has just seen, he says he knows it.
+- **Each winner button shows both changes.** The loser's side was only shown after a winner was picked.
+- **Four finishes with the same heat** name the one that does most for the winner's Drawing Power, and say what the crowd likes, instead of asking the player to compare.
+- **The draft says whether a loss is normal.** In forty careers left to the booker every one lost money in its first four weeks ($6,400 to $15,000), cash was usually lowest around week 11 and never under $23,000, and all forty made money from week 14 to week 26. The estimate names its five $2,000 nights.
+- **Words that mean what they say:** *Undercard*, not *Prospect*, for a low name in a pool of veterans; "$95 less a week, 0.95% more a gate"; the bookkeeper's "short of payoffs and rent"; and what the last weeks kept after every cost where *Room to hire* counted only the gate and the pay. The estimate on five $2,000 gates that stood under it goes once a week has been played: two answers to one question was the complaint.
+- **Checks:** 1860 to 1862; unit tests in `road-mine.test.ts`, `first-months.test.ts`, `booking-intros.test.ts` and `allowance-copy.test.ts`.
+
+**I516 (2026-12-25). What the game says is what happened (Version 382, backlog 213).** Page only. A reader who had never seen the game played eight weeks of it cold and said "nobody in this game knows what happened in this game". Every point was checked against the code; these are the ones where the page said something the results didn't, or said nothing when they did.
+
+- **Posters.** "Who finally stops him?" is for somebody who has been winning: seven of the last ten decided bouts, five at least. Anybody else in a size premise gets one of four lines that claim nothing about results, "has run through everyone" needs all ten, and the same pair isn't sold on the same words on four bills running.
+- **Letters.** The belt letter is in the sender's own words and keeps the date it came. A raise letter points to something true: the belt, main events or nights worked in the last four weeks, and the month the pay fell behind. The belt letter staying under Invitations after it is answered is deliberate (Ringside A04).
+- **The Courier.** A Saturday lead is sentences, with the house, the time and how often the two have met and who is ahead. A town's first full house leads the week it happens and says where it started; the second and third to fill are told as that. A road down in every town by a fifth or more says so, and in any week the road drew less nobody has "the biggest crowd". The last two papers' claims rest before they come round again. Two stories that commented on their own sentence are retired and two written in their place; papers that ran them keep them. The clipping after a feud's payoff has three wordings with the town and the time.
+- **Comments.** A match that ran long or short and was "no better or worse for it" gets no line. Two people cheered for the same bout are one line. A hall that went quiet is never given a good match, an upset or a winning run as the reason; it gets none.
+- **What Worked.** The lists say what they measure, a price is judged by the money and not the tickets, and one pairing or hall is never in both.
+- **The booker and the files.** The books note turns over by the month at every level. A new wrestler's verdict is drawn from the general lines and three for each ring style, where 25 of 28 used to get the same one. A story written for The Weasel is told only of somebody billed as The Weasel. "The kids in the cheap seats know his name" claimed a following nobody had checked, so the line changed.
+- **What wasn't so.** What Worked was called close to random; it is a fixed ranking of one cause's effect, which the page never said.
+- **Checks:** 1850; unit tests in `what-happened.test.ts`, sixty seasons of news verified against the results in `writing-seasons.test.ts`, and `proof.ts` at 0 issues over 40 seasons (clippings repeated within eight weeks 267 → 108).
+
 **I515 (2026-12-25). The Office opens as the Office (Version 381, backlog 210).** Page only. The owner, on the stamped report the tab showed once the week's Office was settled: "I want the office to stop defaulting to being closed. When you click on the "Office" tab, it should just show the second screen."
 
 - **The tab always opens the full Office,** set as it was answered. The Weekly Office Report and its *Reopen the office* are gone, with the panel version of them.
@@ -6717,6 +6752,22 @@ A station review with no counting shows is an early look. In the deciding week t
 - **Both stay lit.** The matches below still show the winner in the light. The main event reads as a poster, and its result is in the line under it.
 - **The drawing stays** in the opening show and on big Saturdays until its necks and faces are repainted.
 - **Checks:** 1760, painted and drawn, at four widths. Check 1500 asks for the two corners in place of the lock-up.
+
+**I476 (2026-12-25). Two periods side by side (Version 343, backlog 117's Review 30).** Page only. No rule, price or result changed. The Books showed one week, one season or everything, so asking whether March beat February meant writing both down.
+
+- **A new part of the Books, *Side by side*,** after the accounts and called *Compare* in the row of jumps. It opens on this month so far against the last, and offers what a career has reached: the last two weeks, this month so far against the same weeks of the last, the last two whole months, this month against the same month last year, the year so far against the same stretch last year, and two finished years. A pair turns up when both halves have been played.
+- **Like against like.** A month under way stands against the same number of weeks of the month before, and its heading says "First 2 of 4 weeks". When one side has more weeks, a line says so: "March is a week longer, so its totals run higher." Both headings carry real dates and say when a big show was in there.
+- **One sentence first:** "March lost $6,366. February lost $4,269. $6,169 more came in and $8,265 more went out."
+- **A profit and loss statement.** What came in, what went out, the profit, and the change beside each. A line with parts opens on them: the gate by town, the wrestlers by guarantees, payoffs and visiting stars, the office by who's paid.
+- **Profit isn't cash.** December's budget is paid in the autumn for a show in December. The cost stands in the Classic's month, and the cash part says what was paid ahead or before, so the bank balance still adds up. The save now keeps what a change to that budget cost or gave back. It used to keep only the new total, and part of a cut isn't refunded.
+- **Four ratios,** each with its sum in a few words: seats filled, money per ticket, profit per show, payroll. A week with no show says "None". A career from before wrestlers had deals says "Not kept".
+- **Older weeks.** A week saved before the game kept each night's costs shows them on one line, "Costs not itemized on file". A week that isn't on file is counted and named, never guessed.
+- **Rounded once.** Each line is rounded to the dollar, so a column can land a dollar or two from its total. When it does, the page says so. The sentence and the changes are worked out from the printed figures and always agree with them.
+- **On a phone** the change goes under each figure. With the largest text, each label has its own line.
+- **Every level sees all of it.** These are the player's own accounts, so Champion hides nothing.
+- **Not built,** as the brief says: quarters, rolling and custom periods, accounts for one town, charts, yearly reports.
+- **Proof:** twenty careers, 1,905 weeks, broadcasts and changed December budgets among them. Every pair the page could offer after every week, 13,550 statements, was added up again from the engine's own ledger. No line was a cent out, and neither was the cash, the payroll or any line's parts.
+- **Checks:** 1460, 1461. Unit tests in `periods.test.ts`, `periods-ledger.test.ts` and `books-ledger.test.ts`.
 
 **I475 (2026-12-24). When a pairing wears thin (Version 342, backlog 117's Review 19).** Page only, except that two of the engine's forecasts now count a repeat they left out. No rule changed, the booker picks as he did, and nothing new is saved. The game had the warnings and kept the history to itself, and three of its own figures were wrong.
 

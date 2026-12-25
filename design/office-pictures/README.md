@@ -1,6 +1,6 @@
 # The Office, drawn (BACKLOG 211)
 
-A clickable sketch, 25 December 2026. Nothing here is in the game, and nothing is built until the owner says yes. Open `index.html`. The buttons at the top switch between four real weeks of one career (territory 3, weeks 12, 13 and 16) and a picture of today's page.
+A clickable sketch, 25 December 2026. The owner approved it that day (D250), and it's being built as Version 385. Open `index.html`. The buttons at the top switch between four real weeks of one career (territory 3, weeks 12, 13 and 16) and a picture of today's page.
 
 Every name, price and figure is from those saves, or worked out from them by the game's own rule. The words are new.
 
@@ -8,7 +8,7 @@ Every name, price and figure is from those saves, or worked out from them by the
 2. **At the door.** The price is a ticket with − and +. Beside it stand the five halls, each with a crowd: one figure is 50 people, gold for the ones to count on, dim for the ones who may come, blue for empty seats. Nine columns below show what the road would leave at each price. Saturday is a red ticket with one hall.
 3. **The dressing room.** Two files in place of the Talent button: who the booker would let go, and who he would sign. Each has a portrait, what he costs a week, what his name brings in, and the case against. Yes stamps the file, and Undo takes it back. In a week with no advice the slots hold whoever's deal is up next and the biggest name looking for work. A station's letter lies on top the week it comes.
 
-**To settle with the owner:** whether this is the page; whether "Keep him" should stop the booker asking about the same man for a month unless something changes.
+**Settled with the owner:** this is the page, and "Keep him" stops the booker asking about the same man for a month unless something changes.
 
 **What the drawing turned up**
 

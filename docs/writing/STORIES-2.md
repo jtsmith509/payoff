@@ -338,6 +338,174 @@ All [4,000] seats in [Port Quinlan] were sold on [Saturday] for [Lee Hadley] and
 
 *Runs when his contract ran out and he left, having lost more than he won.*
 
+**112. [Cassidy] packs up**  
+["Cyclone" Frank Cassidy]'s contract ran out, and he's left the territory. He wrestled here [244] times, with [sixty] in the main event. You'd think they'd have noticed the date for somebody they put on top that often.
+
+*Runs when his contract ran out and he left, and he had been in the main event ten times or more.*
+
+## A long losing run ends
+
+**113. [Zeller] ends it at [fifteen]**  
+["Red" Harv Zeller] had lost [fifteen] matches in a row before [Tuesday] in [Millbrook], where he beat ["Sunny" Earl Slade] fair. After that long I'd have forgiven him for cheating, so let the record show he didn't.
+
+*Runs when twelve losses or more in a row, and then he wins fair.*
+
+**114. [Boyle] stops the slide**  
+[Floyd Boyle] had lost [fifteen] matches in a row. On [Monday] in [Port Quinlan] he cheated and beat ["Flying" Jim Conley]. I'm for an honest finish, though after that long I can see why he stopped waiting for one.
+
+*Runs when twelve losses or more in a row, and then he cheats and wins.*
+
+**115. [Conley] gets a win**  
+[Lou Conley] had lost [fifteen] matches in a row. On [Tuesday] in [Millbrook], ["Iron" Bert Tully] was thrown out, so [Conley] got the win. After waiting that long, he still didn't have to do it himself.
+
+*Runs when twelve losses or more in a row, and then the other man is thrown out.*
+
+## A poor match in a full hall
+
+**116. Packed in [Millbrook]**  
+All [2,500] seats in [Millbrook] were sold on [Tuesday] for [Ted Archer] and [Harv Baker]. The match got [three quarters of a star]. Good thing they sell the tickets before the bell rings.
+
+*Runs when the main event gets a star and three quarters or less, and every seat was sold.*
+
+**117. No empty seats in [Port Quinlan]**  
+[Port Quinlan] sold all [4,000] seats on [Monday] for [the Sinister Mangler] and [Chuck Yates]. The match got [a star and three quarters]. Anyone who couldn't get a ticket came out ahead.
+
+*Runs when the main event gets a star and three quarters or less, and every seat was sold.*
+
+**118. A full house in [Port Quinlan]**  
+[Port Quinlan] sold all [4,000] seats on [Monday] for [Marv Roarke] and ["Dirty" Earl Kruger], who gave them [a star and a quarter]. The office will tell you it was a good night. For the office, it was.
+
+*Runs when the main event gets a star and three quarters or less, and every seat was sold.*
+
+## The first clean win after all that
+
+**119. [The Steamroller] wins one straight**  
+[The Steamroller] and ["Big" Buck Colter] had met [forty-four] times without a fair finish. On [Saturday] in [Port Quinlan], [the Steamroller] won one fair. Folks kept asking for an honest match, and now they're mad about who won it.
+
+*Runs when the villain wins the first fair one, after six or more that were not.*
+
+**120. [Walsh] does it by the book**  
+[Bud Walsh] and [Otto von Brandenhoff] had met [thirty-nine] times without a fair win. On [Saturday] in [Port Quinlan], [Walsh] won one fair. After all those nights of cheering for him, it's nice to know he really could do it.
+
+*Runs when the favorite wins the first fair one, after six or more that were not.*
+
+**121. [Barlow] catches up a little**  
+["Lefty" Pat Hogan] and [Dale Barlow] had met [forty-four] times without a fair win, with [Hogan] ahead [twenty-five] to [fourteen]. On [Saturday] in [Port Quinlan], [Barlow] won one fair. He's still behind in the count, though his is the only win that holds up.
+
+*Runs when the man who was well behind wins the first fair one.*
+
+## The best match since the doors opened
+
+**122. A new high in [Lone Pine]**  
+[Brute Burke] and ["Mad Dog" Otto Wade] got [four and a half] stars on [Friday] in [Lone Pine], the most any match has had here. [339] people saw it, in a hall that holds [600]. Give it a month and everybody in town will say they were there.
+
+*Runs when the best match yet, in a hall with plenty of empty seats.*
+
+**123. A new mark in [Port Quinlan]**  
+[Sonny Bruno] and [Mr. Mystery] got [four and three quarter] stars on [Saturday] in [Port Quinlan]. The old best was [four and a half], in [February] in [Cedar Falls], and that was [Bruno] and [Mystery] too. Everybody else on the roster is wrestling for third.
+
+*Runs when the best match yet, by the same two men who had the old best.*
+
+**124. Best yet in [Cedar Falls]**  
+["Mad Dog" Elmer Carver] and [Gene Logan] got [four and a half] stars on [Thursday] in [Cedar Falls], the most any match has had here. [Logan] was thrown out, so [Carver] won. The best one we've had, and it still couldn't get a proper finish.
+
+*Runs when the best match yet, and it ended in a draw or with one man thrown out.*
+
+## A long losing run
+
+**125. [Twenty] straight for [Kruger]**  
+[Homer Kruger] has now lost [twenty] matches in a row. His last win here was back in [February]. He's shown he can do it, so I suppose he's in no rush to do it again.
+
+*Runs when fifteen losses or more in a row, and he has won here before.*
+
+**126. Still waiting on [Zeller]**  
+[Captain Irv Zeller] has now lost [nineteen] matches in a row, and he still hasn't won one here. On the bright side, he doesn't know what he's missing.
+
+*Runs when fifteen losses or more in a row, and he has never won here.*
+
+## Last week’s loser wins them all back
+
+**127. [Logan] gets even with [Jansen]**  
+Last week ["Cyclone" Dewey Jansen] beat [Rex Logan] in all [five] towns. This week [Logan] beat [Jansen] in all [five], cheating in [four] and winning fair in [one]. He wanted them all back, and he wasn't too particular about how he got them.
+
+*Runs when he lost to this man in every town last week, and beat him in every town this week, some fair and some not.*
+
+**128. [Garrity] turns it around**  
+Last week [Floyd Roarke] beat [Hal Garrity] in all [five] towns. This week [Garrity] cheated and won in all [five]. Whatever he learned last week, he learned it quickly.
+
+*Runs when he lost to this man in every town last week, and this week he cheated and won in every town.*
+
+**129. [Wilder] takes all [five]**  
+Last week [the Sinister Panther] beat [Hank Wilder] in all [five] towns. This week [the Panther] was thrown out in every one, so [Wilder] took all [five]. He got the whole week back without actually having to beat him.
+
+*Runs when he lost to this man in every town last week, and this week the other man was thrown out in every town.*
+
+## Saturday breaks the tie
+
+**130. [The Condor] takes [Saturday]**  
+[The Midnight Condor] and [the Iron Stranger] came to [Port Quinlan] on [Saturday] with [twenty-four] wins each, and [the Condor] won. All that wrestling to find out who's better, and the answer is [the Condor], by one.
+
+*Runs when they had won the same number each, and Saturday decided it.*
+
+## A long winning run ends
+
+**131. [Hale] stops at [twenty-five]**  
+[Sailor Merle Hale] had won [twenty-five] matches in a row. On [Monday] in [Port Quinlan], he was thrown out against [Brick Varga]. Nobody else could stop the run, so he went ahead and did it himself.
+
+*Runs when twelve wins or more in a row, and then he is thrown out.*
+
+**132. [Cassidy] stops [the Defender]**  
+[The Crimson Defender] had won [fifteen] matches in a row. On [Saturday] in [Port Quinlan], [Hangman Cassidy] beat him fair. Nobody cheated and nobody was thrown out. I'd nearly forgotten a run could end like that.
+
+*Runs when twelve wins or more in a row, and then somebody beats him fair.*
+
+## An upset
+
+**133. [Decker] finally gets [Pike]**  
+[Rex Pike] had beaten [Cyclone Decker] [ten] times and never lost to him. On [Monday] in [Port Quinlan], [Decker] won one. That's the risk of facing somebody you always beat. Sooner or later you give him too many tries.
+
+*Runs when he had lost every match he ever had with this man, eight or more, and now he wins one.*
+
+## A long winning run
+
+**134. [Flynn] makes it [twenty]**  
+["Bull" Harv Flynn] has now won [twenty] matches in a row, and they still boo him. People keep buying tickets to see him lose, and he keeps giving them a reason to come back.
+
+*Runs when fifteen wins or more in a row, for a man they boo.*
+
+**135. [Hadley] wins [fifteen] straight**  
+[Moose Hadley] has now won [fifteen] matches in a row, and they're still cheering. You can win as many as you like in this business, so long as they like your face.
+
+*Runs when fifteen wins or more in a row, for a man they cheer for.*
+
+## A finish goes wrong
+
+**136. No winner in [Millbrook]**  
+On [Tuesday] in [Millbrook], the referee stopped [Sailor Ken Zane] and [Bull Becker] after [nineteen] minutes, with no decision and no reason given. [1,392] people came. I've complained about draws before, though at least a draw admits the match happened.
+
+*Runs when the referee stops the match and gives no decision.*
+
+## Every hall full
+
+**137. Every hall full**  
+Every seat in all [five] towns was sold this week, [10,100] tickets in all. Nobody at this paper wants to cover wrestling, which makes me wonder who bought them.
+
+*Runs when every seat in every town is sold in the same week.*
+
+## A thin week everywhere
+
+**138. A thin week all around**  
+The [five] towns sold [4,276] tickets for [10,100] seats this week, from [2,432] in [Port Quinlan] down to [96] in [Lone Pine]. If you wanted a row to yourself, you had your pick of towns.
+
+*Runs when less than half the seats in all the towns are sold in the same week.*
+
+## A wrestler retires
+
+**139. [The Stallion] retires at [thirty-seven]**  
+[The Stallion] has retired at [thirty-seven], after [153] matches here and [seventy-four] main events. It's rare to see somebody in this business quit before the office decides for him.
+
+*Runs when a man retires.*
+
 ## A new champion
 
 **140. The new belt**  
@@ -437,3 +605,100 @@ All [4,000] seats in [Port Quinlan] were sold on [Saturday] for [Lee Hadley] and
 ["Flying" Fred Nolan] beat [Fyodor Baranov] on [Saturday] in [Port Quinlan] to keep the belt. [Baranov] has now tried [three] times to take it from him. If the answer hasn't changed by now, asking again probably won't help.
 
 *Runs when the same two have now fought for the belt three times or more, and the champion has kept it every time.*
+
+**158. Another try at the belt**  
+["Iron" Harv Yates] beat [the Sinister Spectre] on [Saturday] in [Port Quinlan] to keep the belt he took from him in [March]. [The Spectre] got another good look at it, and that's all he got.
+
+*Runs when the old champion gets another try at the belt, and does not get it.*
+
+**159. The belt moves again**  
+[Marv Hadley] beat [Cowboy Elmer Mercer] on [Saturday] in [Port Quinlan] to take the belt. They've now fought for it [three] times, and it has changed hands [three] times. Neither one really keeps it. They only seem to borrow it.
+
+*Runs when the same two have fought for the belt three times or more, and it has gone back and forth.*
+
+## The first program goes out
+
+**160. Wrestling on television**  
+The first wrestling program went out on [Monday], with [the Crimson Stranger] and [the Wolf] face to face. The station wanted an audience of [20.5] and got [26.2]. Nobody I've asked admits to watching.
+
+*Runs when the first program goes out, and the audience is as big as the station wants.*
+
+**161. A slow start on television**  
+The first wrestling program went out on [Monday] from [Port Quinlan], with [Harv Baker] and [Glenn Dawes] face to face. The station wanted an audience of [20.5] and got [16.2]. Most things draw better than that the first time, just from curiosity.
+
+*Runs when the first program goes out, and the audience is smaller than the station wants.*
+
+## The station keeps the program
+
+**162. Still on the air**  
+The station looked at the last [six] wrestling programs and decided to keep them on. It wanted an average audience of [20.5] and got [20.7]. I'd call it a reprieve.
+
+*Runs when the station keeps the program, and the audience only just cleared what it wanted.*
+
+**163. The station keeps wrestling**  
+The station looked at the last [six] wrestling programs and decided to keep them on. It wanted an average audience of [20.5] and got [24.2]. Whatever it shows the rest of the week must be awfully dull.
+
+*Runs when the station keeps the program, and the audience was well over what it wanted.*
+
+## The station drops the program
+
+**164. The station drops wrestling**  
+After [twenty-six] programs, the station has decided to stop showing wrestling. It wanted an average audience of [20.5] over the last [six] and got [20.1]. It came down to a handful of homes that had something better to do.
+
+*Runs when the station drops the program, and it missed by less than a point.*
+
+**165. Wrestling leaves the air**  
+The station has dropped wrestling after [twenty-six] programs. It wanted an average audience of [20.5] over the last [six] and got [18.9]. It wasn't even close enough to blame the weather.
+
+*Runs when the station drops the program, and it was not close.*
+
+## A good night on television
+
+**166. A new mark on television**  
+This week's program had no match, just [the Grizzly] and ["Flying" Jim Conley] in a brawl on [Monday] in [Port Quinlan]. The audience was the biggest yet, [24.6] against the old best of [19.2]. It turns out the one thing a wrestling program doesn't need is wrestling.
+
+*Runs when the biggest audience yet, for a program with no match on it.*
+
+**167. A record week on television**  
+[Glenn Nolan] beat [the Scarlet Terror] on [Monday]'s program from [Port Quinlan]. The audience was the biggest yet, [24.6] against the old best of [21.1]. Putting a match on a wrestling program might just catch on.
+
+*Runs when the biggest audience yet, for a match.*
+
+**168. This week on television**  
+["Wild" Don Graves] beat ["Rocky" Frank Walsh] on [Monday]'s program. The match got [two and a quarter] stars. The station wanted an audience of [20.5] and got [21.4]. It counts how many watched, and it doesn't ask how they liked it.
+
+*Runs when a match gets two and a half stars or less, and the audience is as big as the station wants.*
+
+**169. All talk this week**  
+[Sid Shea] had [Tuesday]'s program from [Millbrook] to himself, and he talked. There was no match. The station wanted an audience of [20.5] and got [25.5]. Somebody should tell the others they can stop getting hurt.
+
+*Runs when a big audience for one man talking.*
+
+## A bad night on television
+
+**170. The quietest week yet**  
+["Lefty" Barney Vance] and [the Cougar] stood face to face on [Monday]'s program. The station wanted an audience of [20.5] and got [12.5], the smallest yet. If it drops any lower, I'll be the only one left watching.
+
+*Runs when the smallest audience yet.*
+
+**171. A fine match on television**  
+[Harv Flynn] beat [Mad Dog Reilly] on [Tuesday]'s program from [Millbrook], and the match got [four and three quarter] stars. The station wanted an audience of [20.5] and got [17.2]. The week the wrestling was worth watching, the audience had other plans.
+
+*Runs when a match gets three and a half stars or more, and the audience is smaller than the station wants.*
+
+**172. Down again on television**  
+[Sailor Ken Zane] and [the Phantom Executioner] stood face to face on [Monday]'s program. The station wants an audience of [20.5]. The last three programs got [18.4], [15.8] and [16.5]. By the third week running, nobody's calling it bad luck.
+
+*Runs when the third week in a row with a smaller audience than the station wants.*
+
+**173. A brawl on television**  
+["Iron" Herb Doyle] and [Karl Easton] got into a brawl on [Monday]'s program from [Port Quinlan]. The station wanted an audience of [20.5] and got [13.8]. If you're going to start a fight on television, it helps if somebody's looking.
+
+*Runs when two men come to blows on the program, and hardly anybody watches.*
+
+## The champion is beaten on television
+
+**174. A loss for the champion**  
+[Pat Cullen] beat the champion, ["Bulldog" Frank Baker], on [Monday]'s program. The match wasn't for the belt, so [Baker] still has it. I asked how you can beat the champion on television and leave without the belt. Nobody had a short answer.
+
+*Runs when the champion loses on the program, in a match that was not for the belt.*

@@ -105,10 +105,12 @@ describe('the two-week rest (I481)', () => {
     const a = reported(4, { price: 100, gate: -22500, sides: 30 }, [{ heat: 85, sides: 40 }, { heat: 70, pace: 35 }]);
     const b = reported(5, { price: 100, gate: -22500, sides: 30 }, [{ heat: 85, sides: 40 }]);
     const top = paperPicks(a, [], false, PINNED);
-    expect(top.up.map(x => x.key)).toEqual(['price', 'heat', 'pace']);
-    expect(top.up[0]!.reason).toMatch(/100 extra tickets and took \$225 less/);
-    expect(paperPicks(b, [a], false, PINNED).up.map(x => x.key)).toEqual(['heat', 'sides']);
-    expect(paperPicks({ ...b, week: 7 }, [a], false, PINNED).up[0]?.key).toBe('price');
+    expect(top.up.map(x => x.key)).toEqual(['heat', 'pace']);
+    // A cut that sold more seats for less money didn't work (I516).
+    expect(top.down.map(x => x.key)).toEqual(['price']);
+    expect(top.down[0]!.reason).toMatch(/100 extra tickets and took \$225 less/);
+    expect(paperPicks(b, [a], false, PINNED).up.map(x => x.key)).toEqual(['sides']);
+    expect(paperPicks({ ...b, week: 7 }, [a], false, PINNED).up[0]?.key).toBe('heat');
   });
   it('says a match or a hall once, in the list that matters more, with the other reason beside it (I502)', () => {
     const a = reported(1, { price: -60, gate: -3000, heat: 90 }, [{ pace: 150, sides: -38 }, { partner: -110, heat: 40 }]);

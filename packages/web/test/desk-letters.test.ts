@@ -181,7 +181,7 @@ describe('beltLetter (Promotion Mode, Task 7)', () => {
     const l = beltLetter({ ...o, week: 2 })!;
     expect(l).toMatchObject({ key: 'belt', kind: 'belt', waiting: true, owed: false, stamp: null });
     expect(l.heading).toBe('A belt for Port Quinlan?');
-    expect(l.body).toBe('Stan has sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.');
+    expect(l.body).toBe('I\'ve sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.');
     expect(l.actions).toEqual([{ id: 'play', label: 'Play The First Champion · 12 weeks' }, { id: 'carry', label: 'Carry on' }]);
     expect(l.paper).toMatchObject({ kind: 'memo', re: 'A belt for Port Quinlan?', paragraphs: [l.body] });
   });
@@ -219,6 +219,6 @@ it('uses the actual sender on the memo, telephone message and belt invitation', 
   expect(phone!.paper).toMatchObject({ takenBy: 'V.' });
   const l = beltLetter({ booker: 'Otto Drummond', week: FIRST_CHAMPION_WINDOW.introduction, window: FIRST_CHAMPION_WINDOW,
     earned: false, filed: false, town: 'Millbrook' })!;
-  expect(l.body).toContain('Otto has sketched');
+  expect(l.body).toContain('I\'ve sketched');
   expect(l.paper).toMatchObject({ initial: 'O.' });
 });

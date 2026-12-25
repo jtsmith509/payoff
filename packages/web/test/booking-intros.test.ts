@@ -79,6 +79,13 @@ describe('meeting the wrestlers in a booking', () => {
     }
     expect(visit({ seen, pair: [{ ...a, starPower: 174 }, b] })).toBeNull();
   });
+  it('has no shine to take until one of them has some (I517)', () => {
+    const old = { careerMatches: 1802 };
+    const small = visit({ pair: [{ ...a, ...old, starPower: 73 }, { ...b, starPower: 49 }] })!.stan;
+    expect(small).not.toMatch(/shine|bigger draw/);
+    expect(small).toMatch(/Kit.*Ace|Ace.*Kit/);
+    expect(visit({ pair: [{ ...a, ...old, starPower: 125 }, b] })!.stan).toMatch(/Ace is the bigger draw/);
+  });
   it('only restores valid checkpoints belonging to wrestlers in this world', () => {
     const world = { week: 12, wrestlers: { a, b } };
     expect(readIntroductions(undefined, world)).toBeUndefined();

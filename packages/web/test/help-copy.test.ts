@@ -17,10 +17,10 @@ describe('the Talent help card', () => {
     expect(s[1]!.text).toBe(`Through week 8 a signing's charge comes out of the opening allowance, not the bank, and nobody can be signed for more than is left. ${ALLOWANCE_RULE}`);
     expect(s[3]!.text).toBe('A turn counts on this week\'s cards. A turned wrestler starts the new side at 50% of it, comes round over 4 weeks, and can\'t turn again for 8 weeks.');
   });
-  it('after the allowance, explains the room to hire instead', () => {
+  it('after the allowance, explains what the weeks kept instead (I517)', () => {
     const s = talentHelp({ allowanceUntil: null, room: true, turn });
-    expect(titles(s)).toEqual(['Signing and releasing', 'Room to hire', 'The grades', 'Turns', 'Record']);
-    expect(s[1]!.text).toBe('The weekly gate less the weekly payroll, averaged over the last 4 weeks. Rent and the other costs still come out of it.');
+    expect(titles(s)).toEqual(['Signing and releasing', 'What you kept', 'The grades', 'Turns', 'Record']);
+    expect(s[1]!.text).toBe('The last 4 weeks\' average after pay, rent, travel and every other weekly cost. A new guarantee comes out of it from the first week.');
   });
   it('with neither, says nothing about money', () => {
     expect(titles(talentHelp({ allowanceUntil: null, room: false, turn }))).toEqual(['Signing and releasing', 'The grades', 'Turns', 'Record']);

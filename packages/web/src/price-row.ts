@@ -72,3 +72,25 @@ export const satMode = (byOffice: boolean, own: number | null): 'office' | 'road
  */
 export const outputUnits = (text: string): { text: string; keep: boolean }[] =>
   text.split(' · ').filter((t) => t.length > 0).map((t) => ({ text: t, keep: /\d/.test(t) && t.length <= 32 }));
+
+/**
+ * Whose road price it is (I517). A price the player set stays until they change it or take the office's; the office's own
+ * then stands beside it as a suggestion, instead of going back into the sheet unasked in the first week of a month.
+ */
+export function roadStart(mine: number | undefined, inForce: number, office: number): { price: number; suggest: number | null } {
+  return mine === undefined || mine !== inForce ? { price: office, suggest: null } : { price: inForce, suggest: office === inForce ? null : office };
+}
+
+/** The player's own price after a week was answered: theirs when they moved it, nobody's when they took the office's. */
+export function roadMine(mine: number | undefined, inForce: number, office: number, answered: number): number | undefined {
+  const start = roadStart(mine, inForce, office).price;
+  return answered === start ? (mine === inForce ? mine : undefined) : answered === office ? undefined : answered;
+}
+
+/** Why the office would ask another price, from the same nights its rule reads (`nextRoadPrice`): the last two prices the road was run at. */
+export function roadReason(price: number, suggest: number, history: readonly { readonly shows: readonly { readonly kind: string; readonly price: number }[] }[]): string {
+  const run = history.flatMap((w) => w.shows).filter((x) => x.kind === 'loop').reverse();
+  const before = run.find((x) => x.price !== price)?.price;
+  if (before === undefined) return suggest > price ? 'The road is better than three-quarters full.' : 'The road is under three-quarters full.';
+  return suggest === before ? `The road made more a night at ${money(before)}.` : 'The last change paid, so take one more step.';
+}

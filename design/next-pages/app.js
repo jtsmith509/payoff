@@ -216,7 +216,7 @@
   }
 
   // ---- moving about -----------------------------------------------------------------
-  const DRAW = { map: drawMap, hall: drawHall, studio: drawStudio, card: drawCard, feud: drawFeud, roster: drawRoster };
+  const DRAW = { map: drawMap, hall: drawHall, studio: drawStudio, card: drawCard, feud: drawFeud, roster: drawRoster, ...window.MORE({ STOPS, num, when, nm, head, bust, sh }) };
   let now = 'map';
   function show(v, quiet) {
     now = DRAW[v] ? v : 'map';

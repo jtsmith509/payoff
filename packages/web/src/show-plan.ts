@@ -87,8 +87,9 @@ function mulberry32(seed: number): () => number {
 
 interface Beat3 { frame: FlashId; a: string; b: string }
 
-/** One bout's frames before the drawable filter. `n` is the count after `bell`, the ending included (a floor applies where the result needs more). */
-function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'under', finish: boolean, sellout: boolean, rnd: () => number, pin: boolean): { beats: Beat3[]; crowdOk: boolean } {
+/** One bout's frames before the drawable filter. `n` is the count after `bell`, the ending included (a floor applies where the result needs more).
+ *  `before` is the wide pictures of the bout just shown: two bouts running don't open on the same one, or turn on the same one (I518). */
+function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'under', finish: boolean, sellout: boolean, rnd: () => number, pin: boolean, before: readonly FlashId[] = []): { beats: Beat3[]; crowdOk: boolean } {
   const stars = m.critic ?? m.official ?? 0;
   const hot = stars >= 3;
   const close = hot || m.minutes > 12;
@@ -111,14 +112,19 @@ function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'u
   const wides: Beat3[] = [];
   let ending: FlashId[] = [];
   if (tier === 'main') wides.push(mk('lockup', lead));
-  wides.push(mk(dq || rnd() < 0.5 ? 'strike' : 'hold', lead));
+  const drawn = dq || rnd() < 0.5 ? 'strike' : 'hold';
+  const opening = !dq && tier !== 'main' && before[0] === drawn ? (drawn === 'strike' ? 'hold' : 'strike') : drawn;
+  wides.push(mk(opening, lead));
   if (falls) {
     const first = m.firstFall === undefined ? W : m.firstFall === m.a && m.a !== m.b ? ids[0] : m.firstFall === m.b && m.a !== m.b ? ids[1] : W;
     wides.push(mk('nearfall', first ?? lead));
   } else if (close) wides.push(mk('nearfall', lead));
   let loserEnd = wides.length; // extra loser-phase beats go here, before the winner's turn
   if (W !== null) {
-    if ((!dirty && !dq) || m.upset || n >= 4) wides.push(mk('comeback', W));
+    if ((!dirty && !dq) || m.upset || n >= 4) {
+      const plain = tier !== 'main' && !m.upset && !dirty && !dq && !falls;
+      wides.push(mk(plain && before.includes('comeback') ? (opening === 'strike' ? 'hold' : 'strike') : 'comeback', W));
+    }
     if (dq) wides.push(mk('hold', L));
     if (dirty) wides.push(mk('cheat', W));
   } else wides.push(mk('strike', ids[1]));
@@ -308,7 +314,7 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
     const winnerId = m.winner === null ? null : winnerIdOf(m);
     const W = winnerId !== null && ids.includes(winnerId) ? winnerId : null;
     const ending = endingFor(m, W, input.sides);
-    const { beats: story, crowdOk } = storyOf(m, ids, tier, finish, input.sellout, rnd, ending.pin);
+    const { beats: story, crowdOk } = storyOf(m, ids, tier, finish, input.sellout, rnd, ending.pin, bouts.at(-1)?.frames.map((f) => f.frame).filter(isWide));
     let kept: Beat3[] = [{ frame: 'bell' as FlashId, a: ids[0], b: ids[1] }, ...story].filter((f) => input.canDraw(f.frame, f.a, f.b));
     // The disqualified wrestler holds on at the bell. Protect that picture through trimming.
     const witnessed = m.scene === 'break-1' && m.scene === sceneFor(m) && kept.at(-1)?.frame === 'hold' && kept.at(-1)?.a !== W;

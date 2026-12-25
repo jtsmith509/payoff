@@ -4,6 +4,7 @@
  */
 import type { Paper } from '@payoff/media';
 import type { RefusalResponse, RenewalAnswer, StoryWindow } from '@payoff/engine';
+import { fewWords } from './saturday-lead';
 
 export type LetterKind = 'renewal' | 'refusal' | 'underpaid' | 'prices' | 'belt' | 'proposal';
 
@@ -36,7 +37,7 @@ export interface DeskInput {
     /** The deal that ends and what's asked for the next, as printed; and the title that goes with the wrestler (I502). */
     now?: { pay: string; points: string }; ask?: { pay: string; points: string }; title?: string }>;
   refusals: ReadonlyArray<{ key: string; name: string; answer: RefusalResponse | null; pending: boolean }>;
-  underpaid: ReadonlyArray<{ key: string; names: ReadonlyArray<{ id: string; name: string; raisable: boolean; raised: boolean }> }>;
+  underpaid: ReadonlyArray<{ key: string; names: ReadonlyArray<{ id: string; name: string; raisable: boolean; raised: boolean; said?: RaiseFacts }> }>;
   prices: { key: 'prices'; was: string; now: string; kept: boolean; changed: boolean } | null;
 }
 
@@ -88,7 +89,7 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
     out.push({ key: r.key, kind: 'refusal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
   }
   for (const u of x.underpaid) {
-    const paper = complaintPaper(x.date, u.names.map((n) => n.name));
+    const paper = complaintPaper(x.date, u.names.map((n) => n.name), u.names[0]?.said);
     const waiting = u.names.some((n) => n.raisable && !n.raised);
     const raised = u.names.filter((n) => n.raised).length;
     const stamp = waiting || !raised ? null : raised === u.names.length ? replyStamp('underpaid', 'raised') : `${raised} RAISED`;
@@ -103,12 +104,23 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
   return out;
 }
 
+/** What somebody asking for more can point to (I516): the belt, their last four weeks here, and the month the pay fell behind ('' when it's recent). */
+export interface RaiseFacts { champ: boolean; mains: number; nights: number; since: string }
+const RAISE = { MAINS: 4, NIGHTS: 8 };
+function raiseReason(x: RaiseFacts | undefined): string {
+  if (!x) return 'I want a raise.';
+  const why = x.champ ? "I carry the belt, and I'm paid like I carry the bags."
+    : x.mains >= RAISE.MAINS ? `I've been in your main event ${fewWords(x.mains)} nights in the last four weeks. I want to be paid for it.`
+    : x.nights >= RAISE.NIGHTS ? `I worked ${fewWords(x.nights)} nights for you in the last four weeks. I want a raise.` : 'I want a raise.';
+  return x.since ? `${why} I've been waiting on one since ${x.since}.` : why;
+}
+
 /** The words on the dated paper do not change when the reply goes in. */
-export function complaintPaper(date: string, names: readonly string[]): Paper {
+export function complaintPaper(date: string, names: readonly string[], said?: RaiseFacts): Paper {
   const many = names.length > 1;
   const from = many ? 'The dressing room' : names[0]!;
   const body = many ? `${listOf(names)} are working below the going rate.`
-    : from === 'The Weasel' ? 'You know what I draw. I want a raise.' : 'I want a raise.';
+    : from === 'The Weasel' ? 'You know what I draw. I want a raise.' : raiseReason(said);
   return {
     kind: 'letter', date, subject: many ? 'About our pay' : 'About my pay', from,
     letterhead: { name: '', sub: '', address: '' }, inside: [], salutation: many ? '' : 'Boss,',
@@ -142,7 +154,7 @@ export function beltLetter(o: { week: number; window: StoryWindow; earned: boole
   const heading = `A belt for ${o.town}?`;
   const booker = o.booker ?? 'Stan Colter';
   const body = o.earned ? 'Earned for your next promotion'
-    : `${booker.split(' ')[0]} has sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.`;
+    : "I've sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.";
   const actions = o.earned ? [{ id: 'again', label: 'Play it again' }, { id: 'new-promotion', label: 'Start a new promotion' }]
     : [{ id: 'play', label: 'Play The First Champion · 12 weeks' }, { id: 'carry', label: 'Carry on' }];
   const paper: Paper = { kind: 'memo', date: o.date ?? '', subject: heading, from: booker, office: o.office ?? '', to: o.promoter ?? 'The Boss', fromName: booker, re: heading, paragraphs: [body], initial: initialOf(booker) };

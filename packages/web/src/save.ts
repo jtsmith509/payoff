@@ -103,6 +103,8 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   heldCards?: SavedHeldCards;
   /** The week the Office was taken as it stood (BACKLOG 78), so the Cards show its one line with Change. */
   officeAuto?: number;
+  /** The road price the player set (I517), in cents: it stands until they change it or take the office's. */
+  roadMine?: number;
   /** The main event the player called this week (BACKLOG 78): its card and match. */
   called?: { week: number; which: 'loop' | 'big'; id: string };
   /** Each wrestler's Star Power peak per season (D162), sampled at the takeover and after each committed week. */
@@ -212,7 +214,7 @@ export function savedEditions(raw: unknown, world: World): Editions {
   return Object.fromEntries(Object.entries(readEditions(raw)).filter(([key, issue]) => {
     const week = Number(key), form = issue.form;
     if (!Number.isSafeInteger(week) || String(week) !== key || week < 1 || week > world.week || !towns.has(issue.town)) return false;
-    return /^(clean|dirty|dq|draw)\/[0-3]$/.test(form) || (/^story\/[1-9]\d*$/.test(form) && Number(form.slice(6)) <= STORIES.length);
+    return /^(?:(clean|dirty|dq|draw)\/[0-3]|first-full|down)$/.test(form) || (/^story\/[1-9]\d*$/.test(form) && Number(form.slice(6)) <= STORIES.length);
   }));
 }
 
@@ -316,7 +318,7 @@ function checkReport(r: unknown, k: number): void {
   if (r.injured !== undefined && !isStr(r.injured)) throw bad('the injury report');
   const c = r.champ;
   if (c !== undefined && !(isObj(c) && (c.kind === 'new' || c.kind === 'vacant') && (c.name === null || isStr(c.name)) && isStr(c.title))) throw bad('the championship\'s news');
-  if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');
+  if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion) && (r.budget.paid === undefined || Number.isSafeInteger(r.budget.paid))))) throw bad('the December budget');
   if (r.payroll !== undefined && !payrollOk(r.payroll)) throw bad('the payroll');
   if (r.tv !== undefined && !tvOk(r.tv)) throw bad('the broadcast');
   if (r.call !== undefined && !(isObj(r.call) && isArr(r.call.lead) && r.call.lead.every(isStr)
@@ -847,6 +849,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       ...(validPayBook(raw.pay) ? { pay: raw.pay } : {}),
       ...(raw.officeOpen === thisWeek ? { officeOpen: thisWeek } : {}),
       ...(answersFit && raw.officeAuto === thisWeek ? { officeAuto: thisWeek } : {}),
+      ...(isInt(raw.roadMine) && raw.roadMine > 0 ? { roadMine: raw.roadMine } : {}),
       ...(isObj(raw.called) && raw.called.week === thisWeek && (raw.called.which === 'loop' || raw.called.which === 'big') && isStr(raw.called.id) ? { called: { week: thisWeek, which: raw.called.which as 'loop' | 'big', id: raw.called.id } } : {}),
       ...(isInt(raw.resultsDue) && (reports as WeekReport[]).some((r) => r.week === raw.resultsDue) ? { resultsDue: raw.resultsDue } : {}),
       ...(reviews?.length ? { reviews } : {}),

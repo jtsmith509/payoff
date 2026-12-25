@@ -20,7 +20,6 @@ Each lane works from the top.
 | [Q119 · Heads that belong to their bodies](Q119-necks-and-strain.md) | Art | `queue/q119-necks-and-strain` | None |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
-| [Q120 · Break the salary negotiations](Q120-break-the-negotiations.md) | Test | `queue/q120-break-the-negotiations` | None |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

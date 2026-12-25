@@ -77,6 +77,8 @@ export interface BillSource {
   attraction: (id: string) => boolean;
   /** The lines the feud's premise can be sold on, best first, if the pair is sold on one (D178, I324). */
   premise?: (a: string, b: string) => readonly string[] | undefined;
+  /** What the last few bills already said (I516), so the same pair isn't sold on the same words twice running. */
+  recent?: readonly string[];
   /** The signature move the town knows him for going in, if any (D196). */
   move?: (id: string) => string | undefined;
 }
@@ -91,7 +93,8 @@ export function billOf(matches: readonly Pick<MatchBooking, 'id' | 'wrestlers' |
     v: 1, crew: 1, week: src.week, kind: src.kind, date: isoDay(saturdayOf(src.week)), townId: src.townId, town: src.town, venue: venueOf(src.townId, src.town), capacity: src.capacity,
     price: src.price, promotion: src.promotion, short: src.short, ...(src.event ? { event: src.event } : {}), ...(src.slogan ? { slogan: src.slogan } : {}), advertised,
     bouts: matches.slice().reverse().map((m) => {
-      const title = src.title(m as MatchBooking), premise = src.premise?.(m.wrestlers[0], m.wrestlers[1])?.find((l) => !used.has(l));
+      const title = src.title(m as MatchBooking), fresh = src.premise?.(m.wrestlers[0], m.wrestlers[1])?.filter((l) => !used.has(l));
+      const premise = fresh?.find((l) => !src.recent?.includes(l)) ?? fresh?.[0];
       if (premise) used.add(premise);
       const moves = Object.fromEntries(m.wrestlers.flatMap((id) => ((x) => (x ? [[id, x] as const] : []))(src.move?.(id))));
       return {

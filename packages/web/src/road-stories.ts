@@ -4,6 +4,8 @@ export interface RoadStory {
   fact: 'biggest' | 'thin' | 'ordinary' | 'revenge' | 'repeat' | 'best' | 'sold' | 'main';
   headline: string;
   lead: string;
+  /** Still printed in the papers that ran it, never picked again (I516). */
+  retired?: true;
 }
 export const STORIES: readonly RoadStory[] = [
   { // 1
@@ -50,6 +52,7 @@ export const STORIES: readonly RoadStory[] = [
     finish: 'dirty', fact: 'best',
     headline: "{W} spoils a fine main event",
     lead: "{Winner} stole the main event from {Loser} at {Hall}. That plain line bothers me, because {W} and {L} gave {Town} the best main event held in any town this week. Both wrestlers earned every cheer until {W} slipped a trick past the referee, ruining a contest I hoped would end square.",
+    retired: true,
   },
   { // 10
     finish: 'dq', fact: 'sold',
@@ -305,6 +308,7 @@ export const STORIES: readonly RoadStory[] = [
     finish: 'dq', fact: 'best',
     headline: "A flat line for a great night",
     lead: "{Loser} was disqualified, so {Winner} won. Don't let that flat line fool you. No other town saw a better main event this week than {Town} did. When the referee ordered {L} out of the ring at {Hall} on {Day}, I capped my fountain pen and wished the page had been longer.",
+    retired: true,
   },
   { // 61
     finish: 'dirty', fact: 'best',
@@ -405,5 +409,15 @@ export const STORIES: readonly RoadStory[] = [
     finish: 'dq', fact: 'thin',
     headline: "Hats go back on in {Town}",
     lead: "The hats went back on at {Hall} the moment the referee stopped the {Day} bout. People had filled less than half the seats in {Town}, but every one of them had a clear view of {Loser} crossing the line. {Winner} won on the disqualification.",
+  },
+  { // 81: 9 without the reporter reading his own sentence back
+    finish: 'dirty', fact: 'best',
+    headline: "{W} spoils a fine main event",
+    lead: "The best main event in any town this week was at {Hall}, and {Winner} stole it. {W} and {Loser} had earned every cheer until {W} slipped a trick past the referee. I'd been hoping it would end square.",
+  },
+  { // 82: and 60
+    finish: 'dq', fact: 'best',
+    headline: "The best of the week stops short",
+    lead: "{Loser} was disqualified at {Hall} on {Day}, so {Winner} has the win. No other town saw a better main event this week, and I'd have liked to know how it came out.",
   },
 ];

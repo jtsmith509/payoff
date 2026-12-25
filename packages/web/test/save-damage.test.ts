@@ -150,6 +150,12 @@ describe('records on the way into Load Game', () => {
     expect(checkSave(raw, id)).toHaveProperty('bookerMail', [note]);
   });
 
+  it('keeps the road price the player set, and drops one that is no price (I517)', () => {
+    const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
+    expect(checkSave({ ...raw, roadMine: 175 }, id)).toHaveProperty('roadMine', 175);
+    for (const bad of [-25, 1.5, '175', null, {}]) expect(checkSave({ ...raw, roadMine: bad }, id)).not.toHaveProperty('roadMine');
+  });
+
   it('keeps only editions with a known town, week and headline', () => {
     const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
     const issue = { town: raw.world.towns[1].name, form: 'story/5', repeat: false };
@@ -157,6 +163,8 @@ describe('records on the way into Load Game', () => {
       41: { ...issue, town: 'unknown' }, 42: issue, bad: issue };
     expect(savedEditions(original, raw.world)).toEqual({ 39: issue });
     expect(savedEditions({ 41: { ...issue, form: 'dirty/2' } }, raw.world)).toHaveProperty('41');
+    // The week's own news (I516) is a paper like any other, and has to survive a reload.
+    for (const form of ['first-full', 'down']) expect(savedEditions({ 39: { ...issue, form } }, raw.world)).toEqual({ 39: { ...issue, form } });
     expect(savedEditions([], raw.world)).toEqual({});
   });
 

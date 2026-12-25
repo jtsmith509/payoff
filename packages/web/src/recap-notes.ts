@@ -192,7 +192,8 @@ function candidates(report: WeekReport): Candidate[] {
       const delta = house[key]!;
       const by = key === 'closer' || key === 'price' ? undefined : report.forecast!.causes!.by?.[i]?.[key];
       rows.push({ key, subject: night.townId ?? night.town, night, delta, gate: house.gate ?? 0, behind: (by ?? []).map((k) => night.matches[k]!),
-        score: 20 * delta / Math.max(1, night.attendance) });
+        // A price is judged by what it did to the money, not the tickets (I516): a cut can sell more seats and lose.
+        score: (key === 'price' && house.gate ? Math.sign(house.gate) * Math.abs(delta) : delta) * 20 / Math.max(1, night.attendance) });
     }
     ratings.forEach((row, j) => {
       if (!row.length) return;
@@ -257,6 +258,8 @@ function choose(r: WeekReport, rest: CauseRest) {
     // One match, or one hall, is in one list (I502, the owner's testing: it was in both): where it matters more, with its best reason the other way beside it.
     const twin = against.find((x) => x.night === row.night && x.match === row.match);
     if (twin) { twin.but ??= row; continue; }
+    // Nor is one pairing, or one hall, on both sides for two different nights (I516).
+    if (against.some(x => x.subject === row.subject)) continue;
     if (side.length === 3 || side.some(x => x.subject === row.subject || x.key === row.key)) continue;
     side.push(row);
     if (side.length === 1) led.add(row.key);
