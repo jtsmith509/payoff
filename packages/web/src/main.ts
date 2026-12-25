@@ -154,7 +154,7 @@ import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, po
 import { sameSide, soldFor, type AirReason } from '@payoff/engine';
 import { crowdWords } from './crowd-words';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
-import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
+import { isTheAsk, payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { fixLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
@@ -9287,7 +9287,7 @@ function contractPaper(l: DeskLetter, elId: string): HTMLElement | null {
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   // What's written in, what's wrong with it, and what the office makes of it.
   const assess = (c: Terms) => {
-    const offer = { guarantee: Math.round(c.guarantee * 100), points: c.points }, full = offer.guarantee === s.ask.guarantee && counterPoints(s.ask, offer.points) === s.ask.points;
+    const offer = { guarantee: Math.round(c.guarantee * 100), points: c.points }, full = isTheAsk(s.ask, offer);
     if (full) return { offer, full, problem: null, read: above ? null : `That’s ${x.his} ask, and ${x.he} signs.` };
     const problem = d.view.pointLimit && offer.points !== offerablePoints(offer.points) ? 'offer points to the nearest hundredth'
       : offer.points > room ? `only ${pointsText(room)} points are available`

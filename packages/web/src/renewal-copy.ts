@@ -3,10 +3,15 @@
  * the help card. The advice gives the office's real reason (the engine's renewal policy), so it can't contradict the
  * numbers beside it. Pure, so the wording is tested.
  */
+import { offerablePoints, type DealTerms } from '@payoff/engine';
 import type { HelpSection } from './help-copy';
 
 interface Pronouns { readonly he: string; readonly him: string; readonly his: string; readonly He: string }
 type Proposal = { kind: 'accept' } | { kind: 'let_go' } | { kind: 'counter'; guarantee: number; points: number };
+
+/** Whether what's written in is his ask: the points are asked to the thousandth, and read and offered to the hundredth. */
+export const isTheAsk = (ask: DealTerms, offer: { readonly guarantee: number; readonly points: number }): boolean =>
+  offer.guarantee === ask.guarantee && offerablePoints(offer.points) === offerablePoints(ask.points);
 
 /**
  * The booker's advice. The office lets a wrestler go only when it is losing money, its cash is under its buffer, and his
