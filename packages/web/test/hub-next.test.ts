@@ -14,6 +14,13 @@ const owed = (key: string, title: string, panel: Call['panel'], line = ''): Call
 const week12 = { kind: 'week' as const, name: 'Week 12' };
 
 describe('nextAction', () => {
+  it('confirms the Office from its own page, under an id of its own (I524)', () => {
+    expect(next({ step: 'owner', office: 'opening' })?.id).toBe('week-answer');
+    expect(next({ step: 'owner', office: 'opening', officeShown: true })).toEqual({ label: 'Confirm office', sub: null, id: 'week-confirm', act: 'panel', panel: 'step' });
+    // Changes already made, and a renewal that comes first, keep their own words.
+    expect(next({ step: 'owner', office: 'changing', officeShown: true })?.label).toBe('Confirm office changes');
+    expect(next({ step: 'renewal', who: 'Sid Tully', officeShown: true })?.label).toBe('Answer Sid Tully');
+  });
   it('one owed call: Answer with its name, its line under it', () => {
     expect(next({ step: 'renewal', who: 'Sid Tully' })).toEqual({ label: 'Answer Sid Tully', sub: 'A contract is up', id: 'week-answer', act: 'panel', panel: 'step' });
   });

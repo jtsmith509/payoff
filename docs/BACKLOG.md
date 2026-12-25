@@ -733,16 +733,6 @@ Today the browser tab shows an orange square with a P, the picture sent with a l
 
 Each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Paint winter streets for Fairview and Cedar Falls and a bare one for Millbrook, matched to the [five streets](../design/five-streets/README.md), and let the page pick by the month the way the road already does.
 
-### 222. The Office is a page, every button can be read, the Roster keeps its names whole (raised 2026-12-25)
-
-**Status:** building as Version 390 (I524).
-
-Three messages from the owner, each with a picture of the live game:
-
-- *"The Office can't be a sliding page like this. It needs to be a full page."* Home's week button, its rows, the guide's link and the Roster's Apply opened the Office in a panel over Home. Only the Office tab opened the page.
-- *"A button isn't visible on a white background."* "Not yet" on the championship letter. In dark mode the letter set its own dark ink and left the button the page's dark navy: a contrast of 1.2 to 1.
-- *"Layout problems."* The Roster's "All" view in Safari. Safari ignores a table cell's own minimum width, so the name column gave way to every other column and names broke in the middle of a word.
-
 ### 223. Sounds that belong to the place (raised 2026-12-25)
 
 **Status:** filed. Next: a short list of sounds, then the owner's word on it.
@@ -3912,3 +3902,13 @@ The tables, bars and figures stay as they are: modern, and quick to read. The pe
 **Shipped:** in Version 388 (I522), on 2026-12-25. Found while photographing the Books for Version 386 (218).
 
 The "Then and now" tables print an average crowd with a decimal and no comma ("6984.0", "607.0") in the Books, on a feud's page and on a town's page. Print whole people the way every other crowd is printed ("6,984"), and let the change column be the difference of the two printed numbers. The code is `townComparisonRows`, `reading` and `display` in `packages/web/src/then-now.ts`; `then-now.test.ts`, `books-feud-comparison.test.ts` and two browser checks expect the decimal today.
+
+### 222. The Office is a page, every button can be read, the Roster keeps its names whole (raised 2026-12-25)
+
+**Shipped:** in Version 390 (I524), on 2026-12-25.
+
+Three messages from the owner, each with a picture of the live game:
+
+- *"The Office can't be a sliding page like this. It needs to be a full page."* Home's week button, its rows, the guide's link and the Roster's Apply opened the Office in a panel over Home. Only the Office tab opened the page.
+- *"A button isn't visible on a white background."* "Not yet" on the championship letter. In dark mode the letter set its own dark ink and left the button the page's dark navy: a contrast of 1.2 to 1.
+- *"Layout problems."* The Roster's "All" view in Safari. Safari ignores a table cell's own minimum width, so the name column gave way to every other column and names broke in the middle of a word.

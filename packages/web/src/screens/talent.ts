@@ -233,8 +233,7 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
       const o = page.weekOfficeDraft(d);
       page.setDraft(d.key, withMoves(o, next), false);
       page.view = 'roster';
-      if (!page.panel) page.landOn('desk');
-      page.panelOpener = `talent-tab-${page.talentTab}`;
+      page.landOn();
       page.focusAfter = 'confirm-owner';
       page.render();
     };
@@ -445,7 +444,7 @@ export function talentScreen(): HTMLElement {
   const booked = page.bookedThisWeek();
   if (page.talentTab === 'roster') {
     body = !rows ? h('p', { class: 'note' }, 'The roster appears with your first decision of the week.') : simTable<RosterRow>('roster-board', rows, [
-      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)) },
+      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => (booked.has(x.r.id) ? h('span', { class: 'row tw-booked' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)) },
       { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => sideCell(x.r, o) },
       styleCol<RosterRow>(),
       ...divCols<RosterRow>(),
@@ -496,7 +495,7 @@ export function talentScreen(): HTMLElement {
       // Underpaid on, the deal first and Raise on the row. Every figure is the table's own text.
       phone: {
         key: (x) => x.r.id, name: (x) => x.name, skip: ['name'],
-        title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)),
+        title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row tw-booked' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)),
         items: (x, on) => {
           const grades = gradeCols<RosterRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
           const sp = { key: 'star', label: 'DP', text: String(Math.round(x.r.starPower)), crowd: crowdMark(x.r.id)?.direction };
@@ -527,7 +526,7 @@ export function talentScreen(): HTMLElement {
   } else {
     body = h('div', { class: 'locked-tab' }, page.ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${page.profile().shortName} is the only promotion on ${page.profile().circuitName}.`));
   }
-  return h('div', { class: 'stack talent', onfocusin: (e: FocusEvent) => {
+  return h('div', { class: 'stack talent', 'data-view': shownView, onfocusin: (e: FocusEvent) => {
     const el = e.target;
     if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
     // WebKit can finish its own horizontal scroll after focusin.
