@@ -753,6 +753,12 @@ Today the browser tab shows an orange square with a P, the picture sent with a l
 
 Each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Paint winter streets for Fairview and Cedar Falls and a bare one for Millbrook, matched to the [five streets](../design/five-streets/README.md), and let the page pick by the month the way the road already does.
 
+### 221. Crowds are whole people (raised 2026-12-25)
+
+**Status:** a small fix, not started. Found while photographing the Books for Version 386 (218).
+
+The "Then and now" tables print an average crowd with a decimal and no comma ("6984.0", "607.0") in the Books, on a feud's page and on a town's page. Print whole people the way every other crowd is printed ("6,984"), and let the change column be the difference of the two printed numbers. The code is `townComparisonRows`, `reading` and `display` in `packages/web/src/then-now.ts`; `then-now.test.ts`, `books-feud-comparison.test.ts` and two browser checks expect the decimal today.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
