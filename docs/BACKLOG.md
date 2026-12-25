@@ -769,6 +769,24 @@ This is what opens from the round badge beside the promotion's name: *Letterhead
 
 Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
 
+### 218. A book, a checkbook and ticket stubs in the Books (raised 2026-12-25)
+
+**Status:** to sketch, then the owner's yes before anything is built. The owner, with a screenshot of the Books: "I don't want it to the be predominant UI/visual because its not practical, but I'd like some artifacts here that give me a sense of the time and place. Part of it that actually looks like a book, but also a checkbook, canceled ticket stubs, etc. We call it "the Books", and its modern, which we need, but we need some nostalgia."
+
+The tables, bars and figures stay as they are: modern, and quick to read. The period pieces sit around them, and each one says something true, so none of it is wallpaper.
+
+**What there is to use:**
+
+- **Room for them.** At the owner's window the right third of *Circuit Returns* is empty, and *Cash* has half a row to itself.
+- **Paper already drawn:** the settlement check and the pay envelope in the game, the ticket on the Show File, and Millbrook's saved stubs.
+
+**To draw:**
+
+- **A ledger you'd open:** a cloth spine down the side with the year on it, ruled paper with a red margin line behind one part (the week's accounts, where the lines are already a ledger's), and the bookkeeper's name inside the cover. The other parts keep plain paper.
+- **The checkbook:** the week's biggest checks as stubs with the real payee, date and amount, in the bookkeeper's hand. A stub opens what it paid for.
+- **Canceled tickets:** one torn stub for each show of the week, with its town, date and price and the number sold, in the empty third beside the returns. A sold-out house gets its stamp.
+- **Nothing in the way:** no figure appears only on a period piece, nothing has to be opened to read a number, and on a phone they fold away before the tables do.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
