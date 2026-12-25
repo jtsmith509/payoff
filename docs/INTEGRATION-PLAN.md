@@ -232,7 +232,9 @@ The release owner edits this table. Everyone else reads it.
 | The Inbox as a desk (BACKLOG 219) · **shipped** | 387 | I521 | 1920–1939 |
 | The paper remembers: the approved stories in the game (BACKLOG 129), with whole crowds (BACKLOG 221) · **shipped** | 388 | I522 | 1940–1959 |
 | Salary talks: he names his last price (BACKLOG 212) | 389 | I523 | 1960–1979 |
-| Next free | 390 | I524 | 1980 onward |
+| The Office as a page, buttons on paper, the Roster's names (BACKLOG 222) | 390 | I524 | 1980–1989 |
+| Your own cap on points (BACKLOG 224) | 391 | I525 | 1990–1999 |
+| Next free | 392 | I526 | 2000 onward |
 
 ## Shared files
 

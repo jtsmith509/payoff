@@ -733,6 +733,41 @@ Today the browser tab shows an orange square with a P, the picture sent with a l
 
 Each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Paint winter streets for Fairview and Cedar Falls and a bare one for Millbrook, matched to the [five streets](../design/five-streets/README.md), and let the page pick by the month the way the road already does.
 
+### 222. The Office is a page, every button can be read, the Roster keeps its names whole (raised 2026-12-25)
+
+**Status:** building as Version 390 (I524).
+
+Three messages from the owner, each with a picture of the live game:
+
+- *"The Office can't be a sliding page like this. It needs to be a full page."* Home's week button, its rows, the guide's link and the Roster's Apply opened the Office in a panel over Home. Only the Office tab opened the page.
+- *"A button isn't visible on a white background."* "Not yet" on the championship letter. In dark mode the letter set its own dark ink and left the button the page's dark navy: a contrast of 1.2 to 1.
+- *"Layout problems."* The Roster's "All" view in Safari. Safari ignores a table cell's own minimum width, so the name column gave way to every other column and names broke in the middle of a word.
+
+### 223. Sounds that belong to the place (raised 2026-12-25)
+
+**Status:** filed. Next: a short list of sounds, then the owner's word on it.
+
+The owner: *"Could the game use background sound effects during page or screen transitions or movement? The music is great, but it feels like of one dimensional."*
+
+- Short and quiet, and from the place you're in: a drawer opening on the Books, a letter sliding out in the Inbox, a rubber stamp when you sign somebody, tires on the road between towns, a low room tone under the music.
+- Two or three takes of each, so none of them wears thin. As easy to turn off as the music.
+- Some can be cut from the recordings we have; the others need a short recording prompt for the owner.
+
+### 224. Set your own cap on what you promise the wrestlers (raised 2026-12-25)
+
+**Status:** next after Version 390, as Version 391 (I525).
+
+The owner: *"I want the booker to be able to set a maximum percentage of the gate available to promise wrestlers, and I want the drafting and roster screens to show scheduled expenditure against that cap, and flag an error if the player tries to spend above the cap. This has nothing to do with revenue or profit, just to guide the player so that if they want to set a global salary cap for promotion, they can."*
+
+Today the only limit is the game's own 75 points (one point is 1% of the gate on a night worked).
+
+- **Setting it.** On the draft and on the Roster, beside the figure it governs. Anything from what the smallest legal roster costs up to 75. Off until the player sets it, and theirs to change in any week.
+- **What it shows.** What's promised, what the changes waiting for review would add, and what's left under the cap, with the game's 75 still marked. On the Roster, also what comes free as deals end.
+- **Going over.** A signing, a raise or a renewal that would pass the cap is stopped, and the message says by how much. It offers both ways out: promise less, or raise the cap there.
+- **A cap set below what's already promised** cancels nobody's deal. The screens say how far over it is, and nothing more can be promised until it's back under.
+- **The booker keeps to it** when he runs the Office for you or plays ahead.
+- It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
