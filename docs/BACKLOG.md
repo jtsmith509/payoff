@@ -742,9 +742,9 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
-**Status:** [Q124 stopped at the study](BIDS-REPORT.md) under D255. No single week 40 net goal met both tests for the three ways of playing. Version 399, I533 and checks 2080–2089 remain reserved.
+**Status:** [Q124 stopped after the fresh test](BIDS-REPORT.md#the-fixed-rule-on-territories-201240) under D255 and D259. With $25,500 clear and a Classic gate $500 above the common gate, the night decided 29 Jobber, 29 Veteran and 26 Champion runs out of 40. Wins fell by four, three and two respectively. The limit was three on each level. Version 399, I533 and checks 2080–2089 remain reserved.
 
-**Open:** [Decision for the owner](queue/reports/Q124.md#questions). A $25,500 net plus $500 above the common gate for Money alone kept wins within three. The Classic decided 25 of 40 on Jobber, 28 on Veteran and 22 on Champion.
+**Open:** [Decision for the owner](queue/reports/Q124.md#questions). Accept the four-win drop on Jobber for these fixed figures, or keep the current ending? The game still uses $26,500.
 
 The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 needed only the gate every ending requires and 17 couldn't reach it with a full house.
 

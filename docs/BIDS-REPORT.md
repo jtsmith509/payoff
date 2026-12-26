@@ -1,6 +1,94 @@
 # The Television Bids — terms and bars
 
-## Q124 · Can the Classic decide the money ending? (D255, backlog 226)
+## Q124 · Can the Classic decide the money ending? (D255, D259, backlog 226)
+
+### The fixed rule on territories 201–240
+
+**Stop before building.** The Classic decided enough runs on all three levels. Jobber lost four wins, one more than allowed. The [release owner's test](queue/reports/Q124.md#answer-from-the-release-owner-26-december-2026) required at least 20 decisions and a change of at most three wins in 40 **on each level**.
+
+I ran 201–240 once on the study revision with the [same routes](#what-was-played), the office's price and both figures fixed before play. Money required **$25,500 clear, including guarantees**, and **a Classic gate $500 above the common gate**. All 120 runs reached the Classic. Every weak house cleared the common gate and missed Money's higher gate. A full house that met both conditions therefore made the night decisive. Wins use the actual crowd.
+
+| Level | Decided in 40 | Wins today | Wins with both conditions | Change | Result |
+|---|---:|---:|---:|---:|---|
+| Jobber | 29 | 30 | 26 | −4 | Outside by one win |
+| Veteran | 29 | 29 | 26 | −3 | Pass |
+| Champion | 26 | 25 | 23 | −2 | Pass |
+
+The same four territories lost the ending at every level. Each cleared the net target and the common gate. These are the shortfalls against the higher gate.
+
+| Territory | Money gate | Jobber short | Veteran short | Champion short |
+|---|---:|---:|---:|---:|
+| 219 | $10,500 | $17.00 | $8.75 | $39.00 |
+| 228 | $10,500 | $338.75 | $316.75 | $308.50 |
+| 234 | $8,500 | $195.25 | $235.75 | $402.25 |
+| 235 | $8,500 | $500.00 | $500.00 | $500.00 |
+
+In 219, 228 and 234 a sellout would have won. In 235 the office charged $2.00, so all 4,000 seats brought in only $8,000. The lower net target gave Veteran one new win in 210 ($25,782.47) and Champion two in 237 ($26,019.72) and 238 ($26,023.10). Jobber gained none.
+
+<details>
+<summary>All 40 territories and how to check the counts</summary>
+
+Each level gives **actual gate / actual net / full-house net** in dollars. Net includes the weeks guaranteed after the Classic. Prices and required gates matched across all three routes.
+
+| Territory | Price | Money gate | Jobber | Veteran | Champion |
+|---:|---:|---:|---|---|---|
+| 201 | 2.25 | 8500 | 9000.00 / 42740.79 / 42740.79 | 9000.00 / 31949.19 / 31949.19 | 9000.00 / 31666.35 / 31666.35 |
+| 202 | 2.25 | 8500 | 9000.00 / 34427.08 / 34427.08 | 9000.00 / 34140.87 / 34140.87 | 9000.00 / 33803.15 / 33803.15 |
+| 203 | 1.75 | 6500 | 7000.00 / 22072.85 / 22072.85 | 7000.00 / 11510.65 / 11510.65 | 7000.00 / 11237.93 / 11237.93 |
+| 204 | 2.25 | 8500 | 9000.00 / 60519.98 / 60519.98 | 9000.00 / 50134.86 / 50134.86 | 9000.00 / 49382.04 / 49382.04 |
+| 205 | 1.75 | 6500 | 7000.00 / 29667.79 / 29667.79 | 7000.00 / 29568.03 / 29568.03 | 7000.00 / 29208.99 / 29208.99 |
+| 206 | 2.75 | 10500 | 11000.00 / 54365.64 / 54365.64 | 11000.00 / 53966.62 / 53966.62 | 11000.00 / 43298.24 / 43298.24 |
+| 207 | 1.75 | 6500 | 7000.00 / 45737.82 / 45737.82 | 7000.00 / 45639.04 / 45639.04 | 7000.00 / 35006.28 / 35006.28 |
+| 208 | 2.75 | 10500 | 11000.00 / 60952.52 / 60952.52 | 11000.00 / 49971.11 / 49971.11 | 11000.00 / 49546.20 / 49546.20 |
+| 209 | 2.25 | 8500 | 9000.00 / 53980.77 / 53980.77 | 9000.00 / 64288.86 / 64288.86 | 9000.00 / 53455.47 / 53455.47 |
+| 210 | 1.75 | 6500 | 7000.00 / 36089.08 / 36089.08 | 7000.00 / 25782.47 / 25782.47 | 7000.00 / 25360.99 / 25360.99 |
+| 211 | 1.75 | 6500 | 7000.00 / 42570.43 / 42570.43 | 7000.00 / 42343.59 / 42343.59 | 7000.00 / 42087.69 / 42087.69 |
+| 212 | 2.00 | 8500 | 8000.00 / 21650.67 / 21650.67 | 8000.00 / 20807.31 / 20807.31 | 8000.00 / 20582.77 / 20582.77 |
+| 213 | 1.75 | 6500 | 7000.00 / 39249.74 / 39249.74 | 7000.00 / 39134.01 / 39134.01 | 7000.00 / 28592.31 / 28592.31 |
+| 214 | 1.75 | 6500 | 7000.00 / 30210.54 / 30210.54 | 7000.00 / 30354.14 / 30354.14 | 7000.00 / 19648.99 / 19648.99 |
+| 215 | 1.75 | 6500 | 7000.00 / 43385.64 / 43385.64 | 7000.00 / 53465.75 / 53465.75 | 7000.00 / 42792.47 / 42792.47 |
+| 216 | 2.25 | 8500 | 8007.75 / 14557.19 / 15040.45 | 8025.75 / 14652.61 / 15127.10 | 8039.25 / 12224.37 / 12692.29 |
+| 217 | 2.25 | 8500 | 9000.00 / 46749.10 / 46749.10 | 9000.00 / 35964.16 / 35964.16 | 9000.00 / 35900.06 / 35900.06 |
+| 218 | 2.25 | 8500 | 9000.00 / 41004.61 / 41004.61 | 9000.00 / 40472.41 / 40472.41 | 9000.00 / 29713.01 / 29713.01 |
+| 219 | 2.75 | 10500 | 10483.00 / 31934.77 / 32222.98 | 10491.25 / 31918.89 / 32202.50 | 10461.00 / 31365.96 / 31666.43 |
+| 220 | 2.25 | 8500 | 9000.00 / 30452.08 / 30452.08 | 9000.00 / 30384.38 / 30384.38 | 9000.00 / 29908.91 / 29908.91 |
+| 221 | 2.25 | 8500 | 9000.00 / 30145.63 / 30145.63 | 9000.00 / 30080.23 / 30080.23 | 9000.00 / 29743.40 / 29743.40 |
+| 222 | 2.25 | 8500 | 9000.00 / 29657.21 / 29657.21 | 9000.00 / 39925.47 / 39925.47 | 9000.00 / 29074.19 / 29074.19 |
+| 223 | 1.75 | 6500 | 7000.00 / 12096.77 / 12096.77 | 7000.00 / 1482.31 / 1482.31 | 7000.00 / 1161.79 / 1161.79 |
+| 224 | 1.75 | 6500 | 7000.00 / 28827.23 / 28827.23 | 7000.00 / 28668.98 / 28668.98 | 7000.00 / 28420.58 / 28420.58 |
+| 225 | 1.25 | 4500 | 5000.00 / 11032.90 / 11032.90 | 5000.00 / 21406.34 / 21406.34 | 5000.00 / 10445.71 / 10445.71 |
+| 226 | 2.25 | 8500 | 9000.00 / 36133.06 / 36133.06 | 9000.00 / 25394.36 / 25394.36 | 9000.00 / 25189.20 / 25189.20 |
+| 227 | 1.75 | 6500 | 7000.00 / 37198.07 / 37198.07 | 7000.00 / 47715.21 / 47715.21 | 7000.00 / 37119.85 / 37119.85 |
+| 228 | 2.75 | 10500 | 10161.25 / 59620.58 / 60173.67 | 10183.25 / 70027.31 / 70565.89 | 10191.50 / 59633.34 / 60166.48 |
+| 229 | 1.75 | 6500 | 7000.00 / 17640.74 / 17640.74 | 7000.00 / 17651.15 / 17651.15 | 7000.00 / 17246.50 / 17246.50 |
+| 230 | 2.25 | 8500 | 9000.00 / 39104.63 / 39104.63 | 9000.00 / 49395.38 / 49395.38 | 9000.00 / 38656.31 / 38656.31 |
+| 231 | 1.25 | 4500 | 5000.00 / 15859.38 / 15859.38 | 5000.00 / 15657.09 / 15657.09 | 5000.00 / 15529.89 / 15529.89 |
+| 232 | 1.75 | 6500 | 7000.00 / 20613.40 / 20613.40 | 7000.00 / 30974.49 / 30974.49 | 7000.00 / 20380.01 / 20380.01 |
+| 233 | 1.75 | 6500 | 7000.00 / 39600.08 / 39600.08 | 7000.00 / 39637.65 / 39637.65 | 7000.00 / 39220.75 / 39220.75 |
+| 234 | 2.25 | 8500 | 8304.75 / 49906.26 / 50356.35 | 8264.25 / 39544.67 / 40020.98 | 8097.75 / 42045.02 / 42629.12 |
+| 235 | 2.00 | 8500 | 8000.00 / 42089.56 / 42089.56 | 8000.00 / 31427.23 / 31427.23 | 8000.00 / 31234.94 / 31234.94 |
+| 236 | 2.00 | 8500 | 8000.00 / 12733.64 / 12733.64 | 8000.00 / 12733.64 / 12733.64 | 8000.00 / 12154.33 / 12154.33 |
+| 237 | 2.25 | 8500 | 9000.00 / 36487.09 / 36487.09 | 9000.00 / 36319.98 / 36319.98 | 9000.00 / 26019.72 / 26019.72 |
+| 238 | 1.75 | 6500 | 6986.00 / 26564.87 / 26573.57 | 6968.50 / 36813.20 / 36832.78 | 6970.25 / 26023.10 / 26041.59 |
+| 239 | 1.75 | 6500 | 7000.00 / 32454.31 / 32454.31 | 7000.00 / 32466.00 / 32466.00 | 7000.00 / 32918.97 / 32918.97 |
+| 240 | 1.75 | 6500 | 7000.00 / 20443.14 / 20443.14 | 7000.00 / 20333.83 / 20333.83 | 7000.00 / 19959.83 / 19959.83 |
+
+The replay under “Replay the 240 runs” below uses Node 22 at `fb3e4524`. For this test the starting list was `[201]` in place of `[1, 161]`. Ignore the old eight-week goal. The office's Saturday price is in cents. For each row of the replay, score the same settlement both ways.
+
+```js
+const need = line + 50000
+const winsToday = won // the existing judge's money result
+const winsWithBoth = gate >= need && ordinary >= 2550000
+const weakGate = Math.ceil(line / price) * price
+const decisive = weak !== null && (weakGate < need || weak < 2550000)
+  && 4000 * price >= need && full >= 2550000
+```
+
+A separate calculation checked each settlement in cents. Starting from the net before ticket sales, add gate and concessions and subtract the changes in payoffs and rent. This matched the replay in every case.
+
+</details>
+
+### The earlier single-goal study
 
 **No week 40 goal passed both tests.** The eight-week rule kept the win counts close on territories 161–200, but the night decided the money ending in **0 Jobber, 0 Veteran and 1 Champion run** out of 40 each. The target was 25. At the office's price the median difference between just clearing the required gate and selling out was **$597**. A successful counter adds **$10,400** to Meridian's guarantee. The letters arrive before anyone knows the answer.
 
@@ -76,16 +164,16 @@ Pooling the levels would need 75 decisions in 120 runs. Even with hindsight the 
 
 To check that upper bound, start at one cent. In each territory try that and every positive goal one cent above a weak, ordinary or full net on any level. Only those boundaries can change a result. Keep the common gate in the win test and exclude a decision if even a sellout misses that gate. For each possible triple of win counts so far, keep the greatest number of decisions, then add the next territory's possibilities. At the end keep only triples within three wins on every level. For round goals start at $500 and try the next multiple above each net.
 
-### A choice for the owner
+### The two-part proposal tested on the first 80
 
-Keep the common gate and both other endings. Give Money two figures at the letters, **$25,500 net including guarantees and a Classic gate $500 above the common requirement**. This would make the show matter directly while keeping a reason to negotiate. It adds a second condition to Money, so it needs a decision.
+Keep the common gate and both other endings. Give Money two figures at the letters, **$25,500 net including guarantees and a Classic gate $500 above the common requirement**. The owner approved this proposal for a further test under D259.
 
 | Territories | Decided | Wins | Wins today |
 |---|---:|---:|---:|
 | 1–40 | 28 / 25 / 21 | 26 / 23 / 21 | 27 / 22 / 19 |
 | 161–200 | 25 / 28 / 22 | 24 / 27 / 21 | 25 / 27 / 21 |
 
-I chose these figures on 1–40 before opening the fresh results. This illustration keeps every win count within three. It still misses 25 on Champion. I would accept 22 there and test on another fresh set before building. The money plan would quote whichever gate is higher, the one needed to cover the gap after pay or the extra $500 above the common gate. No rule has changed.
+I chose these figures on 1–40 before opening the fresh results. Every win count here stayed within three. The owner accepted 22 on Champion and set the minimum at 20 on each level for the next forty. The money plan would quote whichever gate is higher, the one needed to cover the gap after pay or the extra $500 above the common gate. No rule has changed.
 
 <details>
 <summary>All 80 territories in dollars, with the eight-week goal</summary>
