@@ -15415,9 +15415,10 @@ async function webkitOffice(browser) {
     await toggle();
     await slide('reduced');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    // The heat changes on the Feuds tab, and the calls' stamps.
+    // The heat changes on the Feuds tab's table, and the calls' stamps.
     await R.click('#tab-feuds');
     await R.waitForSelector('#view-feuds', { timeout: 10000 }).catch(() => {});
+    await page.feudsTable();
     const marks = await page.evaluate(() => [...document.querySelectorAll('#view-feuds .bar-cell > .good, #view-feuds .bar-cell > .bad')].map((e) => e.textContent.trim()));
     await ctx.close();
     const still = (m) => !!m && (m.name === 'none' || m.anim === '0s') && /^0s(, 0s)*$/.test(m.trans);
