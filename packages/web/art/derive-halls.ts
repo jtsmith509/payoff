@@ -1,6 +1,6 @@
 /** pnpm art:halls. The five halls cut out of the circuit's paintings, small, for the Office's crowds (I519). */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -18,5 +18,8 @@ for (const [id, name] of Object.entries(halls)) {
   index[id] = file;
 }
 writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 2) + '\n');
-const live = new Set(Object.values(index));
+// Only the farewell uses the wallpaper. Keep it out of the Office's hall index.
+const wall = 'wallpaper.4d192c20.webp';
+copyFileSync(join(here, '../../../../design/farewell/img/wallpaper.webp'), join(out, wall));
+const live = new Set([...Object.values(index), wall]);
 for (const file of readdirSync(out)) if (file.endsWith('.webp') && !live.has(file)) rmSync(join(out, file));
