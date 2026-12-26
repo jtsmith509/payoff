@@ -12229,7 +12229,11 @@ async function webkitOffice(browser) {
     const away = Object.entries(s.world.wrestlers).filter(([, x]) => x.status === 'away').map(([id]) => id);
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
-    const roster = await viewText(page, 'roster');
+    const awayStatus = async () => {
+      await page.click('#tab-roster');
+      return await talentRow(page, away[0]) ? page.textContent('#talent-panel .tp-facts') : '';
+    };
+    const roster = await awayStatus();
     await toWeek(page);
     const s2 = await saved(page);
     const backIn = async (weeks) => {
@@ -12240,7 +12244,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     };
     await backIn(1);
-    const soon = await viewText(page, 'roster');
+    const soon = await awayStatus();
     await backIn(0);
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#confirm-owner');
