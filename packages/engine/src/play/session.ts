@@ -119,8 +119,10 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
       const proposal = base.renewalDecision ? base.renewalDecision(input) : renewalPolicy(input.view, input.situation, input.constants);
       const key = renewalKey(input.situation);
       const a = answers.renewals?.[key];
-      if (!a) throw new NeedDecision({ kind: 'renewal', key, view: input.view, situation: input.situation, proposal });
-      return a;
+      // His last price (D253) is answered on the same letter: the offer stays, with the word on it.
+      const said = input.situation.last ? (a?.kind === 'counter' ? a.last : undefined) : a;
+      if (!said) throw new NeedDecision({ kind: 'renewal', key, view: input.view, situation: input.situation, proposal });
+      return said === 'pay' ? { kind: 'accept' } : said === 'let_go' ? { kind: 'let_go' } : said;
     },
     ownerDecisions: (input) => {
       // A raise mid-term is the player's to give (D163): the office proposes none, so a played or delegated run keeps
@@ -203,6 +205,11 @@ export function stepWeek(world: World, c: Constants, answers: WeekAnswers, base:
   }
 }
 
+/** A renewal's answer with a decision's proposal on it: a word on his last price goes on the offer it answers. */
+export function answerTo(before: RenewalAnswer | undefined, d: Extract<Decision, { kind: 'renewal' }>, answer: RenewalAnswer = d.proposal): RenewalAnswer {
+  return d.situation.last && before?.kind === 'counter' && answer.kind !== 'counter' ? { ...before, last: answer.kind === 'accept' ? 'pay' : 'let_go' } : answer;
+}
+
 /** Plays a whole week with the AI's proposal for every decision (skip-ahead, E3). */
 /** The answers with a decision's proposal taken as it stands (what delegating that decision does). */
 export function takeProposal(a: WeekAnswers, d: Decision): WeekAnswers {
@@ -211,7 +218,7 @@ export function takeProposal(a: WeekAnswers, d: Decision): WeekAnswers {
     case 'cards': return { ...a, cards: d.proposal };
     case 'refusal': return { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } };
     case 'recovery': return { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
-    case 'renewal': return { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } };
+    case 'renewal': return { ...a, renewals: { ...a.renewals, [d.key]: answerTo(a.renewals?.[d.key], d) } };
     case 'broadcast': return { ...a, broadcast: d.proposal };
     case 'air': return { ...a, air: d.proposal };
     case 'moment': return { ...a, air: { ...a.air!, moment: d.proposal } };

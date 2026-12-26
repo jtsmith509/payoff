@@ -77,6 +77,18 @@ function newcomersOf(view: BookerView): readonly BookerRosterEntry[] {
  * nobody can work with him the next newcomer has it (I473), and so on down. Null once one of them is on the card.
  */
 export function newcomerSpot<T extends readonly [string, string, number]>(view: BookerView, free: (id: string) => boolean, candidates: (opposite: boolean) => readonly T[]): T | null {
+  return firstSpot(view, free, candidates) ?? regularSpot(view, free, candidates);
+}
+/** A new man's first spot (D253), under any philosophy: the best of those still waiting for one, across the alignments if he can. */
+export function firstSpot<T extends readonly [string, string, number]>(view: BookerView, free: (id: string) => boolean, candidates: (opposite: boolean) => readonly T[]): T | null {
+  const waiting = view.roster.filter((r) => r.fresh && free(r.id)).sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1));
+  for (const r of waiting) {
+    const spot = newcomerBout(view, r, candidates(true)) ?? newcomerBout(view, r, candidates(false));
+    if (spot) return spot;
+  }
+  return null;
+}
+function regularSpot<T extends readonly [string, string, number]>(view: BookerView, free: (id: string) => boolean, candidates: (opposite: boolean) => readonly T[]): T | null {
   if (!newcomersOf(view).length) return null;
   const across = candidates(true), within = candidates(false);
   for (const nc of newcomersOf(view)) {

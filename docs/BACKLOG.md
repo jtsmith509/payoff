@@ -591,19 +591,9 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 203. The circuit as a map you can walk (raised 2026-12-24)
 
-**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 393, with 216 (I527, checks 2010–2029). Briefed as [Q123](queue/Q123-map-and-company.md).
+**Status:** built in Version 393 (I527, Q123, D254). The [painted map](../design/map-and-company/README.md) opens on the Circuit tab. Press a hall, then follow the road with the arrows, the keyboard or a swipe. All five halls are on every sheet. Port Adair joins the map in Television Bids. The houses, earnings and tastes come from the player's own books. Champion keeps the tastes hidden. One press opens the figures, including seats and rent.
 
-**What's wrong today:** the Circuit tab is a list of five links on an empty page. Each hall's page goes back to the list and nowhere else, so looking at all five takes ten presses. On the list, every town says "no shows yet" in week one, and the hall paintings aren't there at all.
-
-**What there is to use:** the painted map from the air is finished ([`design/illustrated-route`](../design/illustrated-route/README.md)): the five halls, the road between them, places for each town's name, night and taste, and marks for *Tonight* and *Played*. It was made for the introduction (150), which can share it.
-
-**To draw:**
-
-- **The map is the page.** Press a hall to go in. Each label has the town, its night, what it loves, and how its houses have been: empty in week one, "Sold out" or "Half full" after that.
-- **Every hall has a way on.** *‹ Port Quinlan* and *Fairview ›* on each hall's page, in the order the road runs, with the arrow keys and a swipe doing the same. From Friday's hall it goes round to Monday's.
-- **A small strip of the five halls** at the top of each page, so any town is one press from any other.
-- Port Adair joins the map in Television Bids. The studio (204) has its own place on it.
-- On Champion the tastes stay hidden, as they are now.
+**Open:** the station belongs to the studio (204, Version 397). Nothing else for this item.
 
 ### 204. The television studio (raised 2026-12-24)
 
@@ -649,7 +639,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 212. Salary talks that hold up (raised 2026-12-25)
 
-**Status:** studied ([Q120's report](PAY-TRICKS-REPORT.md), 738 careers, and 80 fresh territories played for the review). The owner approved [the proposal](SALARY-TALKS-PROPOSAL.md) on 2026-12-25 (D253): he names his last price, and haggling costs goodwill. Being built as Version 389 (I523). The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
+**Status:** studied ([Q120's report](PAY-TRICKS-REPORT.md), 738 careers, and 80 fresh territories played for the review). The owner approved [the proposal](SALARY-TALKS-PROPOSAL.md) on 2026-12-25 (D253): he names his last price, and haggling costs goodwill. Built as Version 389 (I523) and [measured](SALARY-TALKS-REPORT.md): no way of haggling beats paying the ask, and nobody walks out over a dollar. Not live yet. The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
 
 **Already visible in the rules, before any study:**
 
@@ -659,20 +649,9 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
 
-**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; **approved** (D254): Version 393, with the map (I527, checks 2010–2029). The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo." Briefed as [Q123](queue/Q123-map-and-company.md).
+**Status:** built in Version 393 with 203 (I527, Q123, D254). The same round seal opens the [letterhead](../design/map-and-company/README.md) and heads it. The five halls lead straight to their booking sheets. The history runs once, above the champion or biggest draw, the best match and the biggest crowd. The company's inks are listed under “Colors.”
 
-This is what opens from the round badge beside the promotion's name: *Letterhead*, with a button at the bottom to *Itinerary*, the circuit's own file.
-
-**What's wrong today:**
-
-- It's one long page of headings with a line or two under each, then a table of towns. The only picture is a small flag with three letters on it, and the page runs past the bottom of the window.
-- The promotion wears two different marks at once: a round badge at the top of the screen and a two-color flag on its letterhead.
-- The same facts are said twice. "Remember who cheated whom" is in the history and again under *Known for*.
-- The part that changes from week to week (champion, best match, biggest crowd) is last, below the fold.
-- The territory is a table of seats and rent, though the halls are painted and the map from the air is finished.
-- "Colours" is spelled the British way in an American game.
-
-**To draw:** one mark for the promotion, used everywhere; the map with its five halls in place of the table; the champion, the best match and the biggest crowd as pictures near the top; the history once, and short. One press from here to any hall.
+**Open:** nothing.
 
 ### 220. Streets in the right season (raised 2026-12-25)
 
@@ -789,7 +768,7 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 
 ### 236. Reject a raise, or counter it (raised 2026-12-25)
 
-**Status:** approved (D257), to be built with the salary talks (212, Version 389). The owner, on a wrestler's letter asking for a raise: *"We need to keep the "leave it for now" option, but also add "reject" and "counter" as options."*
+**Status:** approved (D257) and built with the salary talks as Version 389 (I523). Not live yet. The owner, on a wrestler's letter asking for a raise: *"We need to keep the "leave it for now" option, but also add "reject" and "counter" as options."*
 
 - **Send it back signed** and **Leave it for now** stay as they are.
 - **Reject:** he stays on his deal and stops asking for a while. He likes you less for it, and he asks for more when the deal is up.
@@ -814,12 +793,6 @@ It joins three things already planned: the television studio's page (204, Versio
 Seen in the live check of Version 403. The show now opens on a drawn hall and cuts to a drawn match, and between them the bell, the referee's counting hand and the two crowd close-ups are still the old painting. It's the same complaint the owner made about the opening hall (234): *"The painting here doesn't seem to be the correct style."* Redraw the four with the matches' line and tones, keeping each composition.
 
 One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUINLAN · 4,000 / 4,000" breaks before the last number. Keep the house on one line.
-
-### 240. Every date on Start a feud stays there to press (raised 2026-12-26)
-
-**Status:** built as Version 407 (I541), on GitHub's checks.
-
-Picking a later date on the heat curve could take an earlier one's button away. Found in the live check of Version 395.
 
 ## Long term
 
@@ -4059,3 +4032,9 @@ The game tints each wrestler to his portrait's skin color. Nothing tints the ref
 **Shipped:** in Version 404 (I538), on 2026-12-26.
 
 The page may be no bigger than 3 MiB, and the salary talks put it 12,438 bytes over. Eight more approved builds follow them. The game's code is now packed like the page's styles and lists, which leaves about 1.2 MB free. The download stays the same size.
+
+### 240. Every date on Start a feud stays there to press (raised 2026-12-26)
+
+**Shipped:** in Version 407 (I541), on 2026-12-26.
+
+Picking a later date on the heat curve could take an earlier one's button away. Found in the live check of Version 395.

@@ -51,6 +51,12 @@ describe('records on the way into Load Game', () => {
     reject('deal', worker.deal, 'key', '');
     reject('deal', worker.deal, 'guarantee', undefined, Infinity);
     reject('deal', worker.deal, 'points', 'three');
+    if (w.economy?.talks) {
+      expect(worker.deal).toMatchObject({ since: w.week, power: worker.starPower });
+      reject('deal', worker.deal, 'cut', 'a little', -0.1, 1);
+      reject('deal', worker.deal, 'power', NaN, 'big');
+      reject('deal', worker.deal, 'since', 'always', 1.5);
+    }
     reject('feud', w, 'relationships', undefined, [], 12);
     reject('feud', w.relationships, 0, null, {});
     const rel = w.relationships.find((r: { heat: unknown }) => r.heat);

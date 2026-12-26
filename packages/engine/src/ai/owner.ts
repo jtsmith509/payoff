@@ -9,8 +9,9 @@ import type { VisitorAsk } from '../sim/attraction';
 import type { BidsDecision } from '../sim/bids';
 import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
-import { committedPoints, judgedWorth, offerablePoints, PAYROLL, sumPoints, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
+import { committedPoints, judgedWorth, lastMonth, offerablePoints, PAYROLL, RAISE_CLEAR_WEEKS, sumPoints, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
 import { promiseLimit } from '../econ/points-cap';
+import type { RaiseAnswer } from '../econ/raise-talks';
 import type { TitleCommission } from '../sim/title';
 import { NEWCOMER_MATCHES, STYLE_BAND } from './style';
 
@@ -58,6 +59,8 @@ export interface OwnerDecisions {
    * weeks short cleared. Each must be paid under his worth, on a deal that isn't ending within the heads-up weeks.
    */
   readonly raises?: readonly string[];
+  /** Under salary talks (D257): the other answers to a man who asked for a raise, less than his worth or a no. */
+  readonly raiseTalks?: readonly RaiseAnswer[];
   /**
    * The promotion's first championship (D168), commissioned this week: its name and its crowning night. Only a promotion
    * without one; the AI owner never commissions.
@@ -338,11 +341,10 @@ export function renewalRoom(view: OwnerView, wrestlerId: string): number {
  * legacy economy no one has a deal, so no one is raised.
  */
 export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string | null = null, hiring: string | null = null): string[] {
-  const recent = view.history.slice(-4);
-  if (recent.length < 4) return [];
-  const revenue = mean(recent.map((wk) => wk.shows.reduce((x, sh) => x + sh.gate + sh.concessions, 0)));
-  if (!(revenue > 0)) return [];
-  let pay = mean(recent.map((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0)));
+  const month = lastMonth(view.history);
+  if (!month) return [];
+  const { revenue } = month;
+  let { pay } = month;
   const sore = view.roster.filter((r) => r.status === 'active' && r.deal && !r.leaving && r.id !== releasing && r.deal.weeksShort > t.UNDERPAY_GRACE
     && r.deal.endsWeek > view.calendar.week + RAISE_CLEAR_WEEKS && judgedWorth(r.deal.worth, r.deal) > r.deal.guarantee)
     .sort((a, b) => judgedWorth(b.deal!.worth, b.deal!) / b.deal!.guarantee - judgedWorth(a.deal!.worth, a.deal!) / a.deal!.guarantee || (a.id < b.id ? -1 : 1));
@@ -366,9 +368,6 @@ export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string 
   }
   return out.sort();
 }
-
-/** A raise is for a deal with more than this many weeks left: one ending sooner comes up for renewal instead (D163). */
-export const RAISE_CLEAR_WEEKS = 4;
 
 /** The view with only the prospects he can take: inside the point limit, or what the sandbox's opening allowance (D135) can still pay for. */
 function withinReach(view: OwnerView): OwnerView {
@@ -451,20 +450,16 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
  * - otherwise he accepts when affordable and counters (AI_COUNTER_G, AI_COUNTER_P of the ask) when not.
  */
 export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants, t: PayrollTable = ownerPayroll(view)): RenewalAnswer {
+  if (s.talk) return talksPolicy(view, s, c, t);
   const room = renewalRoom(view, s.wrestlerId);
   if (room <= 0) return { kind: 'let_go' };
   const accept: RenewalAnswer = s.ask.points <= room ? { kind: 'accept' } : { kind: 'counter', guarantee: s.ask.guarantee, points: room };
   const recent = view.history.slice(-4);
   const active = view.roster.filter((r) => r.status === 'active');
-  const mixed = view.roster.some((r) => r.division !== undefined);
-  const div = (r: OwnerRosterEntry): Division => r.division ?? 'men';
   const me = view.roster.find((r) => r.id === s.wrestlerId);
   if (!me) return accept;
   // The hard limit: can he be spared from next week's roster? Those already leaving this week don't count (D160).
-  const others = active.filter((r) => r.id !== s.wrestlerId && !r.leaving);
-  const spare = others.length >= Math.max(c.ROSTER_FLOOR, 2 * c.MIN_CARD_MATCHES)
-    && legalPairCount(others.map((r) => (mixed ? div(r) : undefined))) >= c.MIN_CARD_MATCHES
-    && (!mixed || view.roster.filter((r) => div(r) === div(me) && !r.leaving).length > DIVISION_DEPTH);
+  const spare = canSpare(view, me, c);
   if (!spare || recent.length < 4) return accept;
   const outflow = mean(recent.map(recurringOutflow));
   const losing = mean(recent.map(recurringNet)) < 0;
@@ -499,6 +494,74 @@ export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants
   const near = change <= t.AI_NEAR_RAISE * s.deal.guarantee;
   if (view.archetype === 'money_man' && mine < median && !(affordable && near)) return counter;
   return affordable ? accept : counter;
+}
+
+/** Salary talks (D253): how the office bargains. */
+const OFFICE_TALKS = Object.freeze({
+  /** The best draws he won't lose over money the books can stand: cash for this many weeks, and the change earned every week. */
+  STARS: 3, STAR_WEEKS: 8,
+  /** A new man reaches what his work says he'll draw in this many weeks of the year's 52, from what he draws today. */
+  BUILD_WEEKS: 26,
+  /** Half a year for a man on the way down, at this share of his ask. */
+  SHORT_G: 0.9, SHORT_P: 1,
+});
+
+/**
+ * The AI owner in salary talks (D253, I523). He signs at the ask what he can afford and is worth having, bargains when it's
+ * too much, and answers a last price once. He never loses one of his three best draws over a price the books can stand,
+ * and lets nobody else go at his last price without a better man to spend it on: what a prospect would draw over the
+ * year, building included, for the same money. A man past 36 on the way down is offered half a year.
+ */
+function talksPolicy(view: OwnerView, s: RenewalSituation, c: Constants, t: PayrollTable): RenewalAnswer {
+  const room = renewalRoom(view, s.wrestlerId), price = s.last?.price ?? s.ask, points = s.ask.points > room ? room : s.ask.points;
+  const letGo: RenewalAnswer = { kind: 'let_go' };
+  if (room <= 0) return letGo;
+  // With no room for his points he's offered the ones that fit, and names what the rest is worth to him in dollars.
+  const pay: RenewalAnswer = price.points <= room ? { kind: 'accept' } : { kind: 'counter', guarantee: s.ask.guarantee, points };
+  const recent = view.history.slice(-4), active = view.roster.filter((r) => r.status === 'active'), me = view.roster.find((r) => r.id === s.wrestlerId);
+  if (!me || !canSpare(view, me, c) || recent.length < 4) return pay;
+  const net = mean(recent.map(recurringNet)), outflow = mean(recent.map(recurringOutflow)), losing = net < 0;
+  const revenue = mean(recent.map((wk) => wk.shows.reduce((x, sh) => x + sh.gate + sh.concessions, 0)));
+  const spent = mean(recent.map((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0)));
+  const cost = (g: number, p: number) => g + p * s.talk!.perPoint;
+  const change = s.committed + cost(price.guarantee, price.points) - cost(s.deal.guarantee, s.deal.points);
+  const affordable = revenue > 0 && (spent + change) / revenue <= t.AI_AFFORD_SHARE;
+  const stands = net >= Math.max(0, change) && view.cash >= OFFICE_TALKS.STAR_WEEKS * (outflow + Math.max(0, change));
+  const byDraw = [...active].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1));
+  const top = (n: number) => byDraw.slice(0, n).some((r) => r.id === me.id);
+  const star = top(OFFICE_TALKS.STARS) && stands;
+  const keeps = view.archetype === 'old_schooler' && top(t.AI_HEADLINERS) && (view.cash >= c.FLOOR_RUNWAY_WEEKS * outflow || !losing);
+  // What the same money buys: the prospects who ask no more than he does, by what they'd draw over the year.
+  const rates = active.map((r) => r.starPower / Math.max(1, estSum(r))).sort((a, b) => a - b), rate = rates[Math.floor(rates.length / 2)] ?? 0;
+  const early = OFFICE_TALKS.BUILD_WEEKS / 52 / 2;
+  const overYear = (r: OwnerRosterEntry) => early * r.starPower + (1 - early) * Math.max(r.starPower, rate * estSum(r));
+  const better = withinReach({ ...view, roster: view.roster.filter((r) => r.id !== me.id) }).pool
+    .some((p) => p.ask && cost(p.ask.guarantee, p.ask.points) <= cost(price.guarantee, price.points) && overYear(p) > me.starPower);
+  const strapped = losing && view.cash < bufferWeeks(view.archetype, c) * outflow;
+  if (s.last) return star || keeps || (!better && (affordable || !strapped)) ? pay : letGo;
+  const perDollar = (r: OwnerRosterEntry, g: number, p: number) => (r.starPower + 1) / Math.max(1, cost(g, p));
+  const mine = perDollar(me, s.ask.guarantee, s.ask.points);
+  const all = active.map((r) => (r.id === me.id ? mine : perDollar(r, r.deal?.guarantee ?? 0, r.deal?.points ?? 0))).sort((a, b) => a - b);
+  const under = mine < (all[Math.floor(all.length / 2)] ?? mine);
+  if (star || keeps) return pay;
+  if (strapped && under && better) return letGo;
+  const offer = (g: number, p: number, weeks?: 26): RenewalAnswer => ({
+    kind: 'counter', guarantee: cents(Math.max(t.FLOOR * 100, Math.round((s.ask.guarantee * g) / 100) * 100)),
+    points: Math.min(room, offerablePoints(s.ask.points * p)), ...(weeks ? { weeks } : {}),
+  });
+  if (s.talk!.short) return offer(OFFICE_TALKS.SHORT_G, OFFICE_TALKS.SHORT_P, 26);
+  const near = change - s.committed <= t.AI_NEAR_RAISE * cost(s.deal.guarantee, s.deal.points);
+  if (view.archetype === 'money_man' && under && !(affordable && near)) return offer(t.AI_COUNTER_G, t.AI_COUNTER_P);
+  return affordable ? pay : offer(t.AI_COUNTER_G, t.AI_COUNTER_P);
+}
+
+/** Next week's roster can do without him (D160): still over the floor, a legal card and his division's depth. */
+function canSpare(view: OwnerView, me: OwnerRosterEntry, c: Constants): boolean {
+  const mixed = view.roster.some((r) => r.division !== undefined), div = (r: OwnerRosterEntry): Division => r.division ?? 'men';
+  const others = view.roster.filter((r) => r.status === 'active' && r.id !== me.id && !r.leaving);
+  return others.length >= Math.max(c.ROSTER_FLOOR, 2 * c.MIN_CARD_MATCHES)
+    && legalPairCount(others.map((r) => (mixed ? div(r) : undefined))) >= c.MIN_CARD_MATCHES
+    && (!mixed || view.roster.filter((r) => div(r) === div(me) && !r.leaving).length > DIVISION_DEPTH);
 }
 
 // ---- registry ----------------------------------------------------------------

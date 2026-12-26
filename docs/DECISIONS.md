@@ -6713,6 +6713,20 @@ getting back to it meant opening *Change how it goes*.
 - **Kept:** the plain word at the top of Settings and New Game, and the promotion's own mark, which is 216.
 - **Checks:** 2000–2004, 203, `logo.test.ts`.
 
+**I523 (2026-12-26). A WRESTLER NAMES HIS LAST PRICE, AND A RAISE CAN BE TURNED DOWN (Version 389, backlogs 212 and 236, D253 and D257).** Engine 0.80.0, new promotions only: a career under way, and the Road to December, keep the deals they were begun with. The owner: *"We need to really make sure the logic and AI for negotiating salaries is really, really good,"* and, of a raise letter, *"We need to keep the "leave it for now" option, but also add "reject" and "counter" as options."*
+
+- **He names his last price.** Offer less than he asks and he takes it, or he names the least he'd sign for. It's set when his letter opens, so it's the same however you reach it and whatever you reload. Pay it or he goes. Only an offer more than a quarter under that price sends him home at once, and the letter says so before you send it.
+- **He counts money.** Every line on the letter says what it would have paid him at the gates he really worked these last eight weeks. A sure dollar counts for a little more than one that depends on the house, and for more again as he gets older.
+- **He says why.** His Drawing Power still sets the price. Where he's been on the card, a championship, somebody who draws no better and makes more, years with you: each moves it by five percent at most, ten in all, and his letter gives the reason in his own words.
+- **He remembers.** Beat a wrestler down and he asks for more next year and gives less. Word of it gets round the dressing room. Pay what he asks and he's glad of it.
+- **A raise letter has three answers.** Give it. Offer less, and he takes it or names one last price. Say no, and he works on for what he has, stops asking for thirteen weeks, thinks less of you and wants more when the deal is up. Leaving it is still there. What he goes without counts against you when the deal is up, but only in weeks the gate could have carried it.
+- **A man past his best is offered half a year** if you like: past 36, drawing a tenth less than when he signed.
+- **The office knows a star when it has one.** Before it lets anybody go it looks at the best man it could hire for the same money and what it would take to build him up. It pays a star's last price when the books can stand it, and a new man gets a place on one of the next four cards.
+- **Champion gives no odds.** His reason, his last price, past gates and the insult warning are facts and stay.
+- **Measured** on 121 territories for four years each, before and after: [the report](SALARY-TALKS-REPORT.md).
+- **Not asked for by the owner:** that word gets round, and that being left short is remembered. Without the first, haggling every time beat paying the ask. Without the second, never giving a raise did.
+- **Checks:** 1960–1969. `talks.test.ts`, `talks-week.test.ts`, `raise-talks.test.ts`, `talk-copy.test.ts`, `raise-desk.test.ts`.
+
 **I538 (2026-12-26). THE GAME'S CODE TRAVELS SQUEEZED (Version 404, backlog 238).** Page only. The page may be no bigger than 3 MiB (3,145,728 bytes, `docs/PLATFORM-PLAN.md`), and it had 32,822 left. The salary talks (389) put it 12,438 over. The limit is right, so it stays, and the code takes up less of it.
 
 - **The page goes from 3,112,906 bytes to 1,934,815.** The code is the largest thing in it, and it was the last large thing still written out in full. It's packed the way the styles and the long lists already are.
@@ -6741,6 +6755,16 @@ getting back to it meant opening *Change how it goes*.
 - **One man, one grey.** Bodies were painted in greys from 190 to 250, so the same skin color came out lighter on one body than another. Each man's pieces are brought to one grey together, so an arm and a chest still meet.
 - **A few pairings have their match painted whole,** wrestlers and referee together in one gold. Everybody in those already matches, so they're left alone.
 - **Checks:** 2110 and 2111 are new; 621, 628, 631, 635, 637, 639, 842 and 843 know the straining faces. `referee-skin.test.ts` (new) measures the referee in all thirty-six drawings.
+
+**I527 (2026-12-26). THE CIRCUIT AND THE COMPANY (Version 393, Q123, backlog 203 and 216, D254).** Page only. [The drawings and the game](../design/map-and-company/README.md). No rule or save changed.
+
+- **203.** Press a town on the painted road or its date beside the map. A plate starts with just the name and night. After a show it gives the last house. The other buttons give each hall's earnings or what its crowd likes, once the player knows it. Champion never gives that away. On a phone the figures sit with the dates. The list still gives seats and rent. Television Bids adds Port Adair. The station waits for the studio.
+- **Inside a hall.** The five stops, previous and next buttons, arrow keys and a swipe across the room follow the weekday loop. Friday leads back to Monday. Focus follows the name and returns to the stop. Each column opens a night's paid seats, gate, earnings and main event. Eight nights fit at a time. Earlier pages keep the rest. The booking details, street, painted front and keepsakes follow.
+- **216.** One seal uses the company's initials and two inks. The large one adds its name and founding year. On the letterhead the officers and five working halls come before a short history. The champion, best match and biggest crowd hang in frames. With the belt vacant, the biggest draw has the first frame. Colors and the way to the Records and map are at the foot.
+- **Room.** The build packs literal lists from the city, ring name, face, hall, broadcast and drawing files alongside the other tables. The code that uses those lists stays in its own modules. The new paintings come down separately.
+- **On the join (release owner).** The company's file ran 35 pixels past the bottom at 1,656 × 930, so its best match goes by short names, as in the drawing. A night's line names the right man when two on the roster share a surname: "Otto Wade beat Barlow". On a phone *Earlier* and *Later* keep one line. Check 2015.
+- *Checks.* `page-tables.test.ts` checks the packed lists against their sources. Browser checks 2010–2014 cover the empty and played map, four ways around the halls, focus, the house chart and letterhead, Port Adair, Champion, missing paintings, both themes and Largest type. Checks 104, 113–114, 134, 150, 326, 378, 930, 1061 and 1150 and the shared town reader in 850–859 and 1410–1411 follow the new pages.
+
 
 **I528 (2026-12-25). THE FULL CARD, IN PICTURES (Version 394, backlog 200).** Page only. The owner, on the Card tab once the bouts are booked: *"This page needs a UI/UX/visual polish and upgrade."* It was the last booking screen made of text. Built from the approved sketch ([design/next-pages](../design/next-pages/README.md), D254).
 
