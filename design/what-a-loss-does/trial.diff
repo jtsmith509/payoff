@@ -1,0 +1,44 @@
+diff --git a/packages/engine/src/sim/crowd-week.ts b/packages/engine/src/sim/crowd-week.ts
+index e96b6e7c..56e9d4c1 100644
+--- a/packages/engine/src/sim/crowd-week.ts
++++ b/packages/engine/src/sim/crowd-week.ts
+@@ -111,6 +111,7 @@ export function walkMatches(ctx: WalkWeek, c: Constants) {
+       const d = delta(id);
+       d.gain += reaction.gain + reaction.lump;
+       if (split) d.transfer += id === winner ? split.win + c.WIN_BONUS * reaction.gain : -split.loss;
++      (globalThis as any).__sp?.push([week, kind, label, outcome.finish, result, sp(id), sp(opponent), leader, perf(id), perf(opponent), outcome.starsRaw, surprise, split?.quality ?? '', reaction.gain, reaction.lump, split ? (id === winner ? split.win + c.WIN_BONUS * reaction.gain : -split.loss) : 0, wm.attendance, heat, match.blowoff ? 1 : 0, w.alignment, match.minutes, reaction.expected]);
+     }
+   }
+   // Wait for the actual closing values, including promotions, firing and decay.
+diff --git a/packages/engine/src/sim/crowd.ts b/packages/engine/src/sim/crowd.ts
+index b21519e8..e243f561 100644
+--- a/packages/engine/src/sim/crowd.ts
++++ b/packages/engine/src/sim/crowd.ts
+@@ -121,7 +121,9 @@ export function expectedReaction(x: CrowdInput, c: Constants) {
+   const decline = Math.max(0, x.age - 30) / 10 * c.WALK_AGE + Math.min(3, x.badLosses) * c.WALK_BAD_LOSS;
+   const hot = Math.min(0.4, c.WALK_BIG_RATE * Math.exp(score));
+   const slide = x.stale && x.lostUpset && x.run <= -c.WALK_RUN ? c.WALK_SLIDE : 0;
+-  const cold = Math.min(0.3, c.WALK_COLD_RATE * Math.exp(decline + slide - (score - feature) * c.WALK_COLD_WEIGHT));
++  const cold0 = Math.min(0.3, c.WALK_COLD_RATE * Math.exp(decline + slide - (score - feature) * c.WALK_COLD_WEIGHT));
++  const [, , KG, KU] = ((globalThis as any).process?.env?.SPV ?? '0,0,1,1').split(',').map(Number) as [number, number, number, number];
++  const cold = Math.min(0.3, cold0 * (x.goodLoss ? KG : x.lostUpset ? KU : 1));
+   const centre = 1 + c.WALK_CENTRE * clamp(score, -2, 2);
+   return { hot, cold, centre, mean: centre + 1.5 * hot - 0.75 * cold };
+ }
+diff --git a/packages/engine/src/sim/transfer.ts b/packages/engine/src/sim/transfer.ts
+index a071dd5c..53a0fafa 100644
+--- a/packages/engine/src/sim/transfer.ts
++++ b/packages/engine/src/sim/transfer.ts
+@@ -60,6 +60,11 @@ export function splitTransfer(x: WinTransferInput, work: BoutWork, c: Constants)
+   const win = winnerLift(x) * (t * scale + transferFactor(x.finish) * bonus);
+   const quality = lossQuality(work, c);
+   const share = quality === 'squash' ? 1 : quality === 'good' ? c.WALK_GOOD_LOSS : (1 + c.WALK_GOOD_LOSS) / 2;
+-  const loss = t * share;
++  const [RUB, FALL] = ((globalThis as any).process?.env?.SPV ?? '0,0,1,1').split(',').map(Number) as [number, number];
++  const tau = x.kind === 'loop' ? c.TAU_LOOP : c.TAU_BIG;
++  const close = quality === 'good' ? Math.min(1, Math.max(0, (work.loserPerf - c.WALK_WEAK) / (0.7 - c.WALK_WEAK))) : 0;
++  const rub = tau * RUB * Math.max(0, x.sWinner - x.sLoser) * close;
++  const fall = tau * FALL * transferFactor(x.finish) * Math.max(0, x.sLoser - x.sWinner) * (quality === 'good' ? 0.5 : 1);
++  const loss = t * share + fall - rub;
+   return { win, loss, quality };
+ }

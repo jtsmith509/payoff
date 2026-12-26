@@ -19,6 +19,10 @@ Each lane works from the top.
 | [Q124 · The Classic decides the money ending](Q124-the-classic-counts.md) | Build | `queue/q124-the-classic-counts` | 399 · I533 · 2080–2089 |
 | [Q128 · A farewell worth eight years](Q128-the-farewell.md) | Build | `queue/q128-the-farewell` | 337 · I470 · 1400–1409 |
 | [Q129 · The Roster, and the shape of it](Q129-the-roster-in-shape.md) | Build | `queue/q129-the-roster-in-shape` | 396 · I530 · 2050–2059 |
+| [Q132 · The television studio](Q132-the-television-studio.md) | Build | `queue/q132-the-television-studio` | 397 · I531 · 2060–2069 |
+| [Q134 · Streets in the right season](Q134-streets-in-season.md) | Build | `queue/q134-streets-in-season` | 411 · I545 · 2200–2209 |
+| [Q133 · Your card, as the town sees it](Q133-home-as-posters.md) | Build | `queue/q133-home-as-posters` | 405 · I539 · 2140–2149 |
+| [Q135 · What a loss does to Drawing Power](Q135-what-a-loss-does.md) | Build | `queue/q135-what-a-loss-does` | 380 · I514 · 1830–1839 |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
 

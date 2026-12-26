@@ -251,7 +251,10 @@ The release owner edits this table. Everyone else reads it.
 | The promoter's desk, painted (BACKLOG 230) | 406 | I540 | 2150–2159 |
 | Every date on Start a feud (BACKLOG 240) · **shipped** | 407 | I541 | 2160–2169 |
 | What the second Safari playtest found (BACKLOG 241) | 408 | I542 | 2170–2179 |
-| Next free | 409 | I543 | 2180 onward |
+| The Broadcast Pick as a page of its own (BACKLOG 244) | 409 | I543 | 2180–2189 |
+| A raise letter from each wrestler (BACKLOG 243), if the owner says yes | 410 | I544 | 2190–2199 |
+| Streets in the right season (BACKLOG 220) | 411 | I545 | 2200–2209 |
+| Next free | 412 | I546 | 2210 onward |
 
 ## Shared files
 
