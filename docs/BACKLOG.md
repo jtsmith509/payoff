@@ -651,17 +651,6 @@ The owner: *"Could the game use background sound effects during page or screen t
 - Two or three takes of each, so none of them wears thin. As easy to turn off as the music.
 - Some can be cut from the recordings we have; the others need a short recording prompt for the owner.
 
-### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
-
-**Status:** approved (D255, D259), as Version 399 (I533, checks 2080–2089). [Q124](queue/Q124-the-classic-counts.md) measured it and stopped where its brief says to: no single money goal set in week 40 lets the Classic decide it, because the difference between just clearing the hall's gate and selling out is about $597. It proposes two figures instead, $25,500 clear **and** a Classic that draws $500 more than every ending needs. That decided 25, 28 and 22 of 40 fresh territories at the three levels, with each level winning about as often as today. The owner said yes to both (D259). Tested once more on territories 201–240, it decided 29, 29 and 26 of 40 and cost Jobber four wins where the limit was three. The owner accepted that and asked for a warning when even a full house at the price set can't reach the gate (D261). Codex builds it now.
-
-The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
-
-- **Measure first,** on Q90's forty territories and forty fresh ones: what's there before the Classic, and what a weak, an ordinary and a full Classic each leave.
-- **Then set the goal for the territory** when the letters come, not one figure for all, so the night decides it in most territories. It's said once, in week 40, and doesn't move afterwards.
-- **Keep** how often each level of play wins the ending today, the other two endings, and what the money plan says about the gap (Version 336).
-- **New stories only.** One under way keeps its $26,500.
-
 ### 227. A small, cheap roster makes too much money (raised 2026-12-25)
 
 **Status:** the study is in ([report](CHEAP-ROSTER-REPORT.md), Codex's Q125, 26 December 2026): it's real, and bigger over four years. Next is a design with the owner, after the salary talks (389) and Drawing Power (380), which both change it.
@@ -4000,6 +3989,12 @@ Today the only limit is the game's own 75 points (one point is 1% of the gate on
 - The bottom half of the page is empty.
 
 **To draw:** each feud as a face-off with both portraits large; one line for what it's about and one for what happened last; the heat as something you can feel rising or cooling; where it is on the road from its first match to its payoff, with the dates; and the one thing worth doing about it this week. The hottest feud leads. The table stays one press away, for a career with a dozen of them, with its search and filters. On Champion it must show no forecast.
+
+### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
+
+**Shipped:** in Version 399 (I533), on 2026-12-26.
+
+**Open:** None. The owner accepted the [four fewer Jobber wins in 40](BIDS-REPORT.md#the-fixed-rule-on-territories-201240). The Classic decided 29 Jobber, 29 Veteran and 26 Champion runs.
 
 ### 228. What the Safari playtest found (raised 2026-12-25)
 

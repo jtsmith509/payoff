@@ -6682,6 +6682,13 @@ week three: *"It's another example of the spreadsheet type style I want to move 
   so in light mode the table read pale on pale. The full card and Start a feud are on the same sheet and get them too.
 - **Checks:** 2070–2079, `feud-road.test.ts`, `start-feud.test.ts`; the checks that read the table press *As a table* first.
 
+**I533 (2026-12-26). The Classic decides the money ending (Version 399, backlog 226, D259 and D261).** New Television Bids stories need $25,500 clear including guarantees and a Classic gate $500 above the line every ending needs. The letters fix the gate. The saved scenario carries it through replay. Without it the original judge applies. Engine 0.80.0 stays in place.
+
+- **The Office.** The plan quotes the higher gate and says when it is an estimate after pay. The price warning uses only seats, price and the fixed gate. It names the first possible price without promising a crowd. Champion sees the facts alone.
+- **The finale.** Money shows both margins. A gate shortfall can cost Money while a face or a new market still wins.
+- **Checks.** Engine and web bids tests cover both thresholds, the common floor, the price in 235 and an unreachable gate. Browser 2080 takes both figures from the letters to the finale and raises a low price. Checks 132, 133, 319 and 321 read the new terms. Check 1390 plays the old terms. [Study and last-week checks](BIDS-REPORT.md).
+
+
 **I541 (2026-12-26). EVERY DATE A FEUD COULD BE SETTLED ON STAYS THERE TO PRESS (Version 407, backlog 240).** Page only. Found on
 the live site right after I529 went out: with a later date picked on Start a feud, an earlier one could lose its button, and
 getting back to it meant opening *Change how it goes*.

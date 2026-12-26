@@ -30,6 +30,7 @@ describe('records on the way into Load Game', () => {
         else Reflect.deleteProperty(record, key);
       }
     };
+    if (raw.scenario.moneyGate !== undefined) reject('goal', raw.scenario, 'moneyGate', 'much', null, -1);
     const first = w.towns[0], roster = w.promotion.roster;
     reject('town', w, 'towns', undefined, [], 'none', w.towns.slice(1));
     reject('town', w.towns, 0, null, {}, 'town');
