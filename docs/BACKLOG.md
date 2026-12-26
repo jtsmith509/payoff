@@ -556,7 +556,7 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). **Approved** (D254): built as drawn, with the booker speaking last, as Version 337 (I470, checks 1400–1409). It takes in 98 and Q91's part of 59.
+**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). **Approved** (D254): built as drawn, with the booker speaking last, as Version 337 (I470, checks 1400–1409). It takes in 98 and Q91's part of 59. Briefed for Codex as [Q128](queue/Q128-the-farewell.md).
 
 The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
 
@@ -566,24 +566,9 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 **To settle:** what it's made of (the paper's last front page, the office wall coming down, the people who were there), how long it runs, and what a promotion that went broke gets.
 
-### 201. Start a feud, in pictures (raised 2026-12-24)
-
-**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 395 (I529, checks 2040–2049).
-
-**What's wrong with it, from the owner's screen:**
-
-- **The order means nothing.** The list is sorted by heat, and in week one every pair stands at 1.00. So it falls back to the roster's order, and the first eleven rows are one man's opponents.
-- **66 rows, each saying the same thing.** The styles column is a dash in all but one of them. What does differ (whether anybody can cheer one and boo the other, and what the feud could be about) isn't on the page.
-- **Two faces against each other look like any other pair.** Only the color of a small ring says so, though the crowd holds back when there's nobody to boo.
-- **A feud is a story, and the page offers a spreadsheet.** No faces to speak of, nothing on where it could lead by December, and nothing about what you'd be selling.
-
-**To draw:** pick a wrestler from the wall of faces, and see his best opponents in order, each with a reason; the pair large, face to face; what the feud would be about; where the heat could be by the Classic. The booker's few ideas first, for anybody who'd rather not search. The full list stays for whoever wants it, sorted by something that tells the pairs apart. Running feuds get the same treatment above it.
-
-It should share its parts with *Pick wrestlers* and Matchups, which already work this way.
-
 ### 202. A roster page as good as the best (raised 2026-12-24)
 
-**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059).
+**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059). Briefed for Codex as [Q129](queue/Q129-the-roster-in-shape.md).
 
 **What the best do:**
 
@@ -774,7 +759,7 @@ The owner: *"The voiceovers "This match is scheduled for one fall" sound very ro
 
 ### 230. The promoter's desk, painted (raised 2026-12-25)
 
-**Status:** the painted sample is in ([Q122](queue/reports/Q122.md), [the two desks side by side](../design/painted-desk/README.md)), reviewed and accepted. Next: the owner's yes, then the build. It adds about 320 KB of pictures beside the page on a desktop and 125 KB on a phone, none of it inside the page.
+**Status:** the painted sample is in ([Q122](queue/reports/Q122.md), [the two desks side by side](../design/painted-desk/README.md)), reviewed and accepted, and the owner said yes on 2026-12-26 (D260). To be built as Version 406 (I540, checks 2150–2159), with the letter's fold moved off the text. It adds about 320 KB of pictures beside the page on a desktop and 125 KB on a phone, none of it inside the page.
 
 The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
 
@@ -3843,6 +3828,21 @@ This is the Card tab once the bouts are booked, the last look before *Approve & 
 **Seen on the newer screenshot** (1,000 px wide, main event open), to keep working in the new page: the winner, finish and minutes can be changed in place; *Promo before* and *Promo after*; the two wrestlers' files; the three premises to choose from with the fit of each; *Undo*; *Forecast details*. The undo button there named a match (*Stranger vs Talbot*) that isn't on the page in view, so it should say what it brings back.
 
 Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter first screens) asks for a Card tab that opens on the match.
+
+### 201. Start a feud, in pictures (raised 2026-12-24)
+
+**Shipped:** in Version 395 (I529), on 2026-12-26.
+
+**What's wrong with it, from the owner's screen:**
+
+- **The order means nothing.** The list is sorted by heat, and in week one every pair stands at 1.00. So it falls back to the roster's order, and the first eleven rows are one man's opponents.
+- **66 rows, each saying the same thing.** The styles column is a dash in all but one of them. What does differ (whether anybody can cheer one and boo the other, and what the feud could be about) isn't on the page.
+- **Two faces against each other look like any other pair.** Only the color of a small ring says so, though the crowd holds back when there's nobody to boo.
+- **A feud is a story, and the page offers a spreadsheet.** No faces to speak of, nothing on where it could lead by December, and nothing about what you'd be selling.
+
+**To draw:** pick a wrestler from the wall of faces, and see his best opponents in order, each with a reason; the pair large, face to face; what the feud would be about; where the heat could be by the Classic. The booker's few ideas first, for anybody who'd rather not search. The full list stays for whoever wants it, sorted by something that tells the pairs apart. Running feuds get the same treatment above it.
+
+It should share its parts with *Pick wrestlers* and Matchups, which already work this way.
 
 ### 205. Pages that fit the window (raised 2026-12-24)
 

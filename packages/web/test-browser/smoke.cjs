@@ -1035,6 +1035,17 @@ const panelFit = (page) => page.evaluate(() => {
 /** The tabs across the top (D134 M1): open a view and read its text, or go back to This week's desk. */
 async function viewText(page, v) { await page.click(`#tab-${v}`); return page.textContent(`#view-${v}`); }
 /** On personal deals (D175) a week can open on a contract renewal before the Office: each taken at the ask. */
+// Start a feud (I529): the page with every pair in one list, the fold that changes how it goes, and the story shown pressed.
+async function startList(page) {
+  if (!(await page.$('#feud-start-panel'))) await page.click('#feud-start');
+  await page.waitForSelector('#feud-start-panel');
+  if (!(await page.$('#feud-start-table'))) await page.click('#feud-start-list');
+  await page.waitForSelector('#feud-start-table');
+}
+async function startPlan(page) {
+  if (!(await page.$('#feud-start-plan[open]'))) await page.click('#feud-start-plan > summary');
+}
+const startStory = (page) => page.evaluate(() => document.querySelector('.nf-stories [aria-pressed="true"]')?.id.split('-').at(-1) ?? 'none');
 async function takeRenewals(page) {
   for (let k = 0; k < 6 && (await page.$('#renewal-accept')); k++) {
     await page.click('#renewal-accept');
@@ -2664,12 +2675,12 @@ async function webkitOffice(browser) {
     // Retired (D209): the open week's night (Saturday in Port Quinlan) beside the territory map went with the planner's
     // week detail.
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const pick = await page.$eval('#feud-start-table button[id^="feud-start-pick-"]', (x) => x.id);
     const [a, b] = pick.replace('feud-start-pick-', '').split('-');
     await page.click('#' + pick);
     const ends = await page.$$eval(`#feud-end-${a}-${b} option`, (os) => os.map((o) => o.textContent));
+    await startPlan(page);
     await page.selectOption(`#feud-end-${a}-${b}`, { index: ends.length - 1 });
     await page.click('#feud-start-go');
     await page.waitForSelector(`#feud-toggle-${a}-${b}`);
@@ -5874,8 +5885,7 @@ async function webkitOffice(browser) {
     await playAheadTo(page, 'Week 52 ', '#recap');
     await viewText(page, 'feuds');
     const next = await page.$$eval('#feuds-board-body .feud-next', (els) => els.map((e) => e.textContent));
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     await page.click(await page.$eval('#feud-start-table button[id^="feud-start-pick-"]', (x) => '#' + x.id));
     const ends = await page.$$eval('#feud-start-form select[id^="feud-end-"] option', (os) => os.map((o) => o.textContent));
     await page.click('#feud-start-close');
@@ -6553,8 +6563,7 @@ async function webkitOffice(browser) {
     check(draft.every((m) => div(m.wrestlers[0]) === div(m.wrestlers[1])) && draft.some((m) => m.wrestlers.includes(woman)), 'the booker completes the card within divisions around the chosen woman');
     // Start a feud: every pair it lists, all of them shown, is within a division, the women's among them.
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     for (let k = 0; k < 20 && (await page.$('#feud-start-table-more')); k++) await page.click('#feud-start-table-more');
     const starts = await page.$$eval('#feud-start-table button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id.replace('feud-start-pick-', '').split('-')));
     const startCrossed = starts.filter(([a, b]) => div(a) !== div(b));
@@ -7581,8 +7590,7 @@ async function webkitOffice(browser) {
       `the Roster's names open the wrestler card: style, billing and the program, then the office's file; the same after a reload (${JSON.stringify({ talker, spectre: spectre && spectre.billing })})`);
     // Start a feud: a pair picked, its first name opens the card, and closing it goes back to that name with the pair still picked
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const pick = await page.$eval('#feud-start-table button[id^="feud-start-pick-"]', (x) => x.id);
     const [a, b] = pick.replace('feud-start-pick-', '').split('-');
     await page.click('#' + pick);
@@ -7598,7 +7606,7 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
   // 85. Book a Feud (D160, FEUD-PLAN build step 1), on the Feuds table (D209): Start a feud lists the pairs that aren't
-  // feuding, compared by the booker's forecast for their first match, best first, with their heat. A pair started at the
+  // feuding, hottest first (I529): how hot each would be at its best show, its story, and the booker's forecast for a first match. A pair started at the
   // Office is held for the Cards: its Book this feud waits for them, says why, and at the Cards puts the pair on this
   // week's card and opens its bout, ready for its winner. On Champion the list has no projected stars and its heat is a grade.
   // Retired (D209): the roster picker, a picked wrestler's opponents, Ask the Booker's short list of reasons and Lay it
@@ -7608,8 +7616,7 @@ async function webkitOffice(browser) {
     await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     // Road's touring giant (D164 step 5) is new to the booker at the takeover: no estimates yet, so no forecast, as for any new signing.
     const s0 = await saved(page), giant = s0.scenario.attraction;
     // One feud per wrestler (D209): a man in a running feud isn't offered.
@@ -7617,20 +7624,20 @@ async function webkitOffice(browser) {
     const list = await page.evaluate(() => ({
       heads: [...document.querySelectorAll('#feud-start-table thead th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim()),
       sorted: document.querySelector('#feud-start-table thead th[aria-sort="descending"]')?.textContent.replace(/[▲▼]/g, '').trim() ?? '',
-      rows: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => ({ id: r.querySelector('button[id^="feud-start-pick-"]').id.replace('feud-start-pick-', ''), heat: r.querySelectorAll('td')[1].textContent.trim(), stars: r.querySelectorAll('td')[2].textContent.trim() })),
+      rows: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => ({ id: r.querySelector('button[id^="feud-start-pick-"]').id.replace('feud-start-pick-', ''), heat: r.querySelectorAll('td')[1].textContent.trim(), story: r.querySelectorAll('td')[2].textContent.trim(), stars: r.querySelectorAll('td')[3].textContent.trim() })),
     }));
     const pick = list.rows.find((r) => /★/.test(r.stars));
     const [a, b] = pick.id.split('-');
     await page.click(`#feud-start-pick-${a}-${b}`);
-    const pair = (await page.textContent('#feud-start-form .fp-head b')).split(' vs ');
+    const pair = (await page.textContent('#feud-pair-title')).split(' vs ');
     await page.click('#feud-start-go');
     await page.waitForSelector(`#feud-toggle-${a}-${b}`);
     const held = await page.$eval(`#feud-book-${a}-${b}`, (x) => ({ off: x.disabled, why: document.getElementById(x.getAttribute('aria-describedby') ?? '')?.textContent.trim() ?? '', title: x.title }));
     const row = (await page.$eval(`#feud-toggle-${a}-${b}`, (t) => t.closest('tr').textContent)).replace(/\s+/g, ' ');
-    check(list.heads.includes('Pair') && list.heads.includes('Heat') && list.heads.includes('First match') && list.sorted === 'First match' && list.rows.length > 0 && feuding.size > 0 && list.rows.every((r) => r.id.split('-').every((x) => !feuding.has(x)))
-      && list.rows.every((r) => /★/.test(r.stars) || r.id.split('-').includes(giant)) && list.rows.every((r) => /^(\d\.\d\d|—)$/.test(r.heat))
+    check(list.heads.includes('Pair') && list.heads.some((x) => /^Heat (by [A-Z]|when it's settled)/.test(x)) && list.heads.includes('First match') && /^Heat /.test(list.sorted) && list.rows.every((r, k) => k === 0 || Number(r.heat) <= Number(list.rows[k - 1].heat)) && list.rows.every((r) => r.story.length > 5) && list.rows.length > 0 && feuding.size > 0 && list.rows.every((r) => r.id.split('-').every((x) => !feuding.has(x)))
+      && list.rows.every((r) => /★/.test(r.stars) || r.id.split('-').includes(giant)) && list.rows.every((r) => /^\d\.\d\d$/.test(r.heat))
       && pair.length === 2 && /Starts this week/.test(row) && held.off && held.why === 'Opens once the cards are open' && !held.title && errors.length === 0,
-      `Start a feud: the pairs that aren't feuding by the booker's forecast for a first match, with their heat; one started at the Office waits for the Cards (${JSON.stringify({ heads: list.heads, sorted: list.sorted, n: list.rows.length, feuding: feuding.size, top: list.rows.slice(0, 2), pair, held })})`);
+      `Start a feud: the pairs that aren't feuding, hottest first, each with its story and the booker's forecast for a first match; one started at the Office waits for the Cards (${JSON.stringify({ heads: list.heads, sorted: list.sorted, n: list.rows.length, feuding: feuding.size, top: list.rows.slice(0, 2), pair, held })})`);
     await toWeek(page);
     await page.click('#confirm-owner');
     await lineup(page);
@@ -7658,14 +7665,13 @@ async function webkitOffice(browser) {
     await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const hard = await page.evaluate(() => ({
       heads: [...document.querySelectorAll('#feud-start-table thead th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim()),
       heat: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => r.querySelectorAll('td')[1].textContent.trim()),
       stars: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => r.textContent).filter((t) => /★|\d\.\d\d/.test(t)).length,
     }));
-    check(!hard.heads.includes('First match') && hard.heads.includes('Heat') && hard.stars === 0 && hard.heat.length > 3 && hard.heat.every((x) => /^([A-F][+−-]?|—)$/.test(x)) && errors.length === 0,
+    check(!hard.heads.includes('First match') && hard.heads.includes('Heat now') && hard.stars === 0 && hard.heat.length > 3 && hard.heat.every((x) => /^([A-F][+−-]?|—)$/.test(x)) && errors.length === 0,
       `Champion: Start a feud's list has no projected stars and its heat is a grade (${JSON.stringify({ heads: hard.heads, withStars: hard.stars, heat: hard.heat.slice(0, 6) })})`);
     await ctx.close();
   }
@@ -7682,10 +7688,8 @@ async function webkitOffice(browser) {
     const before = await saved(page);
     const now = before.world.week + 1;
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
-    // The hottest pair that isn't feuding.
-    await page.click('#feud-start-table-sort-heat');
+    await startList(page);
+    // The hottest pair that isn't feuding leads the list.
     const id = await page.$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (x) => x.id);
     const [a, b] = id.replace('feud-start-pick-', '').split('-');
     await page.click('#' + id);
@@ -7707,6 +7711,7 @@ async function webkitOffice(browser) {
       `Start a feud's form: the booker's storyline and why, his ending marked and chosen among the dated shows, and nothing saved yet (${JSON.stringify({ why: form.why.slice(0, 140), ends: form.ends.map((o) => o.text), routes: form.routes.map((r) => r.text) })})`);
     // another ending, then Start: the storyline is written for the show chosen and its row opens
     const other = form.ends.find((o) => !o.on);
+    await startPlan(page);
     await page.selectOption(`#feud-end-${a}-${b}`, String(other.wk));
     const moved = await read();
     await page.click('#feud-start-go');
@@ -8030,8 +8035,8 @@ async function webkitOffice(browser) {
   }
 
   // 91. Book a Feud's pairings table (I203), on the Feuds table (D209): a new sandbox with no feuds opens Start a feud on
-  // every pair that could feud, nothing picked: searchable by either name, sortable by first-match stars and heat, 25 rows
-  // and Show more; any row's Start opens the form on that pair, and Cancel goes back to the list.
+  // the booker's first idea (I529), with every pair that could feud one press away: searchable by either name, sortable by
+  // heat and first-match stars, 25 rows and Show more; any row's Pick lays that pair out, and the way back starts nothing.
   // Retired (D209): the booker's shortcuts, the preview's three ways in and the Pick wrestlers tab went with the Book a
   // feud panel.
   {
@@ -8046,41 +8051,40 @@ async function webkitOffice(browser) {
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#tab-feuds');
     const empty = await page.$$eval('#feuds-board-body button[id^="feud-toggle-"]', (bs) => bs.length);
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const read = () => page.evaluate(() => ({
       form: !!document.querySelector('#feud-start-form'), count: document.querySelector('#feud-start-table-count')?.textContent ?? '', more: document.querySelector('#feud-start-table-more')?.textContent ?? null,
       heads: [...document.querySelectorAll('#feud-start-table thead th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim()),
       rows: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => ({ id: r.querySelector('button[id^="feud-start-pick-"]').id, names: [...r.querySelectorAll('td')[0].querySelectorAll('button.name')].map((x) => x.textContent),
         heat: Number((r.querySelectorAll('td')[1].textContent.match(/([\d.]+)/) || [])[1] ?? -1),
-        stars: Number((r.querySelectorAll('td')[2].textContent.match(/about ([\d.]+)/) || [])[1] ?? -1) })),
+        stars: Number((r.querySelectorAll('td')[3].textContent.match(/about ([\d.]+)/) || [])[1] ?? -1) })),
     }));
     const first = await read();
     const total = Number((first.count.match(/(\d+) in all/) || first.count.match(/of (\d+)/) || [])[1]);
     const desc = (xs) => xs.every((x, k) => k === 0 || xs[k - 1] >= x);
-    await page.click('#feud-start-table-sort-heat');
-    const byHeat = await read();
     await page.click('#feud-start-table-sort-stars');
     const byStars = await read();
+    await page.click('#feud-start-table-sort-heat');
+    const byHeat = await read();
     await page.click('#feud-start-table-more');
     const more = await read();
     const someone = first.rows[0].names[1];
     await page.fill('#feud-start-table-search', someone);
     const searched = await read();
     await page.fill('#feud-start-table-search', '');
-    check(empty === 0 && !first.form && first.rows.length === 25 && total >= 40 && /^Show \d+ more$/.test(first.more ?? '')
-      && first.heads.includes('Pair') && first.heads.includes('First match') && first.heads.includes('Heat')
-      && desc(first.rows.map((r) => r.stars)) && desc(byHeat.rows.map((r) => r.heat)) && desc(byStars.rows.map((r) => r.stars)) && more.rows.length === 50
+    check(empty === 0 && first.form && first.rows.length === 25 && total >= 40 && /^Show \d+ more$/.test(first.more ?? '')
+      && first.heads.includes('Pair') && first.heads.includes('First match') && first.heads.some((x) => /^Heat /.test(x))
+      && desc(first.rows.map((r) => r.heat)) && desc(byHeat.rows.map((r) => r.heat)) && desc(byStars.rows.map((r) => r.stars)) && more.rows.length === 50
       && searched.rows.length >= 5 && searched.rows.every((r) => r.names.includes(someone)) && errors.length === 0,
-      `a new sandbox opens Start a feud on every pair: sortable by stars and heat, 25 rows and Show more, searchable by either name (${JSON.stringify({ empty, count: first.count, more: first.more, heads: first.heads, top: first.rows.slice(0, 2), searched: searched.rows.length })})`);
+      `a new sandbox opens Start a feud on every pair: sortable by heat and stars, 25 rows and Show more, searchable by either name (${JSON.stringify({ empty, count: first.count, more: first.more, heads: first.heads, top: first.rows.slice(0, 2), searched: searched.rows.length })})`);
     const row = byStars.rows[4];
     await page.click('#' + row.id);
     await page.waitForSelector('#feud-start-form');
-    const pv = { title: await page.textContent('#feud-start-form .fp-head b'), focus: await page.evaluate(() => document.activeElement?.id), go: !!(await page.$('#feud-start-go')), pressed: await page.getAttribute('#' + row.id, 'aria-pressed') };
-    await page.click('#feud-start-cancel');
-    const back = { form: !!(await page.$('#feud-start-form')), focus: await page.evaluate(() => document.activeElement?.id), table: !!(await page.$('#feud-start-table')) };
-    check(pv.title === row.names.join(' vs ') && pv.focus === 'feud-start-go' && pv.go && pv.pressed === 'true' && !back.form && back.table && back.focus === 'feud-start-title' && errors.length === 0,
-      `any row's Start opens the form on that pair; Cancel goes back to the list (${JSON.stringify({ pv, back })})`);
+    const pv = { title: await page.textContent('#feud-pair-title'), focus: await page.evaluate(() => document.activeElement?.id), go: !!(await page.$('#feud-start-go')), pressed: await page.getAttribute('#' + row.id, 'aria-pressed') };
+    await page.click('#feud-start-close');
+    const back = { form: !!(await page.$('#feud-start-form')), focus: await page.evaluate(() => document.activeElement?.id), started: ((await saved(page)).scripts ?? []).length };
+    check(pv.title === row.names.join(' vs ') && pv.focus === 'feud-start-go' && pv.go && pv.pressed === 'true' && !back.form && back.started === 0 && back.focus === 'feud-start' && errors.length === 0,
+      `any row's Pick lays that pair out, ready to start; Back to all feuds starts nothing (${JSON.stringify({ pv, back })})`);
     await ctx.close();
   }
   // 92. The booker's judgment on the page (D165): after a few weeks the Office's booked card says each bout's job in the
@@ -8780,8 +8784,7 @@ async function webkitOffice(browser) {
     const ended = await page.$$eval('#feuds-board-body tbody tr[id^="feud-row-"]', (rs) => rs.map((r) => ({ pair: r.id.replace('feud-row-', ''), text: r.textContent.replace(/\s+/g, ' ') })));
     const justEnded = ended.filter((x) => new RegExp(`Ended ?Week ${lastWeek} · blown off`).test(x.text));
     await page.click('#feuds-board-chip-ended');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     for (let k = 0; k < 20 && (await page.$('#feud-start-table-more')); k++) await page.click('#feud-start-table-more');
     const restart = await page.$$eval('#feud-start-table tbody tr', (rs, pairs) => rs.map((r) => ({ pair: (r.querySelector('button[id^="feud-start-pick-"]')?.id ?? '').replace('feud-start-pick-', ''), text: r.textContent.replace(/\s+/g, ' ') }))
       .filter((x) => pairs.includes(x.pair)), justEnded.map((x) => x.pair));
@@ -9706,7 +9709,7 @@ async function webkitOffice(browser) {
   // neither); and at week 4's Saturday the bill sells it.
   // Retired (D209): Book a Feud's Pairs for a premise tab (the roster's strong and fair fits) and the preview's three
   // premise cards side by side (each one's why, how to book it, what stalls it and the payoff) went with the Book a feud
-  // panel; Start a feud's premise is a choice among the three, each with its fit.
+  // panel; Start a feud's story is a choice among the three, each with its fit.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -9724,23 +9727,22 @@ async function webkitOffice(browser) {
     // The booker's picks: the pair chosen here keeps clear of them, so his stand.
     const busy = desk.rows.flatMap((r) => r.id.split('-').slice(1));
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const ids = await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id));
     let a = null, b = null, opts = [], weak = null;
     for (const id of ids.filter((x) => !busy.some((w) => x.includes(w))).slice(0, 20)) {
       await page.click('#' + id);
       await page.waitForSelector('#feud-start-form');
       [a, b] = id.replace('feud-start-pick-', '').split('-');
-      opts = await page.$$eval(`#feud-premise-${a}-${b} option`, (os) => os.map((o) => ({ v: o.value, text: o.textContent })));
-      weak = opts.find((o) => / · weak fit$/.test(o.text))?.v ?? null;
+      opts = await page.$$eval(`[id^="feud-story-${a}-${b}-"]`, (os) => os.map((o) => ({ v: o.id.split('-').at(-1), text: [...o.children].map((x) => x.textContent).join(' · ') })));
+      // (The Old Guard goes by the winner alone, so its four finishes share one mark.)
+      weak = opts.find((o) => / · weak fit$/i.test(o.text) && o.v !== 'oldGuard')?.v ?? null;
       if (weak) break;
-      await page.click('#feud-start-cancel');
     }
     let chosen = null, bout = null, fin = [], placed = null;
     if (weak) {
-      await page.selectOption(`#feud-premise-${a}-${b}`, weak);
-      chosen = await page.evaluate((k) => ({ value: document.querySelector(`#feud-premise-${k}`)?.value ?? '', focus: document.activeElement?.id }), `${a}-${b}`);
+      await page.click(`#feud-story-${a}-${b}-${weak}`);
+      chosen = { value: await startStory(page), focus: await page.evaluate(() => document.activeElement?.id) };
       await page.click('#feud-start-go');
       await page.waitForSelector(`#feud-toggle-${a}-${b}`);
       await page.click(`#feud-book-${a}-${b}`);
@@ -9781,8 +9783,8 @@ async function webkitOffice(browser) {
     await ctx.close();
     const MARK = /^(keeps .+ on its route|stalls .+|doesn't move .+)$/;
     check(desk.rows.length >= 1 && desk.rows.every((r) => /Sold as .+(Strong|Fair) fit· the booker's pick/.test(r.text))
-      && opts.length === 5 && opts.filter((o) => / · (strong|fair|weak) fit$/.test(o.text)).length === 3 && weak !== null
-      && chosen !== null && chosen.value === weak && chosen.focus === `feud-premise-${a}-${b}`
+      && opts.length === 3 && opts.every((o) => / · (strong|fair|weak) fit$/i.test(o.text)) && weak !== null
+      && chosen !== null && chosen.value === weak && chosen.focus === `feud-story-${a}-${b}-${weak}`
       && bout !== null && /^Sold as (Cut Him Down to Size|Last Word|The Old Guard)\. /.test(bout.line) && [0, 2].includes(bout.win.length) && [...bout.win, ...fin].every((x) => MARK.test(x))
       && fin.length === 4 && fin.some((x) => /on its route/.test(x)) && [...bout.win, ...fin].some((x) => /^(stalls|doesn't move) /.test(x)) && (!bout.win.length || /on its route/.test(placed.winner)) && /on its route/.test(placed.finish)
       && /Weak fit· your pick/.test(mine.text) && /^A weak fit opens weaker/.test(mine.open)
@@ -12343,8 +12345,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#approve-cards');
     await page.click('#tab-feuds');
     const tab = await page.evaluate(() => ({ old: ['#planner-quick', '#book-feud', '#plan-strip', '#running-feuds', '.heat-strip'].filter((s) => document.querySelector(s)), table: !!document.querySelector('#feuds-board-body'), start: !!document.querySelector('#feud-start') }));
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     // I465: the first pair can include the visiting giant, whose three dates cannot cover a new storyline.
     const visitor = (await saved(page)).scenario.attraction;
     const pick = await page.$$eval('#feud-start-table button[id^="feud-start-pick-"]', (xs, id) => xs.find(x => !x.id.includes(id)).id, visitor);
@@ -17614,7 +17615,7 @@ async function webkitOffice(browser) {
     await a.page.click('#tab-feuds');
     await a.page.raw.waitForSelector('#feuds-board-title', { timeout: 10000 });
     const before = await a.page.evaluate(() => ({ line: document.querySelector('#feuds-empty')?.textContent ?? '', rows: [...document.querySelectorAll('[id^="feud-row-"]')].map((r) => r.id) }));
-    await a.page.click('#feud-start');
+    await startList(a.page);
     const pick = await a.page.$$eval('#feud-start-table button[id^="feud-start-pick-"]', (xs, e) => xs.map((x) => x.id).find((id) => id !== `feud-start-pick-${e}`), ended);
     const pair = pick.replace('feud-start-pick-', '');
     await a.page.click('#' + pick);
@@ -18933,8 +18934,7 @@ async function webkitOffice(browser) {
     const s = await fresh(browser);
     await scratchRun(s.page);
     await s.page.click('#tab-feuds');
-    await s.page.click('#feud-start');
-    await s.page.waitForSelector('#feud-start-table', { timeout: 10000 });
+    await startList(s.page);
     await s.page.fill('#feud-start-table-search', 'zzqx');
     await s.page.waitForTimeout(150);
     out.start = await s.page.evaluate(() => document.getElementById('feud-start-table-clear')?.parentElement?.textContent.replace(/\s+/g, ' ').trim() ?? null);
@@ -19012,8 +19012,7 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page);
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+    await startList(page);
     out.at = await phoneListAt(page, 'feud-start-table', '[id^="feud-start-pick-"]');
     out.filters = !!(await page.$('#feud-start-table-filters'));
     // The phone's tool rows hold here too, with no filters: search on its own line, 44 px high, at the widest phone (spec §3, the final review).
@@ -19034,7 +19033,7 @@ async function webkitOffice(browser) {
     await page.waitForTimeout(350);
     out.wide = await page.evaluate(() => ({ table: !!document.querySelector('#feud-start-table-body table.sim-table'), cols: document.querySelectorAll('#feud-start-table-body thead th').length }));
     out.errors = errors; await ctx.close();
-    const ok = out.at.ok && !out.filters && out.tools.searchAlone && out.tools.h >= 44 && !!out.longest && out.longest.right <= out.longest.W && out.wide.table && out.wide.cols === 5 && errors.length === 0;
+    const ok = out.at.ok && !out.filters && out.tools.searchAlone && out.tools.h >= 44 && !!out.longest && out.longest.right <= out.longest.W && out.wide.table && out.wide.cols === 6 && errors.length === 0;
     check(ok, `Start a feud has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
   }
   // 286. The matchup picker wraps both names on a phone and keeps sort, filter and booking accessible.
@@ -19263,8 +19262,7 @@ async function webkitOffice(browser) {
         await page.keyboard.press('Escape');
         await page.waitForTimeout(200);
         await page.click('#tab-feuds');
-        await page.click('#feud-start');
-        await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+        await startList(page);
         o.start = await measure(page, ['[id^="feud-start-pick-"]']);
         o.errors = errors; await ctx.close();
       }
@@ -19314,8 +19312,7 @@ async function webkitOffice(browser) {
       await page.waitForTimeout(200);
       out.panel = await page.evaluate(() => { const a = document.querySelector('aside#talent-panel'); return !!a && a.getBoundingClientRect().width > 200 && !document.querySelector('dialog[open]'); });
       await page.click('#tab-feuds');
-      await page.click('#feud-start');
-      await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+      await startList(page);
       out.start = await page.evaluate(() => ({ table: !!document.querySelector('#feud-start-table-body table.sim-table'), cols: document.querySelectorAll('#feud-start-table-body thead th').length,
         btn: Math.round(document.querySelector('[id^="feud-start-pick-"]')?.getBoundingClientRect().height ?? 0) }));
       out.errors = errors; await ctx.close();
@@ -19337,7 +19334,7 @@ async function webkitOffice(browser) {
       out.errors2 = errors; await ctx.close();
     }
     const ok = out.chips.length > 0 && out.chips.every((c) => c.v && c.h >= 24 && c.h <= 30) && !out.filtersBtn && out.panel
-      && out.start.table && out.start.cols === 5 && out.start.btn < 44 && out.matchups.grid && out.matchups.cols === 5 && out.matchups.btn >= 44
+      && out.start.table && out.start.cols === 6 && out.start.btn < 44 && out.matchups.grid && out.matchups.cols === 5 && out.matchups.btn >= 44
       && !out.finish.head && out.finish.cols === 4 && out.finish.row >= 44 && out.errors.length === 0 && out.errors2.length === 0;
     check(ok, `the desktop at 1440 px keeps the full controls and five match tiles across (${JSON.stringify(out)})`);
   }
@@ -33479,12 +33476,12 @@ async function webkitOffice(browser) {
     await page.click('#turn-C0017');
     await talentClose(page);
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
-    await page.click('#feud-start-pick-C0014-C0032');
+    // They're the only pair free, so the page opens on them and there's no list to open.
+    const alone = async () => { await page.click('#feud-start'); await page.waitForSelector('#feud-start-form'); return page.evaluate(() => [...document.querySelectorAll('.nf-pair .fk-corner')].map((x) => x.dataset.id).sort().join('-') + (document.getElementById('feud-start-list') ? ' and a list' : '') + document.querySelectorAll('.nf-idea').length); };
+    const only = await alone();
     const form = await page.innerText('#feud-start-form');
-    const cancel = await page.locator('#feud-start-cancel').boundingBox();
-    check(cancel.height >= 44 && /Kincaid/.test(form) && /week 49/.test(form) && /3 dates left/.test(form) && /no big show/i.test(form)
+    const cancel = await page.locator('#feud-start-close').boundingBox();
+    check(only === 'C0014-C00320' && cancel.height >= 32 && /Kincaid/.test(form) && /week 49/.test(form) && /3 dates left/.test(form) && /no big show/i.test(form)
       && !/Dec\. 20|booker's pick/i.test(form) && !await page.$('#feud-start-go, #feud-start-form select[id^="feud-end-"]') && !errors.length,
     'Ed offers neither six dates nor ten when Kincaid can work three, through week 49');
     // With six dates left only November fits. Check a save with the old December pick on the same desk.
@@ -33497,10 +33494,9 @@ async function webkitOffice(browser) {
     await reopen(office);
     await page.waitForSelector('#confirm-owner');
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.click('#feud-start-pick-C0014-C0032');
+    const again = await alone();
     const ends = await page.$$eval('#feud-end-C0014-C0032 option', os => os.map(o => [o.value, o.textContent]));
-    check(ends.length === 1 && ends[0][0] === '47' && /booker's pick/.test(ends[0][1]) && !/Dec\. 20/.test(await page.innerText('#feud-start-form')),
+    check(again === 'C0014-C00321' && ends.length === 1 && ends[0][0] === '47' && /booker's pick/.test(ends[0][1]) && !/Dec\. 20/.test(await page.innerText('#feud-start-form')),
       'Six remaining dates make November the only choice and the booker picks it');
     await page.click('#feud-start-go');
     await toWeek(page);
@@ -34552,7 +34548,7 @@ async function webkitOffice(browser) {
         await visit('Free agents');
       }
       if (tab === 'feuds') {
-        await page.click('#feud-start');
+        await startList(page);
         await page.click('#feud-start-table button[id^="feud-start-pick-"]');
         await r.waitForSelector('#feud-start-form');
         await visit('Start a feud');
@@ -35333,37 +35329,39 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
-  // 1711. A feud taken back takes its premise with it (I502, the owner's testing: undone, it was still there), and so does a start
-  // form that's cancelled or turned to another pair.
+  // 1711. A feud taken back takes its premise with it (I502, the owner's testing: undone, it was still there), and so does one
+  // picked on a page that's left or turned to another pair: each opens again on the story that fits best (I529).
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 3 });
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const ids = await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id));
-    const open = async (id) => { await page.click('#' + id); await page.waitForSelector('#feud-start-form'); const [a, b] = id.replace('feud-start-pick-', '').split('-'); return { sel: `#feud-premise-${a}-${b}`, k: `${a}-${b}` }; };
-    const value = (f) => page.$eval(f.sel, (e) => e.value);
-    const one = await open(ids[0]);
-    const kind = await page.$eval(one.sel, (s) => [...s.options].map((o) => o.value).find((v) => v && v !== 'none'));
-    await page.selectOption(one.sel, kind);
-    const picked = await value(one);
-    await page.click('#feud-start-cancel');
-    const cancelled = await value(await open(ids[0]));
-    await page.selectOption(one.sel, kind);
+    const open = async (id) => { await page.click('#' + id); await page.waitForSelector('#feud-start-form'); const [a, b] = id.replace('feud-start-pick-', '').split('-'); return `${a}-${b}`; };
+    const k = await open(ids[0]), first = await startStory(page), kind = ['size', 'lastWord', 'oldGuard'].find((x) => x !== first), other = `#feud-story-${k}-${kind}`;
+    await page.click(other);
+    const picked = await startStory(page);
+    await page.click('#feud-start-close');
+    await startList(page);
+    await open(ids[0]);
+    const left = await startStory(page);
+    await page.click(other);
     await open(ids.at(-1));
-    const turned = await value(await open(ids[0]));
-    await page.selectOption(one.sel, kind);
+    await open(ids[0]);
+    const turned = await startStory(page);
+    await page.click(other);
     await page.click('#feud-start-go');
-    await page.waitForSelector(`#feud-toggle-${one.k}`);
-    if (!(await page.$(`#feud-undo-${one.k}`))) await page.click(`#feud-toggle-${one.k}`);
-    await page.click(`#feud-undo-${one.k}`);
+    await page.waitForSelector(`#feud-toggle-${k}`);
+    const started = (await saved(page)).premiseDesk;
+    if (!(await page.$(`#feud-undo-${k}`))) await page.click(`#feud-toggle-${k}`);
+    await page.click(`#feud-undo-${k}`);
     await page.waitForSelector('#feud-start');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
-    const undone = await value(await open(ids[0]));
-    check(picked === kind && cancelled === '' && turned === '' && undone === '' && errors.length === 0,
-      `a premise picked for a new feud goes when the form is cancelled, turned to another pair, or the feud is undone (${JSON.stringify({ kind, picked, cancelled, turned, undone, errors })})`);
+    await startList(page);
+    const desk = (await saved(page)).premiseDesk;
+    await open(ids[0]);
+    const undone = await startStory(page);
+    check(picked === kind && left === first && turned === first && undone === first && JSON.stringify(started ?? null) !== JSON.stringify(desk ?? null) && !JSON.stringify(desk ?? null).includes(k.split('-').sort().join('|')) && errors.length === 0,
+      `a story picked for a new feud goes when the page is left, turned to another pair, or the feud is undone (${JSON.stringify({ first, kind, picked, left, turned, undone, started, desk, errors })})`);
     await ctx.close();
   }
 
@@ -35414,14 +35412,13 @@ async function webkitOffice(browser) {
     await scratchRun(page, { seed: 4 });
     const g = await saved(page), of = (id) => g.world.wrestlers[id], who = (id) => of(id).ringName ?? of(id).name;
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const pairs = (await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id.replace('feud-start-pick-', '').split('-')))).filter(([a, b]) => of(a).alignment !== of(b).alignment);
     const told = [];
     for (const [a, b] of pairs) {
       await page.click(`#feud-start-pick-${a}-${b}`);
-      await page.waitForSelector(`#feud-premise-${a}-${b}`);
-      await page.selectOption(`#feud-premise-${a}-${b}`, 'size');
+      await page.waitForSelector(`#feud-story-${a}-${b}-size`);
+      if ((await startStory(page)) !== 'size') await page.click(`#feud-story-${a}-${b}-size`);
       const [heel, hero] = of(a).alignment === 'heel' ? [a, b] : [b, a], text = (await page.textContent('#feud-start-form')).replace(/\s+/g, ' ');
       if (!text.includes(`${who(heel)} keeps getting away with it until ${who(hero)} cuts`)) told.push((text.match(/Cut Him Down to Size: [^.]*/) ?? [text])[0].slice(0, 160));
     }
@@ -35835,9 +35832,7 @@ async function webkitOffice(browser) {
     const turn = async () => { await page.click('#tab-roster'); await page.click('#talent-tab-roster'); await talentRow(page, hero); await page.click(`#turn-${hero}`); };
     const pitch = async () => {
       await page.click('#tab-feuds');
-      if (await page.$('#feud-start-cancel')) await page.click('#feud-start-cancel');
-      if (!(await page.$('#feud-start-table'))) await page.click('#feud-start');
-      await page.waitForSelector('#feud-start-table');
+      await startList(page);
       await page.fill('#feud-start-table-search', billed(hero));
       const pick = await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs, [h, hs]) => bs.map((b) => b.id).find((id) => { const p = id.replace('feud-start-pick-', '').split('-'); return p.includes(h) && hs.some((x) => p.includes(x)); }), [hero, heels]);
       if (!pick) return { pick: null };
@@ -35964,7 +35959,7 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 3, level: 'easy' });
     const pages = {}, read = async (name) => { pages[name] = await page.evaluate(() => [...[...document.body.children].filter((e) => !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(e.tagName)).map((e) => e.textContent), ...[...document.querySelectorAll('[title], [aria-label]')].map((e) => `${e.title} ${e.getAttribute('aria-label') ?? ''}`)].join(' ')); };
-    await page.click('#tab-feuds'); await page.click('#feud-start'); await page.waitForSelector('#feud-start-table');
+    await page.click('#tab-feuds'); await startList(page);
     await read('feuds');
     await toWeek(page);
     await page.click('#confirm-owner');
@@ -39276,6 +39271,163 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     check(Object.values(seen).every((x) => x.first && x.wide > 150 && x.clear) && errors.length === 0, `2004. The ticket on About and Credits ${JSON.stringify({ seen, errors })}`);
+  }
+  // 2040. Start a feud as a page (I529, backlog 201): the whole roster on a wall of faces with their sides, the booker's
+  // first idea already laid out with both pictures large, and one press on anybody bringing up his best opponents in order.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    const w = (await saved(page)).world, men = w.promotion.roster.filter((id) => w.wrestlers[id].status === 'active');
+    await page.click('#tab-feuds'); await page.click('#feud-start'); await raw.waitForSelector('#feud-wall'); await raw.waitForTimeout(900);
+    const read = () => page.evaluate(() => ({
+      wall: [...document.querySelectorAll('#feud-wall .nf-face')].map((b) => [b.id.slice(9), b.querySelector('.nf-side').textContent, b.getAttribute('aria-label')]),
+      who: [...document.querySelectorAll('#feud-wall [aria-pressed="true"]')].map((b) => b.id.slice(9)), ideas: [...document.querySelectorAll('.nf-idea')].map((b) => [b.id.slice(10), Number(b.textContent.match(/heat (\d\.\d\d) by/)?.[1])]),
+      pair: [...document.querySelectorAll('.nf-pair .fk-corner')].map((x) => x.dataset.id), drawn: [...document.querySelectorAll('.nf-pair .fk-corner img')].filter((i) => i.naturalWidth > 200 && i.getBoundingClientRect().height > 200).length,
+      heat: Number(document.getElementById('feud-start-heat')?.textContent), title: document.getElementById('feud-foes-title')?.textContent, names: document.getElementById('feud-pair-title')?.textContent,
+      foes: [...document.querySelectorAll('.nf-foe')].map((b) => [b.id.slice(9), Number(b.querySelector('strong')?.textContent.replace(/^Heat /, '')), b.getAttribute('aria-pressed'), b.querySelector('.nf-why')?.textContent]), all: document.getElementById('feud-foes-all')?.textContent ?? null, focus: document.activeElement?.id }));
+    const a = await read(), used = a.ideas.flatMap(([k]) => k.split('-'));
+    check(a.wall.length === men.length && men.every((id) => a.wall.some(([x, side, label]) => x === id && side === w.wrestlers[id].alignment && label.includes(w.wrestlers[id].ringName ?? w.wrestlers[id].name)))
+      && a.ideas.length === 3 && new Set(used).size === 6 && a.ideas.every(([, heat], k) => heat > 1 && (!k || heat <= a.ideas[k - 1][1])) && a.pair.join('-') === a.ideas[0][0] && a.heat === a.ideas[0][1] && a.drawn === 2 && a.who.join() === a.pair[0],
+      `Start a feud opens on the roster's faces, the booker's three ideas and the first of them large (${JSON.stringify({ ...a, wall: a.wall.length })})`);
+    const him = men.find((id) => !used.includes(id));
+    await raw.click(`#feud-who-${him}`); await raw.waitForTimeout(900);
+    const b = await read(), hot = b.foes.map(([, heat]) => heat);
+    await raw.click('#feud-foes-all'); await raw.waitForTimeout(700);
+    const c = await read(), third = c.foes[2][0];
+    await raw.click(`#feud-foe-${third}`); await raw.waitForTimeout(900);
+    const d = await read();
+    check(b.who.join() === him && b.pair.join() === [him, b.foes[0][0]].join() && b.focus === `feud-who-${him}` && b.title === `Best against ${w.wrestlers[him].ringName ?? w.wrestlers[him].name}` && b.foes.length === 6 && b.foes[0][2] === 'true' && b.heat === hot[0] && hot.every((x, k) => !k || x <= hot[k - 1]) && b.foes.every((x) => x[3]?.length > 5)
+      && b.all === `See all ${men.length - 1}` && c.foes.length === men.length - 1 && d.pair.join() === [him, third].join() && d.heat === d.foes[2][1] && d.who.join() === him && errors.length === 0,
+      `anybody pressed is matched with his best opponent, and any other can be picked (${JSON.stringify({ him, b: { ...b, wall: 0 }, d: [d.pair, d.heat, d.who] })}; ${errors})`);
+    await ctx.close();
+  }
+
+  // 2041. What's on the page is what starts: another date and another story each move the heat and the booker's words, the
+  // story shown goes with the feud, and with none pressed it starts on none (I529).
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    const read = () => page.evaluate(() => ({ heat: Number(document.getElementById('feud-start-heat').textContent), says: document.getElementById('feud-start-says').textContent, on: document.querySelector('.nf-date[aria-pressed="true"]')?.id, dates: [...document.querySelectorAll('button.nf-date')].map((b) => [b.id, b.textContent]), label: document.getElementById('feud-curve').getAttribute('aria-label'), focus: document.activeElement?.id }));
+    const start = async (n) => { // the page on the nth idea
+      await page.click('#tab-feuds'); await page.click('#feud-start'); await raw.waitForSelector('.nf-idea'); await raw.waitForTimeout(700);
+      const ids = await page.evaluate(() => [...document.querySelectorAll('.nf-idea')].map((b) => b.id)); if (n) { await raw.click(`#${ids[n]}`); await raw.waitForTimeout(700); }
+      return ids[n].slice(10);
+    };
+    const k = await start(0), [a, b] = k.split('-'), first = await read(), story = await startStory(page), later = first.dates.find(([id]) => id !== first.on);
+    await raw.click(`#${later[0]}`); await raw.waitForTimeout(700); const moved = await read();
+    await raw.click(`#feud-story-${k}-${story}`); await raw.waitForTimeout(700); const plain = await read(), none = await startStory(page);
+    await raw.click(`#feud-story-${k}-${story}`); await raw.waitForTimeout(700); const back = await read();
+    await raw.click('#feud-start-go'); await raw.waitForSelector(`#feud-toggle-${k}`);
+    const one = await saved(page), end = Number(later[0].split('-').at(-1)), of = (g, x, y) => g.premiseDesk?.set[[x, y].sort().join('|')];
+    const script = one.scripts.find((x) => [...x.who].sort().join() === [a, b].sort().join());
+    check(first.heat > 1 && moved.heat !== first.heat && moved.on === later[0] && moved.focus === later[0] && moved.says !== first.says && moved.label.includes(`to ${moved.heat.toFixed(2)} on`) && none === 'none' && plain.heat < moved.heat && /No story on it/.test(plain.says) && back.heat === moved.heat
+      && script?.end === end && of(one, a, b) === story && !errors.length, `another date and another story move the heat and the words, and the feud starts on what's shown (${JSON.stringify({ first, moved, plain, back, story, script, desk: one.premiseDesk })}; ${errors})`);
+    const k2 = await start(0), s2 = await startStory(page); await raw.click(`#feud-story-${k2}-${s2}`); await raw.waitForTimeout(700); await raw.click('#feud-start-go'); await raw.waitForSelector(`#feud-toggle-${k2}`);
+    const two = await saved(page), got = of(two, ...k2.split('-'));
+    check(k2 !== k && got === 'none' && of(two, a, b) === story && !errors.length, `a feud started with no story pressed has none, and the first keeps its own (${JSON.stringify({ k2, s2, desk: two.premiseDesk })})`);
+    await ctx.close();
+  }
+
+  // 2042. Start a feud from the keyboard (I529): one stop on the wall, the arrows through the faces, and the focus stays on
+  // what was pressed.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-feuds'); await raw.focus('#feud-start'); await raw.keyboard.press('Enter'); await raw.waitForSelector('#feud-wall');
+    const at = () => page.evaluate(() => document.activeElement?.id ?? ''), seen = [await at()];
+    const stops = await page.evaluate(() => [...document.querySelectorAll('#feud-wall button')].filter((b) => b.tabIndex === 0).length), wall = await page.evaluate(() => [...document.querySelectorAll('#feud-wall button')].map((b) => b.id));
+    for (let i = 0; i < 6 && !/^feud-who-/.test(await at()); i++) await raw.keyboard.press('Tab');
+    seen.push(await at()); const from = wall.indexOf(seen[1]);
+    await raw.keyboard.press('ArrowRight'); seen.push(await at());
+    await raw.keyboard.press('ArrowDown'); seen.push(await at());
+    await raw.keyboard.press('Enter'); await raw.waitForTimeout(300); seen.push(await at());
+    const pair = await page.evaluate(() => document.querySelector('.nf-pair .fk-corner').dataset.id), cols = await page.evaluate(() => window.getComputedStyle(document.querySelector('.nf-grid')).gridTemplateColumns.split(' ').length);
+    await raw.keyboard.press('Tab'); seen.push(await at());
+    check(seen[0] === 'feud-start-title' && stops === 1 && from >= 0 && seen[2] === wall[from + 1] && seen[3] === wall[from + 1 + cols] && seen[4] === seen[3] && seen[3] === `feud-who-${pair}` && /^feud-idea-/.test(seen[5]) && !errors.length,
+      `the wall is one stop, the arrows go through it and Enter picks without losing the place (${JSON.stringify({ seen, stops, cols, pair })}; ${errors})`);
+    await ctx.close();
+  }
+
+  // 2043. Champion's Start a feud has no forecast on it (I529): no heat to come, no curve, no stars; the order, the reasons and
+  // the dates stay, and the feud still starts.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3, level: 'hard' });
+    await page.click('#tab-feuds'); await startList(page);
+    await raw.waitForTimeout(500);
+    const r = await page.evaluate(() => { const p = document.getElementById('feud-start-panel'); return { text: p.innerText.replace(/\s+/g, ' '), hidden: [...p.querySelectorAll('[title], [aria-label]')].map((e) => `${e.title} ${e.getAttribute('aria-label') ?? ''}`).join(' '), curve: !!p.querySelector('#feud-curve, #feud-start-heat, #feud-start-stars, .nf-line'), dates: p.querySelectorAll('button.nf-date').length, foes: [...p.querySelectorAll('.nf-foe')].map((e) => e.innerText.replace(/\s+/g, ' ')), rows: p.querySelectorAll('#feud-start-table tbody tr').length }; });
+    const told = [r.text, r.hidden].join(' ').match(/\b\d\.\d+\b|★|\bheat (?:by|of) \S+ \d/gi);
+    const id = await page.evaluate(() => document.querySelector('.nf-idea').id.slice(10)); await raw.click('#feud-start-go'); await raw.waitForSelector(`#feud-toggle-${id}`);
+    check(!told && !r.curve && r.dates >= 1 && r.foes.length === 6 && r.foes.every((t) => /fit|nobody to|No story/.test(t)) && r.rows > 10 && !errors.length, `Champion's Start a feud keeps the order, the reasons and the dates, and forecasts nothing (${JSON.stringify({ told, ...r, text: r.text.slice(0, 300), hidden: 0 })}; ${errors})`);
+    await ctx.close();
+  }
+
+  // 2044. Who can't start one says so (I529): a man already feuding is grey on the wall with the reason, and pressing him
+  // changes nothing; the button in his file opens the page on that wrestler; the list of every pair opens, picks and shuts.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-feuds'); await page.click('#feud-start'); await raw.waitForSelector('.nf-idea');
+    const [a, b] = (await page.evaluate(() => document.querySelector('.nf-idea').id.slice(10))).split('-');
+    await raw.waitForTimeout(700); await raw.click('#feud-start-go'); await raw.waitForSelector(`#feud-toggle-${a}-${b}`); await raw.waitForTimeout(700);
+    await page.click('#feud-start'); await raw.waitForSelector('#feud-wall');
+    const see = () => page.evaluate(() => ({ off: [...document.querySelectorAll('#feud-wall [aria-disabled="true"]')].map((e) => [e.id.slice(9), e.querySelector('.nf-name').textContent, e.getAttribute('aria-label')]), pair: [...document.querySelectorAll('.nf-pair .fk-corner')].map((x) => x.dataset.id), list: !!document.getElementById('feud-start-table'), said: document.getElementById('feud-start-list')?.getAttribute('aria-expanded') }));
+    const one = await see(); await raw.waitForTimeout(700); await raw.click(`#feud-who-${a}`, { force: true }); await raw.waitForTimeout(400); const two = await see();
+    check(one.off.length === 2 && one.off.map((x) => x[0]).sort().join() === [a, b].sort().join() && one.off.every((x) => x[1] === 'In a feud' && /In a feud$/.test(x[2])) && !one.pair.some((x) => [a, b].includes(x)) && two.pair.join() === one.pair.join() && !one.list && one.said === 'false',
+      `two men in a feud are grey on the wall and say why, and pressing one changes nothing (${JSON.stringify({ a, b, one, two })})`);
+    await raw.waitForTimeout(700); await raw.click('#feud-start-list'); await raw.waitForSelector('#feud-start-table'); const open = await see(), pick = await page.evaluate(() => document.querySelectorAll('#feud-start-table [id^="feud-start-pick-"]')[7].id);
+    await raw.click(`#${pick}`); await raw.waitForTimeout(900); const laid = await see(), shown = await page.evaluate(() => { const r = document.querySelector('.nf-pair').getBoundingClientRect(); return r.top >= -1 && r.bottom <= window.innerHeight + 1; });
+    await raw.waitForTimeout(400); await raw.click('#feud-start-list'); await raw.waitForTimeout(300); const shut = await see();
+    check(open.said === 'true' && laid.pair.join('-') === pick.slice(16) && laid.list && shown && !shut.list && shut.pair.join() === laid.pair.join(), `the list of every pair opens, lays out the pair picked and brings it into sight, and goes away again (${JSON.stringify({ pick, open: open.said, laid, shown, shut: shut.list })})`);
+    const him = (await saved(page)).world.promotion.roster.find((id) => ![a, b, ...shut.pair].includes(id));
+    await raw.waitForTimeout(700); await page.click('#tab-roster'); await page.click('#talent-tab-roster'); await talentRow(page, him); await page.click(`#talent-start-feud`); await raw.waitForSelector('#feud-wall');
+    const his = await see(); check(his.pair[0] === him && !errors.length, `Start a feud in a wrestler's file opens the page on that wrestler (${JSON.stringify({ him, his: his.pair })}; ${errors})`);
+    await ctx.close();
+  }
+
+  // 2045. Start a feud fits (I529): eight sizes, both text sizes, both themes, with the choices and the list open. Nothing runs
+  // off the page or out of its box, the names never cover a face, a thumb can hit every control on a phone, and the words read.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], bad = []; let looked = 0;
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-feuds'); await startList(page); await startPlan(page);
+    const fit = (tag) => page.evaluate((t) => {
+      const out = [], w = window.innerWidth; let n = 0;
+      if (document.documentElement.scrollWidth > w) out.push(`page ${document.documentElement.scrollWidth}`);
+      for (const e of document.querySelectorAll('#feud-start-panel *')) {
+        if (!e.checkVisibility() || e.closest('.sr-only, .sim-table-wrap, option')) continue;
+        const r = e.getBoundingClientRect();
+        for (const x of e.childNodes) {
+          if (x.nodeType !== 3 || !x.textContent.trim() || e.closest('option')) continue;
+          const words = document.createRange(); words.selectNodeContents(x);
+          for (const b of words.getClientRects()) {
+            n++;
+            if (b.left < -1 || b.right > w + 1) out.push(`off ${x.textContent.slice(0, 24)}`);
+            const box = e.closest('.nf-pair') ?? e.closest('button, .nf-box, .nf-name'), q = box?.getBoundingClientRect();
+            if (q && (b.right > q.right + 1.5 || b.left < q.left - 1.5 || (!box.matches('.nf-pair') && (b.bottom > q.bottom + 2 || b.top < q.top - 2)))) out.push(`cut ${x.textContent.slice(0, 24)}`);
+          }
+        }
+        if (w <= 760 && e.matches('button:not(.name), select, summary') && (r.height < 43.5 || r.width < 43.5)) out.push(`small ${e.id || e.textContent} ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+      const box = document.querySelector('.nf-pair').getBoundingClientRect(), art = document.querySelector('.nf-pair .fk-corner').getBoundingClientRect(), names = [...document.querySelectorAll('.nf-pair .fk-bill .name')].map((e) => e.getBoundingClientRect());
+      if (Math.min(...names.map((x) => x.top)) - art.top < Math.min(130, art.height * .5)) out.push(`names over the faces ${Math.round(Math.min(...names.map((x) => x.top)) - art.top)} of ${Math.round(art.height)}`);
+      if (names[0].right > names[1].left || box.height < 180) out.push('the picture');
+      const dates = [...document.querySelectorAll('.nf-date')].map((e) => e.getBoundingClientRect()); for (let i = 1; i < dates.length; i++) if (dates[i].left < dates[i - 1].right - .5 && dates[i].top < dates[i - 1].bottom - 1) out.push('two dates meet');
+      return { n, out: out.map((x) => `${t} ${x}`) };
+    }, tag);
+    for (const [w, h] of [[1656, 930], [1280, 800], [1100, 900], [820, 1180], [700, 900], [640, 360], [390, 844], [320, 568]]) {
+      await raw.setViewportSize({ width: w, height: h });
+      for (const text of ['standard', 'largest']) {
+        await page.evaluate((x) => { document.documentElement.dataset.text = x; }, text); await raw.waitForTimeout(400);
+        const r = await fit(`${w} ${text}`); looked += r.n; bad.push(...r.out);
+      }
+    }
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((x) => { document.documentElement.dataset.theme = x; }, theme); await raw.waitForTimeout(300);
+      bad.push(...(await lowContrast(page, '#feud-start-panel :not(option)')).map(([t, k]) => `${theme} "${t.slice(0, 30)}" ${k}`));
+    }
+    check(looked > 1500 && !bad.length && !errors.length, `Start a feud fits eight sizes in both text sizes and both themes (${looked} pieces of text; ${JSON.stringify([...new Set(bad)].slice(0, 40))}; ${errors})`);
+    await ctx.close();
   }
 
   await browser.close();

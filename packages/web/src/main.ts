@@ -7326,7 +7326,7 @@ function pairPremise(pv: BookerView, a: string, b: string): ProgramPremise | nul
   return kind ? premiseFor(pv, { premises: [{ a, b, kind }] }, a, b)?.premise ?? null : null;
 }
 /** The booker's route for a pair (D182): the same for either order, on every asking. */
-const routePick = (pv: BookerView, a: string, b: string): RoutePick => pickRoute(pv, a, b, game!.world.identity.seed, pairPremise(pv, a, b));
+const routePick = (pv: BookerView, a: string, b: string, premise: ProgramPremise | null = pairPremise(pv, a, b)): RoutePick => pickRoute(pv, a, b, game!.world.identity.seed, premise);
 /**
  * A script's beats, the booker's way (D182): walked forward along a route (his pick unless one is given), each week one
  * he'd book. Without his view (no week to read), the bigger draw goes over dirty and the blowoff is clean, as before.
@@ -7522,7 +7522,7 @@ const townById = (id: string | undefined): Town | undefined => (id === undefined
 const townNameOf = (id: string): string => townById(id)?.name ?? id;
 /** The Feuds tab (page only): the row open, Start a feud (open, and the pair being started) and Take it over's choices. */
 let feudOpen: string | null = null;
-let feudStart: { form: FeudForm | null } | null = null;
+let feudStart: BoardPage['feudStart'] = null;
 let feudTake: FeudForm | null = null;
 /** The booker's own feud calls this week, before the owner's (D209): what taking a call back goes back to. */
 let bookerFeuds: { week: number; feuds: WeekCards['feuds'] } = { week: -1, feuds: undefined };
@@ -17498,7 +17498,7 @@ const feudPage: BoardPage = {
   get feudTake() { return feudTake; }, set feudTake(value: FeudForm | null) { feudTake = value; },
   get feudStart() { return feudStart; }, set feudStart(value: BoardPage['feudStart']) { feudStart = value; },
   get bookerFeuds() { return bookerFeuds; }, get shortlistBack() { return shortlistBack; },
-  noClassic, classicWeek, horizon, forecastBout, deskTries, stepScripted, pairFaces, setPremise, starRange,
+  noClassic, classicWeek, horizon, forecastBout, deskTries, stepScripted, pairFaces, shortName, setPremise, starRange,
   programNow, ic, wkNo, classicShort, divOfId, canMeet, classic, spanOf, showWords, who, decemberOpen,
   premiseChosen, routePick, afterScriptChange, endOptions, reschedulePlan, addScript, heatAfter, loopNightsOf,
   startedView, removeScript, routeLabel, routeReason, boutLink, rescheduleScript, setRoute, shortlistBackLink,
