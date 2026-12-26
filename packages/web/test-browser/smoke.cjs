@@ -22201,13 +22201,13 @@ async function webkitOffice(browser) {
     road.verdict.goals[2].met = true;
     const profit = await read(road);
     if (!['+$33,045.34', '$178,853.08', '$211,898.42'].every(t => profit.goals.includes(t))) bad.push(profit);
-    // An exact tie stays in card order. A better headliner that also settled a feud earns both credits just once.
+    // An exact tie goes to the main event (I542). A better headliner that also settled a feud earns both credits just once.
     road.verdict.won = road.verdict.goals[0].met = true;
     main.blowoff = true;
     main.official = payoff.official = 3.25;
     const tied = await read(road);
-    if (!tied.heading.includes(payoff.a) || !tied.goals.includes('Right on the 3.25★ target') ||
-        !tied.goals.includes(main.a) || !await page.raw.$('#judged-match details')) bad.push(tied);
+    if (!tied.heading.includes(main.a) || !tied.goals.includes('Right on the 3.25★ target') ||
+        !tied.goals.includes(payoff.a) || !await page.raw.$('#judged-match details')) bad.push(tied);
     main.official = 4;
     road.difficulty = 'easy';
     const dual = await read(road);
