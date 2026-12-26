@@ -1654,6 +1654,22 @@ async function marketPosition(page, save) {
   await page.waitForSelector(save.resultsDue ? '#results-continue' : '#confirm-owner', { timeout: 60000 });
 }
 // Edit the expanded save. Editing the packed balance would exercise damage recovery instead of a fold.
+async function farewellRun(browser, step = 0) {
+  const run = await fresh(browser), { page } = run;
+  await scratchRun(page, { seed: 7, level: 'hard' });
+  const g = await saved(page);
+  g.world.promotion.cash = -50000000;
+  await marketPosition(page, g);
+  const r = page.raw;
+  for (let k = 0; k < 12 && !(await r.$('#promotion-close')); k++) {
+    if (await r.$('#results-continue')) await r.click('#results-continue');
+    else await page.click('#delegate-run');
+    await r.waitForSelector('#confirm-owner, #results-continue, #plan-ask, #promotion-close', { timeout: 60000 });
+    if (await r.$('#plan-anyway')) await r.click('#plan-anyway');
+  }
+  if (step) await page.evaluate(i => document.querySelector('[data-farewell="' + i + '"]')?.click(), step);
+  return run;
+}
 async function failingPromotion(page) {
   await scratchRun(page);
   const s = await saved(page);
@@ -5714,10 +5730,11 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#confirm-owner, .verdict, #plan-ask', { timeout: 60000 });
       if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
     }
-    const end = await page.textContent('.panel.desk').catch(() => '');
-    // A promotion's fold ends on its own close (Task 9): the fold month and a line for each closed year.
-    check(years.join() === '1953,1952' && /closed its doors in January 1954/.test(end) && /1953 · cash/.test(end) && /1952 · cash/.test(end) && !/1954 · cash/.test(end) && !!(await page.$('#close-new')) && errors.length === 0,
-      `the Books keep a line a year; a fold in a partial year ends the run on the promotion's close with the years before it (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
+    await page.raw.click('#fw-skip');
+    const end = await page.textContent('#promotion-close');
+    const kept = await page.$$eval('.fw-sheet tbody th', xs => xs.map(x => x.textContent));
+    check(years.join() === '1953,1952' && /closed its doors in January 1954/.test(end) && kept.join() === '1952,1953,1954' && !!(await page.$('#close-new')) && errors.length === 0,
+      'the Books keep both full years and the farewell adds the partial January to the sheet');
     await ctx.close();
   }
   // 49. D135 S4: the Version 245 draft. It opens on Booker's picks (14, the allowance spent); Clear leaves nothing to start with; the
@@ -6013,8 +6030,9 @@ async function webkitOffice(browser) {
       if (await page.$('#results-continue')) await page.click('#results-continue'); else if (await page.$('#review-continue')) await page.click('#review-continue');
       await page.waitForSelector('#promotion-close, #results-continue, #review-continue', { timeout: 60000 });
     }
+    await page.raw.click('#fw-skip');
     const end = (await page.textContent('#app')).replace(/\s+/g, ' ');
-    check(ends.length > 1 && ends.slice(0, -1).every((t) => /^The week \d+ next year big show/.test(t)) && /Lamplight Classic \(Dec\. \d+\)/.test(ends.at(-1)) && next.every((t) => /Jan\.|Feb\./.test(t)) && !strip && /closed its doors in December 1952/.test(end) && /1952 · cash/.test(end) && !/1953 · cash/.test(end) && errors.length === 0,
+    check(ends.length > 1 && ends.slice(0, -1).every((t) => /^The week \d+ next year big show/.test(t)) && /Lamplight Classic \(Dec\. \d+\)/.test(ends.at(-1)) && next.every((t) => /Jan\.|Feb\./.test(t)) && !strip && /closed its doors in December 1952/.test(end) && await page.$$eval('.fw-sheet tbody th', xs => xs.map(x => x.textContent).join()) === '1952' && errors.length === 0,
       `in week 52 the Feuds count toward next year's Classic and say so, December's strip closed; a fold that week reads the year's review, then the close with that year's line (${ends.slice(0, 2).join(' / ')} … ${ends.at(-1)}; ${next.join(', ')})`);
     await ctx.close();
   }
@@ -20766,10 +20784,138 @@ async function webkitOffice(browser) {
     check(g.world.promotion?.title?.name === 'Heavyweight Championship' && g.world.promotion.title.crowning === 8 && g.world.promotion.title.holder === null && errors.length === 0,
       `Delegate at Week 2 accepts the office's proposal: the belt, crowned at Week 8 (${JSON.stringify({ title: g.world.promotion?.title, week: g.world.week, errors })})`);
   }
+  // 1400. The last Courier opens on the closing date and has three records even on Champion.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    const lead = await page.evaluate(() => [document.querySelector('.fw-paper h2')?.innerText, document.querySelector('#close-date')?.innerText, document.querySelectorAll('.fw-side button').length]);
+    check(lead[0] && /1952/.test(lead[1]) && lead[2] === 3 && !errors.length, '1400. The last paper has a headline, the closing date and three records on Champion');
+    await ctx.close();
+  }
+
+  // 1401. All the facts on the front page have a way back from their source.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    const links = page.locator('.fw-paper button');
+    const n = await links.count();
+    let returned = 0;
+    for (let i = 0; i < n; i++) {
+      await links.nth(i).click();
+      if (await page.locator('#promotion-close dialog[open]').count()) {
+        await page.keyboard.press('Escape');
+        if (await links.nth(i).evaluate(b => b === document.activeElement)) returned++;
+      }
+    }
+    check(n >= 4 && returned === n && !errors.length, '1401. Each Courier record opens and Escape returns to its link');
+    await ctx.close();
+  }
+
+  // 1402. Even a single week leaves a picture, with seven empty places.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 1);
+    check(await page.locator('.fw-frame').count() === 1 && await page.locator('.fw-nail').count() === 7 && !errors.length, '1402. A short promotion leaves one picture and seven nails');
+    await ctx.close();
+  }
+
+  // 1403. Keyboard from a year to the actual bill and back.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 1);
+    const frame = page.locator('.fw-frame').first();
+    if (await frame.count()) {
+      await frame.press('Enter');
+      await page.locator('#fw-bill').press('Enter');
+    }
+    const bill = await page.locator('#promotion-close dialog[open]').allTextContents();
+    await page.keyboard.press('Escape');
+    check(/1952/.test(bill.join()) && /minutes?/.test(bill.join()) && await page.evaluate(() => document.activeElement.matches('.fw-frame')) && !errors.length, '1403. A frame opens the dated card and hands focus back');
+    await ctx.close();
+  }
+
+  // 1404. Six names lead, the booker speaks last.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 2);
+    const g = await saved(page);
+    const n = new Set(g.reports.flatMap(r => r.nights.flatMap(n => n.matches.flatMap(m => m.ids)))).size;
+    check(await page.locator('.fw-who').count() === 6 && await page.locator('.fw-who,.fw-mini').count() === n && await page.locator('.fw-crew > :last-child.fw-booker').count() && !errors.length, '1404. Everybody on the bills, followed by the booker');
+    await ctx.close();
+  }
+
+  // 1405. Reduced motion starts with the lights out.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => document.querySelector('[data-farewell="3"]')?.click());
+    check(await page.locator('.fw-sign.out').count() && !(await page.locator('.fw-sign i').count()) && !errors.length, '1405. With less motion the sign is dark from the start');
+    await ctx.close();
+  }
+
+  // 1406. A partial year belongs on the sheet, with the closing balance and both sides of the story.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    await page.evaluate(() => document.querySelector('#fw-skip')?.click());
+    const g = await saved(page), money = Math.round(Math.abs(g.reports.at(-1).cashAfter) / 100).toLocaleString('en-US');
+    const text = (await page.locator('.fw-sheet').allTextContents()).join();
+    check(text.includes('−$' + money) && text.includes('What did it') && text.includes('What was working') && await page.locator('.fw-sheet tbody tr:not(.fw-line)').count() === 1 && !errors.length, '1406. Skip reaches the partial year and explains the loss');
+    // A tablet's columns are narrow: a dollar figure never breaks across two lines.
+    await ctx.pages()[0].setViewportSize({ width: 820, height: 1180 });
+    await page.waitForTimeout(600);
+    const broken = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('.fw-sheet tbody tr:not(.fw-line) td')].slice(-2);
+      for (const c of cells) c.textContent = c.textContent.replace(/[\d,]+/, '1,015,266'); // as wide as a whole career's gate
+      return cells.map((c) => { const r = document.createRange(); r.selectNodeContents(c); return [c.checkVisibility(), new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size]; });
+    });
+    check(broken.length === 2 && broken.every(([drawn, rows]) => drawn && rows === 1), `1406. The sheet's dollar figures stay on one line at 820 px (${JSON.stringify(broken)})`);
+    await ctx.close();
+  }
+
+  // 1407. A reload midway and the player's next press.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 1);
+    await page.reload();
+    await continueRun(page);
+    await page.raw.waitForSelector('#promotion-close');
+    const step = await page.evaluate(() => document.querySelector('[aria-current="step"]')?.textContent);
+    if (step) await page.locator('#fw-next').press('Enter');
+    check(step === 'The wall' && await page.locator('.fw-booker').count() && !errors.length, '1407. Continue comes back to the wall, then Enter says goodbye');
+    await ctx.close();
+  }
+
+  // 1408. The narrowest page, every stop at Largest.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => { document.documentElement.dataset.text = 'largest'; });
+    const fits = [];
+    for (let i = 0; i < 5; i++) {
+      const control = page.locator('[data-farewell="' + i + '"]');
+      if (!(await control.count())) break;
+      await control.press('Enter');
+      fits.push(await page.evaluate(() => {
+        const step = document.querySelector('#promotion-close [aria-current="step"]');
+        return step && parseFloat(getComputedStyle(step, '::before').width) > 0 && document.documentElement.scrollWidth <= window.innerWidth
+          && document.querySelector('#promotion-close').scrollWidth <= window.innerWidth;
+      }));
+    }
+    check(fits.length === 5 && fits.every(Boolean) && !errors.length, '1408. At 320 px the keyboard reaches all five steps without sideways scrolling');
+    await ctx.close();
+  }
+
+  // 1409. Keep the picture, print just the page.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 4);
+    let picture;
+    if (await page.locator('#fw-picture').count()) {
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.raw.click('#fw-picture')]);
+      picture = fs.readFileSync(await dl.path());
+    }
+    await page.emulateMedia({ media: 'print' });
+    check(picture?.toString('ascii', 1, 4) === 'PNG' && await page.isVisible('.fw-sheet') && !await page.isVisible('#close-new') && !errors.length, '1409. Save the keepsake as a PNG or print it without the controls');
+    await ctx.close();
+  }
+
   // 306. The close on January 1, 1960 (Promotion Mode release 1, Task 9). A promotion saved at Week 415 (the measured eight-year
   // fixture), imported through Load Game: Week 415 runs, then Run Week 416 leads to the results, the 1959 review (shown once,
   // its button reading On to the close) and the final screen: January 1, 1960, a line for each of eight years, the wins
-  // earned since the promotion began (one of two in the record), and Browse the archive, Export career, Start a new
+  // earned since the promotion began (one of two in the record), and Open the archive, Export the career, Start a new
   // promotion. No Week 417 and no Play ahead; nothing is granted. A reload offers Continue and lands on the same screen
   // without the review. Then a fold: an early promotion with its cash forced low closes with the fold title and the same buttons.
   {
@@ -20799,17 +20945,21 @@ async function webkitOffice(browser) {
     await R.click('#review-continue');
     await R.waitForSelector('#promotion-close', { timeout: 60000 });
     const closeState = () => R.evaluate(() => ({
-      title: document.getElementById('desk-title')?.textContent ?? '', date: document.getElementById('close-date')?.textContent ?? '',
-      years: [...document.querySelectorAll('#close-years li')].map((l) => l.textContent), earned: [...document.querySelectorAll('#close-earned li')].map((l) => l.textContent),
+      title: document.querySelector('.fw-sheet h2')?.textContent ?? '', date: document.querySelector('#close-earned summary')?.textContent ?? '',
+      years: [...document.querySelectorAll('.fw-sheet tbody tr:not(.fw-line)')].map(l => [...l.cells].map(c => c.textContent)), earned: [...document.querySelectorAll('#close-earned li')].map((l) => l.textContent),
       buttons: ['close-archive', 'close-export', 'close-new'].map((id) => document.getElementById(id)?.textContent ?? null),
       review: !!document.getElementById('year-review'), ahead: !!document.getElementById('play-ahead'), text: document.body.innerText }));
+    const date = await R.textContent('#close-date');
+    await R.click('#fw-next');
+    const frames = await page.locator('.fw-frame').count();
+    await R.click('#fw-skip');
     const fin = await closeState();
     const g1 = await saved(page);
     const wins1 = await R.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('payoff-wins')).wins).sort().join());
     check(wk416 === 416 && /^Review 1959/.test(next) && review.title === '1959 in review' && review.next === 'On to the close ▶' && !review.ahead
-      && fin.title === 'Port Quinlan Wrestling' && fin.date === 'January 1, 1960' && fin.years.length === 8 && fin.years[0].startsWith('1952 · ') && fin.years[7].startsWith('1959 · ')
-      && fin.years.every((y) => / · cash [−$]/.test(y) && / · the Classic: / .test(y) && / · champion /.test(y)) && fin.earned.length === 1 && /^The First Champion · won /.test(fin.earned[0])
-      && fin.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && !fin.review && !fin.ahead && !/Week 417|Play ahead/.test(fin.text)
+      && fin.title === 'Port Quinlan Wrestling' && fin.date === 'January 1, 1960' && fin.years.length === 8 && date === fin.date && frames === 8 && fin.years[0][0] === '1952' && fin.years[7][0] === '1959'
+      && fin.years.every((y, i) => y[4].includes('$') && y[1].includes(g1.reviews[i].classic.main.a) && y[2] === (g1.reviews[i].title?.holder ?? '—')) && fin.earned.length === 1 && /^The First Champion · won /.test(fin.earned[0])
+      && fin.buttons.join('|') === 'Open the archive|Export the career|Start a new promotion' && !fin.review && !fin.ahead && !/Week 417|Play ahead/.test(fin.text)
       && g1.world.week === 416 && g1.lastReviewedYear === 8 && g1.verdict?.finished === true && !g1.award && wins1 === 'first-champion,road' && errors.length === 0,
       `Week 416 leads to the 1959 review, then January 1, 1960 with eight year lines, the wins since it began and three buttons; no Week 417, no grant (${JSON.stringify({ wk416, next, review, fin: { ...fin, text: undefined }, wins1, errors })})`);
     // Reload: Continue offers the closed promotion, and the final screen comes back without the review.
@@ -20858,12 +21008,14 @@ async function webkitOffice(browser) {
       await FR.waitForSelector('#confirm-owner, #results-continue, #plan-ask, #promotion-close', { timeout: 60000 });
       if (await FR.$('#plan-anyway')) await FR.click('#plan-anyway');
     }
-    const folded = await FR.evaluate(() => ({ title: document.getElementById('desk-title')?.textContent ?? '', date: document.getElementById('close-date')?.textContent ?? '', years: document.getElementById('close-years')?.textContent ?? '',
+    const closingDate = await FR.evaluate(() => document.querySelector('#close-date')?.textContent);
+    await FR.click('#fw-skip');
+    const folded = await FR.evaluate(() => ({ title: document.querySelector('#close-earned p')?.textContent, years: [...document.querySelectorAll('.fw-sheet tbody th')].map(el => el.textContent),
       buttons: ['close-archive', 'close-export', 'close-new'].map((id) => document.getElementById(id)?.textContent ?? null), earned: document.getElementById('close-earned')?.textContent ?? '' }));
     const gf = await saved(f.page);
     await f.ctx.close();
-    check(/^.+ closed its doors in (January|February|March) 1952$/.test(folded.title) && / 1952$/.test(folded.date) && /No year closed/.test(folded.years) && /No wins earned since/.test(folded.earned)
-      && folded.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && gf.world.status === 'folded' && !gf.award && f.errors.length === 0,
+    check(/^.+ closed its doors in (January|February|March) 1952$/.test(folded.title) && / 1952$/.test(closingDate) && folded.years.join() === '1952' && !gf.reviews?.length && /No wins earned since/.test(folded.earned)
+      && folded.buttons.join('|') === 'Open the archive|Export the career|Start a new promotion' && gf.world.status === 'folded' && !gf.award && f.errors.length === 0,
       `a folded promotion closes with its own title and the same three buttons (${JSON.stringify({ folded, errors: f.errors })})`);
   }
   // 307. A zero-win promotion, delegated for a year, never mentions a title (Promotion Mode release 1, acceptance 3). On two
@@ -24526,6 +24678,8 @@ async function webkitOffice(browser) {
       if (await R.$('#plan-anyway')) await R.click('#plan-anyway');
     }
     const archive = async () => {
+      await R.waitForSelector('#promotion-close');
+      if (await R.$('#fw-skip')) await R.click('#fw-skip');
       await R.click('#close-archive');
       await R.click('#tab-roster');
       return page.evaluate(() => document.querySelector('#roster-profile')?.textContent ?? '');
@@ -26419,8 +26573,19 @@ async function webkitOffice(browser) {
       return route.fulfill({ status: 404 });
     });
     const quiet = await blocked.newPage();
-    await quiet.addInitScript(() => { window.__soundLog = []; });
+    await quiet.addInitScript(() => {
+      window.__soundLog = [];
+      // The opening falls back to the hall if pressed before the armory decodes.
+      // Observe its own preload. Network idle alone does not mean a painting is ready.
+      const decode = window.HTMLImageElement.prototype.decode;
+      window.HTMLImageElement.prototype.decode = function () {
+        const ready = decode.call(this);
+        if (this.src.includes('/intro/armory-')) ready.then(() => { window.__armoryReady = true; }, () => {});
+        return ready;
+      };
+    });
     await quiet.goto(PAGE, { waitUntil: 'networkidle' });
+    await quiet.waitForFunction(() => window.__armoryReady);
     await quiet.keyboard.press('Enter');
     const armory = await quiet.locator('.intro-shot[data-beat="armory"]').count();
     await quiet.waitForSelector('.intro-shot[data-beat="hall"]');
@@ -34056,7 +34221,8 @@ async function webkitOffice(browser) {
     await listenForMusic(page);
     await newRun(page);
     // The goals slide over Home; the Office is a page of its own (I524).
-    await page.waitForSelector('#goals-open', { timeout: 60000 });
+    // Waiting through the desk helper can open the headliner over Goals while the page mounts.
+    await page.raw.waitForSelector('#goals-open', { timeout: 60000 });
     await page.raw.click('#goals-open');
     await page.waitForSelector('#campaign-goals[open]');
     await page.waitForSelector('#music-note');

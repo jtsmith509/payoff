@@ -14,9 +14,11 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 ### 59. A year from scratch: the booking's memory and the office's screens (raised 2026-12-05, D185)
 
-**Status:** partly built — the settled rules are built for new sandbox runs (D187, D188, I260, I261); the booker's and the Courier's lines, the authored scenarios and the other items remain · D185, `docs/SETTLED-PLAN.md`
+**Status:** partly built. New sandbox runs use the settled rules (D187, D188, I260, I261). Version 337 (I470) adds the December material to Promotion Mode's review. See D185 and `docs/SETTLED-PLAN.md`.
 
-**Shipped in Version 334 (I467):** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [A career's last edition](queue/Q91-last-edition.md) (Q91).
+**Shipped in Version 334 (I467):** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88).
+
+**Open:** the authored scenarios, payoff scheduling, development assignments, balance, December's budget and the feud plan.
 
 - **Stan remembers what a payoff settled.** A longer record of settled pairs than the town rules' (a blowoff clears those): a recent settlement costs a pair when Stan starts a feud or picks a challenger; a title claim, a disputed result or another identifiable development lifts it, and becomes the Courier's headline when the pair returns. The test case: one pair holding all five reigns of a year, and a pair blown off twice still billed "finally catches". Measure first, as D182 did: how often a settled pair returns, and how soon. *Built for new sandbox runs (D187, D188, I260, I261, docs/SETTLED-PLAN.md): the crowd and the booker both remember; returns within 26 weeks 73% → 14%. Still to do: the booker's line when he passes over or brings back a settled pair, and the Courier's headline naming what reopened it (step 3); and the authored scenarios, each once its goals are measured with the rules (Road's December blowoff and Channel 6's renewal lean on the best pair: AI wins 13 → 5 and 11 → 1).*
 - **Stan spreads the payoffs.** On a big show, which feud the night sells, which finishes underneath, which waits for another town or month (roster, crowd and calendar pressure); a second or third payoff still makes the card when it earns it. Today a feud due ends on the next big show (`runningPrograms`).
@@ -24,7 +26,7 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 - **Balance, over several starts:** cash doubled and every renewal kept in one Normal run; check across seeds before tuning.
 - **The December budget leads with the house:** the projected house and the last comparable gate first; the production multiplier in the detail.
 - **Reserve the main event and the title bout from the feud plan;** and the results credit the owner's main event when the owner moved it (the results said "his main event" after the player put the payoff on top and added the title).
-- **The year-end review as an artifact:** the accountant's close, the title's lineage, the December clipping, Most Improved with before and after; name the critic's and the official stars wherever both appear.
+- **Built in Version 337 (I470).** The Promotion review adds the year's title changes, the December clipping and Most Improved before and after when both readings survive. The accountant's close stays in the table. The farewell names the official and critic separately.
 
 **From 60** (2026-12-24): a prospect's plan is the same tool as a development assignment. Say who the prospect works with, who talks, where and for how long, then what changed and whether to move them up.
 
@@ -89,15 +91,13 @@ The owner's art pack (`packages/web/art/regulars/README.md`, "What to paint next
 
 An outside audit played all six storylines and proposed Promotion Mode: an eight-season career, 1952–1960, in which standalone storyline wins unlock features for new promotions. **Its five bugs are fixed** (I362, Version 229): the Vacant Belt's "first champion", Office edits dropped by Delegate and Play ahead, Road's headliner plan missing its last start week, winning verdicts that marked unneeded routes ✗, and Channel 6's Home goal stuck on the renewal (with the c6-w38 question's $7,000).
 
-**Status:** release 1 built (Version 230, D236, I363): New Game opens on Promotion Mode, an eight-season career from Tuesday, January 1, 1952 to January 1, 1960; The First Champion's win earns championships for the next promotion (the belt letter, the detour and return, Stan's belt proposal, the close). The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer, once open questions, are settled in D236. In Version 243 (I376), the title and Load Game name the unread paper, year review or dated close. See 116.
+**Status:** release 1 built (Version 230, D236, I363): New Game opens on Promotion Mode, an eight-season career from Tuesday, January 1, 1952 to January 1, 1960; The First Champion's win earns championships for the next promotion (the belt letter, the detour and return, Stan's belt proposal, the close). The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer, once open questions, are settled in D236. In Version 243 (I376), the title and Load Game name the unread paper, year review or dated close. Version 337 adds the farewell (I470). See 116 and 192.
 
-**Queued:** [A career's last edition](queue/Q91-last-edition.md) (Q91).
+**Built in Version 337 (I470).** [The farewell](../design/farewell/built/) adds the last Courier and the eight-year ledger to a completed or folded promotion. The year opens the rest of its Books. Print or save a picture from To keep. See 192.
 
 **Open:**
 - The other five stories (Three Saturdays, Road to December, Channel 6, the Television Bids, The Vacant Belt) as career introductions, locks and awards, in the spec's suggested order; Channel 6's release also switches on the Television Bids gate.
 - The schedule planner for many stories (release 1 has one window, written as data so the planner can replace it).
-- The final Courier, the last edition of a career.
-- The eight-year ledger.
 - Faster late-career saves: after the final review's fixes a Save As click at Week 415 measures 97 to 119 ms in desktop Chromium (was 196 to 270), most of it the one deflate a new week's save runs (about 66 ms in node); backups, unchanged saves and the slot listing no longer deflate or inflate. Phones will be slower. The rest of the fix is a deferred or batched write, which must keep the crash safety the win grant relies on, and a Load Game that doesn't read every row on each render. (Compacting old weeks is not needed: a Week 415 save packs to 183,508 characters against a 400,000 room check.)
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
@@ -558,15 +558,11 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). **Approved** (D254): built as drawn, with the booker speaking last, as Version 337 (I470, checks 1400–1409). It takes in 98 and Q91's part of 59. Briefed for Codex as [Q128](queue/Q128-the-farewell.md).
+**Status:** built in Version 337 (I470, D254, Q128, checks 1400–1409). The [five steps](../design/farewell/built/) open from the career's close and Load Game. A final Courier leads to the wall, the company with the booker's last words, the marquee going dark and a printable page. A fold gets a frame for each year played and the account of what failed and what worked. The paper leads with the oddest true thing in that career, and the wall hangs a different moment each year. See 98 and 59.
 
 The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
 
-**Today** the last page is the promotion's name, a date, one line of figures for each year, the stories you've won, and three buttons. No faces, no belt, no matches, and nothing about how you ran the place.
-
-**The game already keeps** each year's best match, biggest crowd, Classic and closing cash, every title reign, every feud and how it ended, and who left and why. So a farewell can be about this career, not a set of figures. A goodbye that could belong to any other career hasn't done its job.
-
-**To settle:** what it's made of (the paper's last front page, the office wall coming down, the people who were there), how long it runs, and what a promotion that went broke gets.
+**Open:** none for the approved [drawing](../design/farewell/).
 
 ### 202. A roster page as good as the best (raised 2026-12-24)
 
