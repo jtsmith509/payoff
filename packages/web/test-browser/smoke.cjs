@@ -20762,8 +20762,8 @@ async function webkitOffice(browser) {
       await control.press('Enter');
       fits.push(await page.evaluate(() => {
         const step = document.querySelector('#promotion-close [aria-current="step"]');
-        return step && parseFloat(getComputedStyle(step, '::before').width) > 0 && document.documentElement.scrollWidth <= innerWidth
-          && document.querySelector('#promotion-close').scrollWidth <= innerWidth;
+        return step && parseFloat(getComputedStyle(step, '::before').width) > 0 && document.documentElement.scrollWidth <= window.innerWidth
+          && document.querySelector('#promotion-close').scrollWidth <= window.innerWidth;
       }));
     }
     check(fits.length === 5 && fits.every(Boolean) && !errors.length, '1408. At 320 px the keyboard reaches all five steps without sideways scrolling');
