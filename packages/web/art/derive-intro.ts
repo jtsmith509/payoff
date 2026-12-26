@@ -7,7 +7,7 @@
  *   pnpm art:intro
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -49,6 +49,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const here = dirname(fileURLToPath(import.meta.url));
   const out = join(here, 'intro/derived');
   const files = await deriveIntro(join(here, '../../..'), out);
+  // The closing sign shares the directory, but the opening must never fetch it.
+  const art = join(here, '../../../design/farewell/img');
+  copyFileSync(join(art, 'marquee-close.webp'), join(out, 'marquee-4061a17c.webp'));
+  copyFileSync(join(art, 'marquee-close-ladder.webp'), join(out, 'ladder-667ba205.webp'));
+  copyFileSync(join(art, 'marquee-close-crate.webp'), join(out, 'crate-2c4d9e3c.webp'));
   const total = readdirSync(out).length - 1;
   console.log(`intro: ${total} paintings written to art/intro/derived (${Object.keys(files).join(', ')})`);
 }

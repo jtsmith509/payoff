@@ -5,6 +5,7 @@
  * has seen it (`lastReviewedYear`). Pure: no DOM or storage, tested directly.
  */
 import { calendarWeek, type FallScore, type StipulationKind, type World } from '@payoff/engine';
+import { dateShort, saturdayOf } from './civil';
 import { nameIn, type MatchLine, type NightLine, type WeekPayroll, type WeekReport, type WeekTv } from './report';
 
 export function classicReviewLine(m: Pick<FactMatch, 'a' | 'b' | 'winner' | 'finish'>, belt?: MatchLine['belt']): string {
@@ -123,6 +124,26 @@ export function closeYear(facts: YearFacts, world: World): YearReview {
     changes: t.lineage.filter((r) => r.won >= facts.first && r.won <= facts.last).length, prestige: t.prestige,
   } : undefined;
   return { ...structuredClone(facts), profit: rec ? rec.profit : null, prestige: rec ? rec.prestige : null, ...(title ? { title } : {}) };
+}
+
+/** A pending December review still has its closing world. Compare the same measure at
+ * both ends, never the booker's changing estimates or an old review's invented start. */
+export function reviewClippings(r: YearReview, world: World, reports: readonly WeekReport[],
+  headline: (w: World['wrestlers'][string]) => number, paper: (r: WeekReport) => string[]): [string, string][] {
+  const weeks = reports.filter(w => w.week >= r.first && w.week <= r.last);
+  const changes = weeks.flatMap(w => w.champ ? [dateShort(saturdayOf(w.week)) + ' · ' + (w.champ.name ?? 'vacant')] : []);
+  const rows: [string, string][] = [];
+  if (changes.length) rows.push(['The title', changes.join(' → ')]);
+  const issue = weeks.find(w => w.week === r.classic?.week) ?? weeks.findLast(w => saturdayOf(w.week).getUTCMonth() === 11);
+  if (issue) rows.push(['December’s clipping', paper(issue).join(' ')]);
+  const improved = r.improved;
+  if (improved && r.growthTrue && world.week === r.last) {
+    const ids = world.promotion?.roster.filter(id => nameIn(world, id) === improved.name) ?? [];
+    const id = ids.length === 1 ? ids[0] : undefined;
+    const before = id && r.growthTrue[id], w = id && world.wrestlers[id];
+    if (before && w) rows.push(['Most improved · before and after', improved.name + ' · ' + before[0].toFixed(1) + ' → ' + headline(w).toFixed(1)]);
+  }
+  return rows;
 }
 
 /** The review still to show: the latest closed year, if the player hasn't seen it. */
