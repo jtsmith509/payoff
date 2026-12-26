@@ -10734,7 +10734,7 @@ async function webkitOffice(browser) {
       const s = await saved(page);
       check(/The Television Bids/.test(entry) && /12 weeks/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
         && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && /Port Adair not reached/.test(office.market[0]) && /Port Adair, \w+: its Saturday can be booked once you sign/.test(office.market[1]) && /Port Adair not reached/.test(office.market[2]) && office.prio === 'bids'
-        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Net at least \$26,500 including the net from guaranteed future weeks/.test(office.money)
+        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Net at least \$25,500 including the net from guaranteed future weeks/.test(office.money)
         && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
         && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)
         && weeks.length > 0 && /Port Adair|never run/.test(mhelp)
@@ -10799,7 +10799,7 @@ async function webkitOffice(browser) {
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
         && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 2 && /^aired$/i.test(tvRows[0]) && tvRows.slice(1).every((r) => (r.match(/ vs /g) ?? []).length === 2)
         && narrow.page <= 390 && narrow.report <= 390 && narrow.amounts
-        && /^You won (The deal netted \$[\d,.]+ including guarantees|.+ caught on in \d+ towns outside Port Quinlan|Port Adair drew [\d,]+)\.$/.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
+        && /^You won (The deal netted \$[\d,.]+ including guarantees|.+ caught on in \d+ towns outside Port Quinlan|Port Adair drew [\d,]+)\.$/.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$25,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line and both of each hour's bouts; the finale with the accountant's report (fitting a phone) and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, tvRows, end, narrow, errors })})`);
       await ctx.close();
     }
@@ -10808,11 +10808,10 @@ async function webkitOffice(browser) {
   // route, each is played through the page to its finale. Money: the Meridian network's half-hour, no new market, the
   // booker's picks on the air. A face: the Keystone hour with the office's prospect (the camera's favourite among the
   // bottom third by Star Power) talking every week and his bout as the hour's second. Port Adair: the network with its
-  // Saturday in week 50, the loop card's main event and its biggest star on the air. The money ending's bar is $26,500
-  // under the promo ends every new game has (D218; $26,000 under the feud rules alone, D209; $28,000 before).
+  // Saturday in week 50, the loop card's main event and its biggest star on the air. Money also needs the extra Classic gate (I533).
   {
     const ROUTES = [
-      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,500 or more/, not: [/45% recognition in 3 towns/, /A Saturday in Port Adair/] },
+      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$25,500 or more/, not: [/45% recognition in 3 towns/, /A Saturday in Port Adair/] },
       { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /45% recognition in 3 towns/, not: [/A Saturday in Port Adair/] },
       { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,300/, not: [/45% recognition in 3 towns/] },
     ];
@@ -21669,7 +21668,7 @@ async function webkitOffice(browser) {
         });
         if (!story.one || !story.fits || story.titles !== 2 || story.len !== [12, 12, 38, 8, 6, 12][index] + ' weeks' ||
           !story.rules.includes(index < 4 ? 'All three.' : index === 4 ? 'Any one in Week 28' : 'Required in Week 51') ||
-          (id === 'tv-bids' && !/full house[\s\S]+Also meet one target[\s\S]+\$26,500/.test(story.rules))) bad.push([id, width, story]);
+          (id === 'tv-bids' && !/full house[\s\S]+Also meet one target[\s\S]+\$25,500/.test(story.rules))) bad.push([id, width, story]);
       }
     }
     await ctx.close();
@@ -21834,7 +21833,7 @@ async function webkitOffice(browser) {
         'vacant-belt': /Week 17.*April 26/.test(home) && /end of the Week 21 show.*\$7,000.*500 Drawing Power/.test(text),
         'three-saturdays': /Week 25.*June 21/.test(home) && /Any one in Week 28.*July 12.*original price.*\$4,500.*10 Drawing Power since takeover.*3,000 or more.*2,400/.test(text),
         'tv-bids': /Week 41.*Oct\. 11/.test(home) && /Required in Week 51.*Dec\. 20/.test(text)
-          && text.includes('$' + (sc.classicLine / 100).toLocaleString('en-US')) && /full house.*Also meet one target.*\$26,500.*guaranteed.*45%.*three other towns.*1,300.*Port Adair/.test(text),
+          && text.includes('$' + (sc.classicLine / 100).toLocaleString('en-US')) && /full house.*Also meet one target.*\$25,500.*guaranteed.*45%.*three other towns.*1,300.*Port Adair/.test(text),
       };
       if (!wins[story] || (!['three-saturdays', 'tv-bids'].includes(story) && !text.includes('All three'))) bad.push([story, home, text]);
       for (const width of [1100, 430, 390, 320]) {
@@ -36455,6 +36454,49 @@ async function webkitOffice(browser) {
     check(out.new && out.unread && !out.read && out.next && !errors.length, `the opening letter stays closed for its career (${JSON.stringify({ out, errors })})`);
     await ctx.close();
   }
+  // 2080. Both money targets travel from the letters to the finale. The price warning clears on the first playable step.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '4');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#tab-home');
+    const letter = await page.evaluate(() => document.querySelector('#intro-endings').textContent);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const sc = (await saved(page)).scenario;
+    const target = '$' + ((sc.classicLine + 50000) / 100).toLocaleString('en-US');
+    const both = (t) => t.includes('$25,500') && t.includes(target);
+    const plan = await page.textContent('#bids-plan-money');
+    await page.click('#bids-plan-money-use');
+    for (let wk = 40; wk < 51; wk++) {
+      if (wk === 50) await pickPrice(page, '#sat-price', '200');
+      await playOfficeWeek(page);
+    }
+    await openOffice(page);
+    await page.toStep('#sat-price');
+    const warning = await page.textContent('#classic-price-warning');
+    const priority = await page.textContent('.office-priority[data-kind="bids-classic"]');
+    const widths = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) widths.push(width);
+    }
+    await page.click('#sat-up');
+    const raised = await page.$eval('#sat-price', (e) => e.getAttribute('aria-valuenow'));
+    const clear = await page.evaluate(() => !document.querySelector('#classic-price-warning') && !document.querySelector('#app').textContent.includes('lowest price'));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await playOfficeWeek(page);
+    const end = await page.textContent('#end-money');
+    check(both(letter) && both(plan) && both(end) && end.includes('Classic gate') && priority.includes(warning)
+      && warning === 'A full house at $2.00 brings in $8,000. You need $8,500. $2.25 is the lowest price that can.'
+      && raised === '225' && clear && !widths.length && !errors.length,
+      `The money targets stay fixed and raising Saturday to the named price clears both warnings (${JSON.stringify({ letter, plan, warning, priority, raised, clear, widths, end, errors })})`);
+    await ctx.close();
+  }
   // 1390. What the Classic must gross for the money ending (I469), on Jobber's money plan in territory 4: "on pace" in the
   // week after November's big Saturday gives way to what's there before the Classic sells a ticket and what that leaves it
   // to gross, said once; the week's own line says it at the Classic; and it's right about the finale, where a full house
@@ -36470,6 +36512,13 @@ async function webkitOffice(browser) {
     await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
+    // Replay the pre-I533 save shape, including the old single target and plan.
+    const old = await saved(page);
+    delete old.scenario.moneyGate;
+    await page.evaluate((x) => { localStorage.removeItem('payoff-last'); localStorage.setItem('payoff-road-to-december', x); }, JSON.stringify(old));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const words = (p) => p.evaluate(() => ({
       app: document.querySelector('#app').textContent,
       classic: document.querySelector('.office-priority[data-kind="bids-classic"]')?.textContent ?? null,

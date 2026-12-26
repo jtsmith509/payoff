@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { TV_BIDS, offerTerms, type Television } from '@payoff/engine';
 import { BIDS } from '../src/scenarios';
-import { classicLines, counterLabel, marketAnyway, offerSummary, classicLoss, classicRules, afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen, givenAway, givenList, marketFloorLine, marketOpen, marketReachText, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
+import { classicPriceWarning, classicLines, counterLabel, marketAnyway, offerSummary, classicLoss, classicRules, afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen, givenAway, givenList, marketFloorLine, marketOpen, marketReachText, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
 
 const C = loadPinnedConstants();
 const { world, scenario } = BIDS.start(3, C, undefined, { economy: { version: 1 }, style: BIDS.style!, presence: true, moves: true });
@@ -71,6 +71,13 @@ describe('The Television Bids at the Office', () => {
     expect(classicLines({ ...need, market: 2_000 }, 'Port Adair').hand).toContain('The Saturday in Port Adair about pays for itself.');
     // Behind before a ticket is sold reads as a loss, not as minus dollars.
     expect(classicLines({ ...need, kind: 'beyond', before: -120_000 }, 'Port Adair').hand).toBe('About $1,200 down before the Classic sells a ticket; the ending needs $26,500.');
+  });
+  it('distinguishes the fixed minimum from the estimate after pay', () => {
+    const need = { kind: 'made', before: 2_700_000, bar: 2_550_000, gate: 850_000, tickets: 3_400, price: 250, seats: 4_000, market: null } as const;
+    expect(classicLines(need, 'Port Adair', 850_000).last).toContain('minimum gate of $8,500');
+    const more = classicLines({ ...need, kind: 'house', gate: 900_000, tickets: 3_600 }, 'Port Adair', 850_000);
+    expect(more.last).toContain('about $9,000 after allowing for pay');
+    expect(more.last).not.toContain('$8,500');
   });
   it('gives the figures of booking a weak house anyway, and leaves the choice alone (I469)', () => {
     expect(marketAnyway({ house: 900, gate: 180_000, costs: 189_250, net: 13_250 })).toBe('Booked anyway, it takes in about $2,000 and costs about $1,900: a profit of about $100.');
@@ -154,5 +161,15 @@ describe('The Television Bids at the Office', () => {
     expect(bidsEventLine('tv_bid_choice', { offer: 'local', answered: false }, name, term, 'Port Adair', wk)).toBe('The deadline passed without an answer: the office stays with Channel 6.');
     expect(bidsEventLine('tv_bid_choice', { offer: 'network', answered: true, from: 42 }, name, term, 'Port Adair', wk)).toContain('its first broadcast is week 42');
     expect(bidsEventLine('tv_bid_market', { week: 46 }, name, term, 'Port Adair', wk)).toBe('The office booked a Saturday in Port Adair, week 46.');
+  });
+});
+
+describe('Classic price warning', () => {
+  it('rounds the price up to the first playable step in territory 235', () => {
+    expect(classicPriceWarning(4000, 200, 850000, 25)).toBe('A full house at $2.00 brings in $8,000. You need $8,500. $2.25 is the lowest price that can.');
+    expect(classicPriceWarning(4000, 225, 850000, 25)).toBeNull();
+  });
+  it('says when no price can reach the gate', () => {
+    expect(classicPriceWarning(0, 200, 850000, 25)).toContain('No price');
   });
 });

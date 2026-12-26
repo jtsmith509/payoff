@@ -3,6 +3,7 @@
  * them, the owner's word on them from the page's draft to the engine's ask, the Classic's memory of what the air gave
  * away, and the lines the week's results tell. Pure, so it can be tested on its own.
  */
+import { goalMoney } from './story-goals';
 import {
   GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, MARKET, bidsProblems, calendarWeek, counterScore, givenKey, givenSince, guaranteedAfter, marketHouse, offerTerms, reachesMarket,
   type AddedSaturday, type BidsDecision, type Cents, type BidsState, type ClassicNeed, type MarketNight, type CounterId, type FinishType, type NetworkOffer, type OfferId, type Television,
@@ -10,6 +11,15 @@ import {
 
 /** The Office's draft of the owner's word on the bids: an answer, a counter (instead of an answer), the new market's Saturday. */
 export interface BidsDraft { accept?: OfferId | 'local'; counter?: { offer: OfferId; term: CounterId }; market?: number }
+
+/** Saturday's stepper recentres after every click, so its current top step is not a cap. */
+export function classicPriceWarning(seats: number, price: number, gate: number, step: number): string | null {
+  if (seats * price >= gate) return null;
+  const lowest = Math.ceil(gate / (seats * step)) * step;
+  const at = (p: number) => `$${(p / 100).toFixed(2)}`;
+  const next = Number.isSafeInteger(lowest) ? `${at(lowest)} is the lowest price that can.` : 'No price can reach that gate.';
+  return `A full house at ${at(price)} brings in ${goalMoney(seats * price)}. You need ${goalMoney(gate)}. ${next}`;
+}
 
 const dollars = (cents: number) => `${cents < 0 ? '−' : ''}$${Math.round(Math.abs(cents) / 100).toLocaleString('en-US')}`;
 
@@ -39,11 +49,18 @@ const nearly = (cents: number) => dollars(Math.round(Math.abs(cents) / 10_000) *
  * that leaves the Classic, in dollars and in tickets at Saturday's price; `last`, the same after the week's own line has
  * said what every ending needs.
  */
-export function classicLines(n: ClassicNeed, market: string): { hand: string; need: string; last: string } {
+export function classicLines(n: ClassicNeed, market: string, moneyGate?: number): { hand: string; need: string; last: string } {
   const at = `$${(n.price / 100).toFixed(2)}`, over = `more than a full house pays at ${at}.`;
   const counted = n.market === null ? '' : Math.abs(n.market) < 5_000 ? ` The Saturday in ${market} about pays for itself.`
     : ` That counts ${n.market > 0 ? `about ${nearly(n.market)} from` : `a loss of about ${nearly(n.market)} on`} the Saturday in ${market}.`;
   const hand = `About ${nearly(n.before)}${n.before < 0 ? ' down' : ''} before the Classic sells a ticket; the ending needs ${dollars(n.bar)}.${counted}`;
+  if (moneyGate !== undefined) {
+    const minimum = n.gate === moneyGate;
+    const gate = minimum ? `the minimum gate of ${goalMoney(n.gate)}` : `about ${goalMoney(n.gate)} after allowing for pay`;
+    const paid = n.tickets > n.seats ? `more than a full house at ${at}` : `${n.tickets.toLocaleString('en-US')} tickets at ${at}`;
+    const need = `The Classic needs ${gate} (${paid}).`;
+    return { hand, need, last: `To clear ${goalMoney(n.bar)} including guarantees, the money ending needs ${gate} (${paid}).` };
+  }
   // The Saturday price's own row says that line in tickets.
   if (n.kind === 'made') return { hand, need: `So the Classic only has to gross the ${dollars(n.gate)} every ending needs.`, last: 'The money ending needs no more than that.' };
   const gate = nearly(n.gate), tickets = Math.min(n.seats, Math.ceil(n.tickets / 10) * 10).toLocaleString('en-US');

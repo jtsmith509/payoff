@@ -6654,6 +6654,12 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I533 (2026-12-26). The Classic decides the money ending (Version 399, backlog 226, D259 and D261).** New Television Bids stories need $25,500 clear including guarantees and a Classic gate $500 above the line every ending needs. The letters fix the gate. The saved scenario carries it through replay. Without it the original judge applies. Engine 0.80.0 stays in place.
+
+- **The Office.** The plan quotes the higher gate and says when it is an estimate after pay. The price warning uses only seats, price and the fixed gate. It names the first possible price without promising a crowd. Champion sees the facts alone.
+- **The finale.** Money shows both margins. A gate shortfall can cost Money while a face or a new market still wins.
+- **Checks.** Engine and web bids tests cover both thresholds, the common floor, the price in 235 and an unreachable gate. Browser 2080 takes both figures from the letters to the finale and raises a low price. Checks 132, 133, 319 and 321 read the new terms. Check 1390 plays the old terms. [Study and last-week checks](BIDS-REPORT.md).
+
 **I541 (2026-12-26). EVERY DATE A FEUD COULD BE SETTLED ON STAYS THERE TO PRESS (Version 407, backlog 240).** Page only. Found on
 the live site right after I529 went out: with a later date picked on Start a feud, an earlier one could lose its button, and
 getting back to it meant opening *Change how it goes*.

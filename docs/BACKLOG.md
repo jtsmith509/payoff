@@ -701,16 +701,9 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
-**Status:** [Q124 stopped after the fresh test](BIDS-REPORT.md#the-fixed-rule-on-territories-201240) under D255 and D259. With $25,500 clear and a Classic gate $500 above the common gate, the night decided 29 Jobber, 29 Veteran and 26 Champion runs out of 40. Wins fell by four, three and two respectively. The limit was three on each level. Version 399, I533 and checks 2080–2089 remain reserved.
+**Status:** Built in Version 399 (I533, D255, D259, D261). New stories require $25,500 clear including guarantees and a Classic gate $500 above the common gate. The Office warns when a sellout at the selected price cannot reach the second figure. Stories already in play keep their original terms.
 
-**Open:** [Decision for the owner](queue/reports/Q124.md#questions). Accept the four-win drop on Jobber for these fixed figures, or keep the current ending? The game still uses $26,500.
-
-The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 needed only the gate every ending requires and 17 couldn't reach it with a full house.
-
-- **Measure first,** on Q90's forty territories and forty fresh ones: what's there before the Classic, and what a weak, an ordinary and a full Classic each leave.
-- **Then set the goal for the territory** when the letters come, not one figure for all, so the night decides it in most territories. It's said once, in week 40, and doesn't move afterwards.
-- **Keep** how often each level of play wins the ending today, the other two endings, and what the money plan says about the gap (Version 336).
-- **New stories only.** One under way keeps its $26,500.
+**Open:** None. The owner accepted the [four fewer Jobber wins in 40](BIDS-REPORT.md#the-fixed-rule-on-territories-201240). The Classic decided 29 Jobber, 29 Veteran and 26 Champion runs.
 
 ### 227. A small, cheap roster makes too much money (raised 2026-12-25)
 

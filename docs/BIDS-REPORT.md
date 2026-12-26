@@ -1,10 +1,10 @@
 # The Television Bids — terms and bars
 
-## Q124 · Can the Classic decide the money ending? (D255, D259, backlog 226)
+## Q124 · Can the Classic decide the money ending? (D255, D259, D261, backlog 226)
 
 ### The fixed rule on territories 201–240
 
-**Stop before building.** The Classic decided enough runs on all three levels. Jobber lost four wins, one more than allowed. The [release owner's test](queue/reports/Q124.md#answer-from-the-release-owner-26-december-2026) required at least 20 decisions and a change of at most three wins in 40 **on each level**.
+**The owner accepted 26 Jobber wins against 30 (D261).** Version 399 uses both figures unchanged and adds the price warning. The Classic decided enough runs on all three levels. Jobber lost four wins, one more than allowed. The [release owner's test](queue/reports/Q124.md#answer-from-the-release-owner-26-december-2026) required at least 20 decisions and a change of at most three wins in 40 **on each level**.
 
 I ran 201–240 once on the study revision with the [same routes](#what-was-played), the office's price and both figures fixed before play. Money required **$25,500 clear, including guarantees**, and **a Classic gate $500 above the common gate**. All 120 runs reached the Classic. Every weak house cleared the common gate and missed Money's higher gate. A full house that met both conditions therefore made the night decisive. Wins use the actual crowd.
 
@@ -87,6 +87,14 @@ const decisive = weak !== null && (weakGate < need || weak < 2550000)
 A separate calculation checked each settlement in cents. Starting from the net before ticket sales, add gate and concessions and subtract the changes in payoffs and rent. This matched the replay in every case.
 
 </details>
+
+### Version 399 · What the money plan tells the player
+
+The office sets the money gate at the letters and remembers it. A story that started before Version 399 keeps its own terms. In week 51, the Office compares the price on the desk with the gate a sellout would bring. In 235 that makes $2.25 the first price that could work. It says nothing about how many people will buy tickets there.
+
+For Jobber and Veteran the plan takes the higher of the money gate and the estimate after pay. It uses the current road price and the middle of the existing forecast in each road town. In towns that sold out in the last four weeks, the crowd was limited by the hall. The plan uses the high end there. November supplies the fixed costs. This is still an estimate. Champion gets the two targets and the price warning alone.
+
+I checked the last-week advice against the actual gate and the judge on the original routes. In both 1–40 and 161–200 it called the result correctly 40 times out of 40 for Jobber and 40 out of 40 for Veteran. I used these runs to diagnose the estimate, so this is a regression check. The separate test on 201–240 stays closed.
 
 ### The earlier single-goal study
 
@@ -173,7 +181,7 @@ Keep the common gate and both other endings. Give Money two figures at the lette
 | 1–40 | 28 / 25 / 21 | 26 / 23 / 21 | 27 / 22 / 19 |
 | 161–200 | 25 / 28 / 22 | 24 / 27 / 21 | 25 / 27 / 21 |
 
-I chose these figures on 1–40 before opening the fresh results. Every win count here stayed within three. The owner accepted 22 on Champion and set the minimum at 20 on each level for the next forty. The money plan would quote whichever gate is higher, the one needed to cover the gap after pay or the extra $500 above the common gate. No rule has changed.
+I chose these figures on 1–40 before opening the fresh results. Every win count here stayed within three. The owner accepted 22 on Champion and set the minimum at 20 on each level for the next forty. The money plan would quote whichever gate is higher, the one needed to cover the gap after pay or the extra $500 above the common gate. Version 399 now applies this rule to new stories.
 
 <details>
 <summary>All 80 territories in dollars, with the eight-week goal</summary>
