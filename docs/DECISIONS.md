@@ -6682,7 +6682,8 @@ Since I523 each man has an answer of his own.
 **Checks:** 2190–2192; 350, 1920, 1922, 1924, 1968, 1969, 1994, 2150 and 2152 follow the new letters. `raise-letters.test.ts` (15), `inbox-desk.test.ts` (5 new), `raise-desk.test.ts` (1 new); `what-happened.test.ts` reads each reason from the new letters.
 
 **Fixed on the way:** a paper's place was measured while it was still sliding up, so a short one could open five pixels under the top bar; and *September 1952*,
-the longest month, crowded its brass frame.
+the longest month, crowded its brass frame. An older Chrome rounds each letter of small type to a whole pixel, which
+made that date up to 12% wider there, so the label asks for exact widths.
 
 **I547 (2026-12-26). THE SHOW REMEMBERS (Version 413, backlog 242).** Page only. The playtest of Version 392 watched one heel lose the opener in October and
 again in December, to two different men, with the same punch, the same comeback and the same raised hand: *"I'd like the second one to win by doing something
