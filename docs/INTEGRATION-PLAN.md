@@ -238,10 +238,10 @@ The release owner edits this table. Everyone else reads it.
 | The circuit's map and the company's file (BACKLOG 203 and 216) · **shipped** | 393 | I527 | 2010–2029 |
 | The full card, in pictures (BACKLOG 200) · **shipped** | 394 | I528 | 2030–2039 |
 | Start a feud, in pictures (BACKLOG 201) · **shipped** | 395 | I529 | 2040–2049 |
-| The Roster (BACKLOG 202) | 396 | I530 | 2050–2059 |
+| The Roster (BACKLOG 202) · **shipped** | 396 | I530 | 2050–2059 |
 | The television studio (BACKLOG 204) | 397 | I531 | 2060–2069 |
-| The Feuds tab, in pictures (BACKLOG 225) | 398 | I532 | 2070–2079 |
-| The Classic decides the money ending in Television Bids (BACKLOG 226) | 399 | I533 | 2080–2089 |
+| The Feuds tab, in pictures (BACKLOG 225) · **shipped** | 398 | I532 | 2070–2079 |
+| The Classic decides the money ending in Television Bids (BACKLOG 226) · **shipped** | 399 | I533 | 2080–2089 |
 | What the Safari playtest found (BACKLOG 228) · **shipped** | 400 | I534 | 2090–2099 |
 | More tunes, and the radio and Channel 6 on the air (BACKLOG 231 and 233) · **shipped** | 401 | I535 | 2100–2109 |
 | Straining faces, joined necks and a referee who matches (BACKLOG 182 and 235) · **shipped** | 402 | I536 | 2110–2119 |
@@ -251,7 +251,10 @@ The release owner edits this table. Everyone else reads it.
 | The promoter's desk, painted (BACKLOG 230) | 406 | I540 | 2150–2159 |
 | Every date on Start a feud (BACKLOG 240) · **shipped** | 407 | I541 | 2160–2169 |
 | What the second Safari playtest found (BACKLOG 241) | 408 | I542 | 2170–2179 |
-| Next free | 409 | I543 | 2180 onward |
+| The Broadcast Pick as a page of its own (BACKLOG 244) | 409 | I543 | 2180–2189 |
+| A raise letter from each wrestler (BACKLOG 243), if the owner says yes | 410 | I544 | 2190–2199 |
+| Streets in the right season (BACKLOG 220) | 411 | I545 | 2200–2209 |
+| Next free | 412 | I546 | 2210 onward |
 
 ## Shared files
 

@@ -47,7 +47,7 @@ function bestStory(pv: BookerView, a: string, b: string): { kind: PremiseKind | 
 
 let memo: { key: string; leads: StartLead[] } | null = null;
 /** Every pair that could start, best first, as the booker reads them this week. */
-function leadsNow(pv: BookerView): StartLead[] {
+export function leadsNow(pv: BookerView): StartLead[] {
   const g = page.game!, now = nowWeek(), pairs = startPairs() ?? [];
   const key = `${g.world.identity.seed}|${g.world.week}|${page.step?.kind === 'decision' ? page.step.decision.key : page.step?.kind}|${turnsThisWeek().join()}|${pairs.map((p) => p.a + p.b).join()}|${pv.roster.reduce((n, r) => n + r.starPower, [...pv.pairs.values()].reduce((n, x) => n + x.estHeat, 0))}`;
   if (memo?.key === key) return memo.leads;

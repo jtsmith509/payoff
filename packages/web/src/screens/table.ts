@@ -1,3 +1,4 @@
+import { gradeWords } from './roster-overview';
 import { cellText } from './formatters';
 import { h, type Child } from '../dom';
 import { sortShown, viewSort, type ViewSort } from '../list-sort';
@@ -45,7 +46,7 @@ export function closeRowMenus(keep: Element | null = null, focusBtn = false): vo
 interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void; /** The selected row left the shown rows (a search or filter hid it): drop the selection (Version 226). */ hidden?: () => void; /** The keys of the rows drawn, after paging (Version 227): what a panel may act on. */ shown?: (keys: readonly string[]) => void }
 /** A selecting row's click and keys: a click on the row (not on a control inside it), Enter or Space on the row itself. */
 const selectRow = (key: string, pick: (key: string) => void) => ({
-  onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details')) pick(key); },
+  onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details, label')) pick(key); },
   onkeydown: (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(key); } },
 });
 interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[]; /** A line under the row's figures, across it (Version 227). */ note?: (r: T) => Child; /** Rows only, no Compare (Version 227: lists picked from, not compared). */ noCompare?: true }
@@ -146,7 +147,7 @@ export function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArr
           onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && list && !list.hidden) { e.preventDefault(); e.stopPropagation(); closeRowMenus(null, true); return; } pickable?.onkeydown(e); } },
           h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
           list,
-          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, b.text, b.crowd ? [' ', powerMark(b.crowd)] : null)])) : null,
+          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, (id === 'roster-board' || id === 'free-agents') && /^(Ring|Talk|Look|Pot|Grade|Face|Heel) /.test(b.text) ? gradeWords(b.text) : b.text, b.crowd ? [' ', powerMark(b.crowd)] : null)])) : null,
           ((n) => (n === null || n === undefined || n === '' ? null : h('div', { class: 'pr-note' }, n)))(phone.note?.(r)),
           opts.fold?.(r) ?? null);
       })));

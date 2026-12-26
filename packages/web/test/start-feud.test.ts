@@ -46,6 +46,8 @@ describe('Start a feud', () => {
     const names = briefNames([['A', '"Mad Dog" Otto Wade'], ['B', 'Sam Wade'], ['C', 'The Iron Cobra'], ['D', 'Count Gunther von Brandenhoff']]);
     expect(Object.fromEntries(names)).toEqual({ A: 'Otto Wade', B: 'Sam Wade', C: 'Cobra', D: 'Brandenhoff' });
     expect(briefNames([['A', '"Sweet" Lou']]).get('A')).toBe('Lou');
+    const two = briefNames([['A', 'The Iron Cobra'], ['B', 'The Scarlet Cobra'], ['C', 'The Gladiator']]);
+    expect([two.get('A'), two.get('B'), two.get('C')]).toEqual(['Iron Cobra', 'Scarlet Cobra', 'Gladiator']);
   });
 
   it('says when the booker sees nothing between two, whatever the story would be', () => {

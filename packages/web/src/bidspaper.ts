@@ -171,7 +171,7 @@ export function accountantRows(x: { bids: BidsState; tv: Television | undefined;
     const nw = dealWeeks(network, bids.letters, bids.endWeek), Name = Cap(x.dealName ?? network.network!.name);
     rows.push({ key: 'network-fees', label: `${Name}'s fees, ${broadcasts(nw.n)}`, cents: nw.fees }, { key: 'network-production', label: `Production for ${Name.replace(/^The /, 'the ')}`, cents: -nw.production });
   }
-  if (x.after.weeks) rows.push({ key: 'after', label: `Guaranteed after the Classic: ${x.after.weeks} weeks still to come`, cents: x.after.net });
+  if (x.after.weeks) rows.push({ key: 'after', label: `Guaranteed after the Classic: ${x.after.weeks} week${x.after.weeks === 1 ? '' : 's'} still to come`, cents: x.after.net });
   rows.push({ key: 'net', label: 'What television brought the office', cents: rows.reduce((s, r) => s + r.cents, 0) });
   return rows;
 }
