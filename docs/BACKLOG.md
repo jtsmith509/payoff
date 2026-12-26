@@ -715,7 +715,7 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 225. The Feuds tab, in pictures (raised 2026-12-25)
 
-**Status:** to draw for the owner's yes, as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
+**Status:** **approved as drawn** (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
 
 **What's wrong today** (week three, four feuds, a wide window):
 
@@ -730,7 +730,7 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
-**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). [Q124](queue/Q124-the-classic-counts.md) measured it and stopped where its brief says to: no single money goal set in week 40 lets the Classic decide it, because the difference between just clearing the hall's gate and selling out is about $597. It proposes two figures instead, $25,500 clear **and** a Classic that draws $500 more than every ending needs. That decided 25, 28 and 22 of 40 fresh territories at the three levels, with each level winning about as often as today. A second condition is the owner's to say yes to.
+**Status:** approved (D255, D259), as Version 399 (I533, checks 2080–2089). [Q124](queue/Q124-the-classic-counts.md) measured it and stopped where its brief says to: no single money goal set in week 40 lets the Classic decide it, because the difference between just clearing the hall's gate and selling out is about $597. It proposes two figures instead, $25,500 clear **and** a Classic that draws $500 more than every ending needs. That decided 25, 28 and 22 of 40 fresh territories at the three levels, with each level winning about as often as today. The owner said yes to both (D259). Codex tests them once more on fresh territories, then builds.
 
 The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
 
@@ -795,7 +795,7 @@ The layout stays (387): the blotter, the open paper, the spike, the folder, the 
 
 ### 232. Your card, as the town sees it (raised 2026-12-25)
 
-**Status:** to be drawn for the owner's yes, together with the Feuds tab (225).
+**Status:** **approved as drawn** (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 405 (I539, checks 2140–2149).
 
 The owner, on Home in a big-show week with the card set and not yet run: *"Shouldn't we be using in universe artifacts like posters, announcements, etc. here?"*
 

@@ -240,14 +240,15 @@ The release owner edits this table. Everyone else reads it.
 | Start a feud, in pictures (BACKLOG 201) | 395 | I529 | 2040–2049 |
 | The Roster (BACKLOG 202) | 396 | I530 | 2050–2059 |
 | The television studio (BACKLOG 204) | 397 | I531 | 2060–2069 |
-| The Feuds tab, in pictures (BACKLOG 225), to be drawn for the owner's yes | 398 | I532 | 2070–2079 |
+| The Feuds tab, in pictures (BACKLOG 225) | 398 | I532 | 2070–2079 |
 | The Classic decides the money ending in Television Bids (BACKLOG 226) | 399 | I533 | 2080–2089 |
 | What the Safari playtest found (BACKLOG 228) · **shipped** | 400 | I534 | 2090–2099 |
 | More tunes, and the radio and Channel 6 on the air (BACKLOG 231 and 233) · **shipped** | 401 | I535 | 2100–2109 |
 | Straining faces, joined necks and a referee who matches (BACKLOG 182 and 235) · **shipped** | 402 | I536 | 2110–2119 |
 | The show opens on the hall its matches are drawn in (BACKLOG 234) · **shipped** | 403 | I537 | 2120–2129 |
 | The game's code travels squeezed (BACKLOG 238) · **shipped** | 404 | I538 | 2130–2139 |
-| Next free | 405 | I539 | 2140 onward |
+| Your card, as the town sees it (BACKLOG 232) | 405 | I539 | 2140–2149 |
+| Next free | 406 | I540 | 2150 onward |
 
 ## Shared files
 
