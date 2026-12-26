@@ -234,7 +234,7 @@ The release owner edits this table. Everyone else reads it.
 | Salary talks: he names his last price (BACKLOG 212) | 389 | I523 | 1960–1979 |
 | The Office as a page, buttons on paper, the Roster's names (BACKLOG 222) · **shipped** | 390 | I524 | 1980–1989 |
 | Your own cap on points (BACKLOG 224) · **shipped** | 391 | I525 | 1990–1999 |
-| The ticket logo in the game (BACKLOG 217) | 392 | I526 | 2000–2009 |
+| The ticket logo in the game (BACKLOG 217) · **shipped** | 392 | I526 | 2000–2009 |
 | The circuit's map and the company's file (BACKLOG 203 and 216) | 393 | I527 | 2010–2029 |
 | The full card, in pictures (BACKLOG 200) · **shipped** | 394 | I528 | 2030–2039 |
 | Start a feud, in pictures (BACKLOG 201) | 395 | I529 | 2040–2049 |

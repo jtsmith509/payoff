@@ -6648,6 +6648,18 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I526 (2026-12-26). THE TICKET GOES INTO THE GAME (Version 392, backlog 217).** Page only. The owner chose the ticket (D249, number 3) and approved where it goes (D254, page 8 of [design/next-pages](../design/next-pages/README.md)). Until now the browser tab showed an orange square with a P, a phone's home screen showed a picture of the page, and nothing in the game carried the ticket at all.
+
+- **One drawing.** `src/logo.ts` holds the ticket. Its letters are Big Shoulders Display at weight 900, traced into outlines, so a tab or a picture needs no typeface and the page doesn't carry a third weight for six letters. Its holes are cut out, never painted over, so it lies on anything.
+- **The first thing you see is your ticket.** "Press any key" (on a touch screen, "Tap to start") is printed on the stub. Press, and the stub comes off and falls while the show begins under it: no beat of the opening moved. With Motion off the ticket is simply gone.
+- **The title** carries the half the door leaves you, in place of the word. It's still the page's one heading, and still read out as "Payoff". A phone's cover loses the double lines above and below it.
+- **While the page arrives**, nothing shows for the first second. Then the ticket appears with eight holes, one punched for each eighth of the game's script that's here. A career or a test being set up shows the same ticket over the words that were there.
+- **About and Credits** open with it.
+- **Outside the page:** the tab's drawing keeps one notch a side and a bigger P, because at 16 pixels the row of holes closes up; a small picture stands by for a browser that can't show a drawn one; a phone's home screen gets the square ticket; and the picture sent with a link shows the ticket over the ring. `scripts/og-image.cjs` makes all four. The beta's link picture still says Beta.
+- **At a chat app's size** the name and the line under it read clearly in a card 300 pixels wide. An app that cuts the picture down to a small square loses the last letters, as it did before.
+- **Kept:** the plain word at the top of Settings and New Game, and the promotion's own mark, which is 216.
+- **Checks:** 2000–2004, 203, `logo.test.ts`.
+
 **I538 (2026-12-26). THE GAME'S CODE TRAVELS SQUEEZED (Version 404, backlog 238).** Page only. The page may be no bigger than 3 MiB (3,145,728 bytes, `docs/PLATFORM-PLAN.md`), and it had 32,822 left. The salary talks (389) put it 12,438 over. The limit is right, so it stays, and the code takes up less of it.
 
 - **The page goes from 3,112,906 bytes to 1,934,815.** The code is the largest thing in it, and it was the last large thing still written out in full. It's packed the way the styles and the long lists already are.
