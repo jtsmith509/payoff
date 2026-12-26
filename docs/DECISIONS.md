@@ -6667,8 +6667,10 @@ the Card tab: *"This needs to be a full page, not a slide out page."* The Office
 - **The layout.** The booker's line and the choices are down the left as rows, each with its faces, its figure and its odds; the set at home
   is large on the right with what the choice should do under it. A window of 1656 by 930 shows all of it. Under about 1,210 pixels the older
   layout stays, and a phone has one column.
-- **Television Bids' hour** keeps its lists (it books two bouts and a talker). They stand side by side in a wide window, which takes a third
-  off its length.
+- **Television Bids' hour** keeps its lists (it books two bouts and a talker). They stand side by side in a wide window: at 1656 pixels
+  across the page is 1,295 tall, and stacked it would be 1,889.
+- **One man alone fills the set,** and his place in the list, the way a pair does. In the panel he stood between two dark bars. All hundred
+  portraits were laid out in the crop: every face clears the frame and the caption.
 - What the station offers, what each offer does and what each level is told haven't changed.
 - **Checks:** 2180–2185 (every door and Back, the week button, the live call, nine sizes at two text sizes, contrast at two levels, Television
   Bids), each seen failing on the build before. `hub-next` has the week button's test.

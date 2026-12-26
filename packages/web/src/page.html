@@ -242,6 +242,8 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 700px) and (max-height: 740px) { .ad-asks .ad-room { height: 116px; } .ad-asks .ad-picture { height: 230%; transform: translate(-50.2%, -36%); }
 }
 /* ---- the broadcast on its own page (I543, backlog 244) ---- */
+/* One man alone fills the set, or his place in the list, as a pair does: close in, his chin above the caption. */
+.view-air :is(.ad-tube, .ad-faces):not(.two) :is(img, svg) { object-fit: cover; object-position: 50% 35%; } .view-air .ad-tube:not(.two) :is(img, svg) { object-position: 50% 42%; }
 /* The booker's line and the choices down the left; the set at home, large, and what the choice should do on the right. */
 .view-air { container: air / inline-size; }
 .view-air .desk-head .title-row > #desk-title { font: 900 34px/1 var(--display); text-transform: uppercase; letter-spacing: .01em; }
@@ -280,7 +282,7 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .view-air .ad-offers { grid-area: offers; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; align-content: stretch; gap: 8px; min-height: clamp(400px, calc(100svh - 468px), 640px); }
   .view-air .ad-offer { display: grid; grid-row: auto; grid-template-columns: 112px minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); gap: 2px 13px; padding: 9px 13px 9px 0; border-top-width: 2px; border-left: 6px solid var(--rc); align-items: start; }
   .view-air .ad-offer:hover { border-top-color: var(--ink); border-left-color: var(--rc); } .view-air .ad-offer.on { border-color: var(--rc); }
-  .view-air .ad-faces { grid-area: 1 / 1 / -1 / 2; align-self: stretch; height: auto; min-height: 78px; margin: -9px 0; } .view-air .ad-faces:not(.two) :is(img, svg) { object-fit: cover; object-position: 50% 12%; }
+  .view-air .ad-faces { grid-area: 1 / 1 / -1 / 2; align-self: stretch; height: auto; min-height: 78px; margin: -9px 0; }
   .view-air .ad-offer h4 { grid-area: 1 / 2; margin: 0; } .view-air .ad-who { grid-area: 2 / 2; margin: 0; } .view-air .ad-swap { grid-area: 3 / 2; margin: -10px 0; }
   /* A live call: the set takes the page, the question and its two answers beside it. */
   .view-air .ad-asks { grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: 26px; }
