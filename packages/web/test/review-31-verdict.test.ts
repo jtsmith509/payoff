@@ -124,9 +124,11 @@ describe('Review 31 · Road to December', () => {
   });
 });
 
-it('Review 31 · Television Bids keeps a reached money target separate from the mandatory Classic gate', () => {
-  const { scenario, world: start } = BIDS.start(2, C, undefined, { ...NEW_GAME, style: BIDS.style });
+it('Review 31 · an existing Television Bids story keeps a reached money target separate from the mandatory Classic gate', () => {
+  const { scenario, world: start } = BIDS.start(2, C, {}, { ...NEW_GAME, style: BIDS.style });
+  expect(scenario.moneyGate).toBeUndefined();
   const target = barsOf(TV_BIDS, start).money;
+  expect(target).toBe(2_650_000);
   const guaranteed = guaranteedAfter(start.tv, scenario.endWeek).net;
   expect(guaranteed).toBeGreaterThan(0);
   const world = { ...start, week: scenario.endWeek, tv: { ...start.tv!, recognition: {} },

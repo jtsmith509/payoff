@@ -179,6 +179,8 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **From the forum scan** (2026-12-24): players name the same voice everywhere and lines that repeat as signs of a machine. Ringside still repeats. In the reading test one cheer came back 636 times. Give the crowd’s lines the same rest the booker’s have.
 
+**From the second Safari playtest** (2026-12-26, [Q130](queue/reports/play-392.md)): the paper's memory ends with the career, so a returning player reads the same column again. "Five Draws" and "Gets Even" ran word for word in two careers. "Gets Even" also fits a man with fifteen wins as well as a man who had never won, and that difference was the story. Remember across careers on the same computer, and split the challenger's first win from his latest.
+
 ### 135. Pick a reason, on other screens (raised 2026-12-23)
 
 **Status:** raised. 133 shipped in Version 306, so this is ready to design with the owner.
@@ -637,16 +639,6 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 
 It changes the engine, so new careers only, with a full calibration (Version 380, I514, checks 1830–1839).
 
-### 212. Salary talks that hold up (raised 2026-12-25)
-
-**Status:** studied ([Q120's report](PAY-TRICKS-REPORT.md), 738 careers, and 80 fresh territories played for the review). The owner approved [the proposal](SALARY-TALKS-PROPOSAL.md) on 2026-12-25 (D253): he names his last price, and haggling costs goodwill. Built as Version 389 (I523) and [measured](SALARY-TALKS-REPORT.md): no way of haggling beats paying the ask, and nobody walks out over a dollar. Not live yet. The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
-
-**Already visible in the rules, before any study:**
-
-- One offer, one answer. A refusal ends the talks and he leaves.
-- By the formula, an average man refuses a counter a dollar under his ask about 12 times in 100.
-- His ask is his Drawing Power, the town gates and his temper. It doesn't know about his place on the card, a title, a rival office or what the man beside him earns.
-
 ### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
 
 **Status:** built in Version 393 with 203 (I527, Q123, D254). The same round seal opens the [letterhead](../design/map-and-company/README.md) and heads it. The five halls lead straight to their booking sheets. The history runs once, above the champion or biggest draw, the best match and the biggest crowd. The company's inks are listed under “Colors.”
@@ -688,14 +680,9 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
-**Status:** approved (D255, D259), as Version 399 (I533, checks 2080–2089). [Q124](queue/Q124-the-classic-counts.md) measured it and stopped where its brief says to: no single money goal set in week 40 lets the Classic decide it, because the difference between just clearing the hall's gate and selling out is about $597. It proposes two figures instead, $25,500 clear **and** a Classic that draws $500 more than every ending needs. That decided 25, 28 and 22 of 40 fresh territories at the three levels, with each level winning about as often as today. The owner said yes to both (D259). Codex tests them once more on fresh territories, then builds.
+**Status:** Built in Version 399 (I533, D255, D259, D261). New stories require $25,500 clear including guarantees and a Classic gate $500 above the common gate. The Office warns when a sellout at the selected price cannot reach the second figure. Stories already in play keep their original terms.
 
-The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
-
-- **Measure first,** on Q90's forty territories and forty fresh ones: what's there before the Classic, and what a weak, an ordinary and a full Classic each leave.
-- **Then set the goal for the territory** when the letters come, not one figure for all, so the night decides it in most territories. It's said once, in week 40, and doesn't move afterwards.
-- **Keep** how often each level of play wins the ending today, the other two endings, and what the money plan says about the gap (Version 336).
-- **New stories only.** One under way keeps its $26,500.
+**Open:** None. The owner accepted the [four fewer Jobber wins in 40](BIDS-REPORT.md#the-fixed-rule-on-territories-201240). The Classic decided 29 Jobber, 29 Veteran and 26 Champion runs.
 
 ### 227. A small, cheap roster makes too much money (raised 2026-12-25)
 
@@ -766,16 +753,6 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 - **Not the same as the Card tab.** That page (200, Version 394) is where you change the card. This is where you see what you've made before you run it.
 - **Keep:** *Approve & Run* as the one main button, *Change the card*, *Undo*, Saturday and the road apart, every figure from a forecast the game already makes, and nothing hidden from Champion showing on it. Reads at 320 px. It reuses the printed pieces the game has, so the page barely grows.
 
-### 236. Reject a raise, or counter it (raised 2026-12-25)
-
-**Status:** approved (D257) and built with the salary talks as Version 389 (I523). Not live yet. The owner, on a wrestler's letter asking for a raise: *"We need to keep the "leave it for now" option, but also add "reject" and "counter" as options."*
-
-- **Send it back signed** and **Leave it for now** stay as they are.
-- **Reject:** he stays on his deal and stops asking for a while. He likes you less for it, and he asks for more when the deal is up.
-- **Counter:** you name a smaller raise. He takes it, or he names his last price, the same however you got there, as in the new talks. Then you pay it or leave him on his deal.
-- The letter says what each answer costs before it's sent. The office has the same three answers when it's writing the letters.
-- Engine change, new careers only, measured with 212's study: no way of answering these letters may beat paying what's fair.
-
 ### 237. The paper, the radio and Channel 6 as places with people in them (raised 2026-12-25)
 
 **Status:** the owner: *"We need to make sure the local TV, radio station and newspaper feel like they have an identity."* One design covering all three, for the owner's yes before anything is built.
@@ -788,11 +765,28 @@ It joins three things already planned: the television studio's page (204, Versio
 
 ### 239. The show's close-ups, in ink (raised 2026-12-26)
 
-**Status:** an art job, not started. Briefed as [Q127](queue/Q127-close-ups-in-ink.md).
+**Status:** the bell, the referee's hand and the cheering crowd are [drawn](../design/close-ups-in-ink/README.md) (Q127, reviewed 2026-12-26). Four more were missed in the brief: the crowd's hush and its groan, each in a full and a thin house. They play right beside the cheer with the same people in the seats, and the two wrestlers at the count still show the brush. They're [Q131](queue/Q131-the-rest-of-the-crowd.md). All of it goes in together, as one version.
 
 Seen in the live check of Version 403. The show now opens on a drawn hall and cuts to a drawn match, and between them the bell, the referee's counting hand and the two crowd close-ups are still the old painting. It's the same complaint the owner made about the opening hall (234): *"The painting here doesn't seem to be the correct style."* Redraw the four with the matches' line and tones, keeping each composition.
 
 One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUINLAN · 4,000 / 4,000" breaks before the last number. Keep the house on one line.
+
+### 241. What the second Safari playtest found (raised 2026-12-26)
+
+**Status:** next free fixes, Version 408. The [report](queue/reports/play-392.md) (Q130) covers three careers in Safari's engine, WebKit 26.6 on Linux. Each point below was read against the code or its picture before it was filed.
+
+- **Two calls for one finish.** The booker's pick says 15 minutes, and further down the same page he calls for two out of three falls at 20. The number box says 15 under a slider that starts at 20. One call, everywhere on the page.
+- **The Office jumps** back to the road's ticket when a phone player changes Saturday's price.
+- **"Fresh now" beside a repeat penalty.** The feud's age and the match's repeat cost read as a contradiction. Say which is which.
+- **Names broken inside a word** when choosing the Classic's headliner at the Largest text size.
+- **The big-nights setting can't be read** in light mode: cream letters on a white box, about 1.09 to 1. Safari on a Mac draws the box itself too, so it's likely there as well.
+- **One tune goes silent for 7.5 seconds** before its last chord (measured, 2:03 to 2:10 of the file). Close the gap.
+- **The win screen names the wrong feud.** With two payoffs at four stars the headline took the opener, and the main event the player had built for ten weeks was folded under "Other". On a tie, the main event leads.
+- **Two voices at once.** Channel 6's manager was still talking when the hall announcer began. The caption also stayed on the paper after the show was skipped. Seen once.
+
+### 242. Two openers, one show (raised 2026-12-26)
+
+**Status:** open. From the same playtest (Q130). A heel lost the opener in October and again in December, to two different men, and the match show drew the same punch, the same comeback from one knee and the same raised hand both times. *"I'd like the second one to win by doing something Crane couldn't."* Remember what each wrestler's last shows used, and don't repeat a sequence for the same man while another fits.
 
 ## Long term
 
@@ -3865,6 +3859,16 @@ It should share its parts with *Pick wrestlers* and Matchups, which already work
 
 **Found while drawing:** counting the wrestlers' share and the money at the stands, the road price hardly matters between $1.00 and $2.00 (about 4% in week 13). That is a question for the rules, and it goes with Review 25.
 
+### 212. Salary talks that hold up (raised 2026-12-25)
+
+**Shipped:** in Version 389 (I523), on 2026-12-26.
+
+**Already visible in the rules, before any study:**
+
+- One offer, one answer. A refusal ends the talks and he leaves.
+- By the formula, an average man refuses a counter a dollar under his ask about 12 times in 100.
+- His ask is his Drawing Power, the town gates and his temper. It doesn't know about his place on the card, a title, a rival office or what the man beside him earns.
+
 ### 213. What the game says is what happened (raised 2026-12-25)
 
 **Shipped:** in Version 382 (I516), on 2026-12-25. First of three sets from the cold review.
@@ -4026,6 +4030,16 @@ Home's big-night panel and Load Game keep the older painting behind their words,
 **Shipped:** in Version 402 (I536), on 2026-12-25.
 
 The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.
+
+### 236. Reject a raise, or counter it (raised 2026-12-25)
+
+**Shipped:** in Version 389 (I523), on 2026-12-26.
+
+- **Send it back signed** and **Leave it for now** stay as they are.
+- **Reject:** he stays on his deal and stops asking for a while. He likes you less for it, and he asks for more when the deal is up.
+- **Counter:** you name a smaller raise. He takes it, or he names his last price, the same however you got there, as in the new talks. Then you pay it or leave him on his deal.
+- The letter says what each answer costs before it's sent. The office has the same three answers when it's writing the letters.
+- Engine change, new careers only, measured with 212's study: no way of answering these letters may beat paying what's fair.
 
 ### 238. Room on the page for the approved builds (raised 2026-12-26)
 

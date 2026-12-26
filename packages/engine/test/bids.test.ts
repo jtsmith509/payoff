@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   COUNTER_BAR, DEFAULT_HOOKS, ENGINE_VERSION, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, MARKET, MARKET_INDEX, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS,
-  bidOffers, bidsProblems, calendarWeek, classicFloorGate, freezeTv, givenKey, givenSince, guaranteedAfter, judgeTelevisionBids, marketHouse, networkDeal, networkStation,
+  bidOffers, bidsProblems, calendarWeek, cents, classicFloorGate, freezeTv, givenKey, givenSince, guaranteedAfter, judgeTelevisionBids, marketHouse, networkDeal, networkStation,
   offerTerms, onAir, openBids, startTelevisionBids, stepWeek, takeProposal, tick, townAtIndex, tvAppealMult, weekNights,
   type BidsDecision, type Decision, type WeekAnswers, type SimEvent, type Television, type World,
 } from '../src';
@@ -188,6 +188,22 @@ describe('The Television Bids in play', () => {
       .sort((a, b) => (a.payload.index as number) - (b.payload.index as number)).map((e) => ({ wrestlers: e.participants as unknown as readonly [string, string] }));
     expect(show.payload.attendance).toBe(marketHouse(3_000, card, (id) => before.recognition[id]?.[world.market!.id] ?? 0));
     expect(world.towns.map((t) => t.id)).not.toContain(world.market!.id);
+  });
+
+  it('requires both money targets at equality and leaves the common floor alone', () => {
+    const { world, last } = play(start.world, { 40: { accept: 'network' } }, TV_BIDS.endWeek);
+    const sc = start.scenario;
+    expect(sc.moneyGate).toBe(classicFloorGate(sc) + 50_000);
+    const after = guaranteedAfter(world.tv, sc.endWeek).net;
+    const judge = (net: number, gate: number) => judgeTelevisionBids(
+      { ...sc, startCash: cents(world.promotion!.cash + after - net) }, world,
+      last.map(e => e.type === 'show' && e.payload.kind === 'tentpole'
+        ? { ...e, payload: { ...e.payload, price: 250, attendance: gate / 250 } } : e)).goals;
+    expect(judge(2_550_000, sc.moneyGate!).find(g => g.id === 'money')!.met).toBe(true);
+    expect(judge(2_549_999, sc.moneyGate!).find(g => g.id === 'money')!.met).toBe(false);
+    const short = judge(2_650_000, sc.moneyGate! - 20_000);
+    expect(short.find(g => g.id === 'money')!.met).toBe(false);
+    expect(short.find(g => g.id === 'house')!.met).toBe(true);
   });
 
   it('the judge names the endings met and holds each to the Classic floor', () => {

@@ -1,6 +1,6 @@
 import {
-  type OwnerDecisions, type Town, officeSaturday, type OfferId, offerTerms, marketToday, marketNight, classicNeed, COUNTER_BAR, barsOf, TV_BIDS,
-  HOME_TOWN, classicFloorGate, type GoalResult, type BidsFigures, type BidsAdvice, bidsFiguresOf, bidsAdvice,
+  type OwnerDecisions, type Town, officeSaturday, type OfferId, offerTerms, marketToday, marketNight, classicRoad, classicNeed, COUNTER_BAR, barsOf, TV_BIDS,
+  HOME_TOWN, classicFloorGate, bidsBars, type GoalResult, type BidsFigures, type BidsAdvice, bidsFiguresOf, bidsAdvice,
   type BidsPlanId, type BidsPlanAdvice, type BidsDecision, BIDS_PLANS, type Decision, type OwnerView,
   type SaturdaysPlanId, type Pronouns, type RaiseAnswer, type ScenarioVerdict,
 } from '@payoff/engine';
@@ -8,7 +8,7 @@ import { knownTier, pctUnder, faceProgress } from '../face-goal';
 import {
   type BidsDraft, bidsOpen, counterOpen as bidCounterOpen, marketOpen, marketReachText, afterRun, reachText,
   offerSummary, originalOffer, reachOf, slotHours, slotLimit, afterRunOf, counterLabel, marketWeeks, broadcastsBefore,
-  broadcastsWord, classicLines, marketAnyway, marketFloorLine, givenList, lossPct, classicRules, moneyText,
+  broadcastsWord, classicPriceWarning, classicLines, marketAnyway, marketFloorLine, givenList, lossPct, classicRules, moneyText,
 } from '../bids';
 import { h, type Child } from '../dom';
 import { LOCAL_SLOT_LABEL, counterTarget } from '../broadcast-copy';
@@ -43,6 +43,7 @@ interface TelevisionBidsContext {
   offerName: (id: string) => string;
   termName: (offer: string, term: string) => string;
   readonly game: Save | null;
+  readonly lastOwnerView: OwnerView | null;
   wkNo: (wk: number) => string;
   headlinerPlan: () => Plan | undefined;
   officeStep: () => Extract<Decision, { kind: 'owner' }> | null;
@@ -119,10 +120,21 @@ const givenAtHome = (share: number): number => { const tv = ctx.game?.world.tv, 
 const classicPair = (): [string, string] | null => { const p = ctx.headlinerPlan(); return p && p.who.length === 2 ? [p.who[0]!, p.who[1]!] : null; };
 /** A wrestler's recognition in the new market. */
 const knownInMarket = (id: string): number => { const w = ctx.game?.world, m = w?.market; return m ? w!.tv?.recognition[id]?.[m.id] ?? 0 : 0; };
-/** Saturday's price as this week's Office draft holds it, without starting a draft; the saved price when there's none. */
+function bidsPriceWarning(price: number): string | null {
+  const g = ctx.game;
+  if (!g?.scenario.moneyGate || g.world.week + 1 !== TV_BIDS.endWeek) return null;
+  return classicPriceWarning(g.world.towns[0]!.capacity, price, g.scenario.moneyGate, Math.round(ctx.C.PRICE_STEP * 100));
+}
+
+/** Saturday's effective price, including an unconfirmed Office draft. */
 function satDraftPrice(): number {
   const g = ctx.game!, p = g.world.promotion, dr = g.draft;
   const o = dr?.key === 'owner' && dr.week === g.world.week + 1 ? dr.value as OwnerDraft : null;
+  const answer = g.answers.owner;
+  if (g.scenario.moneyGate && !o && answer) {
+    const sat = answer.saturdayPrice === undefined ? p?.saturdayPrice : answer.saturdayPrice;
+    return sat ?? answer.ticketPrice;
+  }
   const night = o?.price ?? p?.ticketPrice ?? 0;
   // The price the Office would submit (the 0.58.0 review: one effective price for the selector, this forecast and the
   // decision): the office's own while it sets Saturday, as the selector's byOffice reads it.
@@ -325,7 +337,7 @@ function accountantReport(): HTMLElement | null {
   const mNight = b.market && mk ? g.reports.find((r) => r.week === b.market!.week)?.nights.find((n) => n.townId === mk.id || n.town === mk.name) : undefined;
   const notes = [
     classic ? `The Classic drew ${classic.attendance.toLocaleString('en-US')} for ${dollars(classic.gate)}, against the line of ${dollars(classicFloorGate(g.scenario))}.` : null,
-    given.length ? `The air gave away ${given.length === 1 ? 'one pairing' : `${given.length} pairings`} before the Classic. ${nameOf(given[0]!.a)} vs. ${nameOf(given[0]!.b)} lost the most, ${lossPct(givenAtHome(given[0]!.share))} of its Classic draw${isPair(given[0]!) ? ', and it was the Classic\'s main event' : ''}.` : 'Nothing was given away on the air: every pairing came to the Classic whole.',
+    given.length ? `The air gave away ${given.length === 1 ? 'one pairing' : `${given.length} pairings`} before the Classic. ${nameOf(given[0]!.a)} vs. ${nameOf(given[0]!.b)} lost the most, ${Math.round(givenAtHome(given[0]!.share) * 100)}% of its Classic draw${isPair(given[0]!) ? ', and it was the Classic\'s main event' : ''}.` : 'Nothing was given away on the air: every pairing came to the Classic whole.',
     `The face ending (${Math.round(TV_BIDS.faceRecognition * 100)}% in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}): ${ctx.faceGoalLine()}`,
     mk ? (mNight ? `${mk.name}: ${mNight.attendance.toLocaleString('en-US')} paid ${dollars(mNight.gate)} on the office's first night there.` : `${mk.name}: no Saturday was run there.`) : null,
   ].filter((x): x is string => !!x);
@@ -339,13 +351,13 @@ function accountantReport(): HTMLElement | null {
 
 /** The gate is measured at the price when the letters came, even if the player has since repriced Saturday. */
 function bidsTargets() {
-  const g = ctx.game!, x = barsOf(TV_BIDS, g.world), sc = g.scenario, hall = bidsHall();
+  const g = ctx.game!, x = bidsBars(g.scenario, g.world), sc = g.scenario, hall = bidsHall();
   const at = sc.classicLine && hall ? ` (${hall.capacity.toLocaleString('en-US')} at ${ctx.price(sc.classicLine / hall.capacity)})` : '';
   return {
     required: `Required in Week ${ctx.wkNo(x.endWeek)} · ${nightLabel(x.endWeek, 'Sat')}`,
     floor: sc.classicLine === undefined ? 'The Classic must run.' : `${goalMoney(classicFloorGate(sc))} · Match or beat the gate from a full house at the price when the letters came${at}.`,
     also: 'Also meet one target by the Classic',
-    money: `Net at least ${goalMoney(x.money)} including the net from guaranteed future weeks.`,
+    money: `Net at least ${goalMoney(x.money)} including the net from guaranteed future weeks${sc.moneyGate ? ` and gross at least ${goalMoney(sc.moneyGate)} at the Classic` : ''}.`,
     market: `Draw at least ${x.marketHouse.toLocaleString('en-US')} on a Saturday in ${g.world.market?.name ?? 'the new market'}.`,
   };
 }
@@ -372,7 +384,7 @@ function bidsIntro(): HTMLElement {
 /** The bids' goals (D197), each with where it stands. */
 function bidsGoals(): HTMLElement {
   const { goalRow } = ctx;
-  const g = ctx.game!, w = g.world, x = barsOf(TV_BIDS, w);
+  const g = ctx.game!, w = g.world, x = bidsBars(g.scenario, w);
   const { after, net, reached, classicNight } = bidsEvidence();
   const weeks = after.weeks ? `, including ${after.weeks} guaranteed week${after.weeks === 1 ? '' : 's'}` : '';
   const played = marketPlayed(), market = g.answers.owner?.bids?.market ?? w.bids?.market?.week;
@@ -399,11 +411,15 @@ function bidsGoals(): HTMLElement {
 function officeAdvice(): { fig: BidsFigures; adv: BidsAdvice } | null {
   const g = ctx.game;
   if (!g || !ctx.bidsRun() || ctx.blind() || !g.world.bids) return null;
-  const read = bidsFiguresOf(g.world, ctx.C, g.scenario.startCash, barsOf(TV_BIDS, g.world));
+  const read = bidsFiguresOf(g.world, ctx.C, g.scenario.startCash, bidsBars(g.scenario, g.world));
   if (!read) return null;
   // The new market's estimate at the Saturday price the Office's draft holds (the 0.57.0 review: one estimate, the
   // booking row's and the plan's).
-  const fig = { ...read, saturdayPrice: satDraftPrice() };
+  const draft = g.draft?.key === 'owner' && g.draft.week === read.week ? g.draft.value as OwnerDraft : null;
+  const view = ctx.officeStep()?.view ?? ctx.lastOwnerView;
+  const road = draft?.price ?? g.answers.owner?.ticketPrice ?? view?.ticketPrice;
+  const priced = view?.calendar.week === read.week && road ? classicRoad(read, view, road, ctx.C) : read;
+  const fig = { ...priced, saturdayPrice: satDraftPrice() };
   const easy = ctx.level() === 'easy', face = easy ? g.bidsAdvice?.face : undefined, following = easy ? ctx.bidsChosen() : null;
   return { fig, adv: bidsAdvice(fig, { ...(face ? { face } : {}), ...(following ? { following } : {}) }) };
 }
@@ -434,9 +450,12 @@ function anywayText(fig: BidsFigures): string {
   return night ? ` ${marketAnyway(night)}` : '';
 }
 /** What the Classic must gross for the money ending (I469), at Saturday's price as the Office holds it. */
-function classicSays(fig: BidsFigures): { hand: string; need: string; last: string } | null {
+function classicSays(fig: BidsFigures) {
   const n = classicNeed(fig, classicFloorGate(ctx.game!.scenario));
-  return n && classicLines(n, ctx.game!.world.market?.name ?? 'the new market');
+  if (!n) return null;
+  const lines = classicLines(n, ctx.game!.world.market?.name ?? 'the new market', ctx.game!.scenario.moneyGate);
+  if (fig.books?.repeatSellouts && n.kind !== 'made') lines.last += ' That counts on the high forecast in road towns that sold out lately.';
+  return { ...lines, minimum: n.gate === ctx.game!.scenario.moneyGate };
 }
 /** A plan's checkpoint as the Office states it, and its fix when it's behind. */
 function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix: string | null } | null {
@@ -474,7 +493,7 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
   // From the week after November's big Saturday the books can say what the Classic itself has to bring (I469).
   const says = classicSays(fig);
   return {
-    text: says ? `${says.hand} ${says.need}` : `On pace for ${dollars(cp.now ?? 0)} with the deal's guaranteed weeks; the ending needs ${dollars(cp.target)}.`,
+    text: says ? `${says.hand} ${says.need}` : `On pace for ${dollars(cp.now ?? 0)} with the deal's guaranteed weeks; the ending needs ${dollars(cp.target)}${fig.bars.moneyGate ? ` and a Classic gate of ${goalMoney(fig.bars.moneyGate)}` : ''}.`,
     fix: cp.state === 'behind' ? 'The money plan has no lever left on the air: keep the costs down, and the Classic full.' : null,
   };
 }
@@ -521,6 +540,7 @@ function bidsPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: b
           h('li', {}, h('span', { class: 'label' }, 'Deal '), `${ctx.Cap(ctx.offerName(p.offer))}${counter ? `, ask for ${ctx.termName(counter.offer, counter.term)}` : ''}`),
           h('li', {}, h('span', { class: 'label' }, 'Money '), counter ? `${dollars(p.money.letter)} on the letter's terms, ${dollars(p.money.countered)} if the counter is agreed` : dollars(p.money.letter)),
           h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? ctx.nameOf(p.face) : 'one young wrestler'}: a bout and an interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
+          id === 'money' && ctx.game!.scenario.moneyGate ? h('li', {}, bidsTargets().money) : null,
           ck ? h('li', { id: `bids-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
         // The plan's answer is its Deal line above; only the new market's booking, which no line above says, keeps its note.
         dec ? h('div', { class: 'row' }, p.decision!.market !== undefined ? h('span', { class: 'note' }, dec) : null, h('button', { class: 'secondary', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => ctx.setPlan(id, bidsPlanMoves(p.decision!), o, set) }, 'Use this week\'s picks')) : null);
@@ -547,7 +567,11 @@ function bidsPriorities(): Priority[] {
   if (b.market?.week === now && mk) out.push({ tier: 1, kind: 'bids-market', icon: 'ticket', short: `${mk.name} · this Saturday`, text: marketKnown().length
     ? `The Saturday in ${mk.name} is this week. Its house is only who its viewers know: put the best known there on top.`
     : `The Saturday in ${mk.name} is this week, and nobody there knows the faces yet: it draws the hall's floor whoever is on top.` });
-  if (now === TV_BIDS.endWeek) out.push({ tier: 1, kind: 'bids-classic', icon: 'ticket', text: [`Every ending needs the Classic to gross ${ctx.dollars(classicFloorGate(g.scenario))} this Saturday.`, says?.last].filter(Boolean).join(' ') });
+  const warning = g.scenario.moneyGate && now === TV_BIDS.endWeek ? bidsPriceWarning(satDraftPrice()) : null;
+  if (now === TV_BIDS.endWeek) out.push({ tier: 1, kind: 'bids-classic', icon: 'ticket', text: [`Every ending needs the Classic to gross ${ctx.dollars(classicFloorGate(g.scenario))} this Saturday.`,
+    warning && (!says || says.minimum) ? `Money needs ${goalMoney(TV_BIDS.classicMoney.net)} clear including guarantees.`
+      : says?.last ?? (g.scenario.moneyGate ? bidsTargets().money : null),
+    warning].filter(Boolean).join(' ') });
   // Normal has no plan to carry the figure, so it has its own line once the books can say it (I469).
   else if (!f && says) out.push({ tier: 2, kind: 'bids-money', icon: 'ticket', text: `The money ending: ${says.hand.replace(/^./, (c) => c.toLowerCase())} ${says.need}` });
   // Easy (D201): the plan followed, its checkpoint, and its fix or switch when it slips; at the last call, its booking.
@@ -603,7 +627,7 @@ function bidsPanel(): HTMLElement | null {
 }
 
 function bidsEvidence() {
-  const g = ctx.game!, sc = g.scenario, w = g.world, x = barsOf(TV_BIDS, w), b = w.bids;
+  const g = ctx.game!, sc = g.scenario, w = g.world, x = bidsBars(g.scenario, w), b = w.bids;
   const folded = w.status === 'folded' || !w.promotion;
   const last = g.reports.at(-1);
   const classicNight = ctx.lastShow(sc.endWeek, true), floor = classicFloorGate(sc);
@@ -613,7 +637,7 @@ function bidsEvidence() {
   // The judge gates all three results on the Classic. Show a reached target even when the required gate blocked the win.
   const reached: string[] = [];
   if (!folded) {
-    if (net >= x.money) reached.push('money');
+    if (net >= x.money && (!sc.moneyGate || (classicNight?.gate ?? 0) >= sc.moneyGate)) reached.push('money');
     if (face.towns.length >= x.faceTowns) reached.push('face');
     if (market && market.attendance >= x.marketHouse) reached.push('market');
   }
@@ -623,7 +647,7 @@ function bidsEvidence() {
 /** The bids' finale (D197): the verdict, the Classic's gate against its line, the money with the guaranteed weeks, the deal. */
 function bidsEnd(): HTMLElement[] {
   const { Cap } = ctx;
-  const g = ctx.game!, v = g.verdict!, w = g.world, x = barsOf(TV_BIDS, w), b = w.bids;
+  const g = ctx.game!, v = g.verdict!, w = g.world, x = bidsBars(g.scenario, w), b = w.bids;
   const { folded, last, classicNight, floor, after, run, net, face, market, reached } = bidsEvidence();
   const met = (id: string) => v.goals.some(y => y.id === id && y.met);
   const deal = !b?.chosen || b.chosen.offer === 'local' ? 'Channel 6' : ctx.offerName(b.chosen.offer);
@@ -631,13 +655,15 @@ function bidsEnd(): HTMLElement[] {
     face: met('face') && face.id && face.towns.length >= x.faceTowns ? { name: ctx.nameOf(face.id), towns: face.towns.length, home: w.towns[0]!.name } : undefined,
     market: met('market') && market && w.market ? { town: w.market.name, attendance: market.attendance } : undefined,
     money: met('money'), net });
+  const gateResult = g.scenario.moneyGate
+    ? ` · Classic gate ${amount(classicNight?.gate ?? 0)} of ${amount(g.scenario.moneyGate)} · ${resultMargin(classicNight?.gate ?? 0, g.scenario.moneyGate)}` : '';
   const ends = ctx.routeGoals(v, ['money', 'face', 'market'], ['house'], y => {
     const label = y.id === 'face' ? ctx.faceGoalName() : y.id === 'house' ? `The Classic grosses ${amount(floor)} or more` : y.label;
     let detail = y.detail;
     if (y.id === 'face') detail = w.tv?.recognition
       ? `${ctx.faceGoalLine()} ${resultMargin(face.towns.length, x.faceTowns, n => `${n} town${n === 1 ? '' : 's'}`)}`
       : 'Recognition record unavailable.';
-    if (y.id === 'money') detail = `${moneyResult(net)} · ${resultMargin(net, x.money)}`;
+    if (y.id === 'money') detail = `${moneyResult(net)} · ${resultMargin(net, x.money)}${gateResult}`;
     if (y.id === 'house') detail = classicNight ? `${amount(classicNight.gate)} at the Classic · ${resultMargin(classicNight.gate, floor)}`
       : classicNight === null ? 'The Classic didn’t run.' : 'Gate unavailable.';
     if (y.id === 'market' && market) detail = `${market.attendance.toLocaleString('en-US')} paid · ${resultMargin(market.attendance, x.marketHouse, n => n.toLocaleString('en-US'))}`;
@@ -656,7 +682,7 @@ function bidsEnd(): HTMLElement[] {
       ends.goals,
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-classic' }, h('span', { class: 'label' }, 'The Classic'), classicNight ? [h('b', { class: `num ${met('house') ? 'good' : 'bad'}` }, amount(classicNight.gate)), h('span', { class: 'note num' }, `${classicNight.attendance.toLocaleString('en-US')} of ${classicNight.capacity.toLocaleString('en-US')} · required ${amount(floor)}`)] : h('span', { class: 'note' }, classicNight === null ? 'Not run' : 'Gate unavailable')),
-        h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'The money'), h('b', { class: `num ${met('money') || reached.includes('money') ? 'good' : ''}` }, cashCell(net).text), h('span', { class: 'note num' }, `${cashCell(run).text} over the run${after.weeks ? `, ${cashCell(after.net).text} from ${after.weeks} guaranteed week${after.weeks === 1 ? '' : 's'}` : ''} · ${amount(x.money)} wanted`)),
+        h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'The money'), h('b', { class: `num ${met('money') || reached.includes('money') ? 'good' : ''}` }, cashCell(net).text), h('span', { class: 'note num' }, `${cashCell(run).text} over the run${after.weeks ? `, ${cashCell(after.net).text} from ${after.weeks} guaranteed week${after.weeks === 1 ? '' : 's'}` : ''} · ${amount(x.money)} wanted${g.scenario.moneyGate ? ` · ${resultMargin(net, x.money)}${gateResult}` : ''}`)),
         h('div', { id: 'end-deal' }, h('span', { class: 'label' }, 'The deal'), h('b', {}, Cap(deal)), h('span', { class: 'note' }, b?.counter ? `countered for ${ctx.termName(b.counter.offer, b.counter.term)}: ${b.counter.agreed ? 'agreed' : 'refused'}` : 'no counter'))) : null,
       !folded ? h('div', { class: 'bids-paper' }, accountantReport(), listingsClip('end-listings', x.endWeek)) : null,
       ctx.unsavedPanel(),
@@ -665,6 +691,6 @@ function bidsEnd(): HTMLElement[] {
 }
 
 export {
-  followedPlan, bidsPlanMoves, officeAdvice, bidsPanel, bidsIntro, satDraftPrice, bidsGoals, bidsMail,
+  bidsPriceWarning, followedPlan, bidsPlanMoves, officeAdvice, bidsPanel, bidsIntro, satDraftPrice, bidsGoals, bidsMail,
   bidsHall, bidsPriorities, bidsWords, bidsSection, givenAtHome, PLAN_NAMES, bidsEnd,
 };

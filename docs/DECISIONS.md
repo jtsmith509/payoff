@@ -508,6 +508,10 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D261. The Classic's money rule goes ahead, one Jobber win past the limit** (the owner, 2026-12-26: "I accept four fewer Jobber wins in 40, and Codex should build the Classic rule with that price warning"). On territories 201–240 the Classic
+decided the money ending in 29 Jobber, 29 Veteran and 26 Champion runs of 40, where the goal was 20. Wins went from 30, 29 and 25 to 26, 26 and 23, where the limit was three fewer. D259's two figures stay as they are.
+One thing is added: when even a full house at the price set can't bring in the gate the ending needs, the page says so and names the lowest price that can. In territory 235 the office's $2.00 filled 4,000 seats for $8,000 against $8,500 needed. Version 399 (Q124, backlog 226).
+
 **D260. The painted desk goes into the Inbox** (the owner, 2026-12-26: "build the painted desk into the Inbox"). The sample is [design/painted-desk](../design/painted-desk/README.md) (Codex, Q122). The layout and the words stay as they are; the wood, the blotter, the paper and the things lying about are painted. One change from the sample: the fold in an open letter moves, because it runs through a line of text. BACKLOG 230, Version 406. The owner sees pictures of it before it goes live.
 
 **D259. The money ending has two parts, and one of them is the Classic** (the owner, 2026-12-26: "use Codex's two figures for the Classic"). In a new Television Bids story, Money needs $25,500 clear **and** a Classic that draws $500 more than every ending needs. Q124 found that no single goal set in week 40 lets the last night decide it, because the hall's required gate and a full house are only about $600 apart. On forty fresh territories the two together put 25, 28 and 22 on the last night at Jobber, Veteran and Champion, with 24, 27 and 21 winning against 25, 27 and 21 today. Champion's 22 is under the 25 first asked for, and accepted. It's tested once more on territories 201–240 before it's built. A story under way keeps its $26,500. BACKLOG 226, Version 399.
@@ -6675,6 +6679,13 @@ week three: *"It's another example of the spreadsheet type style I want to move 
 - **The feud in the middle stays there all week,** also when it's dropped, so *Undo* stays in reach. A new week opens on the hottest
   again. A pair started this week stands last until its first week is in, with its own *Undo*.
 - **Checks:** 2070–2078, `feud-road.test.ts`, `start-feud.test.ts`; the checks that read the table press *As a table* first.
+
+**I533 (2026-12-26). The Classic decides the money ending (Version 399, backlog 226, D259 and D261).** New Television Bids stories need $25,500 clear including guarantees and a Classic gate $500 above the line every ending needs. The letters fix the gate. The saved scenario carries it through replay. Without it the original judge applies. Engine 0.80.0 stays in place.
+
+- **The Office.** The plan quotes the higher gate and says when it is an estimate after pay. The price warning uses only seats, price and the fixed gate. It names the first possible price without promising a crowd. Champion sees the facts alone.
+- **The finale.** Money shows both margins. A gate shortfall can cost Money while a face or a new market still wins.
+- **Checks.** Engine and web bids tests cover both thresholds, the common floor, the price in 235 and an unreachable gate. Browser 2080 takes both figures from the letters to the finale and raises a low price. Checks 132, 133, 319 and 321 read the new terms. Check 1390 plays the old terms. [Study and last-week checks](BIDS-REPORT.md).
+
 
 **I541 (2026-12-26). EVERY DATE A FEUD COULD BE SETTLED ON STAYS THERE TO PRESS (Version 407, backlog 240).** Page only. Found on
 the live site right after I529 went out: with a later date picked on Start a feud, an earlier one could lose its button, and

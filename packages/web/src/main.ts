@@ -223,7 +223,7 @@ import { focusFallback, PHONE_QUERY } from './phone-rows';
 import { SHEET_QUERY } from './talent-views';
 import { bookerShort, frameModel, heatShown, hubModel, loopSpan, roadLine, tileFeud, type Tile } from './hub/model';
 import {
-  connectTelevisionBids, followedPlan, bidsPlanMoves, officeAdvice, bidsPanel, bidsIntro, satDraftPrice, bidsGoals,
+  connectTelevisionBids, bidsPriceWarning, followedPlan, bidsPlanMoves, officeAdvice, bidsPanel, bidsIntro, satDraftPrice, bidsGoals,
   bidsMail, bidsHall, bidsPriorities, bidsWords, bidsSection, bidsEnd,
   type GoalLine, type GoalLink, type Priority, type OwnerDraft,
 } from './screens/television-bids';
@@ -2309,7 +2309,7 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}), ...(decemberRules ? { decemberRules } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined, moneyGate: (raw.scenario as Save['scenario']).moneyGate }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}), ...(decemberRules ? { decemberRules } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -12770,7 +12770,9 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     h('header', {}, h('h3', { id: 'sat-label' }, 'Saturday'), h('small', { id: 'sat-line', 'data-this': sl.thisWeek ? 'true' : null }, sl.line), sl.key.length ? crowdKey(sl.key) : null),
     h('div', { class: 'of-price' }, h('div', { class: 'of-ticket red' }, priceStepper('sat-price', satPrices, satPrice(), 'Saturday price', (x) => set({ sat: x, satOffice: false }),
       { downId: 'sat-down', upId: 'sat-up', downLabel: 'Lower Saturday\'s price', upLabel: 'Raise Saturday\'s price', dataValue: mode === 'office' ? 'office' : mode === 'road' ? '' : String(satSel()) }))),
-    h('div', { class: 'of-night', id: 'sat-now' }, sl.hall ? saturdayHall(sl.hall) : null,
+    h('div', { class: 'of-night', id: 'sat-now' },
+      ((warning) => warning ? h('p', { id: 'classic-price-warning', class: 'note warn', role: 'status' }, warning) : null)(bidsPriceWarning(satPrice())),
+      sl.hall ? saturdayHall(sl.hall) : null,
       // What the price does, at the level's precision (the text pilot, TEXT-PLAN §3).
       sl.expected ? h('p', { class: 'out', id: 'sat-expected' }, said(sl.expected)) : null,
       ((sold) => (sold ? h('p', { class: 'note', id: 'sat-sold' }, ic('tv', 14), ' ', sold) : null))(soldNote(v))),
@@ -17790,6 +17792,7 @@ function startIntro(): void {
 connectTelevisionBids({
   get game() { return game; }, get screen() { return screen; }, get storageWarning() { return storageWarning; },
   get finaleLeave() { return finaleLeave; },
+  get lastOwnerView() { return lastOwnerView; },
   offerName, termName, wkNo, headlinerPlan, officeStep, officeSatPrice, bidsOf, Cap, dollars, showInboxItem,
   calendarWeek, blind, hallRentFor, C, level, nameOf, price, setPlan, townById, openDate, bidsRun, faceGoalLine, ic,
   faceGoalName, bookerFace, bookerName, goalRow, countWord, bidsChosen, pro, planEditWords, saturdayWords, weekLabel,
