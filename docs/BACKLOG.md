@@ -697,7 +697,9 @@ Today the browser tab shows an orange square with a P, the picture sent with a l
 
 ### 220. Streets in the right season (raised 2026-12-25)
 
-**Status:** an art job, not started. What Version 384 (215) left. Briefed as [Q126](queue/Q126-seasons-and-a-station.md), with the station for the map (203, 204).
+**Status:** the art is in (2026-12-26): [three streets, with Channel 6's building](../design/seasons-and-a-station/README.md), painted as [Q126](queue/reports/Q126.md). The month still has to pick the street. What Version 384 (215) left.
+
+For the build: the new streets have blank signs, while today's five carry painted lettering, so the page sets the type itself on the new ones. The closer pictures of the halls keep the weather they were painted in, so the Armory has snow in every month; a street in June above a hall in snow would be a new fault, and both need the same season. The station's cut-out and its place on the map are for Version 393, and its wide view for 397; both are measured in the design's README.
 
 Each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Paint winter streets for Fairview and Cedar Falls and a bare one for Millbrook, matched to the [five streets](../design/five-streets/README.md), and let the page pick by the month the way the road already does.
 
@@ -818,6 +820,14 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 **To settle for each one:** its look (masthead, call letters, mark), its sound, two or three people you'd recognize, what it cares about, what it thinks of wrestling and of you, and how that opinion moves with what you do. They should also know about each other: the paper reviews the broadcast, the radio reads the paper's headline.
 
 It joins three things already planned: the television studio's page (204, Version 397), the voices to be recorded again in January (229) and the sounds that belong to a place (223). The writing rules hold: every line rests on something that happened.
+
+### 239. The show's close-ups, in ink (raised 2026-12-26)
+
+**Status:** an art job, not started. Briefed as [Q127](queue/Q127-close-ups-in-ink.md).
+
+Seen in the live check of Version 403. The show now opens on a drawn hall and cuts to a drawn match, and between them the bell, the referee's counting hand and the two crowd close-ups are still the old painting. It's the same complaint the owner made about the opening hall (234): *"The painting here doesn't seem to be the correct style."* Redraw the four with the matches' line and tones, keeping each composition.
+
+One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUINLAN · 4,000 / 4,000" breaks before the last number. Keep the house on one line.
 
 ## Long term
 
