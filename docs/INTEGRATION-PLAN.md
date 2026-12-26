@@ -254,7 +254,8 @@ The release owner edits this table. Everyone else reads it.
 | The Broadcast Pick as a page of its own (BACKLOG 244) | 409 | I543 | 2180–2189 |
 | A raise letter from each wrestler (BACKLOG 243), if the owner says yes | 410 | I544 | 2190–2199 |
 | Streets in the right season (BACKLOG 220) | 411 | I545 | 2200–2209 |
-| Next free | 412 | I546 | 2210 onward |
+| The paper's last lines (129) | 412 | I546 | 2210–2219 |
+| Next free | 413 | I547 | 2220 onward |
 
 ## Shared files
 
