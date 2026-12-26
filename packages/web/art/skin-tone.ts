@@ -2,7 +2,8 @@
  * The main flat skin tone of a painted head: the colour most of its lit skin is painted in, apart from the highlights and the
  * shading. The game scales the skin from this tone to the wrestler's own colour, so a face and its body match (I493).
  */
-import type { Pt } from './raster';
+import { BODY_PLANE } from '../src/finish-draw';
+import type { Pixels, Pt } from './raster';
 
 type RGB = [number, number, number];
 export const lumaOf = (r: number, g: number, b: number) => 0.24 * r + 0.66 * g + 0.1 * b;
@@ -17,6 +18,20 @@ export function mainTone(pixels: readonly RGB[], least = 60): RGB | null {
   const at = (smooth.indexOf(Math.max(...smooth)) - 1) * 6 + 3;
   const near = pixels.filter((p) => Math.abs(lumaOf(...p) - at) < 9);
   return [0, 1, 2].map((k) => mid(near.map((p) => p[k]!))) as RGB;
+}
+
+/**
+ * Brings one man's grey skin layers to the grey the game tints from (I536), all by the same amount, so his arm and his chest still
+ * meet. The artist's flat skin runs from 190 on one body to 250 on another: most of it is that dark or darker, and the rest is light.
+ */
+export function evenGrey(layers: readonly Pixels[]): void {
+  const count = new Uint32Array(256);
+  let all = 0;
+  for (const { data } of layers) for (let i = 0; i < data.length; i += 4) if (data[i + 3]! > 250) { count[data[i]!]!++; all++; }
+  if (!all) return;
+  let plane = 0;
+  for (let n = count[0]!; n < all * 0.63; n += count[++plane]!);
+  for (const { data } of layers) for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = Math.min(255, Math.round((data[i + c]! * BODY_PLANE) / plane));
 }
 
 /** The opaque skin pixels of the face: from the eyes to the chin, the middle of the width. Near-white is a highlight or the white of an eye, which is all some masks show. */

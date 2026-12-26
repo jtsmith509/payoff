@@ -69,6 +69,8 @@ function serve() {
       else send();
       return;
     }
+    // The game's mark in a tab, on a phone and in a sent link (I526).
+    if (/^\/(icon-32|apple-touch-icon|og)\.png$/.test(req.url)) { res.writeHead(200, { 'content-type': 'image/png', ...headers }); res.end(fs.readFileSync(path.join(site, req.url.slice(1)))); return; }
     if (req.url === '/sign-in') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('Sign in'); return; }
     if (req.url === '/' || req.url === '/index.html' || req.url === '/b/1234567/' || req.url.startsWith('/payoff')) {
       if (deployment?.status) { res.writeHead(deployment.status, { Location: deployment.login }); res.end('Unavailable'); return; }
@@ -546,8 +548,8 @@ function watchFlashHeads() {
       const result = draw.call(this, img, ...args);
       if (img.src?.includes('/finishes/') && /\/(pose-cast|belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(img.src)) finish.add(this.canvas);
       if (img.src?.includes('/flashes/') && !img.src.includes('/ink-')) finish.delete(this.canvas);
-      const file = img.src?.match(/\/(flashes\/ink|finishes\/head)-(.+)\.[0-9a-f]{8}\.webp$/);
-      if (file) source.set(this.canvas, { ink: file[1] === 'flashes/ink', key: file[2], x: args[0], w: args[2] });
+      const file = img.src?.match(/\/(flashes\/ink|finishes\/head)-(.+?)(-strain)?\.[0-9a-f]{8}\.webp$/);
+      if (file) source.set(this.canvas, { ink: file[1] === 'flashes/ink', key: file[2], strain: !!file[3], x: args[0], w: args[2] });
       const face = source.get(img);
       if (face && this.canvas.width === 720 && this.canvas.height === 432) {
         const { a, b, c, d } = this.getTransform();
@@ -570,8 +572,9 @@ async function finishFaces(page, kind, a, b, view = 'moment') {
 
 const flashCast = (head, build) => ({ head, build, id: head, trunks: '#1f3a6b' });
 const sladeInk = flashCast('abe-slade', 'heavy'), radfordInk = flashCast('flash-radford', 'light');
-const flashPair = (faces, a, b) => faces.length === 2 && faces.every(f => f.ink && f.det > 0)
-  && faces.some(f => f.key === a.head && f.x === 0) && faces.some(f => f.key === b.head && f.x >= f.w);
+// The one in trouble or beaten strains (I536); so does the other in a tie-up or a bout called off.
+const flashPair = (faces, a, b, both = false) => faces.length === 2 && faces.every(f => f.ink && f.det > 0)
+  && faces.some(f => f.key === a.head && f.x === 0 && f.strain === both) && faces.some(f => f.key === b.head && f.x >= f.w && f.strain);
 async function flashSheet(browser, play, options = {}) {
   const ctx = await browser.newContext({ viewport: { width: options.width ?? 720, height: 844 } });
   try {
@@ -662,7 +665,7 @@ async function checkBodies(browser, kind, missing = false, who = '') {
     }, [pairs, kind]);
     const correct = seen.every(({ a, b, view, frames, faces, still, same }) => {
       const moment = view === 'moment', key = 'pose-cast-' + kind + (moment ? '-1-' : '-2-');
-      if (!flashPair(faces.slice(-2), a, b)) return false;
+      if (!flashPair(faces.slice(-2), a, b, kind === 'called_off')) return false;
       if (missing) return same && JSON.stringify(frames) === JSON.stringify(still) && faces.length === 2 && frames.every(([f]) => !f.startsWith('pose-'))
         && frames.some(([f]) => f === (moment ? kind + '-1' : kind === 'decisive' ? 'knee-2' : kind + '-2'));
       const rows = (list, file) => list.filter(([f]) => f === file).map(([, y]) => y).join();
@@ -843,6 +846,39 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
   await runCards(page);
   return x;
 }
+/** A new career's first big show, played to a house drawn from `population` people (checks 2120, 2121): the page as its opening begins. */
+async function hallNight(browser, population, { size, before } = {}) {
+  const x = await fresh(browser, undefined, { show: true }), { page } = x;
+  if (size) await x.ctx.pages()[0].setViewportSize({ width: size[0], height: size[1] });
+  await scratchRun(page, { seed: 3 });
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  await page.click('#play-ahead summary');
+  await page.click('#play-go');
+  await page.waitForSelector('#recap');
+  const g = JSON.parse(await page.evaluate((t) => window.__payoffExpand(t), JSON.stringify(await saved(page))));
+  g.world.towns.find((t) => t.id === 'T-A').population = population;
+  await promotionRun(page, g);
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  if (before) await before(x.ctx.pages()[0]);
+  await runCards(page);
+  await page.raw.waitForSelector('.ms-hall', { timeout: 120000 });
+  return x;
+}
+/** The hall as it stands: which of the matches' two houses it is, how much of it moves, and whether it covers the matches' place. */
+const hallSeen = (page) => page.evaluate(async () => {
+  const q = document.querySelector('.ms-hall'), r = q.getBoundingClientRect(), c = document.querySelector('#ms-canvas').getBoundingClientRect(), house = q.querySelector('.mh-house'), up = q.querySelector('.mh-up');
+  const url = window.performance.getEntriesByType('resource').map((e) => e.name).find((n) => /\/flashes\/nearfall\./.test(n)), img = new window.Image();
+  img.src = url; await img.decode();
+  const read = (x) => { const k = document.createElement('canvas'); k.width = 720; k.height = 340; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(img, x, 0, 720, 340, 0, 0, 720, 340); return g.getImageData(0, 0, 720, 340).data; };
+  const own = house.getContext('2d').getImageData(0, 0, 720, 340).data, off = (o) => { let n = 0; for (let i = 0; i < o.length; i += 4) n += Math.abs(o[i] - own[i]); return n / (o.length / 4); };
+  const full = off(read(0)), thin = off(read(722)), [came, seats] = (document.querySelector('#match-show').textContent.match(/([\d,]+) \/ ([\d,]+)/) ?? []).slice(1).map((n) => Number(n.replace(/,/g, '')));
+  return {
+    house: full < .5 && thin > 2 ? 'full' : thin < .5 && full > 2 ? 'thin' : `neither: ${full.toFixed(1)}, ${thin.toFixed(1)}`, of: came / seats, name: q.getAttribute('aria-label'),
+    up: up && Number(window.getComputedStyle(up).opacity), dark: Number(window.getComputedStyle(q, '::after').opacity), ends: Math.max(...q.getAnimations({ subtree: true }).map((a) => a.effect.getComputedTiming().endTime)), tall: Math.round(r.height),
+    same: ['left', 'top', 'width', 'height'].every((k) => Math.abs(r[k] - c[k]) < 2), side: document.documentElement.scrollWidth <= window.innerWidth,
+  };
+});
 /**
  * The Midnight Condor's bout moved to the opener or the main event of the big card (checks 371, 372), found by name: which
  * bout the booker gives him depends on the career's rules.
@@ -999,6 +1035,17 @@ const panelFit = (page) => page.evaluate(() => {
 /** The tabs across the top (D134 M1): open a view and read its text, or go back to This week's desk. */
 async function viewText(page, v) { await page.click(`#tab-${v}`); return page.textContent(`#view-${v}`); }
 /** On personal deals (D175) a week can open on a contract renewal before the Office: each taken at the ask. */
+// Start a feud (I529): the page with every pair in one list, the fold that changes how it goes, and the story shown pressed.
+async function startList(page) {
+  if (!(await page.$('#feud-start-panel'))) await page.click('#feud-start');
+  await page.waitForSelector('#feud-start-panel');
+  if (!(await page.$('#feud-start-table'))) await page.click('#feud-start-list');
+  await page.waitForSelector('#feud-start-table');
+}
+async function startPlan(page) {
+  if (!(await page.$('#feud-start-plan[open]'))) await page.click('#feud-start-plan > summary');
+}
+const startStory = (page) => page.evaluate(() => document.querySelector('.nf-stories [aria-pressed="true"]')?.id.split('-').at(-1) ?? 'none');
 async function takeRenewals(page) {
   for (let k = 0; k < 6 && (await page.$('#renewal-accept')); k++) {
     await page.click('#renewal-accept');
@@ -1095,6 +1142,82 @@ async function signRaise(page, who) {
   await page.raw.click('#pay-apply');
 }
 /**
+ * Salary talks (I523): a new Promotion career in its tenth week with `n` contracts up, best draws after the top one, at the
+ * Inbox with the first on the blotter. `old`: his first is 40 and drew more when he signed. Answers the page, the raw page
+ * and the men, in the order they come up.
+ */
+async function talksDue(browser, { n = 1, level, old = false } = {}) {
+  const { ctx, page, errors } = await fresh(browser), r = page.raw;
+  await scratchRun(page, { seed: 3, ...(level ? { level } : {}) });
+  await playAheadTo(page, 'Week 10 ', '#recap');
+  await page.click('#recap-close, #recap-accept').catch(() => {});
+  const g = await careerNow(page), w = g.world;
+  const men = w.promotion.roster.filter((id) => w.wrestlers[id].status === 'active').sort((a, b) => w.wrestlers[b].starPower - w.wrestlers[a].starPower).slice(1, 1 + n).sort();
+  for (const id of men) w.wrestlers[id].deal.endsWeek = w.week + 1;
+  if (old) { w.wrestlers[men[0]].deal.power = 2000; w.characters[men[0]].birthWeek = w.week - 52 * 40; }
+  g.draft = null; g.answers = {};
+  await page.evaluate((s) => {
+    for (const k of Object.keys(localStorage)) if (/^payoff-(last|promo)/.test(k)) localStorage.removeItem(k);
+    localStorage.setItem('payoff-road-to-december', s);
+  }, JSON.stringify(g));
+  await page.reload();
+  await continueRun(page);
+  await r.click('[data-week-button]');
+  await r.waitForSelector('#renewal');
+  await page.waitForTimeout(700);
+  return { ctx, page, r, men, errors };
+}
+/** The career as saved, unpacked where Play ahead packed it. */
+const careerNow = async (page) => JSON.parse(await page.evaluate((t) => window.__payoffExpand(t), JSON.stringify(await saved(page))));
+/** The contract lying open: his words, each line's guarantee, points and what it comes to, the gate behind them, and what can be pressed. */
+const contractNow = (page) => page.evaluate(() => {
+  const paper = [...document.querySelectorAll('.paper-contract')].find((x) => x.getClientRects().length);
+  if (!paper) return null;
+  const num = (el) => Number((el.querySelector('input')?.value ?? el.textContent).replace(/[^\d.]/g, ''));
+  const rows = [...paper.querySelectorAll('.ib-terms tbody tr')].map((tr) => { const [pay, points, comes] = tr.querySelectorAll('td'); return { name: tr.querySelector('th').textContent, pay: num(pay), points: num(points), comes: comes ? num(comes) : null }; });
+  const shown = (id) => { const el = document.getElementById(id); return el && !el.hidden ? el.firstElementChild.textContent : null; };
+  return { rows, says: paper.querySelector('.ib-says p')?.textContent ?? '', last: rows.find((x) => /last price/.test(x.name)) ?? null, point: rows[0].points ? (rows[0].comes - rows[0].pay) / rows[0].points : 0,
+    stamp: paper.querySelector('.reply-stamp')?.textContent ?? null, accept: shown('renewal-accept'), counter: shown('renewal-counter') };
+});
+/** An offer written on the contract and sent. */
+async function makeOffer(page, guarantee, points) {
+  await page.raw.waitForSelector('#counter-guarantee');
+  await page.evaluate(([a, b]) => { for (const [id, v] of [['counter-guarantee', a], ['counter-points', b]]) { const el = document.getElementById(id); el.value = String(v); el.dispatchEvent(new window.Event('input', { bubbles: true })); el.dispatchEvent(new window.Event('change', { bubbles: true })); } }, [guarantee, points]);
+  await page.waitForTimeout(700);
+  await page.raw.click('#renewal-counter');
+  await page.waitForTimeout(900);
+}
+/**
+ * Salary talks (D257): a new Promotion career in its tenth week with `n` men ten weeks behind on their pay, at the Inbox
+ * with their letter open. `gone`: dollars each has gone without already; `house`: how much bigger the last month's gates were.
+ */
+async function raisesDue(browser, { n = 1, level, gone = 0, house = 3 } = {}) {
+  const { ctx, page, errors } = await fresh(browser), r = page.raw;
+  await scratchRun(page, { seed: 3, ...(level ? { level } : {}) });
+  await playAheadTo(page, 'Week 10 ', '#recap');
+  await page.click('#recap-close, #recap-accept').catch(() => {});
+  const g = await careerNow(page), w = g.world;
+  for (const x of Object.values(w.wrestlers)) { delete x.weeksShort; if (x.deal) x.deal.guarantee = Math.max(x.deal.guarantee, 90_000); }
+  const men = w.promotion.roster.filter((id) => w.wrestlers[id].status === 'active').sort((a, b) => w.wrestlers[b].starPower - w.wrestlers[a].starPower).slice(1, 1 + n).sort();
+  for (const id of men) { const x = w.wrestlers[id]; x.weeksShort = 10; x.deal.guarantee = 9_000; x.deal.endsWeek = w.week + 34; delete x.deal.traded; if (gone) x.owed = gone * 100; }
+  for (const h of w.history) for (const s of h.shows) s.gate = Math.round(s.gate * house);
+  g.draft = null; g.answers = {};
+  await page.evaluate((s) => {
+    for (const k of Object.keys(localStorage)) if (/^payoff-(last|promo)/.test(k)) localStorage.removeItem(k);
+    localStorage.setItem('payoff-road-to-december', s);
+  }, JSON.stringify(g));
+  await page.reload();
+  await continueRun(page);
+  if (!(await openLetterWith(page, `#pay-pick-${men[0]}`))) throw new Error('no letter asks for a raise');
+  await page.waitForTimeout(700);
+  return { ctx, page, r, men, errors };
+}
+/** One man's place on the raise letter: what's said there, and which answer is marked. */
+const raiseNow = (page, id) => page.evaluate((who) => {
+  const li = [...document.querySelectorAll(`#raise-row-${who}`)].find((e) => e.getClientRects().length);
+  return li && { text: li.innerText.replace(/\s+/g, ' '), says: li.querySelector('.ib-says p')?.textContent ?? null, marked: li.querySelector('[aria-checked="true"]')?.id ?? null, buttons: [...li.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => b.id) };
+}, id);
+/**
  * A desk with everything on it (I521): a week's own mail and older post, a contract due, a letter from three men behind on
  * their pay, and the station's offer. The Road to December's opening, two weeks on, with those set in its save.
  */
@@ -1120,6 +1243,12 @@ async function fullDesk(page, difficulty = 'standard') {
 }
 /** The open paper's id, or null with the desk clear. */
 const openPaperId = (page) => page.evaluate(() => document.querySelector('#inbox-paper > :not([hidden])')?.id ?? null);
+/** The built page with one squeezed block changed (I505, I538): opened, edited and squeezed again. */
+const repack = (html, id, edit) => {
+  const { deflateRawSync, inflateRawSync } = require('zlib');
+  return html.replace(new RegExp(`(id="${id}"[^>]*>)([^<]+)`), (_all, tag, data) =>
+    tag + deflateRawSync(edit(inflateRawSync(globalThis.Buffer.from(data, 'base64')).toString('utf8'))).toString('base64'));
+};
 /** Whether a box on a pay letter is ticked ('true', 'false'), or null with no such box. */
 const raiseTicked = async (page, who) => (await openLetterWith(page, `#pay-pick-${who}`)) ? page.evaluate((s) => document.querySelector(s)?.getAttribute('aria-checked') ?? null, `#inbox-paper > :not([hidden]) #pay-pick-${who}`) : null;
 /** Opens, in the Inbox, the letter holding `sel` (audit pass 2), so a check can read or press it. */
@@ -2622,12 +2751,12 @@ async function webkitOffice(browser) {
     // Retired (D209): the open week's night (Saturday in Port Quinlan) beside the territory map went with the planner's
     // week detail.
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const pick = await page.$eval('#feud-start-table button[id^="feud-start-pick-"]', (x) => x.id);
     const [a, b] = pick.replace('feud-start-pick-', '').split('-');
     await page.click('#' + pick);
     const ends = await page.$$eval(`#feud-end-${a}-${b} option`, (os) => os.map((o) => o.textContent));
+    await startPlan(page);
     await page.selectOption(`#feud-end-${a}-${b}`, { index: ends.length - 1 });
     await page.click('#feud-start-go');
     await page.waitForSelector(`#feud-toggle-${a}-${b}`);
@@ -5832,8 +5961,7 @@ async function webkitOffice(browser) {
     await playAheadTo(page, 'Week 52 ', '#recap');
     await viewText(page, 'feuds');
     const next = await page.$$eval('#feuds-board-body .feud-next', (els) => els.map((e) => e.textContent));
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     await page.click(await page.$eval('#feud-start-table button[id^="feud-start-pick-"]', (x) => '#' + x.id));
     const ends = await page.$$eval('#feud-start-form select[id^="feud-end-"] option', (os) => os.map((o) => o.textContent));
     await page.click('#feud-start-close');
@@ -6511,8 +6639,7 @@ async function webkitOffice(browser) {
     check(draft.every((m) => div(m.wrestlers[0]) === div(m.wrestlers[1])) && draft.some((m) => m.wrestlers.includes(woman)), 'the booker completes the card within divisions around the chosen woman');
     // Start a feud: every pair it lists, all of them shown, is within a division, the women's among them.
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     for (let k = 0; k < 20 && (await page.$('#feud-start-table-more')); k++) await page.click('#feud-start-table-more');
     const starts = await page.$$eval('#feud-start-table button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id.replace('feud-start-pick-', '').split('-')));
     const startCrossed = starts.filter(([a, b]) => div(a) !== div(b));
@@ -7539,8 +7666,7 @@ async function webkitOffice(browser) {
       `the Roster's names open the wrestler card: style, billing and the program, then the office's file; the same after a reload (${JSON.stringify({ talker, spectre: spectre && spectre.billing })})`);
     // Start a feud: a pair picked, its first name opens the card, and closing it goes back to that name with the pair still picked
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const pick = await page.$eval('#feud-start-table button[id^="feud-start-pick-"]', (x) => x.id);
     const [a, b] = pick.replace('feud-start-pick-', '').split('-');
     await page.click('#' + pick);
@@ -7556,7 +7682,7 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
   // 85. Book a Feud (D160, FEUD-PLAN build step 1), on the Feuds table (D209): Start a feud lists the pairs that aren't
-  // feuding, compared by the booker's forecast for their first match, best first, with their heat. A pair started at the
+  // feuding, hottest first (I529): how hot each would be at its best show, its story, and the booker's forecast for a first match. A pair started at the
   // Office is held for the Cards: its Book this feud waits for them, says why, and at the Cards puts the pair on this
   // week's card and opens its bout, ready for its winner. On Champion the list has no projected stars and its heat is a grade.
   // Retired (D209): the roster picker, a picked wrestler's opponents, Ask the Booker's short list of reasons and Lay it
@@ -7566,8 +7692,7 @@ async function webkitOffice(browser) {
     await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     // Road's touring giant (D164 step 5) is new to the booker at the takeover: no estimates yet, so no forecast, as for any new signing.
     const s0 = await saved(page), giant = s0.scenario.attraction;
     // One feud per wrestler (D209): a man in a running feud isn't offered.
@@ -7575,20 +7700,20 @@ async function webkitOffice(browser) {
     const list = await page.evaluate(() => ({
       heads: [...document.querySelectorAll('#feud-start-table thead th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim()),
       sorted: document.querySelector('#feud-start-table thead th[aria-sort="descending"]')?.textContent.replace(/[▲▼]/g, '').trim() ?? '',
-      rows: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => ({ id: r.querySelector('button[id^="feud-start-pick-"]').id.replace('feud-start-pick-', ''), heat: r.querySelectorAll('td')[1].textContent.trim(), stars: r.querySelectorAll('td')[2].textContent.trim() })),
+      rows: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => ({ id: r.querySelector('button[id^="feud-start-pick-"]').id.replace('feud-start-pick-', ''), heat: r.querySelectorAll('td')[1].textContent.trim(), story: r.querySelectorAll('td')[2].textContent.trim(), stars: r.querySelectorAll('td')[3].textContent.trim() })),
     }));
     const pick = list.rows.find((r) => /★/.test(r.stars));
     const [a, b] = pick.id.split('-');
     await page.click(`#feud-start-pick-${a}-${b}`);
-    const pair = (await page.textContent('#feud-start-form .fp-head b')).split(' vs ');
+    const pair = (await page.textContent('#feud-pair-title')).split(' vs ');
     await page.click('#feud-start-go');
     await page.waitForSelector(`#feud-toggle-${a}-${b}`);
     const held = await page.$eval(`#feud-book-${a}-${b}`, (x) => ({ off: x.disabled, why: document.getElementById(x.getAttribute('aria-describedby') ?? '')?.textContent.trim() ?? '', title: x.title }));
     const row = (await page.$eval(`#feud-toggle-${a}-${b}`, (t) => t.closest('tr').textContent)).replace(/\s+/g, ' ');
-    check(list.heads.includes('Pair') && list.heads.includes('Heat') && list.heads.includes('First match') && list.sorted === 'First match' && list.rows.length > 0 && feuding.size > 0 && list.rows.every((r) => r.id.split('-').every((x) => !feuding.has(x)))
-      && list.rows.every((r) => /★/.test(r.stars) || r.id.split('-').includes(giant)) && list.rows.every((r) => /^(\d\.\d\d|—)$/.test(r.heat))
+    check(list.heads.includes('Pair') && list.heads.some((x) => /^Heat (by [A-Z]|when it's settled)/.test(x)) && list.heads.includes('First match') && /^Heat /.test(list.sorted) && list.rows.every((r, k) => k === 0 || Number(r.heat) <= Number(list.rows[k - 1].heat)) && list.rows.every((r) => r.story.length > 5) && list.rows.length > 0 && feuding.size > 0 && list.rows.every((r) => r.id.split('-').every((x) => !feuding.has(x)))
+      && list.rows.every((r) => /★/.test(r.stars) || r.id.split('-').includes(giant)) && list.rows.every((r) => /^\d\.\d\d$/.test(r.heat))
       && pair.length === 2 && /Starts this week/.test(row) && held.off && held.why === 'Opens once the cards are open' && !held.title && errors.length === 0,
-      `Start a feud: the pairs that aren't feuding by the booker's forecast for a first match, with their heat; one started at the Office waits for the Cards (${JSON.stringify({ heads: list.heads, sorted: list.sorted, n: list.rows.length, feuding: feuding.size, top: list.rows.slice(0, 2), pair, held })})`);
+      `Start a feud: the pairs that aren't feuding, hottest first, each with its story and the booker's forecast for a first match; one started at the Office waits for the Cards (${JSON.stringify({ heads: list.heads, sorted: list.sorted, n: list.rows.length, feuding: feuding.size, top: list.rows.slice(0, 2), pair, held })})`);
     await toWeek(page);
     await page.click('#confirm-owner');
     await lineup(page);
@@ -7616,14 +7741,13 @@ async function webkitOffice(browser) {
     await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const hard = await page.evaluate(() => ({
       heads: [...document.querySelectorAll('#feud-start-table thead th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim()),
       heat: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => r.querySelectorAll('td')[1].textContent.trim()),
       stars: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => r.textContent).filter((t) => /★|\d\.\d\d/.test(t)).length,
     }));
-    check(!hard.heads.includes('First match') && hard.heads.includes('Heat') && hard.stars === 0 && hard.heat.length > 3 && hard.heat.every((x) => /^([A-F][+−-]?|—)$/.test(x)) && errors.length === 0,
+    check(!hard.heads.includes('First match') && hard.heads.includes('Heat now') && hard.stars === 0 && hard.heat.length > 3 && hard.heat.every((x) => /^([A-F][+−-]?|—)$/.test(x)) && errors.length === 0,
       `Champion: Start a feud's list has no projected stars and its heat is a grade (${JSON.stringify({ heads: hard.heads, withStars: hard.stars, heat: hard.heat.slice(0, 6) })})`);
     await ctx.close();
   }
@@ -7640,10 +7764,8 @@ async function webkitOffice(browser) {
     const before = await saved(page);
     const now = before.world.week + 1;
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
-    // The hottest pair that isn't feuding.
-    await page.click('#feud-start-table-sort-heat');
+    await startList(page);
+    // The hottest pair that isn't feuding leads the list.
     const id = await page.$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (x) => x.id);
     const [a, b] = id.replace('feud-start-pick-', '').split('-');
     await page.click('#' + id);
@@ -7665,6 +7787,7 @@ async function webkitOffice(browser) {
       `Start a feud's form: the booker's storyline and why, his ending marked and chosen among the dated shows, and nothing saved yet (${JSON.stringify({ why: form.why.slice(0, 140), ends: form.ends.map((o) => o.text), routes: form.routes.map((r) => r.text) })})`);
     // another ending, then Start: the storyline is written for the show chosen and its row opens
     const other = form.ends.find((o) => !o.on);
+    await startPlan(page);
     await page.selectOption(`#feud-end-${a}-${b}`, String(other.wk));
     const moved = await read();
     await page.click('#feud-start-go');
@@ -7988,8 +8111,8 @@ async function webkitOffice(browser) {
   }
 
   // 91. Book a Feud's pairings table (I203), on the Feuds table (D209): a new sandbox with no feuds opens Start a feud on
-  // every pair that could feud, nothing picked: searchable by either name, sortable by first-match stars and heat, 25 rows
-  // and Show more; any row's Start opens the form on that pair, and Cancel goes back to the list.
+  // the booker's first idea (I529), with every pair that could feud one press away: searchable by either name, sortable by
+  // heat and first-match stars, 25 rows and Show more; any row's Pick lays that pair out, and the way back starts nothing.
   // Retired (D209): the booker's shortcuts, the preview's three ways in and the Pick wrestlers tab went with the Book a
   // feud panel.
   {
@@ -8004,41 +8127,40 @@ async function webkitOffice(browser) {
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#tab-feuds');
     const empty = await page.$$eval('#feuds-board-body button[id^="feud-toggle-"]', (bs) => bs.length);
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const read = () => page.evaluate(() => ({
       form: !!document.querySelector('#feud-start-form'), count: document.querySelector('#feud-start-table-count')?.textContent ?? '', more: document.querySelector('#feud-start-table-more')?.textContent ?? null,
       heads: [...document.querySelectorAll('#feud-start-table thead th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim()),
       rows: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => ({ id: r.querySelector('button[id^="feud-start-pick-"]').id, names: [...r.querySelectorAll('td')[0].querySelectorAll('button.name')].map((x) => x.textContent),
         heat: Number((r.querySelectorAll('td')[1].textContent.match(/([\d.]+)/) || [])[1] ?? -1),
-        stars: Number((r.querySelectorAll('td')[2].textContent.match(/about ([\d.]+)/) || [])[1] ?? -1) })),
+        stars: Number((r.querySelectorAll('td')[3].textContent.match(/about ([\d.]+)/) || [])[1] ?? -1) })),
     }));
     const first = await read();
     const total = Number((first.count.match(/(\d+) in all/) || first.count.match(/of (\d+)/) || [])[1]);
     const desc = (xs) => xs.every((x, k) => k === 0 || xs[k - 1] >= x);
-    await page.click('#feud-start-table-sort-heat');
-    const byHeat = await read();
     await page.click('#feud-start-table-sort-stars');
     const byStars = await read();
+    await page.click('#feud-start-table-sort-heat');
+    const byHeat = await read();
     await page.click('#feud-start-table-more');
     const more = await read();
     const someone = first.rows[0].names[1];
     await page.fill('#feud-start-table-search', someone);
     const searched = await read();
     await page.fill('#feud-start-table-search', '');
-    check(empty === 0 && !first.form && first.rows.length === 25 && total >= 40 && /^Show \d+ more$/.test(first.more ?? '')
-      && first.heads.includes('Pair') && first.heads.includes('First match') && first.heads.includes('Heat')
-      && desc(first.rows.map((r) => r.stars)) && desc(byHeat.rows.map((r) => r.heat)) && desc(byStars.rows.map((r) => r.stars)) && more.rows.length === 50
+    check(empty === 0 && first.form && first.rows.length === 25 && total >= 40 && /^Show \d+ more$/.test(first.more ?? '')
+      && first.heads.includes('Pair') && first.heads.includes('First match') && first.heads.some((x) => /^Heat /.test(x))
+      && desc(first.rows.map((r) => r.heat)) && desc(byHeat.rows.map((r) => r.heat)) && desc(byStars.rows.map((r) => r.stars)) && more.rows.length === 50
       && searched.rows.length >= 5 && searched.rows.every((r) => r.names.includes(someone)) && errors.length === 0,
-      `a new sandbox opens Start a feud on every pair: sortable by stars and heat, 25 rows and Show more, searchable by either name (${JSON.stringify({ empty, count: first.count, more: first.more, heads: first.heads, top: first.rows.slice(0, 2), searched: searched.rows.length })})`);
+      `a new sandbox opens Start a feud on every pair: sortable by heat and stars, 25 rows and Show more, searchable by either name (${JSON.stringify({ empty, count: first.count, more: first.more, heads: first.heads, top: first.rows.slice(0, 2), searched: searched.rows.length })})`);
     const row = byStars.rows[4];
     await page.click('#' + row.id);
     await page.waitForSelector('#feud-start-form');
-    const pv = { title: await page.textContent('#feud-start-form .fp-head b'), focus: await page.evaluate(() => document.activeElement?.id), go: !!(await page.$('#feud-start-go')), pressed: await page.getAttribute('#' + row.id, 'aria-pressed') };
-    await page.click('#feud-start-cancel');
-    const back = { form: !!(await page.$('#feud-start-form')), focus: await page.evaluate(() => document.activeElement?.id), table: !!(await page.$('#feud-start-table')) };
-    check(pv.title === row.names.join(' vs ') && pv.focus === 'feud-start-go' && pv.go && pv.pressed === 'true' && !back.form && back.table && back.focus === 'feud-start-title' && errors.length === 0,
-      `any row's Start opens the form on that pair; Cancel goes back to the list (${JSON.stringify({ pv, back })})`);
+    const pv = { title: await page.textContent('#feud-pair-title'), focus: await page.evaluate(() => document.activeElement?.id), go: !!(await page.$('#feud-start-go')), pressed: await page.getAttribute('#' + row.id, 'aria-pressed') };
+    await page.click('#feud-start-close');
+    const back = { form: !!(await page.$('#feud-start-form')), focus: await page.evaluate(() => document.activeElement?.id), started: ((await saved(page)).scripts ?? []).length };
+    check(pv.title === row.names.join(' vs ') && pv.focus === 'feud-start-go' && pv.go && pv.pressed === 'true' && !back.form && back.started === 0 && back.focus === 'feud-start' && errors.length === 0,
+      `any row's Pick lays that pair out, ready to start; Back to all feuds starts nothing (${JSON.stringify({ pv, back })})`);
     await ctx.close();
   }
   // 92. The booker's judgment on the page (D165): after a few weeks the Office's booked card says each bout's job in the
@@ -8738,8 +8860,7 @@ async function webkitOffice(browser) {
     const ended = await page.$$eval('#feuds-board-body tbody tr[id^="feud-row-"]', (rs) => rs.map((r) => ({ pair: r.id.replace('feud-row-', ''), text: r.textContent.replace(/\s+/g, ' ') })));
     const justEnded = ended.filter((x) => new RegExp(`Ended ?Week ${lastWeek} · blown off`).test(x.text));
     await page.click('#feuds-board-chip-ended');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     for (let k = 0; k < 20 && (await page.$('#feud-start-table-more')); k++) await page.click('#feud-start-table-more');
     const restart = await page.$$eval('#feud-start-table tbody tr', (rs, pairs) => rs.map((r) => ({ pair: (r.querySelector('button[id^="feud-start-pick-"]')?.id ?? '').replace('feud-start-pick-', ''), text: r.textContent.replace(/\s+/g, ' ') }))
       .filter((x) => pairs.includes(x.pair)), justEnded.map((x) => x.pair));
@@ -9664,7 +9785,7 @@ async function webkitOffice(browser) {
   // neither); and at week 4's Saturday the bill sells it.
   // Retired (D209): Book a Feud's Pairs for a premise tab (the roster's strong and fair fits) and the preview's three
   // premise cards side by side (each one's why, how to book it, what stalls it and the payoff) went with the Book a feud
-  // panel; Start a feud's premise is a choice among the three, each with its fit.
+  // panel; Start a feud's story is a choice among the three, each with its fit.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -9682,23 +9803,22 @@ async function webkitOffice(browser) {
     // The booker's picks: the pair chosen here keeps clear of them, so his stand.
     const busy = desk.rows.flatMap((r) => r.id.split('-').slice(1));
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const ids = await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id));
     let a = null, b = null, opts = [], weak = null;
     for (const id of ids.filter((x) => !busy.some((w) => x.includes(w))).slice(0, 20)) {
       await page.click('#' + id);
       await page.waitForSelector('#feud-start-form');
       [a, b] = id.replace('feud-start-pick-', '').split('-');
-      opts = await page.$$eval(`#feud-premise-${a}-${b} option`, (os) => os.map((o) => ({ v: o.value, text: o.textContent })));
-      weak = opts.find((o) => / · weak fit$/.test(o.text))?.v ?? null;
+      opts = await page.$$eval(`[id^="feud-story-${a}-${b}-"]`, (os) => os.map((o) => ({ v: o.id.split('-').at(-1), text: [...o.children].map((x) => x.textContent).join(' · ') })));
+      // (The Old Guard goes by the winner alone, so its four finishes share one mark.)
+      weak = opts.find((o) => / · weak fit$/i.test(o.text) && o.v !== 'oldGuard')?.v ?? null;
       if (weak) break;
-      await page.click('#feud-start-cancel');
     }
     let chosen = null, bout = null, fin = [], placed = null;
     if (weak) {
-      await page.selectOption(`#feud-premise-${a}-${b}`, weak);
-      chosen = await page.evaluate((k) => ({ value: document.querySelector(`#feud-premise-${k}`)?.value ?? '', focus: document.activeElement?.id }), `${a}-${b}`);
+      await page.click(`#feud-story-${a}-${b}-${weak}`);
+      chosen = { value: await startStory(page), focus: await page.evaluate(() => document.activeElement?.id) };
       await page.click('#feud-start-go');
       await page.waitForSelector(`#feud-toggle-${a}-${b}`);
       await page.click(`#feud-book-${a}-${b}`);
@@ -9739,8 +9859,8 @@ async function webkitOffice(browser) {
     await ctx.close();
     const MARK = /^(keeps .+ on its route|stalls .+|doesn't move .+)$/;
     check(desk.rows.length >= 1 && desk.rows.every((r) => /Sold as .+(Strong|Fair) fit· the booker's pick/.test(r.text))
-      && opts.length === 5 && opts.filter((o) => / · (strong|fair|weak) fit$/.test(o.text)).length === 3 && weak !== null
-      && chosen !== null && chosen.value === weak && chosen.focus === `feud-premise-${a}-${b}`
+      && opts.length === 3 && opts.every((o) => / · (strong|fair|weak) fit$/i.test(o.text)) && weak !== null
+      && chosen !== null && chosen.value === weak && chosen.focus === `feud-story-${a}-${b}-${weak}`
       && bout !== null && /^Sold as (Cut Him Down to Size|Last Word|The Old Guard)\. /.test(bout.line) && [0, 2].includes(bout.win.length) && [...bout.win, ...fin].every((x) => MARK.test(x))
       && fin.length === 4 && fin.some((x) => /on its route/.test(x)) && [...bout.win, ...fin].some((x) => /^(stalls|doesn't move) /.test(x)) && (!bout.win.length || /on its route/.test(placed.winner)) && /on its route/.test(placed.finish)
       && /Weak fit· your pick/.test(mine.text) && /^A weak fit opens weaker/.test(mine.open)
@@ -12301,8 +12421,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#approve-cards');
     await page.click('#tab-feuds');
     const tab = await page.evaluate(() => ({ old: ['#planner-quick', '#book-feud', '#plan-strip', '#running-feuds', '.heat-strip'].filter((s) => document.querySelector(s)), table: !!document.querySelector('#feuds-board-body'), start: !!document.querySelector('#feud-start') }));
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     // I465: the first pair can include the visiting giant, whose three dates cannot cover a new storyline.
     const visitor = (await saved(page)).scenario.attraction;
     const pick = await page.$$eval('#feud-start-table button[id^="feud-start-pick-"]', (xs, id) => xs.find(x => !x.id.includes(id)).id, visitor);
@@ -15387,8 +15506,8 @@ async function webkitOffice(browser) {
     check(ok1 && ok2 && ok3 && errs.length === 0,
       `the headliner's link opens its panel at #headliner ${ok1}; the call locked on the Card tab ${ok2} and a card finished there ${ok3} return Home with the commit line (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
-  // 203. The title page: PAYOFF on the painting (D217). Above 640px the whole painting opens the page at full strength
-  // with the kicker, PAYOFF and the tagline inside its plain right 42% in fixed light ink, whatever the theme; at the
+  // 203. The title page: PAYOFF on the painting (D217), on its ticket since I526. Above 640px the whole painting opens the
+  // page at full strength with the kicker and the ticket inside its plain right 42%, whatever the theme; at the
   // owner's 1000×560 the painting, Load Game and New Game all show without a scroll, with a game to continue too; at
   // phone widths PAYOFF sits under the ring; one h1 and no sideways scroll anywhere.
   {
@@ -15404,7 +15523,7 @@ async function webkitOffice(browser) {
         h1: r(document.getElementById('title-word')),
         load: r(document.getElementById('load-game')).bottom, ng: r(document.getElementById('new-game')).bottom,
         first: r(document.querySelector('.menu button')).bottom,
-        op: getComputedStyle(document.querySelector('.title-art-wrap')).opacity, ink: getComputedStyle(document.getElementById('title-word')).color,
+        op: getComputedStyle(document.querySelector('.title-art-wrap')).opacity, ticket: r(document.querySelector('#title-word svg')).width / hero.getBoundingClientRect().width,
       };
     });
     const bad = [];
@@ -15419,7 +15538,7 @@ async function webkitOffice(browser) {
         if (width > 640) {
           const left = m.hero.left + 0.58 * m.hero.width - 1;
           const out = m.text.filter((t) => t.left < left || t.right > m.hero.right + 1 || t.top < m.hero.top - 1 || t.bottom > m.hero.bottom + 1);
-          if (out.length || m.op !== '1' || m.ink !== 'rgb(228, 230, 235)') bad.push({ where, out, hero: m.hero, op: m.op, ink: m.ink });
+          if (out.length || m.op !== '1' || m.ticket < .28) bad.push({ where, out, hero: m.hero, op: m.op, ticket: m.ticket });
           if (width === 1000 && (m.hero.bottom > 560 || m.load > 560 || m.ng > 560)) bad.push({ where, fold: [m.hero.bottom, m.load, m.ng] });
         } else if (m.h1.top < m.hero.bottom - 1) bad.push({ where, h1: m.h1, hero: m.hero });
       }
@@ -15436,7 +15555,7 @@ async function webkitOffice(browser) {
     if (resumed.hero.bottom > 560 || resumed.first > 560) bad.push({ where: 'continue 1000×560', hero: resumed.hero.bottom, first: resumed.first });
     await ctx.close();
     check(bad.length === 0 && errors.length === 0,
-      `the title page: PAYOFF on the painting's plain right side in light ink at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
+      `the title page: PAYOFF's ticket on the painting's plain right side at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
   }
   // 205. The promo ends (D218): a new game books a promo below the opener (before the first bout: it opens the show)
   // and one above the main event (after it: it closes the show). On Veteran, on a 390px phone, the promo editor says
@@ -17572,7 +17691,7 @@ async function webkitOffice(browser) {
     await a.page.click('#tab-feuds');
     await a.page.raw.waitForSelector('#feuds-board-title', { timeout: 10000 });
     const before = await a.page.evaluate(() => ({ line: document.querySelector('#feuds-empty')?.textContent ?? '', rows: [...document.querySelectorAll('[id^="feud-row-"]')].map((r) => r.id) }));
-    await a.page.click('#feud-start');
+    await startList(a.page);
     const pick = await a.page.$$eval('#feud-start-table button[id^="feud-start-pick-"]', (xs, e) => xs.map((x) => x.id).find((id) => id !== `feud-start-pick-${e}`), ended);
     const pair = pick.replace('feud-start-pick-', '');
     await a.page.click('#' + pick);
@@ -18891,8 +19010,7 @@ async function webkitOffice(browser) {
     const s = await fresh(browser);
     await scratchRun(s.page);
     await s.page.click('#tab-feuds');
-    await s.page.click('#feud-start');
-    await s.page.waitForSelector('#feud-start-table', { timeout: 10000 });
+    await startList(s.page);
     await s.page.fill('#feud-start-table-search', 'zzqx');
     await s.page.waitForTimeout(150);
     out.start = await s.page.evaluate(() => document.getElementById('feud-start-table-clear')?.parentElement?.textContent.replace(/\s+/g, ' ').trim() ?? null);
@@ -18970,8 +19088,7 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page);
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+    await startList(page);
     out.at = await phoneListAt(page, 'feud-start-table', '[id^="feud-start-pick-"]');
     out.filters = !!(await page.$('#feud-start-table-filters'));
     // The phone's tool rows hold here too, with no filters: search on its own line, 44 px high, at the widest phone (spec §3, the final review).
@@ -18992,7 +19109,7 @@ async function webkitOffice(browser) {
     await page.waitForTimeout(350);
     out.wide = await page.evaluate(() => ({ table: !!document.querySelector('#feud-start-table-body table.sim-table'), cols: document.querySelectorAll('#feud-start-table-body thead th').length }));
     out.errors = errors; await ctx.close();
-    const ok = out.at.ok && !out.filters && out.tools.searchAlone && out.tools.h >= 44 && !!out.longest && out.longest.right <= out.longest.W && out.wide.table && out.wide.cols === 5 && errors.length === 0;
+    const ok = out.at.ok && !out.filters && out.tools.searchAlone && out.tools.h >= 44 && !!out.longest && out.longest.right <= out.longest.W && out.wide.table && out.wide.cols === 6 && errors.length === 0;
     check(ok, `Start a feud has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
   }
   // 286. The matchup picker wraps both names on a phone and keeps sort, filter and booking accessible.
@@ -19221,8 +19338,7 @@ async function webkitOffice(browser) {
         await page.keyboard.press('Escape');
         await page.waitForTimeout(200);
         await page.click('#tab-feuds');
-        await page.click('#feud-start');
-        await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+        await startList(page);
         o.start = await measure(page, ['[id^="feud-start-pick-"]']);
         o.errors = errors; await ctx.close();
       }
@@ -19272,8 +19388,7 @@ async function webkitOffice(browser) {
       await page.waitForTimeout(200);
       out.panel = await page.evaluate(() => { const a = document.querySelector('aside#talent-panel'); return !!a && a.getBoundingClientRect().width > 200 && !document.querySelector('dialog[open]'); });
       await page.click('#tab-feuds');
-      await page.click('#feud-start');
-      await page.waitForSelector('#feud-start-table', { timeout: 10000 });
+      await startList(page);
       out.start = await page.evaluate(() => ({ table: !!document.querySelector('#feud-start-table-body table.sim-table'), cols: document.querySelectorAll('#feud-start-table-body thead th').length,
         btn: Math.round(document.querySelector('[id^="feud-start-pick-"]')?.getBoundingClientRect().height ?? 0) }));
       out.errors = errors; await ctx.close();
@@ -19295,7 +19410,7 @@ async function webkitOffice(browser) {
       out.errors2 = errors; await ctx.close();
     }
     const ok = out.chips.length > 0 && out.chips.every((c) => c.v && c.h >= 24 && c.h <= 30) && !out.filtersBtn && out.panel
-      && out.start.table && out.start.cols === 5 && out.start.btn < 44 && out.matchups.grid && out.matchups.cols === 5 && out.matchups.btn >= 44
+      && out.start.table && out.start.cols === 6 && out.start.btn < 44 && out.matchups.grid && out.matchups.cols === 5 && out.matchups.btn >= 44
       && !out.finish.head && out.finish.cols === 4 && out.finish.row >= 44 && out.errors.length === 0 && out.errors2.length === 0;
     check(ok, `the desktop at 1440 px keeps the full controls and five match tiles across (${JSON.stringify(out)})`);
   }
@@ -22936,13 +23051,12 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8');
-    // The backgrounds are in the squeezed lists (I505): open them, blank the one, and squeeze them again.
-    const { deflateRawSync, inflateRawSync } = require('zlib');
+    // The backgrounds are in the squeezed lists (I505).
     let cut = false;
-    const blank = html.replace(/(id="table-data"[^>]*>)([^<]+)/, (_all, tag, data) => {
-      const lists = inflateRawSync(globalThis.Buffer.from(data, 'base64')).toString('utf8'), less = lists.replace(/The Logan children[^"]+handbill\./, '');
+    const blank = repack(html, 'table-data', (lists) => {
+      const less = lists.replace(/The Logan children[^"]+handbill\./, '');
       cut = less !== lists;
-      return tag + deflateRawSync(less).toString('base64');
+      return less;
     });
     deployment = { html: blank };
     try { await page.reload(); } finally { deployment = null; }
@@ -23668,8 +23782,11 @@ async function webkitOffice(browser) {
       await page.raw.click('#renewal-counter');
       const receipt = '#inbox-paper > :not([hidden]) .contracts-due';
       await openLetterWith(page, '.contracts-due');
+      // A new career's wrestler answers on the spot (I523): he takes the offer, or names a last price and it's paid.
+      if (/Named a last price/.test(await page.textContent(receipt))) await page.raw.click('#renewal-accept');
+      await openLetterWith(page, '.contracts-due');
       const done = await page.textContent(receipt);
-      check(/All answered/.test(done) && /Offered/.test(done), 'The last memo keeps the summary and calls a counter an offer');
+      check(/All answered/.test(done) && /Signed at \$/.test(done), `The last memo keeps the summary and says how the talks ended (${done.replace(/\s+/g, ' ').slice(0, 260)})`);
       await page.raw.click(receipt + ' li:first-child button');
       await page.raw.click('#renewal-accept');
       const revised = (await saved(page)).answers.renewals;
@@ -24100,11 +24217,25 @@ async function webkitOffice(browser) {
     await page.raw.click('#roster-apply');
     await page.click('#confirm-owner');
     await page.waitForSelector('#approve-cards');
+    const id = sign.slice(9), speaker = '#promo-speaker-' + id, g = await saved(page);
+    // The salary talks (212) owe a new man a match within four cards: the booker has him on this one, so he trades places
+    // with somebody on the bench and is heard without a match.
+    if (g.world.economy.talks) {
+      let swapped = null;
+      for (const bout of await boutIds(page, 'loop')) {
+        await page.openRowFor('#loop-' + bout + '-winner');
+        const men = await page.$$eval('#loop-' + bout + '-winner option', (os) => os.map((o) => o.value).filter(Boolean)), k = men.indexOf(id);
+        if (k < 0) continue;
+        const bench = await page.$eval('#loop-' + bout + '-swap' + k, (e) => [...e.querySelectorAll('optgroup[label="Available"] option')].find((o) => o.value && !o.selected)?.value ?? null);
+        if (bench) { await page.selectOption('#loop-' + bout + '-swap' + k, bench); await page.waitForTimeout(700); swapped = bench; }
+        break;
+      }
+      check(!!swapped, 'A new signing is on the first card after he signs, until the owner takes him off it (' + swapped + ')');
+    }
     const [shorten] = await plainBouts(page);
     await page.fill('#loop-' + shorten + '-minutes', '5');
     await page.click('#loop-add-promo');
     await page.waitForSelector('#promo-editor');
-    const id = sign.slice(9), speaker = '#promo-speaker-' + id;
     const words = await page.raw.$(speaker) ? await page.textContent(speaker) : '';
     check(/promo only/i.test(words), 'A new signing can speak this week without wrestling (' + words + ')');
     if (words) {
@@ -24113,8 +24244,8 @@ async function webkitOffice(browser) {
       await page.click('#promo-focus-self');
       await page.click('#promo-tone-over');
       await finishWeek(page);
-      const g = await saved(page), rep = g.reports.at(-1);
-      const pay = g.pay.weeks.at(-1).checks.find(c => c.id === id), points = g.world.wrestlers[id].deal.points;
+      const done = await saved(page), rep = done.reports.at(-1);
+      const pay = done.pay.weeks.at(-1).checks.find(c => c.id === id), points = done.world.wrestlers[id].deal.points;
       check(pay.nights.length > 0 && pay.nights.length === rep.nights.length && pay.nights.every((n,i) =>
         n.amount === Math.round(rep.nights[i].gate * Math.round(points * 100) / 10000)) && !errors.length,
         'The new speaker receives the agreed gate share on every night worked (' + errors.join() + ')');
@@ -27817,7 +27948,9 @@ async function webkitOffice(browser) {
     await continueRun(page);
     await page.raw.click('[data-week-button]');
     await page.raw.click('#renewal-help-open');
-    check((await page.textContent('#renewal-help')).includes('$95 under') && (await page.textContent('#deal-terms')).includes('$378'), 'The renewal judges the old trade fairly and quotes the full new ask');
+    const asks = await page.textContent('#deal-terms');
+    // A new career's ask also counts where he's worked on the card (I523), so it's the talks' own figure.
+    check((await page.textContent('#renewal-help')).includes('$95 under') && asks.includes(g.world.economy.talks ? '$370' : '$378'), `The renewal judges the old trade fairly and quotes the full new ask (${asks})`);
     await ctx.close();
   }
   // 653. Replacing a traded contract ends the credit and its line.
@@ -27834,7 +27967,7 @@ async function webkitOffice(browser) {
     await page.click('#tab-roster');
     await contractsView(page);
     const text = await page.textContent('#view-roster tr[data-id="C0028"]');
-    check(text.includes('$378') && !text.includes('Took $'), 'Signing a renewal removes the trade from the Roster');
+    check(text.includes(g.world.economy.talks ? '$370' : '$378') && !text.includes('Took $'), `Signing a renewal removes the trade from the Roster (${text})`);
     await ctx.close();
   }
   // 654. An unfinished point draft from before the trade stays on ordinary terms.
@@ -28043,7 +28176,7 @@ async function webkitOffice(browser) {
   });
   // 621. The lockup in a thin house.
   await flashSheet(browser, async render => {
-    check(flashPair(await render('lockup', sladeInk, radfordInk, true), sladeInk, radfordInk), 'The lockup keeps both faces in ink in a thin house');
+    check(flashPair(await render('lockup', sladeInk, radfordInk, true), sladeInk, radfordInk, true), 'The lockup keeps both faces in ink in a thin house');
   });
   // 622. The working hold.
   await flashSheet(browser, async render => {
@@ -28073,7 +28206,7 @@ async function webkitOffice(browser) {
   // 628. Two women in the lockup, on the narrow phone.
   await flashSheet(browser, async render => {
     const a = flashCast('w-lean-u30-02', 'lean'), b = flashCast('w-strong-u30-01', 'strong');
-    check(flashPair(await render('lockup', a, b), a, b), 'Both women keep their own portrait key and angle on the phone');
+    check(flashPair(await render('lockup', a, b), a, b, true), 'Both women keep their own portrait key and angle on the phone');
   }, { width: 320 });
   // 629. Two masks.
   await flashSheet(browser, async render => {
@@ -28091,7 +28224,7 @@ async function webkitOffice(browser) {
     const faces = await render('strike');
     check(faces.length === 2 && faces.some(f => !f.ink && f.key === radfordInk.head)
       && faces.some(f => f.ink && f.key === sladeInk.head && f.x === 0), 'An unreadable Radford strip falls back to Radford alone');
-  }, { block: '**/flashes/ink-flash-radford.*', broken: true });
+  }, { block: '**/flashes/ink-flash-radford*', broken: true });
   // 632. Both painted cut-outs still work.
   await flashSheet(browser, async render => {
     const faces = await render('hold');
@@ -28119,7 +28252,7 @@ async function webkitOffice(browser) {
       const a = flashCast(women ? 'w-lean-30s-01' : 'lefty-logan', build);
       const b = flashCast(women ? 'w-strong-any-mask-01' : 'm-heavy-any-mask-01', build);
       for (const id of ['strike', 'hold', 'lockup', 'comeback', 'cheat', 'nearfall']) {
-        if (!flashPair(await render(id, a, b), a, b)) correct = false;
+        if (!flashPair(await render(id, a, b), a, b, id === 'lockup')) correct = false;
       }
     }
     check(correct, 'All 60 placements in the six wide pictures keep the right face and a positive transform');
@@ -28139,7 +28272,7 @@ async function webkitOffice(browser) {
     const before = await page.evaluate(a => window.__flashSheet.render(...a), args);
     const stored = await storedWhen(page, async () => {
       const keys = await (await window.caches.open('payoff-art')).keys();
-      return ['abe-slade', 'flash-radford'].every(k => keys.some(r => r.url.includes('/flashes/ink-' + k + '.')));
+      return ['abe-slade', 'flash-radford-strain'].every(k => keys.some(r => r.url.includes('/flashes/ink-' + k + '.')));
     });
     const replay = [];
     page.on('response', r => { if (r.fromServiceWorker() && r.url().includes('/flashes/ink-')) replay.push(r.url()); });
@@ -28159,7 +28292,7 @@ async function webkitOffice(browser) {
   // 639. Lose just the Condor’s ink in the first bout. Keep the opponent in ink.
   {
     const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: async page => {
-      await page.route('**/flashes/ink-midnight-condor.*', r => r.abort());
+      await page.route('**/flashes/ink-midnight-condor*', r => r.abort());
       await page.evaluate(watchFlashHeads);
     } });
     await showUp(page);
@@ -28288,13 +28421,13 @@ async function webkitOffice(browser) {
     const faces = await finishFaces(page, 'called_off', sladeInk, radfordInk);
     check(faces.length === 2 && faces.some(f => !f.ink && f.key === sladeInk.head) && faces.some(f => f.ink && f.key === radfordInk.head),
       'Only the unreadable strip uses a painted cut-out');
-  }, { width: 390, block: '**/flashes/ink-abe-slade.*', broken: true });
+  }, { width: 390, block: '**/flashes/ink-abe-slade-strain.*', broken: true });
   // 843. A pending strip is never a reason to paint the old face.
   await flashSheet(browser, async (_, page) => {
     const pending = await delayPictures(page, '**/flashes/ink-abe-slade.*');
     const pair = finishFaces(page, 'belt', sladeInk, radfordInk);
     try {
-      await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-flash-radford.')),
+      await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-flash-radford-strain.')),
         null, { timeout: 5000 }).catch(() => {});
       check(pending.files.length === 1 && await page.evaluate(() => !window.__faces.length), 'Wait for the second inked head');
     } finally { pending.release(); }
@@ -32742,7 +32875,7 @@ async function webkitOffice(browser) {
     const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'site', 'index.html'), 'utf8');
     // Only the test server instruments the built game. Anchor at tick's opening guard, independent of minified names.
     const guard = /if\([\w$]+\.status!=="running"\)throw new Error\(`tick: the promotion has/;
-    deployment = { html: html.replace(guard, 'window.weekCalls++;$&') };
+    deployment = { html: repack(html, 'game-data', (code) => code.replace(guard, 'window.weekCalls++;$&')) };
     for (const [weeks, expected] of [[1, 4], [8, 25]]) {
       const { page, ctx, errors } = await fresh(browser, () => localStorage.setItem('payoff-motion', 'off'));
       await scratchRun(page, { seed: 2 });
@@ -33438,12 +33571,12 @@ async function webkitOffice(browser) {
     await page.click('#turn-C0017');
     await talentClose(page);
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
-    await page.click('#feud-start-pick-C0014-C0032');
+    // They're the only pair free, so the page opens on them and there's no list to open.
+    const alone = async () => { await page.click('#feud-start'); await page.waitForSelector('#feud-start-form'); return page.evaluate(() => [...document.querySelectorAll('.nf-pair .fk-corner')].map((x) => x.dataset.id).sort().join('-') + (document.getElementById('feud-start-list') ? ' and a list' : '') + document.querySelectorAll('.nf-idea').length); };
+    const only = await alone();
     const form = await page.innerText('#feud-start-form');
-    const cancel = await page.locator('#feud-start-cancel').boundingBox();
-    check(cancel.height >= 44 && /Kincaid/.test(form) && /week 49/.test(form) && /3 dates left/.test(form) && /no big show/i.test(form)
+    const cancel = await page.locator('#feud-start-close').boundingBox();
+    check(only === 'C0014-C00320' && cancel.height >= 32 && /Kincaid/.test(form) && /week 49/.test(form) && /3 dates left/.test(form) && /no big show/i.test(form)
       && !/Dec\. 20|booker's pick/i.test(form) && !await page.$('#feud-start-go, #feud-start-form select[id^="feud-end-"]') && !errors.length,
     'Ed offers neither six dates nor ten when Kincaid can work three, through week 49');
     // With six dates left only November fits. Check a save with the old December pick on the same desk.
@@ -33456,10 +33589,9 @@ async function webkitOffice(browser) {
     await reopen(office);
     await page.waitForSelector('#confirm-owner');
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.click('#feud-start-pick-C0014-C0032');
+    const again = await alone();
     const ends = await page.$$eval('#feud-end-C0014-C0032 option', os => os.map(o => [o.value, o.textContent]));
-    check(ends.length === 1 && ends[0][0] === '47' && /booker's pick/.test(ends[0][1]) && !/Dec\. 20/.test(await page.innerText('#feud-start-form')),
+    check(again === 'C0014-C00321' && ends.length === 1 && ends[0][0] === '47' && /booker's pick/.test(ends[0][1]) && !/Dec\. 20/.test(await page.innerText('#feud-start-form')),
       'Six remaining dates make November the only choice and the booker picks it');
     await page.click('#feud-start-go');
     await toWeek(page);
@@ -34511,7 +34643,7 @@ async function webkitOffice(browser) {
         await visit('Free agents');
       }
       if (tab === 'feuds') {
-        await page.click('#feud-start');
+        await startList(page);
         await page.click('#feud-start-table button[id^="feud-start-pick-"]');
         await r.waitForSelector('#feud-start-form');
         await visit('Start a feud');
@@ -35292,37 +35424,39 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
-  // 1711. A feud taken back takes its premise with it (I502, the owner's testing: undone, it was still there), and so does a start
-  // form that's cancelled or turned to another pair.
+  // 1711. A feud taken back takes its premise with it (I502, the owner's testing: undone, it was still there), and so does one
+  // picked on a page that's left or turned to another pair: each opens again on the story that fits best (I529).
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 3 });
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const ids = await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id));
-    const open = async (id) => { await page.click('#' + id); await page.waitForSelector('#feud-start-form'); const [a, b] = id.replace('feud-start-pick-', '').split('-'); return { sel: `#feud-premise-${a}-${b}`, k: `${a}-${b}` }; };
-    const value = (f) => page.$eval(f.sel, (e) => e.value);
-    const one = await open(ids[0]);
-    const kind = await page.$eval(one.sel, (s) => [...s.options].map((o) => o.value).find((v) => v && v !== 'none'));
-    await page.selectOption(one.sel, kind);
-    const picked = await value(one);
-    await page.click('#feud-start-cancel');
-    const cancelled = await value(await open(ids[0]));
-    await page.selectOption(one.sel, kind);
+    const open = async (id) => { await page.click('#' + id); await page.waitForSelector('#feud-start-form'); const [a, b] = id.replace('feud-start-pick-', '').split('-'); return `${a}-${b}`; };
+    const k = await open(ids[0]), first = await startStory(page), kind = ['size', 'lastWord', 'oldGuard'].find((x) => x !== first), other = `#feud-story-${k}-${kind}`;
+    await page.click(other);
+    const picked = await startStory(page);
+    await page.click('#feud-start-close');
+    await startList(page);
+    await open(ids[0]);
+    const left = await startStory(page);
+    await page.click(other);
     await open(ids.at(-1));
-    const turned = await value(await open(ids[0]));
-    await page.selectOption(one.sel, kind);
+    await open(ids[0]);
+    const turned = await startStory(page);
+    await page.click(other);
     await page.click('#feud-start-go');
-    await page.waitForSelector(`#feud-toggle-${one.k}`);
-    if (!(await page.$(`#feud-undo-${one.k}`))) await page.click(`#feud-toggle-${one.k}`);
-    await page.click(`#feud-undo-${one.k}`);
+    await page.waitForSelector(`#feud-toggle-${k}`);
+    const started = (await saved(page)).premiseDesk;
+    if (!(await page.$(`#feud-undo-${k}`))) await page.click(`#feud-toggle-${k}`);
+    await page.click(`#feud-undo-${k}`);
     await page.waitForSelector('#feud-start');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
-    const undone = await value(await open(ids[0]));
-    check(picked === kind && cancelled === '' && turned === '' && undone === '' && errors.length === 0,
-      `a premise picked for a new feud goes when the form is cancelled, turned to another pair, or the feud is undone (${JSON.stringify({ kind, picked, cancelled, turned, undone, errors })})`);
+    await startList(page);
+    const desk = (await saved(page)).premiseDesk;
+    await open(ids[0]);
+    const undone = await startStory(page);
+    check(picked === kind && left === first && turned === first && undone === first && JSON.stringify(started ?? null) !== JSON.stringify(desk ?? null) && !JSON.stringify(desk ?? null).includes(k.split('-').sort().join('|')) && errors.length === 0,
+      `a story picked for a new feud goes when the page is left, turned to another pair, or the feud is undone (${JSON.stringify({ first, kind, picked, left, turned, undone, started, desk, errors })})`);
     await ctx.close();
   }
 
@@ -35373,14 +35507,13 @@ async function webkitOffice(browser) {
     await scratchRun(page, { seed: 4 });
     const g = await saved(page), of = (id) => g.world.wrestlers[id], who = (id) => of(id).ringName ?? of(id).name;
     await page.click('#tab-feuds');
-    await page.click('#feud-start');
-    await page.waitForSelector('#feud-start-table');
+    await startList(page);
     const pairs = (await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id.replace('feud-start-pick-', '').split('-')))).filter(([a, b]) => of(a).alignment !== of(b).alignment);
     const told = [];
     for (const [a, b] of pairs) {
       await page.click(`#feud-start-pick-${a}-${b}`);
-      await page.waitForSelector(`#feud-premise-${a}-${b}`);
-      await page.selectOption(`#feud-premise-${a}-${b}`, 'size');
+      await page.waitForSelector(`#feud-story-${a}-${b}-size`);
+      if ((await startStory(page)) !== 'size') await page.click(`#feud-story-${a}-${b}-size`);
       const [heel, hero] = of(a).alignment === 'heel' ? [a, b] : [b, a], text = (await page.textContent('#feud-start-form')).replace(/\s+/g, ' ');
       if (!text.includes(`${who(heel)} keeps getting away with it until ${who(hero)} cuts`)) told.push((text.match(/Cut Him Down to Size: [^.]*/) ?? [text])[0].slice(0, 160));
     }
@@ -35794,9 +35927,7 @@ async function webkitOffice(browser) {
     const turn = async () => { await page.click('#tab-roster'); await page.click('#talent-tab-roster'); await talentRow(page, hero); await page.click(`#turn-${hero}`); };
     const pitch = async () => {
       await page.click('#tab-feuds');
-      if (await page.$('#feud-start-cancel')) await page.click('#feud-start-cancel');
-      if (!(await page.$('#feud-start-table'))) await page.click('#feud-start');
-      await page.waitForSelector('#feud-start-table');
+      await startList(page);
       await page.fill('#feud-start-table-search', billed(hero));
       const pick = await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs, [h, hs]) => bs.map((b) => b.id).find((id) => { const p = id.replace('feud-start-pick-', '').split('-'); return p.includes(h) && hs.some((x) => p.includes(x)); }), [hero, heels]);
       if (!pick) return { pick: null };
@@ -35923,7 +36054,7 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 3, level: 'easy' });
     const pages = {}, read = async (name) => { pages[name] = await page.evaluate(() => [...[...document.body.children].filter((e) => !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(e.tagName)).map((e) => e.textContent), ...[...document.querySelectorAll('[title], [aria-label]')].map((e) => `${e.title} ${e.getAttribute('aria-label') ?? ''}`)].join(' ')); };
-    await page.click('#tab-feuds'); await page.click('#feud-start'); await page.waitForSelector('#feud-start-table');
+    await page.click('#tab-feuds'); await startList(page);
     await read('feuds');
     await toWeek(page);
     await page.click('#confirm-owner');
@@ -36622,12 +36753,13 @@ async function webkitOffice(browser) {
     check(errors.length === 0, `and nothing on the page fails (${errors.join('; ')})`);
     await ctx.close();
   }
-  // 1740. The page's longest lists travel squeezed (I505): a browser that can't unpack them itself still opens the game, and a wrestler's own story reads the same.
+  // 1740. The page's longest lists travel squeezed (I505), and so does the game's code (I538): a browser that can't unpack
+  // them itself still opens the game, and a wrestler's own story reads the same.
   {
     const told = [];
     for (const old of [false, true]) {
       const { ctx, page, errors } = await fresh(browser, old ? () => { delete window.DecompressionStream; delete Uint8Array.fromBase64; } : undefined);
-      const gone = await page.evaluate(() => ({ table: !document.getElementById('table-data'), old: !('DecompressionStream' in window) }));
+      const gone = await page.evaluate(() => ({ table: !document.getElementById('table-data') && !document.getElementById('game-data'), old: !('DecompressionStream' in window) }));
       await page.click('#new-game'); await page.click('#scenario-promotion-1952'); await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#draft-table'); await page.click('#draft-table button.name'); await page.waitForSelector('#card-biography p');
       told.push({ ...gone, story: await wordsAt(page, '#card-biography'), errors: errors.join('; ') });
@@ -36953,7 +37085,7 @@ async function webkitOffice(browser) {
       await showUp(page);
       const hall = await page.evaluate(() => {
         const q = document.querySelector('.ms-hall')?.getBoundingClientRect(), c = document.querySelector('#ms-canvas').getBoundingClientRect();
-        return q && { same: Math.abs(q.left - c.left) < 2 && Math.abs(q.top - c.top) < 2 && Math.abs(q.width - c.width) < 2 && Math.abs(q.height - c.height) < 2, wide: Math.round(q.width), name: document.querySelector('.ms-hall svg')?.getAttribute('aria-label'), side: document.documentElement.scrollWidth <= window.innerWidth };
+        return q && { same: Math.abs(q.left - c.left) < 2 && Math.abs(q.top - c.top) < 2 && Math.abs(q.width - c.width) < 2 && Math.abs(q.height - c.height) < 2, wide: Math.round(q.width), name: document.querySelector('.ms-hall')?.getAttribute('aria-label'), side: document.documentElement.scrollWidth <= window.innerWidth };
       });
       await page.waitForFunction(() => window.__show.some((x) => x.id === 'bell-finish') && window.__show.at(-1).id.startsWith('say-'), null, { timeout: 40000 });
       const s = await page.evaluate(() => window.__show);
@@ -38536,7 +38668,7 @@ async function webkitOffice(browser) {
     check(out.every((x) => !x.raised.held && x.now === x.need && x.raised.focus === 'renewal-accept') && !errors.length, `1993. Raised there, his ask can be signed (${JSON.stringify({ now: out.map((x) => [x.now, x.need]), errors })})`);
     await ctx.close();
   }
-  // 1994. Raises on the pay letter count against the cap: past it the letter can't go back, and raising the cap there keeps the boxes ticked (I525).
+  // 1994. Raises on the pay letter count against the cap: past it the letter can't go back, and raising the cap there keeps the raises marked (I525, I523).
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 3 });
@@ -38554,7 +38686,7 @@ async function webkitOffice(browser) {
     await openOffice(page);
     const bar = await page.evaluate(() => ({ text: document.getElementById('office-promised').innerText.replace(/\s+/g, ' '), held: document.getElementById('confirm-owner').disabled }));
     const now = (await saved(page)).world.promotion.pointsCap;
-    check(over.held && over.ticked === men.length && /points over your cap\. Clear a box, or make room on the roster\. Raise your cap to \d+$/.test(over.total), `1994. Raises past the cap are held, with the ways out (${JSON.stringify({ cap, over })})`);
+    check(over.held && over.ticked === men.length && /points over your cap\. Give fewer raises, or make room on the roster\. Raise your cap to \d+$/.test(over.total), `1994. Raises past the cap are held, with the ways out (${JSON.stringify({ cap, over })})`);
     check(!raised.held && raised.ticked === men.length && focus === 'pay-apply' && now === Number(/to (\d+)$/.exec(over.total)?.[1]) && !bar.held && new RegExp(`your cap: ${now}¢`).test(bar.text) && !errors.length, `1994. Raised on the letter, the ticks stay and it goes back (${JSON.stringify({ raised, focus, now, bar, errors })})`);
     await ctx.close();
   }
@@ -38827,6 +38959,43 @@ async function webkitOffice(browser) {
       && /^Channel 6 (Our switchboard|We have thirty|We’re having|That’s our time)/.test(result ?? '') && third.length === 3 && off && !errors.length,
     'Channel 6 speaks once a broadcast: at the desk, going on the air and with the result ' + JSON.stringify({ desk, top, first, quietResult, quietDesk, going, result, third, off, errors }));
   }
+  // 2110. The man in trouble strains (I536): in the show's drawings, at the finish and in the paper's picture. The man on top
+  // keeps his own face.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, init: watchFlashHeads });
+    await showUp(page);
+    await toLastBout(page);
+    await page.raw.click('#ms-next');
+    await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 15000 });
+    await page.raw.click('#ms-next');
+    await resultsTop(page, 30000);
+    await paperPainted(page);
+    const [show, finish, paper] = await page.evaluate(() => {
+      const f = window.__faces;
+      return [f.filter(x => x.live && !x.finish), f.filter(x => x.live && x.finish), f.filter(x => !x.live && x.finish)];
+    });
+    const right = (faces) => faces.length >= 2 && faces.filter(f => f.x > 0).every(f => f.ink && f.strain) && faces.some(f => f.x > 0) && faces.some(f => f.x === 0 && f.ink && !f.strain);
+    check(right(finish) && right(paper) && show.filter(f => f.x > 0).every(f => f.strain) && !errors.length,
+      `the man in trouble strains in the show, at the finish and in the paper; the man on top keeps his own face (${JSON.stringify({ show: show.length, finish: finish.length, paper: paper.length, errors })})`);
+    await ctx.close();
+  }
+  // 2111. Nobody grins in trouble (I536): men who smile in their portraits, a mask and a woman, beaten in every wide drawing,
+  // finish and result. Both strain in a tie-up and when the bout is called off. Turned round, they win with their own faces.
+  await flashSheet(browser, async (render, page) => {
+    const wrong = []; let drawn = 0;
+    const pairs = [['m-heavy-37p-02', 'heavy', 'abe-slade', 'heavy'], ['m-light-30s-07', 'light', 'flash-radford', 'light'], ['m-giant-any-mask-01', 'giant', 'm-heavy-37p-05', 'heavy'], ['w-strong-30s-01', 'strong', 'w-lean-u30-02', 'lean']];
+    for (const [loser, lb, winner, wb] of pairs) for (const turned of [false, true]) {
+      const [a, b] = turned ? [flashCast(loser, lb), flashCast(winner, wb)] : [flashCast(winner, wb), flashCast(loser, lb)];
+      for (const id of ['strike', 'hold', 'lockup', 'comeback', 'cheat', 'nearfall']) { drawn++; if (!flashPair(await render(id, a, b), a, b, id === 'lockup')) wrong.push([a.head, b.head, id]); }
+      for (const kind of ['decisive', 'belt', 'called_off', 'tap', 'slam', 'knee', 'stoppage']) for (const view of ['moment', 'result']) {
+        drawn++;
+        // A finish that moves draws its two faces at every step: the last two are the picture that's held.
+        if (!flashPair((await finishFaces(page, kind, a, b, view)).slice(-2), a, b, kind === 'called_off')) wrong.push([a.head, b.head, kind, view]);
+      }
+    }
+    check(drawn === 160 && !wrong.length, `nobody grins in trouble, in all ${drawn} drawings (${JSON.stringify(wrong.slice(0, 6))})`);
+  });
+
   // 2030. The full card in pictures (I528, backlog 200): the main event stands large with both faces, their names and the
   // result in words; the night runs under it as a strip whose minutes add up; six match cards with two faces each, the
   // loser's in grey, start on the first screen.
@@ -39022,6 +39191,636 @@ async function webkitOffice(browser) {
     const bar = await page.evaluate(() => document.querySelector('.fk-bar')?.innerText.replace(/\s+/g, ' ').trim() ?? null);
     check(up.hero?.title.startsWith('Opener: ') && up.hero.y >= 0 && up.hero.y < 200 && up.focus === 'loop-hero-title' && clear, `a phone goes up to the match that was pressed, faces clear of the names (${JSON.stringify([up.hero?.title, up.hero?.y, up.focus, clear])})`);
     check(/^This week’s card Jump to card actions Tues\. Jan\. 1 to Fri\. Jan\. 4, four towns \$1\.50 admission : change the office \S+ and \S+ are off$/i.test(bar ?? '') && !errors.length, `the bar over the card says when, how much and who's off (${bar}; ${errors})`);
+    await ctx.close();
+  }
+  // 2120. The show opens in the hall its matches are fought in (I537): the same drawn house, thin on a thin night and full on a
+  // full one, with nobody in the ring; a sold-out crowd gets to its feet; and the first match takes its place.
+  {
+    const nights = [];
+    for (const [crowd, population] of [['thin', 40000], ['full', 240000], ['sold out', 4000000]]) {
+      const { ctx, page, errors } = await hallNight(browser, population);
+      await page.waitForSelector('.ms-hall.lit', { timeout: 20000 });
+      await page.waitForTimeout(1700);
+      const seen = await hallSeen(page);
+      await page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 20000 });
+      const gone = await page.evaluate(() => !document.querySelector('.ms-hall'));
+      nights.push({ crowd, ...seen, gone, errors });
+      await ctx.close();
+    }
+    const [thin, full, sold] = nights;
+    check(thin.house === 'thin' && thin.of < .6 && full.house === 'full' && full.of > .6 && full.of < 1 && sold.house === 'full' && sold.of === 1, `the hall holds the crowd that came, in the matches' own drawing (${JSON.stringify(nights.map((n) => [n.crowd, n.house, n.of]))})`);
+    check(sold.up === 1 && thin.up === null && full.up === null, `only a sold-out house gets to its feet (${JSON.stringify(nights.map((n) => n.up))})`);
+    check(nights.every((n) => n.same && n.name === 'The hall before the first bell' && n.dark === 0 && n.gone && !n.errors.length), `it stands where the matches will, its lights come up, and the first match takes its place (${JSON.stringify(nights)})`);
+  }
+  // 2121. A sold-out house is on its feet within the second the show opens for with Sound off (I537). On a phone, upright and on its
+  // side, the hall keeps the matches' place. When its picture can't be had, the night's name stands over a dark hall and the show goes on.
+  {
+    const still = await hallNight(browser, 4000000, { size: [390, 844] });
+    await still.page.waitForSelector('.ms-hall.lit', { timeout: 20000 });
+    const seen = await hallSeen(still.page);
+    check(seen.up !== null && seen.ends > 500 && seen.ends <= 1000 && seen.same && seen.side && !still.errors.length, `lit and on its feet inside a second, at 390 px (${JSON.stringify(seen)})`);
+    await still.ctx.close();
+    const flat = await hallNight(browser, 240000, { size: [844, 390] });
+    await flat.page.waitForSelector('.ms-hall.lit', { timeout: 20000 });
+    const wide = await hallSeen(flat.page);
+    check(wide.same && wide.side && wide.tall > 250, `on its side it keeps the matches' place (${JSON.stringify(wide)})`);
+    await flat.ctx.close();
+    const lost = await hallNight(browser, 240000, { before: (page) => page.route('**/flashes/nearfall.*', (r) => r.abort()) });
+    await lost.page.waitForTimeout(1500);
+    const dark = await lost.page.evaluate(() => { const q = document.querySelector('.ms-hall'); return q && { lit: q.classList.contains('lit'), back: window.getComputedStyle(q).backgroundColor, title: document.querySelector('#ms-bout')?.textContent }; });
+    await lost.page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 20000 });
+    check(dark && !dark.lit && dark.back === 'rgb(13, 24, 38)' && dark.title === 'Port Quinlan Memorial Hall' && !lost.errors.length, `without its picture the hall is dark, and the show goes on (${JSON.stringify([dark, lost.errors])})`);
+    await lost.ctx.close();
+  }
+  // 1960. Salary talks: he says why he asks it, every line shows what it comes to, and a dollar short never loses him.
+  {
+    const { ctx, page, r, men, errors } = await talksDue(browser, { n: 3 });
+    const letter = await contractNow(page);
+    const g = await careerNow(page), deal = g.world.wrestlers[men[0]].deal;
+    const [was, asks, mine] = letter.rows, worth = (x) => x.pay + x.points * letter.point;
+    check(/^“.+[.?!]”$/.test(letter.says) && was.pay === deal.guarantee / 100 && was.points === deal.points
+      && mine.pay === asks.pay && mine.points === asks.points && letter.point > 0
+      && [was, asks, mine].every((x) => Math.abs(worth(x) - x.comes) <= 1.01) && letter.accept === 'Sign here' && letter.counter === null,
+    'The contract carries his reason in his own words, and his deal, his ask and what you’ll pay each come to the guarantee and the points at one gate ' + JSON.stringify(letter));
+    const ends = [];
+    for (let i = 0; i < 3; i++) {
+      const at = await contractNow(page);
+      await makeOffer(page, at.rows[1].pay - 1, at.rows[1].points);
+      const now = await contractNow(page);
+      ends.push(now.stamp ?? (now.last ? 'last price' : 'open'));
+      if (now.last) await r.click('#renewal-accept'); else await r.click(i < 2 ? '#contract-next' : '[id^="ib-back-"]');
+      await page.waitForTimeout(900);
+    }
+    check(ends.length === 3 && ends.every((e) => /^Signed at \$/i.test(e) || e === 'last price') && !errors.length,
+      'A dollar under the ask is taken, or answered with a last price, and nobody walks out over it ' + JSON.stringify(ends));
+    await ctx.close();
+  }
+  // 1961. The last price: the same however he's brought to it, kept over a reload, and paying it is the deal he works under.
+  {
+    const { ctx, page, r, men, errors } = await talksDue(browser, { n: 1 });
+    const start = JSON.stringify(await saved(page)), price = async (k) => {
+      const at = await contractNow(page);
+      await makeOffer(page, Math.round(at.rows[1].pay * k), Number((at.rows[1].points * k).toFixed(2)));
+      const now = await contractNow(page);
+      return { price: now.last && [now.last.pay, now.last.points, now.last.comes], rows: now.rows.length, fields: await page.evaluate(() => document.querySelectorAll('.ib-terms input').length), says: now.says, open: await page.evaluate(() => document.activeElement?.id ?? ''), counter: now.counter };
+    };
+    const first = await price(0.8);
+    await page.evaluate((s) => localStorage.setItem('payoff-road-to-december', s), start);
+    await page.reload(); await continueRun(page); await r.click('[data-week-button]'); await r.waitForSelector('#renewal');
+    const second = await price(0.86);
+    check(first.price && JSON.stringify(first.price) === JSON.stringify(second.price) && first.fields === 0 && first.counter === null
+      && first.says.includes(`$${first.price[0]} a week and ${first.price[1].toFixed(2)} points`) && first.open.startsWith('inbox-renewal_'),
+    'A low offer and a better one bring the same last price, on the same paper, with nothing left to haggle over ' + JSON.stringify([first, second]));
+    await page.reload(); await continueRun(page); await r.click('[data-week-button]'); await r.waitForSelector('#renewal');
+    const kept = await contractNow(page);
+    await r.click('#renewal-accept'); await page.waitForTimeout(900);
+    const stamp = await page.evaluate(() => [...document.querySelectorAll('.ib-stamp')].map((e) => e.textContent).join());
+    await playOfficeWeek(page);
+    const after = (await careerNow(page)).world.wrestlers[men[0]].deal;
+    const memo = (await careerNow(page)).reports.at(-1).items.find((i) => /deal|contract/.test(i.headline) && i.subjects?.includes(men[0]))?.body ?? '';
+    check(JSON.stringify([kept.last?.pay, kept.last?.points, kept.last?.comes]) === JSON.stringify(first.price) && stamp.includes(`Signed at $${first.price[0]} · ${first.price[1].toFixed(2)} points`)
+      && after.guarantee === first.price[0] * 100 && Math.abs(after.points - first.price[1]) < 0.0051 && /named (his|her) last price/.test(memo) && !errors.length,
+    'A reload keeps the last price on the table; paid, it is the stamp, the new deal and the booker’s memo ' + JSON.stringify([kept.last, stamp, after.guarantee, after.points, memo]));
+    await ctx.close();
+  }
+  // 1962. An insult is named before it's sent, he walks out over it, and neither that nor a signed offer can be taken back.
+  {
+    const { ctx, page, r, men, errors } = await talksDue(browser, { n: 3 });
+    const at = await contractNow(page);
+    await ctx.pages()[0].fill('#counter-guarantee', String(Math.round(at.rows[1].pay * 0.8))); await ctx.pages()[0].fill('#counter-points', (at.rows[1].points * 0.8).toFixed(2));
+    const fair = await page.evaluate(() => document.querySelector('#counter-risk')?.textContent ?? '');
+    await ctx.pages()[0].fill('#counter-guarantee', String(Math.round(at.rows[1].pay * 0.5))); await ctx.pages()[0].fill('#counter-points', (at.rows[1].points * 0.5).toFixed(2));
+    const warned = await page.evaluate(() => document.querySelector('#counter-risk')?.textContent ?? '');
+    await page.waitForTimeout(700); await r.click('#renewal-counter'); await page.waitForTimeout(900);
+    const out = await contractNow(page), undo = () => page.evaluate(() => [...document.querySelectorAll('[id^="ib-undo-renewal"]')].map((e) => e.id.replace('ib-undo-renewal_', '').split('_')[0]));
+    const none = await undo();
+    await r.click('#contract-next'); await page.waitForTimeout(900);
+    const two = await contractNow(page);
+    await makeOffer(page, Math.round(two.rows[1].pay * 1.4), Number((two.rows[1].points - 0.05).toFixed(2)));
+    const took = await contractNow(page), stillNone = await undo();
+    await r.click('#contract-next'); await page.waitForTimeout(900);
+    const three = await contractNow(page);
+    await makeOffer(page, Math.round(three.rows[1].pay * 0.8), Number((three.rows[1].points * 0.8).toFixed(2)));
+    const named = (await contractNow(page)).last;
+    await r.click('#renewal-let-go'); await page.waitForTimeout(1200);
+    const some = await undo();
+    await r.click(`[id^="ib-undo-renewal_${men[2]}"]`); await page.waitForTimeout(900);
+    const back = await contractNow(page);
+    check(!fair && /insult/.test(warned) && /Walked out/i.test(out.stamp ?? '') && out.says.length > 8 && !none.length
+      && /Signed at/i.test(took.stamp ?? '') && !stillNone.length && some.join() === men[2] && JSON.stringify(back.last) === JSON.stringify(named) && named,
+    'An insult is flagged first and he walks out; a signed offer stands; only a last price can be thought over, and it comes back the same ' + JSON.stringify({ fair, warned, out: [out.says, out.stamp], none, took: took.stamp, some, named, back: back.last }));
+    await r.click('#renewal-let-go'); await page.waitForTimeout(1200);
+    await playOfficeWeek(page);
+    const g = await careerNow(page), memos = men.map((id) => g.reports.at(-1).items.find((i) => /deal|contract/.test(i.headline) && i.subjects?.includes(id))?.body ?? '');
+    check(/as an insult and walked out/.test(memos[0]) && /took your offer|signed/i.test(memos[1]) && /named (his|her) last price.*you let (him|her) go/.test(memos[2])
+      && g.world.wrestlers[men[1]].deal.guarantee === Math.round(two.rows[1].pay * 1.4) * 100 && !errors.length,
+    'The booker’s memos say how each of the three went ' + JSON.stringify(memos));
+    await ctx.close();
+  }
+  // 1963. The contract fits: every size, both text sizes, both skins; the ask, a low offer and the last price.
+  {
+    const { ctx, page, r, errors } = await talksDue(browser, { n: 1, old: true });
+    const bad = [], look = async (state) => {
+      for (const [w, h] of [[320, 568], [390, 844], [768, 1024], [1100, 800], [1656, 930]]) for (const text of ['standard', 'largest']) for (const theme of ['light', 'dark']) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate(([t, s]) => { document.documentElement.dataset.theme = t; document.documentElement.dataset.text = s; }, [theme, text]);
+        await page.waitForTimeout(280);
+        const found = await page.evaluate(() => {
+          const paper = document.querySelector('.paper-contract'), box = paper.getBoundingClientRect(), out = [];
+          if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('page scrolls sideways');
+          const cells = [...paper.querySelectorAll('.ib-terms :is(th, td)')].filter((c) => c.getClientRects().length && c.textContent.trim());
+          const text = (c) => { const range = document.createRange(); range.selectNodeContents(c); return range.getBoundingClientRect(); };
+          const marks = cells.map((c) => [c.textContent, c.querySelector('input') ? c.querySelector('input').getBoundingClientRect() : text(c)]);
+          for (const [t, b] of marks) if (b.right > box.right - 4 || b.left < box.left) out.push('off the paper: ' + t);
+          for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
+            const [a, b] = [marks[i][1], marks[j][1]];
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`${marks[i][0]} over ${marks[j][0]}`);
+          }
+          for (const f of paper.querySelectorAll('input[type="number"]')) if (f.scrollWidth > f.clientWidth + 1 || f.getBoundingClientRect().height < 43.5) out.push('field cut: ' + f.value);
+          for (const b of paper.querySelectorAll('button, label, summary')) { const q = b.getBoundingClientRect(); if (b.checkVisibility() && q.width && window.innerWidth <= 760 && q.height < 43.5 && !b.closest('.help') && !b.querySelector('input[type="number"]')) out.push('small: ' + b.textContent.slice(0, 20)); }
+          return { cells: cells.length, out };
+        });
+        if (found.cells < 9 || found.out.length) bad.push([state, w, text, theme, found.cells, found.out.slice(0, 4)]);
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.evaluate(() => { delete document.documentElement.dataset.theme; delete document.documentElement.dataset.text; });
+      await page.waitForTimeout(300);
+    };
+    await look('ask');
+    const half = await page.evaluate(() => [...document.querySelectorAll('input[name="offer-weeks"]')].map((x) => [x.id, x.checked]));
+    await r.click('#offer-half'); await page.waitForTimeout(200);
+    const worth = await page.evaluate(() => document.querySelector('#counter-read').textContent);
+    const at = await contractNow(page);
+    await makeOffer(page, Math.round(at.rows[1].pay * 0.82), Number((at.rows[1].points * 0.82).toFixed(2)));
+    await look('last price');
+    const last = await contractNow(page), said = await page.evaluate(() => document.querySelector('.paper-contract > p').textContent);
+    check(!bad.length && !errors.length, 'The contract keeps every figure on the paper and apart at five sizes, two text sizes and two skins ' + JSON.stringify(bad.slice(0, 6)));
+    check(JSON.stringify(half) === '[["offer-year",true],["offer-half",false]]' && /Half a year is worth less/.test(worth) && last.last && /for the half year/.test(last.says) && /for twenty-six weeks/.test(said),
+      'A man past his best can be offered half a year, and names his last price for one ' + JSON.stringify([half, worth, last.says, said]));
+    await ctx.close();
+  }
+  // 1964. Champion shows what he says and nothing guessed; a Road to December career keeps the one counteroffer.
+  {
+    const { ctx, page, errors } = await talksDue(browser, { n: 1, level: 'hard' });
+    const at = await contractNow(page);
+    await ctx.pages()[0].fill('#counter-guarantee', String(Math.round(at.rows[1].pay * 0.9)));
+    const line = await page.evaluate(() => document.querySelector('#counter-line').textContent);
+    check(/^“/.test(at.says) && !/%|chance|likely|★/.test(line) && /He takes it, or he names|She takes it, or she names/.test(line) && !errors.length, 'On Champion the letter gives his reason and the rule, and no odds ' + JSON.stringify([at.says, line]));
+    await ctx.close();
+    const road = await fresh(browser);
+    await newRun(road.page, 5);
+    await road.page.waitForSelector('#confirm-owner');
+    const g = await saved(road.page);
+    check(!g.world.economy?.talks, 'Road to December keeps the rules its goals were set by ' + JSON.stringify(g.world.economy ?? null));
+    await road.ctx.close();
+  }
+  // 1965. Delegating the week with a last price on the table settles it as the office would, and the week runs.
+  {
+    const { ctx, page, r, men, errors } = await talksDue(browser, { n: 2 });
+    const at = await contractNow(page);
+    await makeOffer(page, Math.round(at.rows[1].pay * 0.8), Number((at.rows[1].points * 0.8).toFixed(2)));
+    const last = (await contractNow(page)).last, week = (await saved(page)).world.week;
+    await r.click('#tab-home');
+    await playAheadTo(page, 'Week 13 ', '#recap').catch((e) => errors.push(String(e).slice(0, 200)));
+    const g = await saved(page), a = g.log.find((x) => x.week === week + 1)?.answers.renewals ?? {};
+    const mine = Object.entries(a).find(([k]) => k.includes(men[0]))?.[1], other = Object.entries(a).find(([k]) => k.includes(men[1]))?.[1];
+    check(last && mine?.kind === 'counter' && ['pay', 'let_go'].includes(mine.last) && !!other && g.world.week > week && !errors.length,
+      'Play ahead answers the open last price and the other contract, and moves on ' + JSON.stringify([mine, other, g.world.week - week, errors]));
+    await ctx.close();
+  }
+  // 1966. A raise letter has three answers, each saying what it costs (D257). A no goes on the spike, comes back off it, and
+  // once the week has run he keeps his old deal, likes you less and stops asking.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser, { gone: 140 }), who = men[0];
+    const before = (await careerNow(page)).world.wrestlers[who];
+    const read = () => page.evaluate(() => { const p = document.querySelector('#inbox-paper > :not([hidden])'); return { text: p?.innerText.replace(/\s+/g, ' ') ?? '', stamps: [...document.querySelectorAll('.ib-stamp')].filter((e) => e.getClientRects().length).map((e) => e.textContent) }; });
+    const open = await raiseNow(page, who), all = (await read()).text;
+    check(open?.buttons.join() === [`pay-pick-${who}`, `raise-offer-${who}`, `raise-no-${who}`].join() && open.marked === null
+      && /glad of it/.test(open.text) && /counts it as a no/.test(open.text) && new RegExp(`works on for \\$90 a week until \\w+ 195\\d, and won’t ask again before \\w+`).test(open.text)
+      && /Leave it for now/i.test(all) && /has gone \$140 short so far/.test(all) && await page.isDisabled('#pay-apply'),
+    'The letter offers the raise, less, a no, or nothing for now, with the cost of each ' + JSON.stringify([open, all.slice(-260)]));
+    await r.click(`#raise-no-${who}`); await page.waitForTimeout(700); await r.click('#pay-apply'); await page.waitForTimeout(1200);
+    const spiked = await read(), draft = (await careerNow(page)).draft?.value?.raiseTalks;
+    await r.click(`#inbox-row-underpaid_${who}`).catch(() => {}); await page.waitForTimeout(700);
+    await openMail(page, `inbox-row-underpaid_${who}`); await page.waitForTimeout(700);
+    await r.click(`#ib-undo-underpaid_${who}`); await page.waitForTimeout(700);
+    const back = (await careerNow(page)).draft?.value?.raiseTalks ?? [];
+    check(spiked.stamps.some((s) => /^no raise$/i.test(s)) && JSON.stringify(draft) === JSON.stringify([{ id: who, say: 'no' }]) && !back.length,
+      'A no goes on the spike, and comes back off it before the week runs ' + JSON.stringify([spiked.stamps, draft, back]));
+    await openLetterWith(page, `#raise-no-${who}`); await r.click(`#raise-no-${who}`); await page.waitForTimeout(700); await r.click('#pay-apply'); await page.waitForTimeout(900);
+    await playOfficeWeek(page);
+    const g = await careerNow(page), x = g.world.wrestlers[who];
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner');
+    const asks = await openLetterWith(page, `#pay-pick-${who}`);
+    check(x.deal.guarantee === before.deal.guarantee && x.saidNo === g.world.week && x.promoterLoyalty < before.promoterLoyalty && !asks && !errors.length,
+      'Told no, he works on for the same money, likes you less, and writes no letter the next week ' + JSON.stringify([x.deal.guarantee, x.saidNo, before.promoterLoyalty, x.promoterLoyalty, asks, errors]));
+    await ctx.close();
+  }
+  // 1967. Offered less, he takes it or names the least he'd take: the same after a reload, and paid, it's the deal he works
+  // under. An offer over his ask, under his deal or too low says so before it goes.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser), who = men[0], raw = ctx.pages()[0];
+    await r.click(`#raise-offer-${who}`); await page.waitForTimeout(700);
+    const line = () => page.evaluate((i) => ({ text: document.getElementById(`raise-line-${i}`).innerText, held: document.getElementById(`raise-make-${i}`).disabled }), who);
+    const pay = Number(await raw.inputValue(`#raise-pay-${who}`)), points = await raw.inputValue(`#raise-points-${who}`), set = async (p, q) => { await raw.fill(`#raise-pay-${who}`, String(p)); await raw.fill(`#raise-points-${who}`, String(q)); return line(); };
+    const over = await set(5000, points), under = await set(80, '0.10'), low = await set(Math.round(pay * 0.6), '0.10'), fair = await set(Math.round(pay * 0.95), points);
+    check(over.held && under.held && !low.held && /insult/.test(low.text) && !fair.held && /under what he asked\. He takes it, or names the least/.test(fair.text),
+      'An offer that can’t be made is stopped, and one low enough to insult says so ' + JSON.stringify([over, under, low, fair]));
+    await r.click(`#raise-make-${who}`); await page.waitForTimeout(700);
+    const named = await raiseNow(page, who), focus = await page.evaluate(() => document.activeElement?.id);
+    await page.reload(); await continueRun(page); await openLetterWith(page, `#raise-last-${who}`);
+    const kept = await raiseNow(page, who);
+    const [cash, share] = [/\$([\d,]+)/.exec(named.says)?.[1], /and (\d+\.\d\d) points/.exec(named.says)?.[1]];
+    check(named.buttons.join() === `raise-last-${who},raise-refuse-${who}` && kept?.says === named.says && focus === `raise-row-${who}` && /Run the week without an answer/.test(named.text) && !!share,
+      'He names one last price on the letter, and a reload keeps it ' + JSON.stringify([named, kept, focus]));
+    await r.click(`#raise-last-${who}`); await page.waitForTimeout(1200);
+    const stamps = await page.evaluate(() => [...document.querySelectorAll('.ib-stamp')].map((e) => e.textContent));
+    await playOfficeWeek(page);
+    const g = await careerNow(page), deal = g.world.wrestlers[who].deal, memo = g.reports.at(-1).items.find((i) => i.subjects?.includes(who) && /contract/.test(i.headline))?.body ?? '';
+    check(stamps.some((s) => s.includes(`$${cash}`)) && deal.guarantee === Number(cash.replace(',', '')) * 100 && Math.abs(deal.points - Number(share)) < 0.0051 && deal.endsWeek === g.world.week + 52 && memo.includes(`$${cash} a week`) && !errors.length,
+      'Paid, his last price is the stamp, a year’s deal and the booker’s memo ' + JSON.stringify([stamps, deal, memo, errors]));
+    await ctx.close();
+  }
+  // 1968. Three men on one letter: an answer each, nothing in the way of another's, and a last price left open counts as a no.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser, { n: 3 }), [a, b, c] = men;
+    const covered = await page.evaluate(() => [...document.querySelectorAll('.rt-picks button')].filter((e) => {
+      e.scrollIntoView({ block: 'center' }); const q = e.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      return !(hit === e || e.contains(hit));
+    }).map((e) => e.id));
+    const picks = await page.$$eval('.rt-picks button', (bs) => bs.length);
+    await r.click(`#raise-offer-${a}`); await page.waitForTimeout(700); await r.click(`#raise-make-${a}`); await page.waitForTimeout(700);
+    await r.click(`#pay-pick-${b}`); await r.click(`#raise-no-${c}`); await page.waitForTimeout(700);
+    const total = await page.textContent('#pay-total');
+    await r.click('#pay-apply'); await page.waitForTimeout(900);
+    const waits = await page.evaluate(() => document.querySelector('#inbox-title')?.textContent), draft = (await careerNow(page)).draft.value;
+    const was = (await careerNow(page)).world.wrestlers;
+    await playOfficeWeek(page);
+    const now = (await careerNow(page)).world, w = now.wrestlers;
+    check(picks === 12 && !covered.length && /^One raise for a year: \+\$\d+ a week, from when the week runs\. One no\.$/.test(total) && /One needs your answer/i.test(waits)
+      && draft.raises.join() === b && draft.raiseTalks.map((x) => x.id + x.say).join() === [`${a}offer`, `${c}no`].sort().join(),
+    'Each man on a shared letter gets his own answer, and it waits while a last price is open ' + JSON.stringify([picks, covered, total, waits, draft.raises, draft.raiseTalks]));
+    check(w[b].deal.guarantee > was[b].deal.guarantee && w[a].deal.guarantee === was[a].deal.guarantee && w[a].saidNo === now.week && w[c].saidNo === now.week && w[b].saidNo === undefined && !errors.length,
+      'The week pays the one, and leaves the other two on their deals, told no ' + JSON.stringify([men.map((i) => [was[i].deal.guarantee, w[i].deal.guarantee, w[i].saidNo ?? null]), errors]));
+    await ctx.close();
+  }
+  // 1969. The raise letter fits: every size, both text sizes, both skins; three men, an offer open, a last price and a mark each.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser, { n: 3 }), [a, b, c] = men, bad = [];
+    const look = async (state) => {
+      for (const [w, h] of [[320, 568], [390, 844], [768, 1024], [1100, 800], [1656, 930]]) for (const text of ['standard', 'largest']) for (const theme of ['light', 'dark']) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate(([t, s]) => { document.documentElement.dataset.theme = t; document.documentElement.dataset.text = s; }, [theme, text]);
+        await page.waitForTimeout(280);
+        const found = await page.evaluate(() => {
+          const paper = document.querySelector('.rt').closest('article'), box = paper.getBoundingClientRect(), out = [];
+          if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('page scrolls sideways');
+          const parts = [...paper.querySelectorAll('.ib-raise b, .ib-raise small, .ib-raise > .num, .rt-now, .rt .note, .ib-says p, .ib-terms :is(th, td), .rt button')].filter((e) => e.checkVisibility() && e.textContent.trim() && !e.closest('.help') && !e.parentElement.closest('.ib-terms :is(th, td)'));
+          const marks = parts.map((e) => { const range = document.createRange(); range.selectNodeContents(e); return [e.textContent.trim().slice(0, 24), e.querySelector('input') ? e.querySelector('input').getBoundingClientRect() : range.getBoundingClientRect(), e]; });
+          for (const [t, q] of marks) if (q.right > box.right - 3 || q.left < box.left + 3) out.push('off the paper: ' + t);
+          for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
+            if (marks[i][2].contains(marks[j][2]) || marks[j][2].contains(marks[i][2])) continue;
+            const [p, q] = [marks[i][1], marks[j][1]];
+            if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 4) out.push(`${marks[i][0]} over ${marks[j][0]}`);
+          }
+          for (const f of paper.querySelectorAll('input[type="number"]')) if (f.scrollWidth > f.clientWidth + 1 || f.getBoundingClientRect().height < 43.5) out.push('field cut: ' + f.value);
+          for (const e of paper.querySelectorAll('.rt button')) { const q = e.getBoundingClientRect(); if (e.checkVisibility() && window.innerWidth <= 760 && q.height < 43.5 && !e.closest('.help')) out.push('small: ' + e.textContent.slice(0, 20)); }
+          return { parts: parts.length, out };
+        });
+        if (found.parts < 20 || found.out.length) bad.push([state, w, text, theme, found.parts, found.out.slice(0, 4)]);
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.evaluate(() => { delete document.documentElement.dataset.theme; delete document.documentElement.dataset.text; });
+      await page.waitForTimeout(400);
+      await openLetterWith(page, '.rt');
+    };
+    await r.click(`#raise-offer-${a}`); await r.click(`#pay-pick-${b}`); await r.click(`#raise-no-${c}`);
+    await look('an offer open');
+    await page.waitForTimeout(700);
+    if (!await page.$(`#raise-make-${a}`)) await r.click(`#raise-offer-${a}`);
+    await page.waitForTimeout(700); await r.click(`#raise-make-${a}`); await page.waitForTimeout(700);
+    await look('a last price');
+    check(!bad.length && !errors.length, 'The raise letter keeps every line on the paper and apart, at five sizes, two text sizes and two skins ' + JSON.stringify([bad.slice(0, 6), errors]));
+    await ctx.close();
+  }
+
+  // 2000. The ticket is the game's mark outside the page (I526): the browser tab's drawing carries its own letters (no
+  // typeface to miss), a small picture stands by for a browser that can't draw one, a phone's home screen gets the square
+  // ticket, and the picture sent with a link is the size the page says it is.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const seen = await page.evaluate(async () => {
+      const size = async (href) => {
+        const r = await window.fetch(href);
+        if (!r.ok) return String(r.status);
+        const img = await window.createImageBitmap(await r.blob());
+        return `${r.status} ${r.headers.get('content-type')} ${img.width}×${img.height}`;
+      };
+      const drawn = document.querySelector('link[rel="icon"][type="image/svg+xml"]')?.getAttribute('href') ?? '';
+      const svg = new window.DOMParser().parseFromString(decodeURIComponent(drawn.replace(/^data:image\/svg\+xml,/, '')), 'image/svg+xml');
+      return {
+        tab: { bad: !!svg.querySelector('parsererror'), text: svg.querySelectorAll('text').length, shapes: svg.querySelectorAll('path').length },
+        small: await size(document.querySelector('link[rel="icon"][type="image/png"]')?.getAttribute('href') ?? '/missing'),
+        phone: await size(document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') ?? '/missing'),
+        sent: await size('/og.png'), says: ['width', 'height'].map((k) => document.querySelector(`meta[property="og:image:${k}"]`)?.content).join('×'),
+      };
+    });
+    await ctx.close();
+    check(!seen.tab.bad && seen.tab.text === 0 && seen.tab.shapes === 3 && seen.small === '200 image/png 32×32' && seen.phone === '200 image/png 180×180'
+      && seen.sent === `200 image/png ${seen.says}` && seen.says === '1200×630' && errors.length === 0,
+      `2000. The ticket in a browser tab, on a phone's home screen and in the picture sent with a link ${JSON.stringify({ ...seen, errors })}`);
+  }
+
+  // 2001. The title's name is the ticket, still read as "Payoff": at every size, for the beta and the public demo, a new
+  // player and one with a game to continue, it stays on the screen, clear of the line above it and the buttons under it.
+  {
+    const bad = [], sizes = [[1656, 930], [1000, 560], [900, 500], [768, 1024], [844, 390], [430, 932], [390, 664], [360, 640], [320, 568]];
+    let looked = 0;
+    for (const demo of [false, true]) {
+      demoSite = demo;
+      const { ctx, page, errors } = await fresh(browser);
+      for (const going of [false, true]) {
+        if (going) {
+          await page.setViewportSize({ width: 1100, height: 900 });
+          await newRun(page);
+          await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+        }
+        await page.reload();
+        await page.waitForSelector(going ? '#continue' : '#new-game');
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(400);
+          const m = await page.evaluate(() => {
+            const r = (e) => { const b = e?.getBoundingClientRect(); return b ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; };
+            return { name: document.querySelector('h1')?.textContent, card: r(document.querySelector('#title-word svg')), over: r(document.querySelector('.kicker')),
+              under: Math.min(...[...document.querySelectorAll('.menu button, .demo-intro')].filter((e) => { const b = e.getBoundingClientRect(), c = document.querySelector('#title-word svg').getBoundingClientRect(); return b.width && b.left < c.right && b.right > c.left && b.bottom > c.top; }).map((e) => Math.round(e.getBoundingClientRect().top))) };
+          });
+          looked++;
+          const [l, t, right, b] = m.card ?? [-1, -1, 1e9, 1e9];
+          // A tilted card's box is taller than the card: its corners may pass the line above by a few pixels, its paper doesn't.
+          if (m.name !== 'Payoff' || l < 0 || right > width || t < 0 || b > height || right - l < 150 || m.over?.[3] > t + 6 || m.under < b - 6) bad.push({ demo, going, at: `${width}×${height}`, ...m });
+        }
+      }
+      if (errors.length) bad.push({ demo, errors });
+      await ctx.close();
+    }
+    demoSite = false;
+    check(looked === 36 && bad.length === 0, `2001. The ticket on the title, clear of everything at every size (${looked}) ${JSON.stringify(bad)}`);
+  }
+
+  // 2002. The opening: your whole ticket, on the painting's plain side on a wide window, "Press any key" on its stub. The
+  // stub comes off when you press and the show has already begun under it; with Motion off it's simply gone.
+  {
+    const out = {};
+    for (const still of [false, true]) {
+      const { ctx, errors } = await fresh(browser, undefined, { intro: true, opening: true });
+      const raw = ctx.pages()[0];
+      await raw.setViewportSize({ width: 1656, height: 930 });
+      if (still) await raw.emulateMedia({ reducedMotion: 'reduce' });
+      await raw.reload();
+      await raw.waitForSelector('#intro-press');
+      const read = () => raw.evaluate(() => {
+        const r = (s) => document.querySelector(s)?.getBoundingClientRect(), whole = r('.tk'), stub = r('.tk-stub'), words = r('#intro-press .intro-line');
+        return { left: Math.round(whole?.left ?? -1), right: Math.round(whole?.right ?? -1), stub: Math.round(stub?.left ?? -1), on: !!words && words.left > stub.left && words.right < stub.right && words.top > stub.top && words.bottom < stub.bottom,
+          said: document.querySelector('.intro-line')?.textContent, name: document.querySelector('#intro-press')?.getAttribute('aria-label'), seen: !!document.querySelector('#intro-press')?.checkVisibility(), shots: document.querySelectorAll('.intro-shot').length };
+      });
+      const before = await read();
+      await raw.keyboard.press('Enter');
+      await raw.waitForTimeout(300);
+      const torn = await read();
+      await raw.waitForTimeout(900);
+      out[still ? 'still' : 'moving'] = { before, torn, after: await read(), errors };
+      await ctx.close();
+    }
+    const { moving: m, still: s } = out;
+    check(m.before.left > 1656 * .5 && m.before.right < 1656 && m.before.on && m.before.said === 'PRESS ANY KEY' && m.before.name === 'Press any key to start' && m.before.seen && m.before.shots === 0
+      && m.torn.seen && m.torn.shots > 0 && m.torn.stub > m.before.stub + 10 && !m.after.seen && !s.torn.seen && s.torn.shots > 0 && !m.errors.length && !s.errors.length,
+      `2002. The door tears your ticket ${JSON.stringify(out)}`);
+  }
+
+  // 2003. While the page arrives: nothing for the first second, then the ticket with a hole punched for each eighth of the
+  // game that's here, at any width. Once the game is running nothing of it is left.
+  {
+    const { ctx, errors } = await fresh(browser);
+    const raw = ctx.pages()[0], left = await raw.evaluate(() => document.querySelectorAll('#loading, .ld-holes').length);
+    const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8'), from = html.indexOf('id="game-data">') + 15, to = html.indexOf('</script>', from);
+    const seen = [];
+    for (const [width, share] of [[320, .3], [1656, .67]]) {
+      await raw.setViewportSize({ width, height: 640 });
+      await raw.route('**/part', (r) => r.fulfill({ contentType: 'text/html', body: html.slice(0, from + Math.round((to - from) * share)) }));
+      await raw.goto(new globalThis.URL('/part', raw.url()).href);
+      const read = () => raw.evaluate(() => {
+        const box = document.getElementById('loading'), b = document.querySelector('.ld-holes').getBoundingClientRect(), t = document.querySelector('.tk-square').getBoundingClientRect();
+        return { shown: Number(window.getComputedStyle(box).opacity), punched: document.querySelectorAll('.ld-holes .on').length, of: document.querySelectorAll('.ld-holes i').length,
+          fits: b.left >= 0 && b.right <= window.innerWidth && t.top >= 0 && t.bottom <= b.top + 1, said: box.textContent };
+      });
+      const early = await read();
+      await raw.waitForTimeout(1600);
+      seen.push({ width, early: early.shown, ...(await read()) });
+      await raw.unroute('**/part');
+    }
+    await ctx.close();
+    check(left === 0 && seen.every((x) => x.early === 0 && x.shown === 1 && x.of === 8 && x.fits && x.said === 'Loading the office…') && seen[0].punched === 2 && seen[1].punched === 5 && errors.length === 0,
+      `2003. The ticket while the page arrives ${JSON.stringify({ left, seen, errors })}`);
+  }
+
+  // 2004. The same ticket heads About and Credits, over the words that were there.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 320, height: 568 });
+    const seen = {};
+    for (const [tab, id] of [['about', 'title-foot'], ['credits', 'credits']]) {
+      await titleInfo(page, tab);
+      seen[tab] = await page.evaluate((id) => {
+        const box = document.getElementById(id), card = box.querySelector('.tk-main'), b = card?.getBoundingClientRect(), next = box.children[1]?.getBoundingClientRect();
+        return { first: box.firstElementChild?.contains(card) ?? false, wide: Math.round(b?.width ?? 0), clear: !!b && b.left >= 0 && b.right <= 320 && b.bottom <= next.top + 1 };
+      }, id);
+    }
+    await ctx.close();
+    check(Object.values(seen).every((x) => x.first && x.wide > 150 && x.clear) && errors.length === 0, `2004. The ticket on About and Credits ${JSON.stringify({ seen, errors })}`);
+  }
+  // 2040. Start a feud as a page (I529, backlog 201): the whole roster on a wall of faces with their sides, the booker's
+  // first idea already laid out with both pictures large, and one press on anybody bringing up his best opponents in order.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    const w = (await saved(page)).world, men = w.promotion.roster.filter((id) => w.wrestlers[id].status === 'active');
+    await page.click('#tab-feuds'); await page.click('#feud-start'); await raw.waitForSelector('#feud-wall'); await raw.waitForTimeout(900);
+    const read = () => page.evaluate(() => ({
+      wall: [...document.querySelectorAll('#feud-wall .nf-face')].map((b) => [b.id.slice(9), b.querySelector('.nf-side').textContent, b.getAttribute('aria-label')]),
+      who: [...document.querySelectorAll('#feud-wall [aria-pressed="true"]')].map((b) => b.id.slice(9)), ideas: [...document.querySelectorAll('.nf-idea')].map((b) => [b.id.slice(10), Number(b.textContent.match(/heat (\d\.\d\d) by/)?.[1])]),
+      pair: [...document.querySelectorAll('.nf-pair .fk-corner')].map((x) => x.dataset.id), drawn: [...document.querySelectorAll('.nf-pair .fk-corner img')].filter((i) => i.naturalWidth > 200 && i.getBoundingClientRect().height > 200).length,
+      heat: Number(document.getElementById('feud-start-heat')?.textContent), title: document.getElementById('feud-foes-title')?.textContent, names: document.getElementById('feud-pair-title')?.textContent,
+      foes: [...document.querySelectorAll('.nf-foe')].map((b) => [b.id.slice(9), Number(b.querySelector('strong')?.textContent.replace(/^Heat /, '')), b.getAttribute('aria-pressed'), b.querySelector('.nf-why')?.textContent]), all: document.getElementById('feud-foes-all')?.textContent ?? null, focus: document.activeElement?.id }));
+    const a = await read(), used = a.ideas.flatMap(([k]) => k.split('-'));
+    check(a.wall.length === men.length && men.every((id) => a.wall.some(([x, side, label]) => x === id && side === w.wrestlers[id].alignment && label.includes(w.wrestlers[id].ringName ?? w.wrestlers[id].name)))
+      && a.ideas.length === 3 && new Set(used).size === 6 && a.ideas.every(([, heat], k) => heat > 1 && (!k || heat <= a.ideas[k - 1][1])) && a.pair.join('-') === a.ideas[0][0] && a.heat === a.ideas[0][1] && a.drawn === 2 && a.who.join() === a.pair[0],
+      `Start a feud opens on the roster's faces, the booker's three ideas and the first of them large (${JSON.stringify({ ...a, wall: a.wall.length })})`);
+    const him = men.find((id) => !used.includes(id));
+    await raw.click(`#feud-who-${him}`); await raw.waitForTimeout(900);
+    const b = await read(), hot = b.foes.map(([, heat]) => heat);
+    await raw.click('#feud-foes-all'); await raw.waitForTimeout(700);
+    const c = await read(), third = c.foes[2][0];
+    await raw.click(`#feud-foe-${third}`); await raw.waitForTimeout(900);
+    const d = await read();
+    check(b.who.join() === him && b.pair.join() === [him, b.foes[0][0]].join() && b.focus === `feud-who-${him}` && b.title === `Best against ${w.wrestlers[him].ringName ?? w.wrestlers[him].name}` && b.foes.length === 6 && b.foes[0][2] === 'true' && b.heat === hot[0] && hot.every((x, k) => !k || x <= hot[k - 1]) && b.foes.every((x) => x[3]?.length > 5)
+      && b.all === `See all ${men.length - 1}` && c.foes.length === men.length - 1 && d.pair.join() === [him, third].join() && d.heat === d.foes[2][1] && d.who.join() === him && errors.length === 0,
+      `anybody pressed is matched with his best opponent, and any other can be picked (${JSON.stringify({ him, b: { ...b, wall: 0 }, d: [d.pair, d.heat, d.who] })}; ${errors})`);
+    await ctx.close();
+  }
+
+  // 2041. What's on the page is what starts: another date and another story each move the heat and the booker's words, the
+  // story shown goes with the feud, and with none pressed it starts on none (I529).
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    const read = () => page.evaluate(() => ({ heat: Number(document.getElementById('feud-start-heat').textContent), says: document.getElementById('feud-start-says').textContent, on: document.querySelector('.nf-date[aria-pressed="true"]')?.id, dates: [...document.querySelectorAll('button.nf-date')].map((b) => [b.id, b.textContent]), label: document.getElementById('feud-curve').getAttribute('aria-label'), focus: document.activeElement?.id }));
+    const start = async (n) => { // the page on the nth idea
+      await page.click('#tab-feuds'); await page.click('#feud-start'); await raw.waitForSelector('.nf-idea'); await raw.waitForTimeout(700);
+      const ids = await page.evaluate(() => [...document.querySelectorAll('.nf-idea')].map((b) => b.id)); if (n) { await raw.click(`#${ids[n]}`); await raw.waitForTimeout(700); }
+      return ids[n].slice(10);
+    };
+    const k = await start(0), [a, b] = k.split('-'), first = await read(), story = await startStory(page), later = first.dates.find(([id]) => id !== first.on);
+    await raw.click(`#${later[0]}`); await raw.waitForTimeout(700); const moved = await read();
+    await raw.click(`#feud-story-${k}-${story}`); await raw.waitForTimeout(700); const plain = await read(), none = await startStory(page);
+    await raw.click(`#feud-story-${k}-${story}`); await raw.waitForTimeout(700); const back = await read();
+    await raw.click('#feud-start-go'); await raw.waitForSelector(`#feud-toggle-${k}`);
+    const one = await saved(page), end = Number(later[0].split('-').at(-1)), of = (g, x, y) => g.premiseDesk?.set[[x, y].sort().join('|')];
+    const script = one.scripts.find((x) => [...x.who].sort().join() === [a, b].sort().join());
+    check(first.heat > 1 && moved.heat !== first.heat && moved.on === later[0] && moved.focus === later[0] && moved.says !== first.says && moved.label.includes(`to ${moved.heat.toFixed(2)} on`) && none === 'none' && plain.heat < moved.heat && /No story on it/.test(plain.says) && back.heat === moved.heat
+      && script?.end === end && of(one, a, b) === story && !errors.length, `another date and another story move the heat and the words, and the feud starts on what's shown (${JSON.stringify({ first, moved, plain, back, story, script, desk: one.premiseDesk })}; ${errors})`);
+    const k2 = await start(0), s2 = await startStory(page); await raw.click(`#feud-story-${k2}-${s2}`); await raw.waitForTimeout(700); await raw.click('#feud-start-go'); await raw.waitForSelector(`#feud-toggle-${k2}`);
+    const two = await saved(page), got = of(two, ...k2.split('-'));
+    check(k2 !== k && got === 'none' && of(two, a, b) === story && !errors.length, `a feud started with no story pressed has none, and the first keeps its own (${JSON.stringify({ k2, s2, desk: two.premiseDesk })})`);
+    await ctx.close();
+  }
+
+  // 2042. Start a feud from the keyboard (I529): one stop on the wall, the arrows through the faces, and the focus stays on
+  // what was pressed.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-feuds'); await raw.focus('#feud-start'); await raw.keyboard.press('Enter'); await raw.waitForSelector('#feud-wall');
+    const at = () => page.evaluate(() => document.activeElement?.id ?? ''), seen = [await at()];
+    const stops = await page.evaluate(() => [...document.querySelectorAll('#feud-wall button')].filter((b) => b.tabIndex === 0).length), wall = await page.evaluate(() => [...document.querySelectorAll('#feud-wall button')].map((b) => b.id));
+    for (let i = 0; i < 6 && !/^feud-who-/.test(await at()); i++) await raw.keyboard.press('Tab');
+    seen.push(await at()); const from = wall.indexOf(seen[1]);
+    await raw.keyboard.press('ArrowRight'); seen.push(await at());
+    await raw.keyboard.press('ArrowDown'); seen.push(await at());
+    await raw.keyboard.press('Enter'); await raw.waitForTimeout(300); seen.push(await at());
+    const pair = await page.evaluate(() => document.querySelector('.nf-pair .fk-corner').dataset.id), cols = await page.evaluate(() => window.getComputedStyle(document.querySelector('.nf-grid')).gridTemplateColumns.split(' ').length);
+    await raw.keyboard.press('Tab'); seen.push(await at());
+    check(seen[0] === 'feud-start-title' && stops === 1 && from >= 0 && seen[2] === wall[from + 1] && seen[3] === wall[from + 1 + cols] && seen[4] === seen[3] && seen[3] === `feud-who-${pair}` && /^feud-idea-/.test(seen[5]) && !errors.length,
+      `the wall is one stop, the arrows go through it and Enter picks without losing the place (${JSON.stringify({ seen, stops, cols, pair })}; ${errors})`);
+    await ctx.close();
+  }
+
+  // 2043. Champion's Start a feud has no forecast on it (I529): no heat to come, no curve, no stars; the order, the reasons and
+  // the dates stay, and the feud still starts.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3, level: 'hard' });
+    await page.click('#tab-feuds'); await startList(page);
+    await raw.waitForTimeout(500);
+    const r = await page.evaluate(() => { const p = document.getElementById('feud-start-panel'); return { text: p.innerText.replace(/\s+/g, ' '), hidden: [...p.querySelectorAll('[title], [aria-label]')].map((e) => `${e.title} ${e.getAttribute('aria-label') ?? ''}`).join(' '), curve: !!p.querySelector('#feud-curve, #feud-start-heat, #feud-start-stars, .nf-line'), dates: p.querySelectorAll('button.nf-date').length, foes: [...p.querySelectorAll('.nf-foe')].map((e) => e.innerText.replace(/\s+/g, ' ')), rows: p.querySelectorAll('#feud-start-table tbody tr').length }; });
+    const told = [r.text, r.hidden].join(' ').match(/\b\d\.\d+\b|★|\bheat (?:by|of) \S+ \d/gi);
+    const id = await page.evaluate(() => document.querySelector('.nf-idea').id.slice(10)); await raw.click('#feud-start-go'); await raw.waitForSelector(`#feud-toggle-${id}`);
+    check(!told && !r.curve && r.dates >= 1 && r.foes.length === 6 && r.foes.every((t) => /fit|nobody to|No story/.test(t)) && r.rows > 10 && !errors.length, `Champion's Start a feud keeps the order, the reasons and the dates, and forecasts nothing (${JSON.stringify({ told, ...r, text: r.text.slice(0, 300), hidden: 0 })}; ${errors})`);
+    await ctx.close();
+  }
+
+  // 2044. Who can't start one says so (I529): a man already feuding is grey on the wall with the reason, and pressing him
+  // changes nothing; the button in his file opens the page on that wrestler; the list of every pair opens, picks and shuts.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-feuds'); await page.click('#feud-start'); await raw.waitForSelector('.nf-idea');
+    const [a, b] = (await page.evaluate(() => document.querySelector('.nf-idea').id.slice(10))).split('-');
+    await raw.waitForTimeout(700); await raw.click('#feud-start-go'); await raw.waitForSelector(`#feud-toggle-${a}-${b}`); await raw.waitForTimeout(700);
+    await page.click('#feud-start'); await raw.waitForSelector('#feud-wall');
+    const see = () => page.evaluate(() => ({ off: [...document.querySelectorAll('#feud-wall [aria-disabled="true"]')].map((e) => [e.id.slice(9), e.querySelector('.nf-name').textContent, e.getAttribute('aria-label')]), pair: [...document.querySelectorAll('.nf-pair .fk-corner')].map((x) => x.dataset.id), list: !!document.getElementById('feud-start-table'), said: document.getElementById('feud-start-list')?.getAttribute('aria-expanded') }));
+    const one = await see(); await raw.waitForTimeout(700); await raw.click(`#feud-who-${a}`, { force: true }); await raw.waitForTimeout(400); const two = await see();
+    check(one.off.length === 2 && one.off.map((x) => x[0]).sort().join() === [a, b].sort().join() && one.off.every((x) => x[1] === 'In a feud' && /In a feud$/.test(x[2])) && !one.pair.some((x) => [a, b].includes(x)) && two.pair.join() === one.pair.join() && !one.list && one.said === 'false',
+      `two men in a feud are grey on the wall and say why, and pressing one changes nothing (${JSON.stringify({ a, b, one, two })})`);
+    await raw.waitForTimeout(700); await raw.click('#feud-start-list'); await raw.waitForSelector('#feud-start-table'); const open = await see(), pick = await page.evaluate(() => document.querySelectorAll('#feud-start-table [id^="feud-start-pick-"]')[7].id);
+    await raw.click(`#${pick}`); await raw.waitForTimeout(900); const laid = await see(), shown = await page.evaluate(() => { const r = document.querySelector('.nf-pair').getBoundingClientRect(); return r.top >= -1 && r.bottom <= window.innerHeight + 1; });
+    await raw.waitForTimeout(400); await raw.click('#feud-start-list'); await raw.waitForTimeout(300); const shut = await see();
+    check(open.said === 'true' && laid.pair.join('-') === pick.slice(16) && laid.list && shown && !shut.list && shut.pair.join() === laid.pair.join(), `the list of every pair opens, lays out the pair picked and brings it into sight, and goes away again (${JSON.stringify({ pick, open: open.said, laid, shown, shut: shut.list })})`);
+    const him = (await saved(page)).world.promotion.roster.find((id) => ![a, b, ...shut.pair].includes(id));
+    await raw.waitForTimeout(700); await page.click('#tab-roster'); await page.click('#talent-tab-roster'); await talentRow(page, him); await page.click(`#talent-start-feud`); await raw.waitForSelector('#feud-wall');
+    const his = await see(); check(his.pair[0] === him && !errors.length, `Start a feud in a wrestler's file opens the page on that wrestler (${JSON.stringify({ him, his: his.pair })}; ${errors})`);
+    await ctx.close();
+  }
+
+  // 2045. Start a feud fits (I529): eight sizes, both text sizes, both themes, with the choices and the list open. Nothing runs
+  // off the page or out of its box, the names never cover a face, a thumb can hit every control on a phone, and the words read.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], bad = []; let looked = 0;
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-feuds'); await startList(page); await startPlan(page);
+    const fit = (tag) => page.evaluate((t) => {
+      const out = [], w = window.innerWidth; let n = 0;
+      if (document.documentElement.scrollWidth > w) out.push(`page ${document.documentElement.scrollWidth}`);
+      for (const e of document.querySelectorAll('#feud-start-panel *')) {
+        if (!e.checkVisibility() || e.closest('.sr-only, .sim-table-wrap, option')) continue;
+        const r = e.getBoundingClientRect();
+        for (const x of e.childNodes) {
+          if (x.nodeType !== 3 || !x.textContent.trim() || e.closest('option')) continue;
+          const words = document.createRange(); words.selectNodeContents(x);
+          for (const b of words.getClientRects()) {
+            n++;
+            if (b.left < -1 || b.right > w + 1) out.push(`off ${x.textContent.slice(0, 24)}`);
+            const box = e.closest('.nf-pair') ?? e.closest('button, .nf-box, .nf-name'), q = box?.getBoundingClientRect();
+            if (q && (b.right > q.right + 1.5 || b.left < q.left - 1.5 || (!box.matches('.nf-pair') && (b.bottom > q.bottom + 2 || b.top < q.top - 2)))) out.push(`cut ${x.textContent.slice(0, 24)}`);
+          }
+        }
+        if (w <= 760 && e.matches('button:not(.name), select, summary') && (r.height < 43.5 || r.width < 43.5)) out.push(`small ${e.id || e.textContent} ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+      const box = document.querySelector('.nf-pair').getBoundingClientRect(), art = document.querySelector('.nf-pair .fk-corner').getBoundingClientRect(), names = [...document.querySelectorAll('.nf-pair .fk-bill .name')].map((e) => e.getBoundingClientRect());
+      if (Math.min(...names.map((x) => x.top)) - art.top < Math.min(130, art.height * .5)) out.push(`names over the faces ${Math.round(Math.min(...names.map((x) => x.top)) - art.top)} of ${Math.round(art.height)}`);
+      if (names[0].right > names[1].left || box.height < 180) out.push('the picture');
+      const dates = [...document.querySelectorAll('.nf-date')].map((e) => e.getBoundingClientRect()); for (let i = 1; i < dates.length; i++) if (dates[i].left < dates[i - 1].right - .5 && dates[i].top < dates[i - 1].bottom - 1) out.push('two dates meet');
+      return { n, out: out.map((x) => `${t} ${x}`) };
+    }, tag);
+    for (const [w, h] of [[1656, 930], [1280, 800], [1100, 900], [820, 1180], [700, 900], [640, 360], [390, 844], [320, 568]]) {
+      await raw.setViewportSize({ width: w, height: h });
+      for (const text of ['standard', 'largest']) {
+        await page.evaluate((x) => { document.documentElement.dataset.text = x; }, text); await raw.waitForTimeout(400);
+        const r = await fit(`${w} ${text}`); looked += r.n; bad.push(...r.out);
+      }
+    }
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((x) => { document.documentElement.dataset.theme = x; }, theme); await raw.waitForTimeout(300);
+      bad.push(...(await lowContrast(page, '#feud-start-panel :not(option)')).map(([t, k]) => `${theme} "${t.slice(0, 30)}" ${k}`));
+    }
+    check(looked > 1500 && !bad.length && !errors.length, `Start a feud fits eight sizes in both text sizes and both themes (${looked} pieces of text; ${JSON.stringify([...new Set(bad)].slice(0, 40))}; ${errors})`);
+    await ctx.close();
+  }
+  // 2160. Every date a feud could be settled on stays on Start a feud's page (I541): picking a later one hides none of the
+  // earlier ones, whatever's picked and however narrow the page, no two dates lie on each other, and the first can be picked again.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await raw.setViewportSize({ width: 1656, height: 930 });
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-feuds'); await page.click('#feud-start'); await raw.waitForSelector('.nf-date[aria-pressed="true"]'); await raw.waitForTimeout(700);
+    await raw.click('#feud-start-plan summary'); await raw.waitForTimeout(300);
+    const read = () => page.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect(), all = [...document.querySelectorAll('.nf-date')].map((e) => [e.id || e.textContent, box(e)]), frame = box(document.querySelector('.nf-curve'));
+      return { can: [...document.querySelectorAll('.nf-plan select option:not([disabled])')].map((o) => Number(o.value)), dates: [...document.querySelectorAll('button.nf-date')].map((b) => Number(b.id.split('-').at(-1))), on: Number(document.querySelector('.nf-date[aria-pressed="true"]')?.id.split('-').at(-1)),
+        wide: all.filter(([, r]) => r.width && (r.left < frame.left - 1 || r.right > frame.right + 1)).map(([id]) => id), over: all.flatMap(([id, r], i) => all.slice(i + 1).filter(([, q]) => q.width && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1).map(([x]) => `${id} on ${x}`)) };
+    });
+    // Every ending the fold offers, up to the one after the date picked: the plot goes no further.
+    const upTo = (r) => r.can.filter((w) => w <= (r.can.find((x) => x > r.on) ?? r.on)), first = await read(), seen = [];
+    for (let i = 0; i < 4; i++) {
+      const r = await read(), next = r.dates.find((w) => w > r.on);
+      seen.push(r); if (!next) break;
+      await raw.click(`.nf-date[id$="-${next}"]`); await raw.waitForTimeout(700);
+    }
+    for (const [width, height] of [[1280, 720], [1100, 900], [820, 1180], [390, 844], [320, 568]]) { await raw.setViewportSize({ width, height }); await raw.waitForTimeout(500); seen.push({ ...(await read()), width }); }
+    await raw.click(`.nf-date[id$="-${first.on}"]`); await raw.waitForTimeout(700); const back = await read();
+    check(seen.length === 9 && seen[0].dates.length >= 2 && seen[3].dates.length >= 4 && seen.every((r) => r.dates.join() === upTo(r).join() && !r.over.length && !r.wide.length) && back.on === first.on && back.dates.join() === first.dates.join() && !errors.length,
+      `every date it could be settled on stays there to press (${JSON.stringify({ seen: seen.map((r) => ({ ...r, can: r.can.slice(0, 8) })), back: [back.on, back.dates] })}; ${errors})`);
     await ctx.close();
   }
 

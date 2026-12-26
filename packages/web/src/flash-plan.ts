@@ -8,7 +8,8 @@ import { withPose } from './ringside-poses';
  * from the caller and its file is in neither list, the caller loads it.
  */
 import type { FlashFrame, FlashIndex } from './flash-index';
-import { inkHead, isWomen, type DrawStep, type Fighter, type FinishIndex, type Head, type Layer, type PaintingPlan } from './finish-plan';
+import type { House } from './moment';
+import { inkHead, isWomen, strains, type DrawStep, type Fighter, type FinishIndex, type Head, type Layer, type PaintingPlan } from './finish-plan';
 
 export type FlashPlan =
   | { ok: true; plan: PaintingPlan; burst: Layer | null; files: string[]; heads: string[]; ink?: string[]; /** The hit as a fraction of the frame's time. */ hit?: number }
@@ -60,10 +61,11 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
       tinted(f.trunks, d.trunks);
       const ink = o.ink?.[d.fighter.head];
       let head = d.head;
-      if (ink && !o.failed?.(ink.file)) {
-        head = inkHead(head, ink, s);
-        strips.add(ink.file);
-        files.add(ink.file);
+      const drawn = ink && inkHead(d.head, ink, s, strains(frame.id, s));
+      if (drawn && !o.failed?.(drawn.file)) {
+        head = drawn;
+        strips.add(drawn.file);
+        files.add(drawn.file);
       } else {
         headFiles.add(head.file);
       }
@@ -95,4 +97,13 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
   for (const s of steps) if (s.op !== 'head') files.add(s.layer.file);
   if (o.cage) files.delete(o.cage.file);
   return { ok: true, plan: withPose({ id: frame.id, steps }, da, db, o.thin, o.cage ?? undefined), burst: null, files: [...files], heads: [...headFiles], ink: [...strips], hit: frame.hit };
+}
+
+/** The hall before the first bell: the house, and what's laid over it when a sold-out crowd gets to its feet. */
+export interface HallPlan { house: PaintingPlan; up: PaintingPlan | null; files: string[] }
+
+/** The same drawn house the matches are fought in, with nobody in the ring yet (I537). `f` is a wide frame: its thin house on a thin night, and its front rows standing for a sellout, behind the ropes. */
+export function planHall(f: FlashFrame, state: House): HallPlan {
+  const lay = (id: string, ...layers: (Layer | undefined)[]): PaintingPlan => ({ id, steps: layers.flatMap((layer) => (layer ? [{ op: 'layer' as const, layer }] : [])) });
+  return { house: lay('hall', state === 'light' ? f.thin ?? f.base : f.base, f.ropes), up: state === 'sellout' && f.react ? lay('hall-up', f.react, f.ropes) : null, files: [f.base.file] };
 }

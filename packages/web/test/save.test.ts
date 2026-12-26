@@ -104,6 +104,9 @@ describe('checking a save', () => {
     for (const pointsCap of [1, 45, 74]) expect(rulesProblem({ economy: { version: 2 }, promotion: { pointsCap } })).toBeNull();
     for (const pointsCap of [0, 75, 45.5, '45', null, -3]) expect(rulesProblem({ economy: { version: 2 }, promotion: { pointsCap } })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
     expect(rulesProblem({ economy: { version: 1 }, promotion: { pointsCap: 45 } })).not.toBeNull();
+    // Salary talks (I523): one version of them, in careers whose points are a share of the gate.
+    expect(rulesProblem({ economy: { version: 2, talks: 1 } })).toBeNull();
+    for (const economy of [{ version: 2, talks: 2 }, { version: 2, talks: true }, { version: 1, talks: 1 }]) expect(rulesProblem({ economy })).toBe(rulesProblem({ economy: { version: 9 } }));
     for (const premises of [{ version: 3 }, {}, true]) expect(rulesProblem({ premises })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
   });
   it('reads the town he is winning over, and nothing else in its place (I418)', () => {

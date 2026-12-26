@@ -4,15 +4,16 @@ import { log } from 'node:console';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { URL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { inflateRawSync } from 'node:zlib';
 
 const file = new URL('../dist/payoff.html', import.meta.url);
 const hosted = new URL('site/index.html', file);
 if (!existsSync(file)) throw new Error('Missing dist/payoff.html. Run pnpm build:web first.');
 const page = readFileSync(file, 'utf8');
 const total = Buffer.byteLength(page);
-// Match art/pack.ts's interim PAGE_BUDGET without requiring the source tree.
+// Match art/pack.ts's PAGE_BUDGET without requiring the source tree.
 const { values } = parseArgs({ options: { budget: { type: 'string' } } });
-const limit = Number(values.budget ?? 4_718_592);
+const limit = Number(values.budget ?? 3_145_728);
 if (!Number.isSafeInteger(limit) || limit <= 0) throw new Error('--budget needs a positive byte count');
 const rows = [];
 
@@ -84,7 +85,9 @@ function css(body) {
 
 // build.ts emits one minified IIFE without a map. Locate the declarations by their
 // stable values. Scenes and art moved from before the engine to after it in A1.
-function javascript(body) {
+// The game's own code is squeezed into one block (I538), so its regions are listed apart, in bytes before the squeeze.
+const code = [];
+function javascript(body, add) {
   const markers = [
     ['Constants and validation', '={AGE_ACCEL:'],
     ['Engine', '=["talent","match","longevity"'],
@@ -122,8 +125,11 @@ const shell = silent.replace(/<(style|script)([^>]*)>([\s\S]*?)<\/\1>/g, (block,
   const id = /id="([^"]+)"/.exec(attrs)?.[1];
   if (tag === 'style') css(body);
   else if (attrs.includes('application/json')) json(id, body);
-  else if (attrs.includes('text/plain')) add('Text', id, Buffer.byteLength(body));
-  else javascript(body);
+  else if (attrs.includes('text/plain')) {
+    add('Text', id, Buffer.byteLength(body));
+    if (id === 'game-data') javascript(inflateRawSync(Buffer.from(body, 'base64')).toString('utf8'), (kind, name, bytes) => code.push({ name, bytes }));
+  } else if (body.length > 100_000) javascript(body, add); // A page from before 404.
+  else add('JavaScript', 'A few lines that open the squeezed blocks', Buffer.byteLength(body));
   return block.slice(0, block.indexOf('>') + 1) + `</${tag}>`;
 });
 add('HTML', 'Shell, tags and separators', Buffer.byteLength(shell));
@@ -147,4 +153,11 @@ log('|---|---|---|---:|---:|---:|---:|');
 for (const r of rows.sort((a, b) => b.bytes - a.bytes)) {
   const share = (100 * r.bytes / total).toFixed(3);
   log(`| ${r.kind} | ${r.name} | ${r.format} | ${r.pixels} | ${r.raw === null ? '—' : fmt(r.raw)} | ${fmt(r.bytes)} | ${share}% |`);
+}
+if (code.length) {
+  const whole = code.reduce((n, r) => n + r.bytes, 0);
+  log(`\nThe game's code before it is squeezed · ${fmt(whole)} bytes\n`);
+  log('| Part | Bytes | Share |');
+  log('|---|---:|---:|');
+  for (const r of code.sort((a, b) => b.bytes - a.bytes)) log(`| ${r.name} | ${fmt(r.bytes)} | ${(100 * r.bytes / whole).toFixed(1)}% |`);
 }

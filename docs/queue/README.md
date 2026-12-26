@@ -2,7 +2,7 @@
 
 **Queue: paused**
 
-The owner paused every lane on 2026-12-24, because Codex is low on usage. The jobs below keep their places. Until the owner starts it again, a quiet lane isn't a stalled one, and the release owner builds the most urgent fixes. **Q98 and Q119 are the exception:** the owner has some Codex usage left on 2026-12-25, so these two may be started by hand, and only these. Q119 is finished and waiting for its merge. The owner keeps it that way (D256): the queue stays paused, and the release owner gives out one prompt at a time when there's usage to spare. A run whose prompt names one of them does that job as if the queue were open, then ends.
+The owner paused every lane on 2026-12-24, because Codex is low on usage. The jobs below keep their places, and a quiet lane isn't a stalled one. **While it's paused, the owner starts jobs by hand (D256).** A run whose prompt names a job in the table does that one as if the queue were open, then ends. A run whose prompt names no job ends at step 1. Jobs in different lanes can run side by side.
 
 Jobs that are designed, approved by the owner and ready to build. An agent takes the next one in its lane, finishes it, and takes the one after without waiting for an answer. The release owner keeps at least eight jobs here, reviews what comes back and merges it. Nobody else pushes to `main`.
 
@@ -15,7 +15,12 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
-| [Q119 · Heads that belong to their bodies](Q119-necks-and-strain.md) | Art | `queue/q119-necks-and-strain` | None |
+| [Q131 · The rest of the crowd, in ink](Q131-the-rest-of-the-crowd.md) | Art | `queue/q131-the-rest-of-the-crowd` | None |
+| [Q123 · The circuit as a map, and the company's file](Q123-map-and-company.md) | Build | `queue/q123-map-and-company` | 393 · I527 · 2010–2029 |
+| [Q124 · The Classic decides the money ending](Q124-the-classic-counts.md) | Build | `queue/q124-the-classic-counts` | 399 · I533 · 2080–2089 |
+| [Q128 · A farewell worth eight years](Q128-the-farewell.md) | Build | `queue/q128-the-farewell` | 337 · I470 · 1400–1409 |
+| [Q129 · The Roster, and the shape of it](Q129-the-roster-in-shape.md) | Build | `queue/q129-the-roster-in-shape` | 396 · I530 · 2050–2059 |
+| [Q130 · Play the live game in Safari, again](Q130-play-the-new-pages-in-safari.md) | Test | `queue/play-392` | None |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
 

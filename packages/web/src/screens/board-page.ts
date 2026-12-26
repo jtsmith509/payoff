@@ -10,9 +10,10 @@ import type { RosterMoves } from '../contracts';
 import type { MarkKind, markDetail } from '../marks';
 import type { Potential } from '../potential';
 import type { UnderpayFix } from '../underpay-copy';
+import type { RaiseSaid } from '../raise-desk';
 import type { OwnerDraft } from './television-bids';
 import type { Build, FeudPage } from './feud-actions';
-import type { BookerView, BoutForecast, Card, Decision, Division, FeudRoute, HeatForecast, PremiseKind, RoutePick, StepResult, WeekAnswers, WeekCards, World } from '@payoff/engine';
+import type { BookerView, BoutForecast, Card, Decision, Division, FeudRoute, HeatForecast, PremiseKind, ProgramPremise, RoutePick, StepResult, WeekAnswers, WeekCards, World } from '@payoff/engine';
 import type { FeudDesk } from '../feud-table';
 import type { fitOf } from '../fit';
 import type { HelpSection } from '../help-copy';
@@ -60,7 +61,8 @@ export interface BoardPage extends FeudPage, TalentPage {
   view: View;
   feudOpen: string | null;
   feudTake: FeudForm | null;
-  feudStart: { form: FeudForm | null } | null;
+  /** Start a feud (I529): the pair, the wrestler it's about, all his opponents shown, and the list of every pair open. */
+  feudStart: { form: FeudForm | null; who?: string; all?: boolean; list?: boolean } | null;
   readonly bookerFeuds: { week: number; feuds: WeekCards['feuds'] };
   readonly shortlistBack: string | null;
   noClassic(): boolean;
@@ -70,6 +72,7 @@ export interface BoardPage extends FeudPage, TalentPage {
   deskTries(world: World, desk: FeudDesk, cards?: WeekCards): FeudDesk[];
   stepScripted(world: World, answers: WeekAnswers): StepResult;
   pairFaces(a: string, b: string, size?: number): HTMLElement;
+  shortName(id: string): string;
   setPremise(a: string, b: string, v: PremiseKind | 'none' | null): void;
   starRange(f: BoutForecast): string;
   programNow(a: string, b: string): FeudProgram;
@@ -84,7 +87,7 @@ export interface BoardPage extends FeudPage, TalentPage {
   who(id: string, name?: string): HTMLElement;
   decemberOpen(): boolean;
   premiseChosen(a: string, b: string): PremiseKind | null;
-  routePick(view: BookerView, a: string, b: string): RoutePick;
+  routePick(view: BookerView, a: string, b: string, premise?: ProgramPremise | null): RoutePick;
   afterScriptChange(note?: string): void;
   endOptions(a: string, b: string): number[];
   reschedulePlan(id: string): { end: number } | { why: string };
@@ -198,6 +201,11 @@ interface TalentPage {
   detailsBox(id: string, summary: string, children: Child[]): HTMLElement;
   sheetNow(): boolean;
   underpaidNow(r: OwnerRosterEntry, wk: number): { state: NonNullable<UnderpayFix> | 'none'; renewalWeek: string | undefined };
+  /** How closely a raise's cost is told: to the dollar under salary talks, where he names his figure (D257). */
+  payLevel(): Difficulty;
+  /** How a man's own answer on a raise stands, under salary talks. */
+  raiseSaidOf(id: string): RaiseSaid;
+  openRaiseLetter(id: string): (() => void) | null;
 }
 
 export let board: BoardPage;

@@ -424,9 +424,9 @@ export function savedDraftProblem(seed: number, c: Constants, d: Drafted | undef
   return draftFingerprint(pool, d.poolVersion, 'legacy') === d.fingerprint ? null : different;
 }
 
-/** Only a fresh Promotion Mode draft uses direct points. Earlier drafts without stored rules used version 1. */
+/** Only a fresh Promotion Mode draft uses direct points and salary talks (D253). Earlier drafts without stored rules used version 1. */
 export function openingEconomy(scenarioId: string, legacy: boolean, oldDraft = false): Economy | null {
-  return legacy ? null : { version: scenarioId === PROMOTION.id && !oldDraft ? 2 : 1 };
+  return legacy ? null : scenarioId === PROMOTION.id && !oldDraft ? { version: 2, talks: 1 } : { version: 1 };
 }
 
 /** The weekly guarantees on a personal-deal draft, in cents. */

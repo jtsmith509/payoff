@@ -1,10 +1,11 @@
 /**
  * The opening sequence on the page (BACKLOG 113, `docs/superpowers/specs/2026-12-21-opening-sequence-design.md`): an
  * overlay on `document.body`, outside the app root so `render()` never touches it, over a title made inert underneath.
- * "Press any key" on the packed title painting, then the montage (`intro.ts`), then the real title. It never waits: a
+ * Your ticket on the packed title painting ("Press any key" is on the stub, which tears off), then the montage (`intro.ts`), then the real title. It never waits: a
  * painting that hasn't arrived holds the one before. The first sound can join its beat as soon as it decodes.
  */
 import { INTRO_BEATS, introInput, introMoveFor, introStart, pressLabel, shownAt, SKIP_GUARD_MS, type IntroIndex } from './intro';
+import { ticketMain, ticketStub } from './logo';
 import { preloadSounds, soundBase, type Mixer } from './show-sound';
 
 export interface IntroOptions {
@@ -26,6 +27,8 @@ export interface IntroOptions {
 const SOUNDS = [...new Set([...INTRO_BEATS.flatMap((b) => b.sounds), 'bell-finish'])];
 const LEAVE_MS = 300;
 const ROAR_FADE_MS = 600;
+/** The stub comes off and falls (page.html, `tk-tear`) over the first beat, which has already begun underneath. */
+const TEAR_MS = 900;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string>, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -37,8 +40,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 export function mountIntro(o: IntroOptions): void {
   const motion = o.motion();
   const press = el('button', { type: 'button', id: 'intro-press', 'aria-label': 'Press any key to start' },
-    el('span', { class: 'title-word intro-word', 'aria-hidden': 'true' }, 'Payoff'),
-    el('span', { class: 'intro-line', 'aria-hidden': 'true' }, pressLabel(o.touch)));
+    el('span', { class: 'tk', 'aria-hidden': 'true' }));
+  const ticket = press.firstElementChild as HTMLElement;
+  ticket.innerHTML = `${ticketMain()}<span class="tk-stub">${ticketStub()}<span class="intro-line">${pressLabel(o.touch)}</span></span>`;
   press.style.setProperty('--intro-art', `url("${o.painting}")`);
   const stage = el('div', { class: 'intro-stage', 'aria-hidden': 'true' });
   const skip = el('button', { type: 'button', id: 'intro-skip', 'aria-label': 'Skip opening' }, o.touch ? 'Tap · skip' : 'Any key · skip');
@@ -113,7 +117,12 @@ export function mountIntro(o: IntroOptions): void {
     phase = 'playing';
     t0 = performance.now();
     root.dataset.phase = 'playing';
-    press.hidden = true;
+    if (motion) {
+      press.classList.add('torn');
+      press.setAttribute('aria-hidden', 'true');
+      press.tabIndex = -1;
+      timers.push(setTimeout(() => { press.hidden = true; }, TEAR_MS));
+    } else press.hidden = true;
     skip.hidden = false;
     skip.focus();
     live.textContent = o.touch ? 'Opening. Tap to skip.' : 'Opening. Press any key to skip.';

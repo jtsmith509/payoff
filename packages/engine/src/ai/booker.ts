@@ -20,7 +20,7 @@ import { freeWinner, heldPairs, leanPromos, leanValues, leanedWeek, leansOn, res
 import { boutIdeas, protectedStarsOf, type BoutIdea, type IdeaWhyCode } from './judgment';
 import { finishLine, finishesPass, fitFinishes } from './finishes';
 import { PREMISE_TITLE, bookerPremise, openPremise, premiseIdea, type PremiseChoice, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
-import { FEUD_SPEAKER_MARGIN, featuredSlots, feudRunsOn, newcomerSpot, promoSpeaker, rosterLift, styleNote, styledOrder } from './style';
+import { FEUD_SPEAKER_MARGIN, featuredSlots, feudRunsOn, firstSpot, newcomerSpot, promoSpeaker, rosterLift, styleNote, styledOrder } from './style';
 
 /**
  * The M1a greedy booker (spec §7.2), a pure function of its view (brief §3.9).
@@ -260,7 +260,9 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     const taken = new Set(used);
     const out: typeof pairs = [];
     // Develop prospects keeps the credible newcomer's regular spot first (D158, I240), across the alignments if he can.
-    const spot = lifted && pairs.length < c.MAX_CARD_MATCHES ? newcomerSpot(view, (id) => !taken.has(id), (opposite) => candidates(opposite, taken)) : null;
+    // A new man's first spot (D253) comes before it, whatever the philosophy.
+    const free = (id: string) => !taken.has(id), open = (opposite: boolean) => candidates(opposite, taken);
+    const spot = pairs.length < c.MAX_CARD_MATCHES ? firstSpot(view, free, open) ?? (lifted ? newcomerSpot(view, free, open) : null) : null;
     if (spot) { out.push({ a: spot[0], b: spot[1], program: false, blowoff: false }); taken.add(spot[0]).add(spot[1]); }
     for (const opposite of [true, false]) {
       const weigh = ([a, b, v]: readonly [string, string, number]) => (lifted ? v * rosterLift(view, byId.get(a)!, byId.get(b)!) : v);

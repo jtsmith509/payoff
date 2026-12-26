@@ -1,6 +1,6 @@
 {
   "decisive-1": {
-    "ref": "pose-cast-decisive-1-ref.ee7dfa89.webp",
+    "ref": "pose-cast-decisive-1-ref.05b50191.webp",
     "aheavy": {
       "file": "pose-cast-decisive-1-a-heavy.1c569a7b.webp",
       "anchors": [
@@ -233,7 +233,7 @@
     }
   },
   "decisive-2": {
-    "ref": "pose-cast-decisive-2-ref.709b3fe1.webp",
+    "ref": "pose-cast-decisive-2-ref.64afe2ad.webp",
     "aheavy": {
       "file": "pose-cast-decisive-2-a-heavy.2da1cbd0.webp",
       "anchors": [
@@ -466,7 +466,7 @@
     }
   },
   "belt-1": {
-    "ref": "pose-cast-belt-1-ref.e5a981fe.webp",
+    "ref": "pose-cast-belt-1-ref.39d20beb.webp",
     "aheavy": {
       "file": "pose-cast-belt-1-a-heavy.51a068dc.webp",
       "anchors": [
@@ -699,7 +699,7 @@
     }
   },
   "belt-2": {
-    "ref": "pose-cast-belt-2-ref.7071ad8e.webp",
+    "ref": "pose-cast-belt-2-ref.ea358eaf.webp",
     "aheavy": {
       "file": "pose-cast-belt-2-a-heavy.c23517c6.webp",
       "anchors": [
@@ -932,7 +932,7 @@
     }
   },
   "called_off-1": {
-    "ref": "pose-cast-called_off-1-ref.e18bd8e0.webp",
+    "ref": "pose-cast-called_off-1-ref.58aa7f78.webp",
     "aheavy": {
       "file": "pose-cast-called_off-1-a-heavy.28d3c0b6.webp",
       "anchors": [
@@ -1165,7 +1165,7 @@
     }
   },
   "called_off-2": {
-    "ref": "pose-cast-called_off-2-ref.b776bfd1.webp",
+    "ref": "pose-cast-called_off-2-ref.105d9cd6.webp",
     "aheavy": {
       "file": "pose-cast-called_off-2-a-heavy.0558a6ef.webp",
       "anchors": [

@@ -39,7 +39,7 @@ export interface WeekFacts {
    * a raise now, an approved raise, the next Office or renewal, or nothing. Absent
    * reads as a raise.
    */
-  underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean; state?: NonNullable<UnderpayFix> | 'none'; renewalWeek?: string }>;
+  underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean; state?: NonNullable<UnderpayFix> | 'none'; renewalWeek?: string; /** Under salary talks the letter takes an offer or a no as well as a raise (D257). */ talks?: boolean; /** He has named the least he'd take, and waits. */ named?: boolean }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
   pricesKept: boolean;                  // the promoter answered the price letter with Keep: no call for it (final review)
   /** Last week's big news (I501): who left, a show called off, a program dropped. */

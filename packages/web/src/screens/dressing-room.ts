@@ -117,5 +117,5 @@ const releaseOrSign = (role: string, booker: string, m: FileMan): string => (rol
 export function rosterChanges(v: OwnerView, o: OwnerDraft): string[] {
   const out = namesFor(o, 'release'), stays = (id: string) => !out.includes(id);
   return [...(o.hire ? [`Signing ${moveNames(o, 'hire')}`] : []), ...(o.release ? [`Releasing ${moveNames(o, 'release')}`] : []), ...(o.turns ?? []).filter(stays).map((id) => `Turning ${page.nameOf(id)}`),
-    ...v.roster.filter((r) => r.deal && o.raises?.includes(r.id) && stays(r.id)).map((r) => `Raising ${page.nameOf(r.id)} · ${raiseCostLine(page.level(), r.deal!.worth, r.deal!.guarantee, dollars)}`)];
+    ...v.roster.filter((r) => r.deal && o.raises?.includes(r.id) && stays(r.id)).map((r) => `Raising ${page.nameOf(r.id)} · ${raiseCostLine(page.payLevel(), r.deal!.worth, r.deal!.guarantee, dollars)}`)];
 }
