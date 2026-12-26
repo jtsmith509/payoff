@@ -10,7 +10,10 @@ export type WeekSource = { kind: 'office' | 'feuds' | 'plans' | 'town' } | { kin
 export interface WeekListInput {
   answers: WeekAnswers;
   prices: { where: string; before: number; after: number; towns: number; staff?: boolean }[];
-  deals: { id: string; deal?: Terms; old?: Terms }[];
+  deals: { id: string; deal?: Terms; old?: Terms; leaving?: true }[];
+  /** Salary talks (D253): an offer has been answered by the time it's listed, except on the letter still open. */
+  talks?: boolean;
+  pending?: string | null;
   pool: readonly { id: string; ask?: Terms }[];
   term: number;
   points: (x: number) => string;
@@ -65,6 +68,13 @@ export function weekList(x: WeekListInput) {
   }
   for (const [key, a] of Object.entries(answers.renewals ?? {})) {
     const id = key.slice('renewal:'.length).split('/')[0]!, row = x.deals.find(r => r.id === id);
+    if (x.talks && a.kind === 'counter') {
+      if (key === x.pending) continue;
+      const was = row?.old ? ` · ${terms(row.old)}` : '';
+      add('renewal', { kind: 'letter', key }, a.last === 'let_go' ? `Let ${name(id)} go${was}` : row?.leaving ? `${name(id)} walked out${was}`
+        : `Sign ${name(id)}${was}${was ? ' → ' : ' · '}${terms(row?.deal ?? a)} · ${a.weeks ?? x.term} weeks`);
+      continue;
+    }
     const old = row?.old && (a.kind !== 'accept' || terms(row.old) !== terms(row.deal)) ? ` · ${terms(row.old)}` : '';
     const next = a.kind === 'counter' ? a : row?.deal;
     const text = a.kind === 'let_go' ? `Let ${name(id)} go${old}`

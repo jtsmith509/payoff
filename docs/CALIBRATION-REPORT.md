@@ -1,6 +1,6 @@
 # Payoff M1a — calibration report
 
-Scenario `standard-1950s`, engine 0.79.0, ruleset formula-spec-0.3, constants `09e9f2f3dafbf3802dd9d063624c7593bbcbbd70dbe47de3ea1a165666e190e4`.
+Scenario `standard-1950s`, engine 0.80.0, ruleset formula-spec-0.3, constants `09e9f2f3dafbf3802dd9d063624c7593bbcbbd70dbe47de3ea1a165666e190e4`.
 100 seeds × 30 years on the real AI (owner pricing), 2699 territory-years; 20 fixed-price runs; controlled reruns on 100 seeds each. Fixed staff (spec §2.4).
 
 **Summary:** 21 measures meet their target, 2 miss, 11 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.
@@ -106,7 +106,7 @@ Each rerun changes the constants listed, on the same seeds, everything else equa
 
 ## Benchmark
 
-220 runs on 4 worker threads in 377 s wall time; median 7.87 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
+220 runs on 3 worker threads in 357 s wall time; median 5.36 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
 
 ## Version 271 (I404) · opening trade after the Star Power merge
 
@@ -163,3 +163,7 @@ The standard worlds run without feud premises, which careers from the page take.
 Engine 0.79.0 repeated the 220 runs on the same seeds. All 35 measures, their counts and the controlled comparisons match the 0.78.0 tables exactly. No constants changed.
 
 The standard worlds have no booking philosophy. The [report](queue/reports/Q94.md) plays Develop prospects before and after on 40 territories, and nothing moved there either.
+
+## Version 389 (I523) · he names his last price
+
+Engine 0.80.0 repeated the 220 runs on the same seeds. All 35 measures, their counts and the controlled comparisons match the 0.79.0 tables exactly. No constants changed. The harness plays `standard-1950s`, which keeps the old renewal rules; the new salary talks belong to new Promotion careers, and [SALARY-TALKS-REPORT.md](SALARY-TALKS-REPORT.md) measures them.

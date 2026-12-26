@@ -508,6 +508,10 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D261. The Classic's money rule goes ahead, one Jobber win past the limit** (the owner, 2026-12-26: "I accept four fewer Jobber wins in 40, and Codex should build the Classic rule with that price warning"). On territories 201–240 the Classic
+decided the money ending in 29 Jobber, 29 Veteran and 26 Champion runs of 40, where the goal was 20. Wins went from 30, 29 and 25 to 26, 26 and 23, where the limit was three fewer. D259's two figures stay as they are.
+One thing is added: when even a full house at the price set can't bring in the gate the ending needs, the page says so and names the lowest price that can. In territory 235 the office's $2.00 filled 4,000 seats for $8,000 against $8,500 needed. Version 399 (Q124, backlog 226).
+
 **D260. The painted desk goes into the Inbox** (the owner, 2026-12-26: "build the painted desk into the Inbox"). The sample is [design/painted-desk](../design/painted-desk/README.md) (Codex, Q122). The layout and the words stay as they are; the wood, the blotter, the paper and the things lying about are painted. One change from the sample: the fold in an open letter moves, because it runs through a line of text. BACKLOG 230, Version 406. The owner sees pictures of it before it goes live.
 
 **D259. The money ending has two parts, and one of them is the Classic** (the owner, 2026-12-26: "use Codex's two figures for the Classic"). In a new Television Bids story, Money needs $25,500 clear **and** a Classic that draws $500 more than every ending needs. Q124 found that no single goal set in week 40 lets the last night decide it, because the hall's required gate and a full house are only about $600 apart. On forty fresh territories the two together put 25, 28 and 22 on the last night at Jobber, Veteran and Champion, with 24, 27 and 21 winning against 25, 27 and 21 today. Champion's 22 is under the 25 first asked for, and accepted. It's tested once more on territories 201–240 before it's built. A story under way keeps its $26,500. BACKLOG 226, Version 399.
@@ -6688,6 +6692,20 @@ getting back to it meant opening *Change how it goes*.
 - **At a chat app's size** the name and the line under it read clearly in a card 300 pixels wide. An app that cuts the picture down to a small square loses the last letters, as it did before.
 - **Kept:** the plain word at the top of Settings and New Game, and the promotion's own mark, which is 216.
 - **Checks:** 2000–2004, 203, `logo.test.ts`.
+
+**I523 (2026-12-26). A WRESTLER NAMES HIS LAST PRICE, AND A RAISE CAN BE TURNED DOWN (Version 389, backlogs 212 and 236, D253 and D257).** Engine 0.80.0, new promotions only: a career under way, and the Road to December, keep the deals they were begun with. The owner: *"We need to really make sure the logic and AI for negotiating salaries is really, really good,"* and, of a raise letter, *"We need to keep the "leave it for now" option, but also add "reject" and "counter" as options."*
+
+- **He names his last price.** Offer less than he asks and he takes it, or he names the least he'd sign for. It's set when his letter opens, so it's the same however you reach it and whatever you reload. Pay it or he goes. Only an offer more than a quarter under that price sends him home at once, and the letter says so before you send it.
+- **He counts money.** Every line on the letter says what it would have paid him at the gates he really worked these last eight weeks. A sure dollar counts for a little more than one that depends on the house, and for more again as he gets older.
+- **He says why.** His Drawing Power still sets the price. Where he's been on the card, a championship, somebody who draws no better and makes more, years with you: each moves it by five percent at most, ten in all, and his letter gives the reason in his own words.
+- **He remembers.** Beat a wrestler down and he asks for more next year and gives less. Word of it gets round the dressing room. Pay what he asks and he's glad of it.
+- **A raise letter has three answers.** Give it. Offer less, and he takes it or names one last price. Say no, and he works on for what he has, stops asking for thirteen weeks, thinks less of you and wants more when the deal is up. Leaving it is still there. What he goes without counts against you when the deal is up, but only in weeks the gate could have carried it.
+- **A man past his best is offered half a year** if you like: past 36, drawing a tenth less than when he signed.
+- **The office knows a star when it has one.** Before it lets anybody go it looks at the best man it could hire for the same money and what it would take to build him up. It pays a star's last price when the books can stand it, and a new man gets a place on one of the next four cards.
+- **Champion gives no odds.** His reason, his last price, past gates and the insult warning are facts and stay.
+- **Measured** on 121 territories for four years each, before and after: [the report](SALARY-TALKS-REPORT.md).
+- **Not asked for by the owner:** that word gets round, and that being left short is remembered. Without the first, haggling every time beat paying the ask. Without the second, never giving a raise did.
+- **Checks:** 1960–1969. `talks.test.ts`, `talks-week.test.ts`, `raise-talks.test.ts`, `talk-copy.test.ts`, `raise-desk.test.ts`.
 
 **I538 (2026-12-26). THE GAME'S CODE TRAVELS SQUEEZED (Version 404, backlog 238).** Page only. The page may be no bigger than 3 MiB (3,145,728 bytes, `docs/PLATFORM-PLAN.md`), and it had 32,822 left. The salary talks (389) put it 12,438 over. The limit is right, so it stays, and the code takes up less of it.
 

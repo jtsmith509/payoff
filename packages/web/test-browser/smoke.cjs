@@ -1142,6 +1142,82 @@ async function signRaise(page, who) {
   await page.raw.click('#pay-apply');
 }
 /**
+ * Salary talks (I523): a new Promotion career in its tenth week with `n` contracts up, best draws after the top one, at the
+ * Inbox with the first on the blotter. `old`: his first is 40 and drew more when he signed. Answers the page, the raw page
+ * and the men, in the order they come up.
+ */
+async function talksDue(browser, { n = 1, level, old = false } = {}) {
+  const { ctx, page, errors } = await fresh(browser), r = page.raw;
+  await scratchRun(page, { seed: 3, ...(level ? { level } : {}) });
+  await playAheadTo(page, 'Week 10 ', '#recap');
+  await page.click('#recap-close, #recap-accept').catch(() => {});
+  const g = await careerNow(page), w = g.world;
+  const men = w.promotion.roster.filter((id) => w.wrestlers[id].status === 'active').sort((a, b) => w.wrestlers[b].starPower - w.wrestlers[a].starPower).slice(1, 1 + n).sort();
+  for (const id of men) w.wrestlers[id].deal.endsWeek = w.week + 1;
+  if (old) { w.wrestlers[men[0]].deal.power = 2000; w.characters[men[0]].birthWeek = w.week - 52 * 40; }
+  g.draft = null; g.answers = {};
+  await page.evaluate((s) => {
+    for (const k of Object.keys(localStorage)) if (/^payoff-(last|promo)/.test(k)) localStorage.removeItem(k);
+    localStorage.setItem('payoff-road-to-december', s);
+  }, JSON.stringify(g));
+  await page.reload();
+  await continueRun(page);
+  await r.click('[data-week-button]');
+  await r.waitForSelector('#renewal');
+  await page.waitForTimeout(700);
+  return { ctx, page, r, men, errors };
+}
+/** The career as saved, unpacked where Play ahead packed it. */
+const careerNow = async (page) => JSON.parse(await page.evaluate((t) => window.__payoffExpand(t), JSON.stringify(await saved(page))));
+/** The contract lying open: his words, each line's guarantee, points and what it comes to, the gate behind them, and what can be pressed. */
+const contractNow = (page) => page.evaluate(() => {
+  const paper = [...document.querySelectorAll('.paper-contract')].find((x) => x.getClientRects().length);
+  if (!paper) return null;
+  const num = (el) => Number((el.querySelector('input')?.value ?? el.textContent).replace(/[^\d.]/g, ''));
+  const rows = [...paper.querySelectorAll('.ib-terms tbody tr')].map((tr) => { const [pay, points, comes] = tr.querySelectorAll('td'); return { name: tr.querySelector('th').textContent, pay: num(pay), points: num(points), comes: comes ? num(comes) : null }; });
+  const shown = (id) => { const el = document.getElementById(id); return el && !el.hidden ? el.firstElementChild.textContent : null; };
+  return { rows, says: paper.querySelector('.ib-says p')?.textContent ?? '', last: rows.find((x) => /last price/.test(x.name)) ?? null, point: rows[0].points ? (rows[0].comes - rows[0].pay) / rows[0].points : 0,
+    stamp: paper.querySelector('.reply-stamp')?.textContent ?? null, accept: shown('renewal-accept'), counter: shown('renewal-counter') };
+});
+/** An offer written on the contract and sent. */
+async function makeOffer(page, guarantee, points) {
+  await page.raw.waitForSelector('#counter-guarantee');
+  await page.evaluate(([a, b]) => { for (const [id, v] of [['counter-guarantee', a], ['counter-points', b]]) { const el = document.getElementById(id); el.value = String(v); el.dispatchEvent(new window.Event('input', { bubbles: true })); el.dispatchEvent(new window.Event('change', { bubbles: true })); } }, [guarantee, points]);
+  await page.waitForTimeout(700);
+  await page.raw.click('#renewal-counter');
+  await page.waitForTimeout(900);
+}
+/**
+ * Salary talks (D257): a new Promotion career in its tenth week with `n` men ten weeks behind on their pay, at the Inbox
+ * with their letter open. `gone`: dollars each has gone without already; `house`: how much bigger the last month's gates were.
+ */
+async function raisesDue(browser, { n = 1, level, gone = 0, house = 3 } = {}) {
+  const { ctx, page, errors } = await fresh(browser), r = page.raw;
+  await scratchRun(page, { seed: 3, ...(level ? { level } : {}) });
+  await playAheadTo(page, 'Week 10 ', '#recap');
+  await page.click('#recap-close, #recap-accept').catch(() => {});
+  const g = await careerNow(page), w = g.world;
+  for (const x of Object.values(w.wrestlers)) { delete x.weeksShort; if (x.deal) x.deal.guarantee = Math.max(x.deal.guarantee, 90_000); }
+  const men = w.promotion.roster.filter((id) => w.wrestlers[id].status === 'active').sort((a, b) => w.wrestlers[b].starPower - w.wrestlers[a].starPower).slice(1, 1 + n).sort();
+  for (const id of men) { const x = w.wrestlers[id]; x.weeksShort = 10; x.deal.guarantee = 9_000; x.deal.endsWeek = w.week + 34; delete x.deal.traded; if (gone) x.owed = gone * 100; }
+  for (const h of w.history) for (const s of h.shows) s.gate = Math.round(s.gate * house);
+  g.draft = null; g.answers = {};
+  await page.evaluate((s) => {
+    for (const k of Object.keys(localStorage)) if (/^payoff-(last|promo)/.test(k)) localStorage.removeItem(k);
+    localStorage.setItem('payoff-road-to-december', s);
+  }, JSON.stringify(g));
+  await page.reload();
+  await continueRun(page);
+  if (!(await openLetterWith(page, `#pay-pick-${men[0]}`))) throw new Error('no letter asks for a raise');
+  await page.waitForTimeout(700);
+  return { ctx, page, r, men, errors };
+}
+/** One man's place on the raise letter: what's said there, and which answer is marked. */
+const raiseNow = (page, id) => page.evaluate((who) => {
+  const li = [...document.querySelectorAll(`#raise-row-${who}`)].find((e) => e.getClientRects().length);
+  return li && { text: li.innerText.replace(/\s+/g, ' '), says: li.querySelector('.ib-says p')?.textContent ?? null, marked: li.querySelector('[aria-checked="true"]')?.id ?? null, buttons: [...li.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => b.id) };
+}, id);
+/**
  * A desk with everything on it (I521): a week's own mail and older post, a contract due, a letter from three men behind on
  * their pay, and the station's offer. The Road to December's opening, two weeks on, with those set in its save.
  */
@@ -23706,8 +23782,11 @@ async function webkitOffice(browser) {
       await page.raw.click('#renewal-counter');
       const receipt = '#inbox-paper > :not([hidden]) .contracts-due';
       await openLetterWith(page, '.contracts-due');
+      // A new career's wrestler answers on the spot (I523): he takes the offer, or names a last price and it's paid.
+      if (/Named a last price/.test(await page.textContent(receipt))) await page.raw.click('#renewal-accept');
+      await openLetterWith(page, '.contracts-due');
       const done = await page.textContent(receipt);
-      check(/All answered/.test(done) && /Offered/.test(done), 'The last memo keeps the summary and calls a counter an offer');
+      check(/All answered/.test(done) && /Signed at \$/.test(done), `The last memo keeps the summary and says how the talks ended (${done.replace(/\s+/g, ' ').slice(0, 260)})`);
       await page.raw.click(receipt + ' li:first-child button');
       await page.raw.click('#renewal-accept');
       const revised = (await saved(page)).answers.renewals;
@@ -24138,11 +24217,25 @@ async function webkitOffice(browser) {
     await page.raw.click('#roster-apply');
     await page.click('#confirm-owner');
     await page.waitForSelector('#approve-cards');
+    const id = sign.slice(9), speaker = '#promo-speaker-' + id, g = await saved(page);
+    // The salary talks (212) owe a new man a match within four cards: the booker has him on this one, so he trades places
+    // with somebody on the bench and is heard without a match.
+    if (g.world.economy.talks) {
+      let swapped = null;
+      for (const bout of await boutIds(page, 'loop')) {
+        await page.openRowFor('#loop-' + bout + '-winner');
+        const men = await page.$$eval('#loop-' + bout + '-winner option', (os) => os.map((o) => o.value).filter(Boolean)), k = men.indexOf(id);
+        if (k < 0) continue;
+        const bench = await page.$eval('#loop-' + bout + '-swap' + k, (e) => [...e.querySelectorAll('optgroup[label="Available"] option')].find((o) => o.value && !o.selected)?.value ?? null);
+        if (bench) { await page.selectOption('#loop-' + bout + '-swap' + k, bench); await page.waitForTimeout(700); swapped = bench; }
+        break;
+      }
+      check(!!swapped, 'A new signing is on the first card after he signs, until the owner takes him off it (' + swapped + ')');
+    }
     const [shorten] = await plainBouts(page);
     await page.fill('#loop-' + shorten + '-minutes', '5');
     await page.click('#loop-add-promo');
     await page.waitForSelector('#promo-editor');
-    const id = sign.slice(9), speaker = '#promo-speaker-' + id;
     const words = await page.raw.$(speaker) ? await page.textContent(speaker) : '';
     check(/promo only/i.test(words), 'A new signing can speak this week without wrestling (' + words + ')');
     if (words) {
@@ -24151,8 +24244,8 @@ async function webkitOffice(browser) {
       await page.click('#promo-focus-self');
       await page.click('#promo-tone-over');
       await finishWeek(page);
-      const g = await saved(page), rep = g.reports.at(-1);
-      const pay = g.pay.weeks.at(-1).checks.find(c => c.id === id), points = g.world.wrestlers[id].deal.points;
+      const done = await saved(page), rep = done.reports.at(-1);
+      const pay = done.pay.weeks.at(-1).checks.find(c => c.id === id), points = done.world.wrestlers[id].deal.points;
       check(pay.nights.length > 0 && pay.nights.length === rep.nights.length && pay.nights.every((n,i) =>
         n.amount === Math.round(rep.nights[i].gate * Math.round(points * 100) / 10000)) && !errors.length,
         'The new speaker receives the agreed gate share on every night worked (' + errors.join() + ')');
@@ -27855,7 +27948,9 @@ async function webkitOffice(browser) {
     await continueRun(page);
     await page.raw.click('[data-week-button]');
     await page.raw.click('#renewal-help-open');
-    check((await page.textContent('#renewal-help')).includes('$95 under') && (await page.textContent('#deal-terms')).includes('$378'), 'The renewal judges the old trade fairly and quotes the full new ask');
+    const asks = await page.textContent('#deal-terms');
+    // A new career's ask also counts where he's worked on the card (I523), so it's the talks' own figure.
+    check((await page.textContent('#renewal-help')).includes('$95 under') && asks.includes(g.world.economy.talks ? '$370' : '$378'), `The renewal judges the old trade fairly and quotes the full new ask (${asks})`);
     await ctx.close();
   }
   // 653. Replacing a traded contract ends the credit and its line.
@@ -27872,7 +27967,7 @@ async function webkitOffice(browser) {
     await page.click('#tab-roster');
     await contractsView(page);
     const text = await page.textContent('#view-roster tr[data-id="C0028"]');
-    check(text.includes('$378') && !text.includes('Took $'), 'Signing a renewal removes the trade from the Roster');
+    check(text.includes(g.world.economy.talks ? '$370' : '$378') && !text.includes('Took $'), `Signing a renewal removes the trade from the Roster (${text})`);
     await ctx.close();
   }
   // 654. An unfinished point draft from before the trade stays on ordinary terms.
@@ -38573,7 +38668,7 @@ async function webkitOffice(browser) {
     check(out.every((x) => !x.raised.held && x.now === x.need && x.raised.focus === 'renewal-accept') && !errors.length, `1993. Raised there, his ask can be signed (${JSON.stringify({ now: out.map((x) => [x.now, x.need]), errors })})`);
     await ctx.close();
   }
-  // 1994. Raises on the pay letter count against the cap: past it the letter can't go back, and raising the cap there keeps the boxes ticked (I525).
+  // 1994. Raises on the pay letter count against the cap: past it the letter can't go back, and raising the cap there keeps the raises marked (I525, I523).
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 3 });
@@ -38591,7 +38686,7 @@ async function webkitOffice(browser) {
     await openOffice(page);
     const bar = await page.evaluate(() => ({ text: document.getElementById('office-promised').innerText.replace(/\s+/g, ' '), held: document.getElementById('confirm-owner').disabled }));
     const now = (await saved(page)).world.promotion.pointsCap;
-    check(over.held && over.ticked === men.length && /points over your cap\. Clear a box, or make room on the roster\. Raise your cap to \d+$/.test(over.total), `1994. Raises past the cap are held, with the ways out (${JSON.stringify({ cap, over })})`);
+    check(over.held && over.ticked === men.length && /points over your cap\. Give fewer raises, or make room on the roster\. Raise your cap to \d+$/.test(over.total), `1994. Raises past the cap are held, with the ways out (${JSON.stringify({ cap, over })})`);
     check(!raised.held && raised.ticked === men.length && focus === 'pay-apply' && now === Number(/to (\d+)$/.exec(over.total)?.[1]) && !bar.held && new RegExp(`your cap: ${now}¢`).test(bar.text) && !errors.length, `1994. Raised on the letter, the ticks stay and it goes back (${JSON.stringify({ raised, focus, now, bar, errors })})`);
     await ctx.close();
   }
@@ -39137,6 +39232,279 @@ async function webkitOffice(browser) {
     check(dark && !dark.lit && dark.back === 'rgb(13, 24, 38)' && dark.title === 'Port Quinlan Memorial Hall' && !lost.errors.length, `without its picture the hall is dark, and the show goes on (${JSON.stringify([dark, lost.errors])})`);
     await lost.ctx.close();
   }
+  // 1960. Salary talks: he says why he asks it, every line shows what it comes to, and a dollar short never loses him.
+  {
+    const { ctx, page, r, men, errors } = await talksDue(browser, { n: 3 });
+    const letter = await contractNow(page);
+    const g = await careerNow(page), deal = g.world.wrestlers[men[0]].deal;
+    const [was, asks, mine] = letter.rows, worth = (x) => x.pay + x.points * letter.point;
+    check(/^“.+[.?!]”$/.test(letter.says) && was.pay === deal.guarantee / 100 && was.points === deal.points
+      && mine.pay === asks.pay && mine.points === asks.points && letter.point > 0
+      && [was, asks, mine].every((x) => Math.abs(worth(x) - x.comes) <= 1.01) && letter.accept === 'Sign here' && letter.counter === null,
+    'The contract carries his reason in his own words, and his deal, his ask and what you’ll pay each come to the guarantee and the points at one gate ' + JSON.stringify(letter));
+    const ends = [];
+    for (let i = 0; i < 3; i++) {
+      const at = await contractNow(page);
+      await makeOffer(page, at.rows[1].pay - 1, at.rows[1].points);
+      const now = await contractNow(page);
+      ends.push(now.stamp ?? (now.last ? 'last price' : 'open'));
+      if (now.last) await r.click('#renewal-accept'); else await r.click(i < 2 ? '#contract-next' : '[id^="ib-back-"]');
+      await page.waitForTimeout(900);
+    }
+    check(ends.length === 3 && ends.every((e) => /^Signed at \$/i.test(e) || e === 'last price') && !errors.length,
+      'A dollar under the ask is taken, or answered with a last price, and nobody walks out over it ' + JSON.stringify(ends));
+    await ctx.close();
+  }
+  // 1961. The last price: the same however he's brought to it, kept over a reload, and paying it is the deal he works under.
+  {
+    const { ctx, page, r, men, errors } = await talksDue(browser, { n: 1 });
+    const start = JSON.stringify(await saved(page)), price = async (k) => {
+      const at = await contractNow(page);
+      await makeOffer(page, Math.round(at.rows[1].pay * k), Number((at.rows[1].points * k).toFixed(2)));
+      const now = await contractNow(page);
+      return { price: now.last && [now.last.pay, now.last.points, now.last.comes], rows: now.rows.length, fields: await page.evaluate(() => document.querySelectorAll('.ib-terms input').length), says: now.says, open: await page.evaluate(() => document.activeElement?.id ?? ''), counter: now.counter };
+    };
+    const first = await price(0.8);
+    await page.evaluate((s) => localStorage.setItem('payoff-road-to-december', s), start);
+    await page.reload(); await continueRun(page); await r.click('[data-week-button]'); await r.waitForSelector('#renewal');
+    const second = await price(0.86);
+    check(first.price && JSON.stringify(first.price) === JSON.stringify(second.price) && first.fields === 0 && first.counter === null
+      && first.says.includes(`$${first.price[0]} a week and ${first.price[1].toFixed(2)} points`) && first.open.startsWith('inbox-renewal_'),
+    'A low offer and a better one bring the same last price, on the same paper, with nothing left to haggle over ' + JSON.stringify([first, second]));
+    await page.reload(); await continueRun(page); await r.click('[data-week-button]'); await r.waitForSelector('#renewal');
+    const kept = await contractNow(page);
+    await r.click('#renewal-accept'); await page.waitForTimeout(900);
+    const stamp = await page.evaluate(() => [...document.querySelectorAll('.ib-stamp')].map((e) => e.textContent).join());
+    await playOfficeWeek(page);
+    const after = (await careerNow(page)).world.wrestlers[men[0]].deal;
+    const memo = (await careerNow(page)).reports.at(-1).items.find((i) => /deal|contract/.test(i.headline) && i.subjects?.includes(men[0]))?.body ?? '';
+    check(JSON.stringify([kept.last?.pay, kept.last?.points, kept.last?.comes]) === JSON.stringify(first.price) && stamp.includes(`Signed at $${first.price[0]} · ${first.price[1].toFixed(2)} points`)
+      && after.guarantee === first.price[0] * 100 && Math.abs(after.points - first.price[1]) < 0.0051 && /named (his|her) last price/.test(memo) && !errors.length,
+    'A reload keeps the last price on the table; paid, it is the stamp, the new deal and the booker’s memo ' + JSON.stringify([kept.last, stamp, after.guarantee, after.points, memo]));
+    await ctx.close();
+  }
+  // 1962. An insult is named before it's sent, he walks out over it, and neither that nor a signed offer can be taken back.
+  {
+    const { ctx, page, r, men, errors } = await talksDue(browser, { n: 3 });
+    const at = await contractNow(page);
+    await ctx.pages()[0].fill('#counter-guarantee', String(Math.round(at.rows[1].pay * 0.8))); await ctx.pages()[0].fill('#counter-points', (at.rows[1].points * 0.8).toFixed(2));
+    const fair = await page.evaluate(() => document.querySelector('#counter-risk')?.textContent ?? '');
+    await ctx.pages()[0].fill('#counter-guarantee', String(Math.round(at.rows[1].pay * 0.5))); await ctx.pages()[0].fill('#counter-points', (at.rows[1].points * 0.5).toFixed(2));
+    const warned = await page.evaluate(() => document.querySelector('#counter-risk')?.textContent ?? '');
+    await page.waitForTimeout(700); await r.click('#renewal-counter'); await page.waitForTimeout(900);
+    const out = await contractNow(page), undo = () => page.evaluate(() => [...document.querySelectorAll('[id^="ib-undo-renewal"]')].map((e) => e.id.replace('ib-undo-renewal_', '').split('_')[0]));
+    const none = await undo();
+    await r.click('#contract-next'); await page.waitForTimeout(900);
+    const two = await contractNow(page);
+    await makeOffer(page, Math.round(two.rows[1].pay * 1.4), Number((two.rows[1].points - 0.05).toFixed(2)));
+    const took = await contractNow(page), stillNone = await undo();
+    await r.click('#contract-next'); await page.waitForTimeout(900);
+    const three = await contractNow(page);
+    await makeOffer(page, Math.round(three.rows[1].pay * 0.8), Number((three.rows[1].points * 0.8).toFixed(2)));
+    const named = (await contractNow(page)).last;
+    await r.click('#renewal-let-go'); await page.waitForTimeout(1200);
+    const some = await undo();
+    await r.click(`[id^="ib-undo-renewal_${men[2]}"]`); await page.waitForTimeout(900);
+    const back = await contractNow(page);
+    check(!fair && /insult/.test(warned) && /Walked out/i.test(out.stamp ?? '') && out.says.length > 8 && !none.length
+      && /Signed at/i.test(took.stamp ?? '') && !stillNone.length && some.join() === men[2] && JSON.stringify(back.last) === JSON.stringify(named) && named,
+    'An insult is flagged first and he walks out; a signed offer stands; only a last price can be thought over, and it comes back the same ' + JSON.stringify({ fair, warned, out: [out.says, out.stamp], none, took: took.stamp, some, named, back: back.last }));
+    await r.click('#renewal-let-go'); await page.waitForTimeout(1200);
+    await playOfficeWeek(page);
+    const g = await careerNow(page), memos = men.map((id) => g.reports.at(-1).items.find((i) => /deal|contract/.test(i.headline) && i.subjects?.includes(id))?.body ?? '');
+    check(/as an insult and walked out/.test(memos[0]) && /took your offer|signed/i.test(memos[1]) && /named (his|her) last price.*you let (him|her) go/.test(memos[2])
+      && g.world.wrestlers[men[1]].deal.guarantee === Math.round(two.rows[1].pay * 1.4) * 100 && !errors.length,
+    'The booker’s memos say how each of the three went ' + JSON.stringify(memos));
+    await ctx.close();
+  }
+  // 1963. The contract fits: every size, both text sizes, both skins; the ask, a low offer and the last price.
+  {
+    const { ctx, page, r, errors } = await talksDue(browser, { n: 1, old: true });
+    const bad = [], look = async (state) => {
+      for (const [w, h] of [[320, 568], [390, 844], [768, 1024], [1100, 800], [1656, 930]]) for (const text of ['standard', 'largest']) for (const theme of ['light', 'dark']) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate(([t, s]) => { document.documentElement.dataset.theme = t; document.documentElement.dataset.text = s; }, [theme, text]);
+        await page.waitForTimeout(280);
+        const found = await page.evaluate(() => {
+          const paper = document.querySelector('.paper-contract'), box = paper.getBoundingClientRect(), out = [];
+          if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('page scrolls sideways');
+          const cells = [...paper.querySelectorAll('.ib-terms :is(th, td)')].filter((c) => c.getClientRects().length && c.textContent.trim());
+          const text = (c) => { const range = document.createRange(); range.selectNodeContents(c); return range.getBoundingClientRect(); };
+          const marks = cells.map((c) => [c.textContent, c.querySelector('input') ? c.querySelector('input').getBoundingClientRect() : text(c)]);
+          for (const [t, b] of marks) if (b.right > box.right - 4 || b.left < box.left) out.push('off the paper: ' + t);
+          for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
+            const [a, b] = [marks[i][1], marks[j][1]];
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`${marks[i][0]} over ${marks[j][0]}`);
+          }
+          for (const f of paper.querySelectorAll('input[type="number"]')) if (f.scrollWidth > f.clientWidth + 1 || f.getBoundingClientRect().height < 43.5) out.push('field cut: ' + f.value);
+          for (const b of paper.querySelectorAll('button, label, summary')) { const q = b.getBoundingClientRect(); if (b.checkVisibility() && q.width && window.innerWidth <= 760 && q.height < 43.5 && !b.closest('.help') && !b.querySelector('input[type="number"]')) out.push('small: ' + b.textContent.slice(0, 20)); }
+          return { cells: cells.length, out };
+        });
+        if (found.cells < 9 || found.out.length) bad.push([state, w, text, theme, found.cells, found.out.slice(0, 4)]);
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.evaluate(() => { delete document.documentElement.dataset.theme; delete document.documentElement.dataset.text; });
+      await page.waitForTimeout(300);
+    };
+    await look('ask');
+    const half = await page.evaluate(() => [...document.querySelectorAll('input[name="offer-weeks"]')].map((x) => [x.id, x.checked]));
+    await r.click('#offer-half'); await page.waitForTimeout(200);
+    const worth = await page.evaluate(() => document.querySelector('#counter-read').textContent);
+    const at = await contractNow(page);
+    await makeOffer(page, Math.round(at.rows[1].pay * 0.82), Number((at.rows[1].points * 0.82).toFixed(2)));
+    await look('last price');
+    const last = await contractNow(page), said = await page.evaluate(() => document.querySelector('.paper-contract > p').textContent);
+    check(!bad.length && !errors.length, 'The contract keeps every figure on the paper and apart at five sizes, two text sizes and two skins ' + JSON.stringify(bad.slice(0, 6)));
+    check(JSON.stringify(half) === '[["offer-year",true],["offer-half",false]]' && /Half a year is worth less/.test(worth) && last.last && /for the half year/.test(last.says) && /for twenty-six weeks/.test(said),
+      'A man past his best can be offered half a year, and names his last price for one ' + JSON.stringify([half, worth, last.says, said]));
+    await ctx.close();
+  }
+  // 1964. Champion shows what he says and nothing guessed; a Road to December career keeps the one counteroffer.
+  {
+    const { ctx, page, errors } = await talksDue(browser, { n: 1, level: 'hard' });
+    const at = await contractNow(page);
+    await ctx.pages()[0].fill('#counter-guarantee', String(Math.round(at.rows[1].pay * 0.9)));
+    const line = await page.evaluate(() => document.querySelector('#counter-line').textContent);
+    check(/^“/.test(at.says) && !/%|chance|likely|★/.test(line) && /He takes it, or he names|She takes it, or she names/.test(line) && !errors.length, 'On Champion the letter gives his reason and the rule, and no odds ' + JSON.stringify([at.says, line]));
+    await ctx.close();
+    const road = await fresh(browser);
+    await newRun(road.page, 5);
+    await road.page.waitForSelector('#confirm-owner');
+    const g = await saved(road.page);
+    check(!g.world.economy?.talks, 'Road to December keeps the rules its goals were set by ' + JSON.stringify(g.world.economy ?? null));
+    await road.ctx.close();
+  }
+  // 1965. Delegating the week with a last price on the table settles it as the office would, and the week runs.
+  {
+    const { ctx, page, r, men, errors } = await talksDue(browser, { n: 2 });
+    const at = await contractNow(page);
+    await makeOffer(page, Math.round(at.rows[1].pay * 0.8), Number((at.rows[1].points * 0.8).toFixed(2)));
+    const last = (await contractNow(page)).last, week = (await saved(page)).world.week;
+    await r.click('#tab-home');
+    await playAheadTo(page, 'Week 13 ', '#recap').catch((e) => errors.push(String(e).slice(0, 200)));
+    const g = await saved(page), a = g.log.find((x) => x.week === week + 1)?.answers.renewals ?? {};
+    const mine = Object.entries(a).find(([k]) => k.includes(men[0]))?.[1], other = Object.entries(a).find(([k]) => k.includes(men[1]))?.[1];
+    check(last && mine?.kind === 'counter' && ['pay', 'let_go'].includes(mine.last) && !!other && g.world.week > week && !errors.length,
+      'Play ahead answers the open last price and the other contract, and moves on ' + JSON.stringify([mine, other, g.world.week - week, errors]));
+    await ctx.close();
+  }
+  // 1966. A raise letter has three answers, each saying what it costs (D257). A no goes on the spike, comes back off it, and
+  // once the week has run he keeps his old deal, likes you less and stops asking.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser, { gone: 140 }), who = men[0];
+    const before = (await careerNow(page)).world.wrestlers[who];
+    const read = () => page.evaluate(() => { const p = document.querySelector('#inbox-paper > :not([hidden])'); return { text: p?.innerText.replace(/\s+/g, ' ') ?? '', stamps: [...document.querySelectorAll('.ib-stamp')].filter((e) => e.getClientRects().length).map((e) => e.textContent) }; });
+    const open = await raiseNow(page, who), all = (await read()).text;
+    check(open?.buttons.join() === [`pay-pick-${who}`, `raise-offer-${who}`, `raise-no-${who}`].join() && open.marked === null
+      && /glad of it/.test(open.text) && /counts it as a no/.test(open.text) && new RegExp(`works on for \\$90 a week until \\w+ 195\\d, and won’t ask again before \\w+`).test(open.text)
+      && /Leave it for now/i.test(all) && /has gone \$140 short so far/.test(all) && await page.isDisabled('#pay-apply'),
+    'The letter offers the raise, less, a no, or nothing for now, with the cost of each ' + JSON.stringify([open, all.slice(-260)]));
+    await r.click(`#raise-no-${who}`); await page.waitForTimeout(700); await r.click('#pay-apply'); await page.waitForTimeout(1200);
+    const spiked = await read(), draft = (await careerNow(page)).draft?.value?.raiseTalks;
+    await r.click(`#inbox-row-underpaid_${who}`).catch(() => {}); await page.waitForTimeout(700);
+    await openMail(page, `inbox-row-underpaid_${who}`); await page.waitForTimeout(700);
+    await r.click(`#ib-undo-underpaid_${who}`); await page.waitForTimeout(700);
+    const back = (await careerNow(page)).draft?.value?.raiseTalks ?? [];
+    check(spiked.stamps.some((s) => /^no raise$/i.test(s)) && JSON.stringify(draft) === JSON.stringify([{ id: who, say: 'no' }]) && !back.length,
+      'A no goes on the spike, and comes back off it before the week runs ' + JSON.stringify([spiked.stamps, draft, back]));
+    await openLetterWith(page, `#raise-no-${who}`); await r.click(`#raise-no-${who}`); await page.waitForTimeout(700); await r.click('#pay-apply'); await page.waitForTimeout(900);
+    await playOfficeWeek(page);
+    const g = await careerNow(page), x = g.world.wrestlers[who];
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner');
+    const asks = await openLetterWith(page, `#pay-pick-${who}`);
+    check(x.deal.guarantee === before.deal.guarantee && x.saidNo === g.world.week && x.promoterLoyalty < before.promoterLoyalty && !asks && !errors.length,
+      'Told no, he works on for the same money, likes you less, and writes no letter the next week ' + JSON.stringify([x.deal.guarantee, x.saidNo, before.promoterLoyalty, x.promoterLoyalty, asks, errors]));
+    await ctx.close();
+  }
+  // 1967. Offered less, he takes it or names the least he'd take: the same after a reload, and paid, it's the deal he works
+  // under. An offer over his ask, under his deal or too low says so before it goes.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser), who = men[0], raw = ctx.pages()[0];
+    await r.click(`#raise-offer-${who}`); await page.waitForTimeout(700);
+    const line = () => page.evaluate((i) => ({ text: document.getElementById(`raise-line-${i}`).innerText, held: document.getElementById(`raise-make-${i}`).disabled }), who);
+    const pay = Number(await raw.inputValue(`#raise-pay-${who}`)), points = await raw.inputValue(`#raise-points-${who}`), set = async (p, q) => { await raw.fill(`#raise-pay-${who}`, String(p)); await raw.fill(`#raise-points-${who}`, String(q)); return line(); };
+    const over = await set(5000, points), under = await set(80, '0.10'), low = await set(Math.round(pay * 0.6), '0.10'), fair = await set(Math.round(pay * 0.95), points);
+    check(over.held && under.held && !low.held && /insult/.test(low.text) && !fair.held && /under what he asked\. He takes it, or names the least/.test(fair.text),
+      'An offer that can’t be made is stopped, and one low enough to insult says so ' + JSON.stringify([over, under, low, fair]));
+    await r.click(`#raise-make-${who}`); await page.waitForTimeout(700);
+    const named = await raiseNow(page, who), focus = await page.evaluate(() => document.activeElement?.id);
+    await page.reload(); await continueRun(page); await openLetterWith(page, `#raise-last-${who}`);
+    const kept = await raiseNow(page, who);
+    const [cash, share] = [/\$([\d,]+)/.exec(named.says)?.[1], /and (\d+\.\d\d) points/.exec(named.says)?.[1]];
+    check(named.buttons.join() === `raise-last-${who},raise-refuse-${who}` && kept?.says === named.says && focus === `raise-row-${who}` && /Run the week without an answer/.test(named.text) && !!share,
+      'He names one last price on the letter, and a reload keeps it ' + JSON.stringify([named, kept, focus]));
+    await r.click(`#raise-last-${who}`); await page.waitForTimeout(1200);
+    const stamps = await page.evaluate(() => [...document.querySelectorAll('.ib-stamp')].map((e) => e.textContent));
+    await playOfficeWeek(page);
+    const g = await careerNow(page), deal = g.world.wrestlers[who].deal, memo = g.reports.at(-1).items.find((i) => i.subjects?.includes(who) && /contract/.test(i.headline))?.body ?? '';
+    check(stamps.some((s) => s.includes(`$${cash}`)) && deal.guarantee === Number(cash.replace(',', '')) * 100 && Math.abs(deal.points - Number(share)) < 0.0051 && deal.endsWeek === g.world.week + 52 && memo.includes(`$${cash} a week`) && !errors.length,
+      'Paid, his last price is the stamp, a year’s deal and the booker’s memo ' + JSON.stringify([stamps, deal, memo, errors]));
+    await ctx.close();
+  }
+  // 1968. Three men on one letter: an answer each, nothing in the way of another's, and a last price left open counts as a no.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser, { n: 3 }), [a, b, c] = men;
+    const covered = await page.evaluate(() => [...document.querySelectorAll('.rt-picks button')].filter((e) => {
+      e.scrollIntoView({ block: 'center' }); const q = e.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      return !(hit === e || e.contains(hit));
+    }).map((e) => e.id));
+    const picks = await page.$$eval('.rt-picks button', (bs) => bs.length);
+    await r.click(`#raise-offer-${a}`); await page.waitForTimeout(700); await r.click(`#raise-make-${a}`); await page.waitForTimeout(700);
+    await r.click(`#pay-pick-${b}`); await r.click(`#raise-no-${c}`); await page.waitForTimeout(700);
+    const total = await page.textContent('#pay-total');
+    await r.click('#pay-apply'); await page.waitForTimeout(900);
+    const waits = await page.evaluate(() => document.querySelector('#inbox-title')?.textContent), draft = (await careerNow(page)).draft.value;
+    const was = (await careerNow(page)).world.wrestlers;
+    await playOfficeWeek(page);
+    const now = (await careerNow(page)).world, w = now.wrestlers;
+    check(picks === 12 && !covered.length && /^One raise for a year: \+\$\d+ a week, from when the week runs\. One no\.$/.test(total) && /One needs your answer/i.test(waits)
+      && draft.raises.join() === b && draft.raiseTalks.map((x) => x.id + x.say).join() === [`${a}offer`, `${c}no`].sort().join(),
+    'Each man on a shared letter gets his own answer, and it waits while a last price is open ' + JSON.stringify([picks, covered, total, waits, draft.raises, draft.raiseTalks]));
+    check(w[b].deal.guarantee > was[b].deal.guarantee && w[a].deal.guarantee === was[a].deal.guarantee && w[a].saidNo === now.week && w[c].saidNo === now.week && w[b].saidNo === undefined && !errors.length,
+      'The week pays the one, and leaves the other two on their deals, told no ' + JSON.stringify([men.map((i) => [was[i].deal.guarantee, w[i].deal.guarantee, w[i].saidNo ?? null]), errors]));
+    await ctx.close();
+  }
+  // 1969. The raise letter fits: every size, both text sizes, both skins; three men, an offer open, a last price and a mark each.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser, { n: 3 }), [a, b, c] = men, bad = [];
+    const look = async (state) => {
+      for (const [w, h] of [[320, 568], [390, 844], [768, 1024], [1100, 800], [1656, 930]]) for (const text of ['standard', 'largest']) for (const theme of ['light', 'dark']) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate(([t, s]) => { document.documentElement.dataset.theme = t; document.documentElement.dataset.text = s; }, [theme, text]);
+        await page.waitForTimeout(280);
+        const found = await page.evaluate(() => {
+          const paper = document.querySelector('.rt').closest('article'), box = paper.getBoundingClientRect(), out = [];
+          if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('page scrolls sideways');
+          const parts = [...paper.querySelectorAll('.ib-raise b, .ib-raise small, .ib-raise > .num, .rt-now, .rt .note, .ib-says p, .ib-terms :is(th, td), .rt button')].filter((e) => e.checkVisibility() && e.textContent.trim() && !e.closest('.help') && !e.parentElement.closest('.ib-terms :is(th, td)'));
+          const marks = parts.map((e) => { const range = document.createRange(); range.selectNodeContents(e); return [e.textContent.trim().slice(0, 24), e.querySelector('input') ? e.querySelector('input').getBoundingClientRect() : range.getBoundingClientRect(), e]; });
+          for (const [t, q] of marks) if (q.right > box.right - 3 || q.left < box.left + 3) out.push('off the paper: ' + t);
+          for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
+            if (marks[i][2].contains(marks[j][2]) || marks[j][2].contains(marks[i][2])) continue;
+            const [p, q] = [marks[i][1], marks[j][1]];
+            if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 4) out.push(`${marks[i][0]} over ${marks[j][0]}`);
+          }
+          for (const f of paper.querySelectorAll('input[type="number"]')) if (f.scrollWidth > f.clientWidth + 1 || f.getBoundingClientRect().height < 43.5) out.push('field cut: ' + f.value);
+          for (const e of paper.querySelectorAll('.rt button')) { const q = e.getBoundingClientRect(); if (e.checkVisibility() && window.innerWidth <= 760 && q.height < 43.5 && !e.closest('.help')) out.push('small: ' + e.textContent.slice(0, 20)); }
+          return { parts: parts.length, out };
+        });
+        if (found.parts < 20 || found.out.length) bad.push([state, w, text, theme, found.parts, found.out.slice(0, 4)]);
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.evaluate(() => { delete document.documentElement.dataset.theme; delete document.documentElement.dataset.text; });
+      await page.waitForTimeout(400);
+      await openLetterWith(page, '.rt');
+    };
+    await r.click(`#raise-offer-${a}`); await r.click(`#pay-pick-${b}`); await r.click(`#raise-no-${c}`);
+    await look('an offer open');
+    await page.waitForTimeout(700);
+    if (!await page.$(`#raise-make-${a}`)) await r.click(`#raise-offer-${a}`);
+    await page.waitForTimeout(700); await r.click(`#raise-make-${a}`); await page.waitForTimeout(700);
+    await look('a last price');
+    check(!bad.length && !errors.length, 'The raise letter keeps every line on the paper and apart, at five sizes, two text sizes and two skins ' + JSON.stringify([bad.slice(0, 6), errors]));
+    await ctx.close();
+  }
+
   // 2000. The ticket is the game's mark outside the page (I526): the browser tab's drawing carries its own letters (no
   // typeface to miss), a small picture stands by for a browser that can't draw one, a phone's home screen gets the square
   // ticket, and the picture sent with a link is the size the page says it is.
