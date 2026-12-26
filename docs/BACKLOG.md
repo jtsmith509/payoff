@@ -4053,3 +4053,9 @@ The game tints each wrestler to his portrait's skin color. Nothing tints the ref
 **Shipped:** in Version 404 (I538), on 2026-12-26.
 
 The page may be no bigger than 3 MiB, and the salary talks put it 12,438 bytes over. Eight more approved builds follow them. The game's code is now packed like the page's styles and lists, which leaves about 1.2 MB free. The download stays the same size.
+
+### 240. Every date on Start a feud stays there to press (raised 2026-12-26)
+
+**Shipped:** in Version 407 (I541), on 2026-12-26.
+
+Picking a later date on the heat curve could take an earlier one's button away. Found in the live check of Version 395.

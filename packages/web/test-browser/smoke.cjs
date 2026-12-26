@@ -39429,6 +39429,32 @@ async function webkitOffice(browser) {
     check(looked > 1500 && !bad.length && !errors.length, `Start a feud fits eight sizes in both text sizes and both themes (${looked} pieces of text; ${JSON.stringify([...new Set(bad)].slice(0, 40))}; ${errors})`);
     await ctx.close();
   }
+  // 2160. Every date a feud could be settled on stays on Start a feud's page (I541): picking a later one hides none of the
+  // earlier ones, whatever's picked and however narrow the page, no two dates lie on each other, and the first can be picked again.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await raw.setViewportSize({ width: 1656, height: 930 });
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-feuds'); await page.click('#feud-start'); await raw.waitForSelector('.nf-date[aria-pressed="true"]'); await raw.waitForTimeout(700);
+    await raw.click('#feud-start-plan summary'); await raw.waitForTimeout(300);
+    const read = () => page.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect(), all = [...document.querySelectorAll('.nf-date')].map((e) => [e.id || e.textContent, box(e)]), frame = box(document.querySelector('.nf-curve'));
+      return { can: [...document.querySelectorAll('.nf-plan select option:not([disabled])')].map((o) => Number(o.value)), dates: [...document.querySelectorAll('button.nf-date')].map((b) => Number(b.id.split('-').at(-1))), on: Number(document.querySelector('.nf-date[aria-pressed="true"]')?.id.split('-').at(-1)),
+        wide: all.filter(([, r]) => r.width && (r.left < frame.left - 1 || r.right > frame.right + 1)).map(([id]) => id), over: all.flatMap(([id, r], i) => all.slice(i + 1).filter(([, q]) => q.width && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1).map(([x]) => `${id} on ${x}`)) };
+    });
+    // Every ending the fold offers, up to the one after the date picked: the plot goes no further.
+    const upTo = (r) => r.can.filter((w) => w <= (r.can.find((x) => x > r.on) ?? r.on)), first = await read(), seen = [];
+    for (let i = 0; i < 4; i++) {
+      const r = await read(), next = r.dates.find((w) => w > r.on);
+      seen.push(r); if (!next) break;
+      await raw.click(`.nf-date[id$="-${next}"]`); await raw.waitForTimeout(700);
+    }
+    for (const [width, height] of [[1280, 720], [1100, 900], [820, 1180], [390, 844], [320, 568]]) { await raw.setViewportSize({ width, height }); await raw.waitForTimeout(500); seen.push({ ...(await read()), width }); }
+    await raw.click(`.nf-date[id$="-${first.on}"]`); await raw.waitForTimeout(700); const back = await read();
+    check(seen.length === 9 && seen[0].dates.length >= 2 && seen[3].dates.length >= 4 && seen.every((r) => r.dates.join() === upTo(r).join() && !r.over.length && !r.wide.length) && back.on === first.on && back.dates.join() === first.dates.join() && !errors.length,
+      `every date it could be settled on stays there to press (${JSON.stringify({ seen: seen.map((r) => ({ ...r, can: r.can.slice(0, 8) })), back: [back.on, back.dates] })}; ${errors})`);
+    await ctx.close();
+  }
 
   await browser.close();
   server.close();
