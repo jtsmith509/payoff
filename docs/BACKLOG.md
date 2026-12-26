@@ -568,7 +568,7 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 ### 201. Start a feud, in pictures (raised 2026-12-24)
 
-**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 395 (I529, checks 2040–2049).
+**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 395 (I529, checks 2040–2049). Built; it goes live once every check passes (D256).
 
 **What's wrong with it, from the owner's screen:**
 
