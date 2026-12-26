@@ -5,8 +5,9 @@ import { replaceFeudSlot } from '../book-feud';
 import { blockedWords, classicField, classicNotice, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from '../feud-table';
 import { matchesShort } from '../repeat-words';
 import { startFeudPage } from './start-feud';
+import { feudPictures, feudsLine } from './feud-pictures';
 import { FIT_WORD, premiseGuide, premiseReads } from '../premise';
-import { h } from '../dom';
+import { h, type Child } from '../dom';
 import { dateShort, nightDate } from '../civil';
 import { feudsHelp } from '../help-copy';
 import { pairKey, scriptActive, type FeudScript } from '../plans';
@@ -122,23 +123,25 @@ export function startFeud(f: FeudForm): void {
   if (feudRulesOn()) setFeudCall('declare', f.a, f.b, true);
   page.feudStart = null;
   page.feudOpen = pairKey(f.a, f.b);
-  page.focusAfter = `feud-row-${f.a}-${f.b}`;
+  page.focusAfter = feudSpot(f.a, f.b);
   page.addScript(f.a, f.b, feudRulesOn() ? now : f.start ?? now, f.end, false, f.route ?? undefined);
 }
+/** Where a feud stands on the page, to focus: its place in the pictures (I532), or its row or name in the table. */
+export const feudSpot = (a: string, b: string, part: 'row' | 'toggle' = 'row'): string => (page.feudTable ? `feud-${part}-${a}-${b}` : 'fd-main-title');
 /** Take over a feud the booker runs (D209): the owner's storyline and ending, and (under the rules) his declaration. */
-function takeFeud(f: FeudForm): void {
+export function takeFeud(f: FeudForm): void {
   if (f.end === null) return;
   const prog = page.game!.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(f.a, f.b))?.program;
   if (feudRulesOn() && prog && prog.by !== 'owner') setFeudCall('declare', f.a, f.b, true);
   page.feudTake = null;
-  page.focusAfter = `feud-row-${f.a}-${f.b}`;
+  page.focusAfter = feudSpot(f.a, f.b);
   page.addScript(f.a, f.b, page.game!.world.week + 1, f.end, false, f.route ?? undefined);
 }
 /** Drop a feud (D209): under the rules, dropped on this week's cards; its storyline goes, and the booker books nothing more for it. */
-function dropFeud(a: string, b: string): void {
+export function dropFeud(a: string, b: string): void {
   const s = scriptOfPair(a, b);
   if (feudRulesOn()) setFeudCall('drop', a, b, true);
-  page.focusAfter = `feud-row-${a}-${b}`;
+  page.focusAfter = feudSpot(a, b);
   if (s) page.removeScript(s.id); else { page.save(); page.render(); }
 }
 /** What the premise desk says for a pair this week: the owner's choice, or null for the booker's call. */
@@ -151,12 +154,12 @@ function premiseBack(a: string, b: string, was: PremiseKind | 'none' | null | un
   if (was !== undefined && premiseMine(a, b) !== was) page.setPremise(a, b, was);
 }
 /** Take back a feud started or dropped this week (D209): the call goes, and so does a storyline started with it. */
-function undoFeudCall(kind: 'declare' | 'drop', a: string, b: string): void {
+export function undoFeudCall(kind: 'declare' | 'drop', a: string, b: string): void {
   // The story it was started on goes with it (I502, I529): the pair's next feud starts with none on the desk.
   if (kind === 'declare') premiseBack(a, b, null);
   setFeudCall(kind, a, b, false);
   const s = kind === 'declare' ? scriptOfPair(a, b) : undefined;
-  page.focusAfter = kind === 'declare' ? 'feud-start' : `feud-row-${a}-${b}`;
+  page.focusAfter = kind === 'declare' ? 'feud-start' : feudSpot(a, b);
   if (s && s.start >= page.game!.world.week + 1) page.removeScript(s.id); else { page.save(); page.render(); }
 }
 /** The pair is the Classic's headliner, laid out week by week: the office ends a feud of its own that's in the way (I498). */
@@ -186,7 +189,7 @@ export function clearBlockers(a: string, b: string, focus: string): void {
   page.afterScriptChange();
 }
 /** A pair's block on the page (D209): who's still feuding with whom, and the button that ends it. */
-export function blockNote(a: string, b: string, where: string, focus = `feud-row-${a}-${b}`): HTMLElement | null {
+export function blockNote(a: string, b: string, where: string, focus = feudSpot(a, b)): HTMLElement | null {
   const bl = blockersOf(a, b);
   if (!bl.length) return null;
   const w = blockedWords(bl, page.nameOf);
@@ -195,13 +198,13 @@ export function blockNote(a: string, b: string, where: string, focus = `feud-row
     h('button', { class: 'link', id: `feud-clear-${where}-${a}-${b}`, onclick: () => clearBlockers(a, b, focus) }, w.act));
 }
 /** Change the ending (D209): the storyline laid out again from this week to the new show, on the same route. */
-function setFeudEnd(s: FeudScript, end: number): void {
+export function setFeudEnd(s: FeudScript, end: number): void {
   page.focusAfter = `feud-end-${s.who[0]}-${s.who[1]}`;
   page.addScript(s.who[0], s.who[1], Math.max(s.start, page.game!.world.week + 1), end, s.headliner === true, s.route);
 }
 
 // The date on a row, the December list and the booker's advice all read the same path.
-function reachableRows(): FeudRow[] {
+export function reachableRows(): FeudRow[] {
   const now = page.game!.world.week + 1, end = page.feudEndWeek();
   return feudRows().rows.map(r => {
     if (!payoffLimit(r.a, r.b, now, end)) return r;
@@ -211,7 +214,7 @@ function reachableRows(): FeudRow[] {
   });
 }
 
-function rowWarning(a: string, b: string): string | null {
+export function rowWarning(a: string, b: string): string | null {
   const plan = page.game!.plans?.find(p => !p.result && p.kind === 'end' && p.who.includes(a) && p.who.includes(b));
   return plan ? payoffWarning(plan) : null;
 }
@@ -222,7 +225,7 @@ const liveFeuds = (rows: readonly FeudRow[]): FeudRow[] => rows.filter((r) => r.
 export const hottestPair = (): string | null => hottestFeud(liveFeuds(feudRows().rows))?.key ?? null;
 /** The Feud column's labels and the Classic's picks (D131 J3), worked out once for the table and This week. */
 interface FeudTags { hottest?: string; paper?: string; eligible: Set<string>; saved: Set<string> }
-function feudTags(rows: readonly FeudRow[]): FeudTags {
+export function feudTags(rows: readonly FeudRow[]): FeudTags {
   const g = page.game!, now = g.world.week + 1, pv = plannerView();
   const end = page.noClassic() ? Math.min(page.classicWeek(), page.horizon()) : page.classicWeek();
   const live = liveFeuds(rows), hottest = hottestFeud(live);
@@ -294,7 +297,7 @@ export function endSelect(id: string, a: string, b: string, cur: number | null, 
       ends.map((wk) => h('option', { value: wk, selected: wk === cur }, `${Cap(page.showWords(wk))} (${dateShort(nightDate(wk, 'Sat'))})${wk === bk ? ' · booker\'s pick' : ''}`))));
 }
 /** Where a feud's choices are made: a storyline, an ending and, under the premise rules, the premise; then the action. */
-function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => void; cancel: () => void; cancelId: string }): HTMLElement {
+export function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => void; cancel: () => void; cancelId: string }): HTMLElement {
   const g = page.game!, pv = plannerView(), start = !feudRulesOn() && f.start ? f.start : g.world.week + 1;
   const ends = reachableEnds(f.a, f.b, start);
   if (f.end === null || !ends.includes(f.end)) f.end = (pv ? fbBookerEnd(fbPlanShows(pv, f.a, f.b, ends)) : null) ?? ends[0] ?? null;
@@ -446,7 +449,7 @@ function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
 }
 
 /** A feud started this week, before its first week has run (D209): on the table, with its storyline and Undo. */
-interface PendingFeud { a: string; b: string; key: string; script?: FeudScript }
+export interface PendingFeud { a: string; b: string; key: string; script?: FeudScript }
 export function pendingFeuds(): PendingFeud[] {
   const g = page.game!, now = g.world.week + 1, running = new Set(g.world.relationships.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
   const out = new Map<string, PendingFeud>();
@@ -472,6 +475,13 @@ export const NONE_FREE = 'Everyone available is already in a rivalry.';
 type BoardRow = { kind: 'run'; key: string; a: string; b: string; r: FeudRow } | { kind: 'pending'; key: string; a: string; b: string; p: PendingFeud }
   | { kind: 'ended'; key: string; a: string; b: string; week: number; reason: FeudEndReason };
 const END_WORDS: Record<FeudEndReason, string> = { blowoff: 'blown off', dropped: 'dropped', lapsed: 'lapsed: not booked', faded: 'faded: its heat ran out', left: 'one of them left' };
+/** Take back a feud before its first week: the call, or under the old rule the storyline that is the feud. */
+export function undoPending(p: PendingFeud): void {
+  const { a, b, script: s } = p;
+  premiseBack(a, b, premiseMine(a, b) === null ? undefined : null);
+  if (feudRulesOn() && calledOn('declare', a, b)) undoFeudCall('declare', a, b);
+  else if (s) { page.focusAfter = 'feud-start'; page.removeScript(s.id); }
+}
 /** The pending feud's fold: its storyline and ending, the next weeks, and Undo. */
 function pendingFold(p: PendingFeud): HTMLElement {
   const now = page.game!.world.week + 1, s = p.script, { a, b } = p;
@@ -479,14 +489,12 @@ function pendingFold(p: PendingFeud): HTMLElement {
   const warning = rowWarning(a, b);
   const options = s && warning && !s.headliner ? reachableEnds(a, b, s.start) : [];
   const lines = s && !warning ? foldLines({ script: s, week: now, ahead: 4, name: page.nameOf, end: s.end, wk: page.wkNo }) : [];
-  const undo = () => { premiseBack(a, b, premiseMine(a, b) === null ? undefined : null); return undoStart(); };
-  const undoStart = () => (feudRulesOn() && calledOn('declare', a, b) ? undoFeudCall('declare', a, b) : s ? (page.focusAfter = 'feud-start', page.removeScript(s.id)) : undefined);
   return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
     s ? h('p', {}, h('b', {}, 'Storyline: '), s.route ? page.routeLabel(s.route, plannerView() ? routeLead(plannerView()!, a, b, s.route, page.routePick(plannerView()!, a, b)).lead : a) : 'laid out week by week', h('span', { class: 'note' }, ` · ends at ${page.showWords(s.end)} (${dateShort(nightDate(s.end, 'Sat'))})`)) : null,
     lines.length ? h('p', { class: 'num fold-lines', id: `feud-lines-${a}-${b}` }, lines.join(' · ')) : null,
     s && options.length ? endSelect(`feud-end-${a}-${b}`, a, b, s.end, options, wk => setFeudEnd(s, wk)) : null,
     h('p', { class: 'note' }, blockers.length ? `${blockedWords(blockers, page.nameOf).why}.` : s && s.start > now ? `Starts in ${buildWeek(s.start)}.` : feudRulesOn() ? 'Declared this week: it starts when the week runs.' : 'It starts with their first match.', ' ',
-      h('button', { class: 'link', id: `feud-undo-${a}-${b}`, onclick: undo }, 'Undo')));
+      h('button', { class: 'link', id: `feud-undo-${a}-${b}`, onclick: () => undoPending(p) }, 'Undo')));
 }
 
 /**
@@ -608,12 +616,16 @@ export function feudsBoard(): HTMLElement {
   const running = board.filter((x) => x.kind !== 'ended').length;
   const state = feudsEmpty({ running, ended: board.length - running, candidates: running ? 1 : startPairs()?.length ?? 0 });
   const help = page.helpCard('feuds-help', 'How feuds work', feudsHelp({ minWeeks: page.C.BLOWOFF_MIN_WEEKS, staleWeeks: page.C.MAX_RUN, ...(page.game?.world.repeatRules ? { minMatches: BLOWOFF_MIN_MEETINGS } : {}) }).filter((x) => feudRulesOn() || x.title !== 'How a feud starts and ends'));
-  return h('div', { class: 'stack' },
-    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('div', { class: 'row', style: 'gap: 8px' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'), help),
-      state === 'none-blocked' ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { page.feudStart = { form: null }; page.focusAfter = 'feud-start-title'; page.render(); } }, page.ic('edit', 13), 'Start a feud')),
-    state === 'table' ? null : h('p', { class: 'feuds-empty', id: 'feuds-empty' }, state === 'none-blocked' ? NONE_FREE : 'No feuds running.'),
-    feudAskPanel(),
-    state === 'none-start' || state === 'none-blocked' ? null : simTable<BoardRow>('feuds-board', board, [
+  // The pictures or the table (I532): the page's own choice, kept, the pictures unless he asks for the table.
+  const turn = () => { page.feudTable = !page.feudTable; page.feudTake = null; if (page.feudTable) page.feudOpen = null; page.focusAfter = 'feuds-view'; page.render(); };
+  const coming = board.filter((x) => x.kind === 'pending').length, frame = (...kids: Child[]) => h('div', { class: 'fk-card fd' }, h('div', { class: 'fd-page' },
+    h('header', { class: 'fd-top' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'Feuds'), h('p', { id: 'feuds-line' }, state === 'table' ? null : h('span', { id: 'feuds-empty' }, `${state === 'none-blocked' ? NONE_FREE : 'Nobody is feuding.'} `), feudsLine(running - coming, coming)),
+      h('div', { class: 'fd-ways' }, help, board.length ? h('button', { type: 'button', class: 'fk-chip', id: 'feuds-view', onclick: turn }, page.feudTable ? 'As pictures' : 'As a table') : null,
+        state === 'none-blocked' ? null : h('button', { type: 'button', class: 'fd-go', id: 'feud-start', onclick: () => { page.feudStart = { form: null }; page.focusAfter = 'feud-start-title'; page.render(); } }, 'Start a feud'))),
+    feudAskPanel(), ...kids));
+  if (!page.feudTable || !board.length) return frame(...feudPictures());
+  return frame(
+    h('div', { class: 'fd-table' }, simTable<BoardRow>('feuds-board', board, [
       { key: 'feud', label: 'Feud', sort: (x, y) => rank(y) - rank(x) || (page.nameOf(y.a) < page.nameOf(x.a) ? 1 : -1), cell: feudCell },
       heatCol,
       builtCol,
@@ -651,7 +663,7 @@ export function feudsBoard(): HTMLElement {
         { key: 'booked', label: 'On the card', test: (x) => x.kind !== 'ended' && slotsThisWeek().has(x.key) },
         ...(feudRulesOn() ? [{ key: 'ended', label: 'Ended', group: 'status', test: (x: BoardRow) => x.kind === 'ended' }] : []),
       ],
-    }),
+    })),
     sheetRow ? feudSheet(sheetRow, fold(sheetRow)!, origin(sheetRow)) : null);
 }
 /** Where the week stands: the Office step, the Cards step, or neither. */

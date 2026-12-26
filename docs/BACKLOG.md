@@ -694,7 +694,7 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 225. The Feuds tab, in pictures (raised 2026-12-25)
 
-**Status:** **approved as drawn** (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
+**Status:** **built** as drawn (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 398 (I532, checks 2070–2078); pictures go to the owner before it goes live. The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
 
 **What's wrong today** (week three, four feuds, a wide window):
 

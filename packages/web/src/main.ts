@@ -5,7 +5,7 @@
  */
 import { listStateOf, phoneNow, closeRowMenus } from './screens/table';
 import { weekCardsNow, payoffDate, feudRows, plannerView, rosterRows } from './screens/board-rows';
-import { fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, clearBlockers, officeEnds, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard } from './screens/feuds';
+import { fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, clearBlockers, officeEnds, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard, feudSpot } from './screens/feuds';
 import { signedDollars, weekMoneySummary } from './week-money';
 import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
 import { restoreRosterPlace, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
@@ -3411,6 +3411,8 @@ function snapshotForecast(answers: WeekAnswers): void {
 
 function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office?: OfficeDecision): WeekReport {
   cardHistory.clear();
+  // A new week opens the Feuds tab on its hottest (I532); the table keeps the row he left open.
+  if (!feudTable) feudOpen = null;
   const g = game!;
   if (!rebuilding && g.world.week === 50 && g.scenario.endWeek === 51) g.classicStart = worldHash(g.world);
   // Easy's advice (D201, D202) remembers the plan the owner chose this week, and the face plan's wrestler, as `sim bids`'
@@ -7524,6 +7526,26 @@ const townNameOf = (id: string): string => townById(id)?.name ?? id;
 let feudOpen: string | null = null;
 let feudStart: BoardPage['feudStart'] = null;
 let feudTake: FeudForm | null = null;
+/** The Feuds tab as a table (I532): kept, so the tab opens as he left it. */
+const FEUD_TABLE_KEY = 'payoff-feuds-table';
+let feudTable = flag(FEUD_TABLE_KEY);
+/** A feud's match on this week's card (I532): its row on the Card tab, opened; the tab as it stands once the cards are in. */
+function toFeudMatch(a: string, b: string, big: boolean): void {
+  const cards = weekCardsNow(), k = pairKeyOf(a, b), of = (which: 'loop' | 'big') => cards?.[which]?.matches.find((m) => pairKeyOf(m.wrestlers[0], m.wrestlers[1]) === k);
+  const which = (big ? ['big', 'loop'] as const : ['loop', 'big'] as const).find(of);
+  dropPanel();
+  if (!which || !atCardsStep()) { openFile('card'); return; }
+  const key = of(which)!.id;
+  openRow = { which, key };
+  rowChange = null;
+  toCardControl(which, () => document.getElementById(rowButtonId(which, key)) ?? pageAction());
+}
+/** The pair in the week's main event while it's being called (BACKLOG 78): the Card tab shows the call and nothing else. */
+function callPair(): string | null {
+  if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return null;
+  const which = cardsRules(step.decision).calling(), m = which ? baseCardOf(step.decision, which).matches.at(-1) : undefined;
+  return m ? pairKeyOf(m.wrestlers[0], m.wrestlers[1]) : null;
+}
 /** The booker's own feud calls this week, before the owner's (D209): what taking a call back goes back to. */
 let bookerFeuds: { week: number; feuds: WeekCards['feuds'] } = { week: -1, feuds: undefined };
 /** A full card's question (D209): which of this week's bouts the feud replaces; a locked one is asked about again. */
@@ -8924,7 +8946,7 @@ function followReport(n: ReportNote, opener: HTMLElement): void {
     case 'card': openFile('card'); break;
     case 'file': dialogFor = { kind: 'wrestler', id: n.who![0]!, back: opener.id }; render(); break;
     case 'feud': {
-      const target = 'feud-toggle-' + n.who!.join('-');
+      const target = feudSpot(n.who![0]!, n.who![1]!, 'toggle');
       feudOpen = pairKey(n.who![0]!, n.who![1]!);
       openFile('feuds');
       if (!document.getElementById(target)) {
@@ -10194,7 +10216,7 @@ function openShortlistFeud(a: string, b: string, running: boolean, start: number
   shortlistPanel = panel ? { k: panel, opener: panelOpener ?? 'home-title' } : null;
   dropPanel();
   view = 'feuds';
-  if (running) { feudOpen = pairKey(a, b); focusAfter = `feud-toggle-${a}-${b}`; render(); return; }
+  if (running) { feudOpen = pairKey(a, b); focusAfter = feudSpot(a, b, 'toggle'); render(); return; }
   // The shortlist is for the Classic (D181): Start a feud opens on the pair, ending there, from the shortlist's best week.
   const ends = endOptions(a, b), end = classicWeek(), now = game!.world.week + 1;
   feudStart = { form: { a, b, route: null, end: ends.includes(end) ? end : ends.at(-1) ?? null, ...(start > now ? { start } : {}) } };
@@ -17496,6 +17518,9 @@ const feudPage: BoardPage = {
   get view() { return view; }, set view(value: View) { view = value; },
   get feudOpen() { return feudOpen; }, set feudOpen(value: string | null) { feudOpen = value; },
   get feudTake() { return feudTake; }, set feudTake(value: FeudForm | null) { feudTake = value; },
+  get feudTable() { return feudTable; },
+  set feudTable(on: boolean) { feudTable = on; try { localStorage.setItem(FEUD_TABLE_KEY, on ? '1' : '0'); } catch { /* this session only */ } },
+  toFeudMatch, callPair, townAt: (index) => townAtIndex(game!.world, index)?.name,
   get feudStart() { return feudStart; }, set feudStart(value: BoardPage['feudStart']) { feudStart = value; },
   get bookerFeuds() { return bookerFeuds; }, get shortlistBack() { return shortlistBack; },
   noClassic, classicWeek, horizon, forecastBout, deskTries, stepScripted, pairFaces, shortName, setPremise, starRange,

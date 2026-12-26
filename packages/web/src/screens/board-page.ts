@@ -60,6 +60,14 @@ export interface BoardPage extends FeudPage, TalentPage {
   view: View;
   feudOpen: string | null;
   feudTake: FeudForm | null;
+  /** The Feuds tab as a table (I532), as he left it; the pictures otherwise. */
+  feudTable: boolean;
+  /** A feud's match this week, opened on the Card tab: Saturday's first when `big`. */
+  toFeudMatch(a: string, b: string, big: boolean): void;
+  /** The pair whose match is being called this week, while the call is all the Card tab shows. */
+  callPair(): string | null;
+  /** The town a night of the circuit is in, by its place in the week. */
+  townAt(index: number): string | undefined;
   /** Start a feud (I529): the pair, the wrestler it's about, all his opponents shown, and the list of every pair open. */
   feudStart: { form: FeudForm | null; who?: string; all?: boolean; list?: boolean } | null;
   readonly bookerFeuds: { week: number; feuds: WeekCards['feuds'] };

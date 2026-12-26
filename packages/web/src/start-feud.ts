@@ -64,7 +64,7 @@ export function foeWhy(x: StartLead): string {
 
 /** What to call each of them under a small picture: the last name, with the first where two share it, and never the nickname. */
 export function briefNames(people: readonly (readonly [string, string])[]): Map<string, string> {
-  const words = people.map(([id, name]) => [id, name.replace(/["“][^"”]*["”]\s*/g, '').trim().split(/\s+/)] as const), count = new Map<string, number>();
+  const words = people.map(([id, name]) => [id, name.replace(/["“][^"”]*["”]\s*/g, '').trim().replace(/^The /, '').split(/\s+/)] as const), count = new Map<string, number>();
   for (const [, w] of words) count.set(w.at(-1)!, (count.get(w.at(-1)!) ?? 0) + 1);
   return new Map(words.map(([id, w]) => [id, w.length > 1 && count.get(w.at(-1)!)! > 1 ? `${w[0]!} ${w.at(-1)!}` : w.at(-1)!]));
 }

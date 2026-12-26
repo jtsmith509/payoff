@@ -6650,6 +6650,30 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I532 (2026-12-26). THE FEUDS TAB, IN PICTURES (Version 398, backlog 225).** Page only. The owner, with a picture of the tab in
+week three: *"It's another example of the spreadsheet type style I want to move away from."* Approved as drawn (D258,
+[design/feuds-and-posters](../design/feuds-and-posters/README.md)).
+
+- **The hottest feud leads, face to face,** with its heat on a brass gauge: the figure, its letter on the dial, and in bright what
+  last week added. The others stand beside it, and one press puts any of them in the middle.
+- **What it's about, then the one thing to do.** The story's name, what the crowd is waiting to see, what happened last, and where
+  they're booked. Beside it a card says one thing: save it for a date, settle it Saturday, put them back on the card, say what it's
+  about, or let it go. Its button does it. With the cards open it lands on their own match. While the main event is still to be
+  called, that pair's button says *Call this match* and everybody else's *Call the main event first*.
+- **The road so far.** A face for each week they met, the winner's, standing where the heat stood; the big shows ahead, the one it's
+  headed for in gold, and the weeks from which the crowd tires of it. It reaches as far as the night it ends, and dates that would
+  run together are thinned. Press a face and it says what happened, with a way to the match.
+- **A running feud can be given its story here.** The engine always allowed it; the only way in was the booking page.
+- **Who's next?** Two pairs worth starting, never one with nothing between them. With nobody feuding they lead the page.
+- **Settled** keeps the last four with who won, how, and the night, which opens from there.
+- **The table is one press away,** whole, with its search, filters and folds, and the tab opens the way it was left.
+- **Nothing is said that isn't on file.** Every sentence reads a match, a rule or the booker's forecast. When two haven't met since
+  last week and he only thinks better of them, the feud is *holding*, not rising.
+- **On Champion** the gauge has a letter and a direction. There's no figure for heat, no forecast line and no stars to come.
+- **The feud in the middle stays there all week,** also when it's dropped, so *Undo* stays in reach. A new week opens on the hottest
+  again. A pair started this week stands last until its first week is in, with its own *Undo*.
+- **Checks:** 2070–2078, `feud-road.test.ts`, `start-feud.test.ts`; the checks that read the table press *As a table* first.
+
 **I541 (2026-12-26). EVERY DATE A FEUD COULD BE SETTLED ON STAYS THERE TO PRESS (Version 407, backlog 240).** Page only. Found on
 the live site right after I529 went out: with a later date picked on Start a feud, an earlier one could lose its button, and
 getting back to it meant opening *Change how it goes*.
