@@ -69,6 +69,8 @@ function serve() {
       else send();
       return;
     }
+    // The game's mark in a tab, on a phone and in a sent link (I526).
+    if (/^\/(icon-32|apple-touch-icon|og)\.png$/.test(req.url)) { res.writeHead(200, { 'content-type': 'image/png', ...headers }); res.end(fs.readFileSync(path.join(site, req.url.slice(1)))); return; }
     if (req.url === '/sign-in') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('Sign in'); return; }
     if (req.url === '/' || req.url === '/index.html' || req.url === '/b/1234567/' || req.url.startsWith('/payoff')) {
       if (deployment?.status) { res.writeHead(deployment.status, { Location: deployment.login }); res.end('Unavailable'); return; }
@@ -1154,6 +1156,12 @@ async function fullDesk(page, difficulty = 'standard') {
 }
 /** The open paper's id, or null with the desk clear. */
 const openPaperId = (page) => page.evaluate(() => document.querySelector('#inbox-paper > :not([hidden])')?.id ?? null);
+/** The built page with one squeezed block changed (I505, I538): opened, edited and squeezed again. */
+const repack = (html, id, edit) => {
+  const { deflateRawSync, inflateRawSync } = require('zlib');
+  return html.replace(new RegExp(`(id="${id}"[^>]*>)([^<]+)`), (_all, tag, data) =>
+    tag + deflateRawSync(edit(inflateRawSync(globalThis.Buffer.from(data, 'base64')).toString('utf8'))).toString('base64'));
+};
 /** Whether a box on a pay letter is ticked ('true', 'false'), or null with no such box. */
 const raiseTicked = async (page, who) => (await openLetterWith(page, `#pay-pick-${who}`)) ? page.evaluate((s) => document.querySelector(s)?.getAttribute('aria-checked') ?? null, `#inbox-paper > :not([hidden]) #pay-pick-${who}`) : null;
 /** Opens, in the Inbox, the letter holding `sel` (audit pass 2), so a check can read or press it. */
@@ -15421,8 +15429,8 @@ async function webkitOffice(browser) {
     check(ok1 && ok2 && ok3 && errs.length === 0,
       `the headliner's link opens its panel at #headliner ${ok1}; the call locked on the Card tab ${ok2} and a card finished there ${ok3} return Home with the commit line (${JSON.stringify({ out, errs }).slice(0, 1600)})`);
   }
-  // 203. The title page: PAYOFF on the painting (D217). Above 640px the whole painting opens the page at full strength
-  // with the kicker, PAYOFF and the tagline inside its plain right 42% in fixed light ink, whatever the theme; at the
+  // 203. The title page: PAYOFF on the painting (D217), on its ticket since I526. Above 640px the whole painting opens the
+  // page at full strength with the kicker and the ticket inside its plain right 42%, whatever the theme; at the
   // owner's 1000×560 the painting, Load Game and New Game all show without a scroll, with a game to continue too; at
   // phone widths PAYOFF sits under the ring; one h1 and no sideways scroll anywhere.
   {
@@ -15438,7 +15446,7 @@ async function webkitOffice(browser) {
         h1: r(document.getElementById('title-word')),
         load: r(document.getElementById('load-game')).bottom, ng: r(document.getElementById('new-game')).bottom,
         first: r(document.querySelector('.menu button')).bottom,
-        op: getComputedStyle(document.querySelector('.title-art-wrap')).opacity, ink: getComputedStyle(document.getElementById('title-word')).color,
+        op: getComputedStyle(document.querySelector('.title-art-wrap')).opacity, ticket: r(document.querySelector('#title-word svg')).width / hero.getBoundingClientRect().width,
       };
     });
     const bad = [];
@@ -15453,7 +15461,7 @@ async function webkitOffice(browser) {
         if (width > 640) {
           const left = m.hero.left + 0.58 * m.hero.width - 1;
           const out = m.text.filter((t) => t.left < left || t.right > m.hero.right + 1 || t.top < m.hero.top - 1 || t.bottom > m.hero.bottom + 1);
-          if (out.length || m.op !== '1' || m.ink !== 'rgb(228, 230, 235)') bad.push({ where, out, hero: m.hero, op: m.op, ink: m.ink });
+          if (out.length || m.op !== '1' || m.ticket < .28) bad.push({ where, out, hero: m.hero, op: m.op, ticket: m.ticket });
           if (width === 1000 && (m.hero.bottom > 560 || m.load > 560 || m.ng > 560)) bad.push({ where, fold: [m.hero.bottom, m.load, m.ng] });
         } else if (m.h1.top < m.hero.bottom - 1) bad.push({ where, h1: m.h1, hero: m.hero });
       }
@@ -15470,7 +15478,7 @@ async function webkitOffice(browser) {
     if (resumed.hero.bottom > 560 || resumed.first > 560) bad.push({ where: 'continue 1000×560', hero: resumed.hero.bottom, first: resumed.first });
     await ctx.close();
     check(bad.length === 0 && errors.length === 0,
-      `the title page: PAYOFF on the painting's plain right side in light ink at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
+      `the title page: PAYOFF's ticket on the painting's plain right side at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
   }
   // 205. The promo ends (D218): a new game books a promo below the opener (before the first bout: it opens the show)
   // and one above the main event (after it: it closes the show). On Veteran, on a 390px phone, the promo editor says
@@ -22970,13 +22978,12 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8');
-    // The backgrounds are in the squeezed lists (I505): open them, blank the one, and squeeze them again.
-    const { deflateRawSync, inflateRawSync } = require('zlib');
+    // The backgrounds are in the squeezed lists (I505).
     let cut = false;
-    const blank = html.replace(/(id="table-data"[^>]*>)([^<]+)/, (_all, tag, data) => {
-      const lists = inflateRawSync(globalThis.Buffer.from(data, 'base64')).toString('utf8'), less = lists.replace(/The Logan children[^"]+handbill\./, '');
+    const blank = repack(html, 'table-data', (lists) => {
+      const less = lists.replace(/The Logan children[^"]+handbill\./, '');
       cut = less !== lists;
-      return tag + deflateRawSync(less).toString('base64');
+      return less;
     });
     deployment = { html: blank };
     try { await page.reload(); } finally { deployment = null; }
@@ -32776,7 +32783,7 @@ async function webkitOffice(browser) {
     const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'site', 'index.html'), 'utf8');
     // Only the test server instruments the built game. Anchor at tick's opening guard, independent of minified names.
     const guard = /if\([\w$]+\.status!=="running"\)throw new Error\(`tick: the promotion has/;
-    deployment = { html: html.replace(guard, 'window.weekCalls++;$&') };
+    deployment = { html: repack(html, 'game-data', (code) => code.replace(guard, 'window.weekCalls++;$&')) };
     for (const [weeks, expected] of [[1, 4], [8, 25]]) {
       const { page, ctx, errors } = await fresh(browser, () => localStorage.setItem('payoff-motion', 'off'));
       await scratchRun(page, { seed: 2 });
@@ -36656,12 +36663,13 @@ async function webkitOffice(browser) {
     check(errors.length === 0, `and nothing on the page fails (${errors.join('; ')})`);
     await ctx.close();
   }
-  // 1740. The page's longest lists travel squeezed (I505): a browser that can't unpack them itself still opens the game, and a wrestler's own story reads the same.
+  // 1740. The page's longest lists travel squeezed (I505), and so does the game's code (I538): a browser that can't unpack
+  // them itself still opens the game, and a wrestler's own story reads the same.
   {
     const told = [];
     for (const old of [false, true]) {
       const { ctx, page, errors } = await fresh(browser, old ? () => { delete window.DecompressionStream; delete Uint8Array.fromBase64; } : undefined);
-      const gone = await page.evaluate(() => ({ table: !document.getElementById('table-data'), old: !('DecompressionStream' in window) }));
+      const gone = await page.evaluate(() => ({ table: !document.getElementById('table-data') && !document.getElementById('game-data'), old: !('DecompressionStream' in window) }));
       await page.click('#new-game'); await page.click('#scenario-promotion-1952'); await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#draft-table'); await page.click('#draft-table button.name'); await page.waitForSelector('#card-biography p');
       told.push({ ...gone, story: await wordsAt(page, '#card-biography'), errors: errors.join('; ') });
@@ -39133,6 +39141,141 @@ async function webkitOffice(browser) {
     await lost.page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 20000 });
     check(dark && !dark.lit && dark.back === 'rgb(13, 24, 38)' && dark.title === 'Port Quinlan Memorial Hall' && !lost.errors.length, `without its picture the hall is dark, and the show goes on (${JSON.stringify([dark, lost.errors])})`);
     await lost.ctx.close();
+  }
+  // 2000. The ticket is the game's mark outside the page (I526): the browser tab's drawing carries its own letters (no
+  // typeface to miss), a small picture stands by for a browser that can't draw one, a phone's home screen gets the square
+  // ticket, and the picture sent with a link is the size the page says it is.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const seen = await page.evaluate(async () => {
+      const size = async (href) => {
+        const r = await window.fetch(href);
+        if (!r.ok) return String(r.status);
+        const img = await window.createImageBitmap(await r.blob());
+        return `${r.status} ${r.headers.get('content-type')} ${img.width}×${img.height}`;
+      };
+      const drawn = document.querySelector('link[rel="icon"][type="image/svg+xml"]')?.getAttribute('href') ?? '';
+      const svg = new window.DOMParser().parseFromString(decodeURIComponent(drawn.replace(/^data:image\/svg\+xml,/, '')), 'image/svg+xml');
+      return {
+        tab: { bad: !!svg.querySelector('parsererror'), text: svg.querySelectorAll('text').length, shapes: svg.querySelectorAll('path').length },
+        small: await size(document.querySelector('link[rel="icon"][type="image/png"]')?.getAttribute('href') ?? '/missing'),
+        phone: await size(document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') ?? '/missing'),
+        sent: await size('/og.png'), says: ['width', 'height'].map((k) => document.querySelector(`meta[property="og:image:${k}"]`)?.content).join('×'),
+      };
+    });
+    await ctx.close();
+    check(!seen.tab.bad && seen.tab.text === 0 && seen.tab.shapes === 3 && seen.small === '200 image/png 32×32' && seen.phone === '200 image/png 180×180'
+      && seen.sent === `200 image/png ${seen.says}` && seen.says === '1200×630' && errors.length === 0,
+      `2000. The ticket in a browser tab, on a phone's home screen and in the picture sent with a link ${JSON.stringify({ ...seen, errors })}`);
+  }
+
+  // 2001. The title's name is the ticket, still read as "Payoff": at every size, for the beta and the public demo, a new
+  // player and one with a game to continue, it stays on the screen, clear of the line above it and the buttons under it.
+  {
+    const bad = [], sizes = [[1656, 930], [1000, 560], [900, 500], [768, 1024], [844, 390], [430, 932], [390, 664], [360, 640], [320, 568]];
+    let looked = 0;
+    for (const demo of [false, true]) {
+      demoSite = demo;
+      const { ctx, page, errors } = await fresh(browser);
+      for (const going of [false, true]) {
+        if (going) {
+          await page.setViewportSize({ width: 1100, height: 900 });
+          await newRun(page);
+          await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+        }
+        await page.reload();
+        await page.waitForSelector(going ? '#continue' : '#new-game');
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(400);
+          const m = await page.evaluate(() => {
+            const r = (e) => { const b = e?.getBoundingClientRect(); return b ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; };
+            return { name: document.querySelector('h1')?.textContent, card: r(document.querySelector('#title-word svg')), over: r(document.querySelector('.kicker')),
+              under: Math.min(...[...document.querySelectorAll('.menu button, .demo-intro')].filter((e) => { const b = e.getBoundingClientRect(), c = document.querySelector('#title-word svg').getBoundingClientRect(); return b.width && b.left < c.right && b.right > c.left && b.bottom > c.top; }).map((e) => Math.round(e.getBoundingClientRect().top))) };
+          });
+          looked++;
+          const [l, t, right, b] = m.card ?? [-1, -1, 1e9, 1e9];
+          // A tilted card's box is taller than the card: its corners may pass the line above by a few pixels, its paper doesn't.
+          if (m.name !== 'Payoff' || l < 0 || right > width || t < 0 || b > height || right - l < 150 || m.over?.[3] > t + 6 || m.under < b - 6) bad.push({ demo, going, at: `${width}×${height}`, ...m });
+        }
+      }
+      if (errors.length) bad.push({ demo, errors });
+      await ctx.close();
+    }
+    demoSite = false;
+    check(looked === 36 && bad.length === 0, `2001. The ticket on the title, clear of everything at every size (${looked}) ${JSON.stringify(bad)}`);
+  }
+
+  // 2002. The opening: your whole ticket, on the painting's plain side on a wide window, "Press any key" on its stub. The
+  // stub comes off when you press and the show has already begun under it; with Motion off it's simply gone.
+  {
+    const out = {};
+    for (const still of [false, true]) {
+      const { ctx, errors } = await fresh(browser, undefined, { intro: true, opening: true });
+      const raw = ctx.pages()[0];
+      await raw.setViewportSize({ width: 1656, height: 930 });
+      if (still) await raw.emulateMedia({ reducedMotion: 'reduce' });
+      await raw.reload();
+      await raw.waitForSelector('#intro-press');
+      const read = () => raw.evaluate(() => {
+        const r = (s) => document.querySelector(s)?.getBoundingClientRect(), whole = r('.tk'), stub = r('.tk-stub'), words = r('#intro-press .intro-line');
+        return { left: Math.round(whole?.left ?? -1), right: Math.round(whole?.right ?? -1), stub: Math.round(stub?.left ?? -1), on: !!words && words.left > stub.left && words.right < stub.right && words.top > stub.top && words.bottom < stub.bottom,
+          said: document.querySelector('.intro-line')?.textContent, name: document.querySelector('#intro-press')?.getAttribute('aria-label'), seen: !!document.querySelector('#intro-press')?.checkVisibility(), shots: document.querySelectorAll('.intro-shot').length };
+      });
+      const before = await read();
+      await raw.keyboard.press('Enter');
+      await raw.waitForTimeout(300);
+      const torn = await read();
+      await raw.waitForTimeout(900);
+      out[still ? 'still' : 'moving'] = { before, torn, after: await read(), errors };
+      await ctx.close();
+    }
+    const { moving: m, still: s } = out;
+    check(m.before.left > 1656 * .5 && m.before.right < 1656 && m.before.on && m.before.said === 'PRESS ANY KEY' && m.before.name === 'Press any key to start' && m.before.seen && m.before.shots === 0
+      && m.torn.seen && m.torn.shots > 0 && m.torn.stub > m.before.stub + 10 && !m.after.seen && !s.torn.seen && s.torn.shots > 0 && !m.errors.length && !s.errors.length,
+      `2002. The door tears your ticket ${JSON.stringify(out)}`);
+  }
+
+  // 2003. While the page arrives: nothing for the first second, then the ticket with a hole punched for each eighth of the
+  // game that's here, at any width. Once the game is running nothing of it is left.
+  {
+    const { ctx, errors } = await fresh(browser);
+    const raw = ctx.pages()[0], left = await raw.evaluate(() => document.querySelectorAll('#loading, .ld-holes').length);
+    const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8'), from = html.indexOf('id="game-data">') + 15, to = html.indexOf('</script>', from);
+    const seen = [];
+    for (const [width, share] of [[320, .3], [1656, .67]]) {
+      await raw.setViewportSize({ width, height: 640 });
+      await raw.route('**/part', (r) => r.fulfill({ contentType: 'text/html', body: html.slice(0, from + Math.round((to - from) * share)) }));
+      await raw.goto(new globalThis.URL('/part', raw.url()).href);
+      const read = () => raw.evaluate(() => {
+        const box = document.getElementById('loading'), b = document.querySelector('.ld-holes').getBoundingClientRect(), t = document.querySelector('.tk-square').getBoundingClientRect();
+        return { shown: Number(window.getComputedStyle(box).opacity), punched: document.querySelectorAll('.ld-holes .on').length, of: document.querySelectorAll('.ld-holes i').length,
+          fits: b.left >= 0 && b.right <= window.innerWidth && t.top >= 0 && t.bottom <= b.top + 1, said: box.textContent };
+      });
+      const early = await read();
+      await raw.waitForTimeout(1600);
+      seen.push({ width, early: early.shown, ...(await read()) });
+      await raw.unroute('**/part');
+    }
+    await ctx.close();
+    check(left === 0 && seen.every((x) => x.early === 0 && x.shown === 1 && x.of === 8 && x.fits && x.said === 'Loading the office…') && seen[0].punched === 2 && seen[1].punched === 5 && errors.length === 0,
+      `2003. The ticket while the page arrives ${JSON.stringify({ left, seen, errors })}`);
+  }
+
+  // 2004. The same ticket heads About and Credits, over the words that were there.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 320, height: 568 });
+    const seen = {};
+    for (const [tab, id] of [['about', 'title-foot'], ['credits', 'credits']]) {
+      await titleInfo(page, tab);
+      seen[tab] = await page.evaluate((id) => {
+        const box = document.getElementById(id), card = box.querySelector('.tk-main'), b = card?.getBoundingClientRect(), next = box.children[1]?.getBoundingClientRect();
+        return { first: box.firstElementChild?.contains(card) ?? false, wide: Math.round(b?.width ?? 0), clear: !!b && b.left >= 0 && b.right <= 320 && b.bottom <= next.top + 1 };
+      }, id);
+    }
+    await ctx.close();
+    check(Object.values(seen).every((x) => x.first && x.wide > 150 && x.clear) && errors.length === 0, `2004. The ticket on About and Credits ${JSON.stringify({ seen, errors })}`);
   }
 
   await browser.close();

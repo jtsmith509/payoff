@@ -6,6 +6,7 @@
  *   pnpm --filter @payoff/web build      → packages/web/dist/payoff.html
  */
 import { packText } from './src/packText';
+import { loadingTicket, ticketTab } from './src/logo';
 import { build, transformSync } from 'esbuild';
 import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -39,7 +40,7 @@ const out = await build({
   jsx: 'automatic',
   jsxImportSource: 'preact',
 });
-const js = out.outputFiles[0]!.text.replace(/<\/script/gi, '<\\/script');
+const js = `${out.outputFiles[0]!.text}//# sourceURL=payoff.js\n`;
 /**
  * The typefaces, from Fontsource's packages (SIL Open Font License 1.1; credited in the game and in LICENSE): the Latin
  * subset of each weight the page uses, inlined as WOFF2. Characters outside it fall back to the system's fonts.
@@ -108,7 +109,11 @@ const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)
     + `<script type="text/plain" id="portrait-data">${packPageData(portraits.json)}</script>\n`
     + `<script>${preload}</script>\n<style>${fontFaces}\n${base}</style>`;
 });
-const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes.json}</script>\n<script>${js}</script>`)
+// The game's own code is the page's largest part, and it squeezes to under half (I538): a few lines open it and run it in place.
+const start = await script('start-page.ts');
+const game = packPageData(js);
+if (!styled.includes('<!-- LOADING -->')) throw new Error('page.html has no <!-- LOADING --> marker');
+const page = styled.replace('<!-- LOADING -->', () => loadingTicket(game.length)).replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes.json}</script>\n<script type="text/plain" id="game-data">${game}</script>\n<script>${start}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
   // Compress the flash index (repeated layer names and source rectangles). Only hashed WebPs ship beside it.
   + `<script type="text/plain" id="flash-data">${packText(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8'))}</script>\n`
@@ -126,7 +131,8 @@ writeFileSync(join(here, 'dist/payoff-preview.html'), `<!doctype html>\n<html la
  * `_headers` with a strict content policy (the page needs nothing but itself: inline script and styles, inlined fonts)
  * and no indexing while it's a private playtest. The browser checks run against this folder, headers included.
  */
-const icon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#9a4a32"/><text x="32" y="48" text-anchor="middle" font-family="Arial Narrow,Arial,sans-serif" font-weight="700" font-size="46" fill="#fff">P</text></svg>')}`;
+// The mark (I526): the drawing itself for a browser tab, a small picture of it for browsers that can't draw one, and the square ticket for a phone's home screen.
+const icon = `data:image/svg+xml,${encodeURIComponent(ticketTab())}`;
 const siteDir = join(here, 'dist/site');
 mkdirSync(siteDir, { recursive: true });
 /** Where the site is served: the link preview's image needs an absolute address (I150); the game's own domain since I279. */
@@ -139,6 +145,7 @@ const SITE_MODE = process.env.PAYOFF_SITE_MODE === 'demo' ? 'demo' : 'beta';
 const DESCRIPTION = 'Run a 1950s wrestling territory to its December tentpole. Every feud. Every card. Every crowd.';
 // The link-preview image (scripts/og-image.cjs renders one per site from the title screen; the demo's doesn't say Beta).
 copyFileSync(join(here, SITE_MODE === 'demo' ? 'public/og-demo.png' : 'public/og.png'), join(siteDir, 'og.png'));
+for (const file of ['icon-32.png', 'apple-touch-icon.png']) copyFileSync(join(here, 'public', file), join(siteDir, file));
 async function script(name: string, define: Record<string, string> = {}): Promise<string> {
   const result = await build({
     entryPoints: [join(here, 'src', name)], define, bundle: true, platform: 'browser', format: 'iife',
@@ -179,7 +186,9 @@ ${catalogue}<meta name="description" content="${DESCRIPTION}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121419" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="${icon}">
+<link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="${icon}">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>${registration}</script>
 </head><body>
 ${page}

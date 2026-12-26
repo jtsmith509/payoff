@@ -199,6 +199,7 @@ import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, type RingMoment } from './moment';
 import { trunksOf } from './trunks';
 import { parlorFor, parlorSvg } from './parlor';
+import { ticketMain, ticketSquare } from './logo';
 import { arenaInsideSvg, buildingSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, paintedBust, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, sceneGround, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { showGoals } from './ui/Panel';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
@@ -3777,7 +3778,7 @@ function renderScreen(): void {
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   // A panel whose call is gone closes before anything is drawn (hub T5, A3).
   if (panel && game && (screen === 'play' || screen === 'end')) settlePanel();
-  const content = screen === 'title' ? titleScreen() : screen === 'settings' ? settingsScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() || reviewFirst() || browsingClose() ? playScreen() : endScreen()) : playScreen();
+  const content = screen === 'title' ? titleScreen() : screen === 'settings' ? settingsScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('div', { class: 'loading-screen', role: 'status', id: 'busy' }, raw(ticketSquare(null), 'ld-card'), h('p', {}, busyText ?? 'Setting up the territory…'))] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() || reviewFirst() || browsingClose() ? playScreen() : endScreen()) : playScreen();
   // In a game, the frame goes around the page (hub T4): built after it, from the state the page has just settled.
   frameContent = game && (screen === 'play' || screen === 'end') ? content : null;
   // The panel's nodes are built after the page's, from the same state; refreshFrame reuses them.
@@ -4018,7 +4019,7 @@ function titleScreen(): HTMLElement[] {
       h('div', { class: 'cover-col' },
         h('div', { class: 'cover' },
           h('p', { class: 'kicker' }, demo ? 'Official program • 1952' : 'Official program · Beta'),
-          h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff')),
+          h('h1', { class: 'title-word', id: 'title-word' }, h('span', { class: 'visually-hidden' }, 'Payoff'), raw(ticketMain(), 'tk-half'))),
         h('nav', { class: 'menu', 'aria-label': 'Main menu' },
           saved ? h('div', { class: 'menu-item lead' },
             // Continue resumes at once (BACKLOG 94); only a save to rebuild on this version opens its card first.
@@ -4083,7 +4084,7 @@ function settingsScreen(): HTMLElement[] {
     detailsBox('guide-library', 'Lesson book', [...Object.values(basics), ...Object.values(situations)].map(([title, text]) =>
       h('div', {}, h('h4', {}, title), h('p', {}, text)))),
     h('p', { class: 'note', role: 'status' }, temporaryTips || temporaryLength || doubleTime.temporary() || reading.temporary() || music?.temporary() || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
-    : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
+    : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' }, raw(ticketMain(), 'tk-head'),
       h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
         ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
@@ -4091,7 +4092,7 @@ function settingsScreen(): HTMLElement[] {
       h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
       betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
         betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: openOwner }, 'Reports and testers')] : null) : null)]
-    : settingsTab === 'credits' ? [h('div', { id: 'credits' },
+    : settingsTab === 'credits' ? [h('div', { id: 'credits' }, raw(ticketMain(), 'tk-head'),
       h('h3', {}, 'How Payoff was made'), h('p', { id: 'how-made' }, HOW_MADE),
       h('h3', {}, 'Typefaces'),
       h('p', {}, 'Big Shoulders Display and Public Sans; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie; on the painted signs, Bowlby One, Cinzel, Fjalla One, Libre Caslon Text, Libre Franklin, Lilita One, Oleo Script and Vollkorn SC. Each is under the SIL Open Font License 1.1.'))]
