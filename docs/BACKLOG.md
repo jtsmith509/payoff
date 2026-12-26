@@ -809,7 +809,7 @@ It joins three things already planned: the television studio's page (204, Versio
 
 ### 239. The show's close-ups, in ink (raised 2026-12-26)
 
-**Status:** an art job, not started. Briefed as [Q127](queue/Q127-close-ups-in-ink.md).
+**Status:** the bell, the referee's hand and the cheering crowd are [drawn](../design/close-ups-in-ink/README.md) (Q127, reviewed 2026-12-26). Four more were missed in the brief: the crowd's hush and its groan, each in a full and a thin house. They play right beside the cheer with the same people in the seats, and the two wrestlers at the count still show the brush. They're [Q131](queue/Q131-the-rest-of-the-crowd.md). All of it goes in together, as one version.
 
 Seen in the live check of Version 403. The show now opens on a drawn hall and cuts to a drawn match, and between them the bell, the referee's counting hand and the two crowd close-ups are still the old painting. It's the same complaint the owner made about the opening hall (234): *"The painting here doesn't seem to be the correct style."* Redraw the four with the matches' line and tones, keeping each composition.
 
