@@ -687,7 +687,7 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 
 ### 237. The paper, the radio and Channel 6 as places with people in them (raised 2026-12-25)
 
-**Status:** the owner: *"We need to make sure the local TV, radio station and newspaper feel like they have an identity."* One design covering all three, for the owner's yes before anything is built.
+**Status:** the owner: *"We need to make sure the local TV, radio station and newspaper feel like they have an identity."* One design covering all three, for the owner's yes before anything is built. **Drawn on 2026-12-26** (`design/paper-radio-tv/`): names, marks, how each talks about the same week, and what moves each opinion, measured over sixteen careers. Waiting for the yes.
 
 **Today:** the Courier's editor has a written voice (VOICES.md, 129) and no name or face. Channel 6's manager counts telephone calls and worries about the sponsor. The radio has a few lines between songs and nothing else.
 
