@@ -38671,7 +38671,7 @@ async function webkitOffice(browser) {
     check(out.every((x) => !x.raised.held && x.now === x.need && x.raised.focus === 'renewal-accept') && !errors.length, `1993. Raised there, his ask can be signed (${JSON.stringify({ now: out.map((x) => [x.now, x.need]), errors })})`);
     await ctx.close();
   }
-  // 1994. Raises on the pay letter count against the cap: past it the letter can't go back, and raising the cap there keeps the boxes ticked (I525).
+  // 1994. Raises on the pay letter count against the cap: past it the letter can't go back, and raising the cap there keeps the raises marked (I525, I523).
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 3 });
@@ -38689,7 +38689,7 @@ async function webkitOffice(browser) {
     await openOffice(page);
     const bar = await page.evaluate(() => ({ text: document.getElementById('office-promised').innerText.replace(/\s+/g, ' '), held: document.getElementById('confirm-owner').disabled }));
     const now = (await saved(page)).world.promotion.pointsCap;
-    check(over.held && over.ticked === men.length && /points over your cap\. Clear a box, or make room on the roster\. Raise your cap to \d+$/.test(over.total), `1994. Raises past the cap are held, with the ways out (${JSON.stringify({ cap, over })})`);
+    check(over.held && over.ticked === men.length && /points over your cap\. Give fewer raises, or make room on the roster\. Raise your cap to \d+$/.test(over.total), `1994. Raises past the cap are held, with the ways out (${JSON.stringify({ cap, over })})`);
     check(!raised.held && raised.ticked === men.length && focus === 'pay-apply' && now === Number(/to (\d+)$/.exec(over.total)?.[1]) && !bar.held && new RegExp(`your cap: ${now}¢`).test(bar.text) && !errors.length, `1994. Raised on the letter, the ticks stay and it goes back (${JSON.stringify({ raised, focus, now, bar, errors })})`);
     await ctx.close();
   }
