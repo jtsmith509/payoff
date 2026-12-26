@@ -556,7 +556,7 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). **Approved** (D254): built as drawn, with the booker speaking last, as Version 337 (I470, checks 1400–1409). It takes in 98 and Q91's part of 59.
+**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). **Approved** (D254): built as drawn, with the booker speaking last, as Version 337 (I470, checks 1400–1409). It takes in 98 and Q91's part of 59. Briefed for Codex as [Q128](queue/Q128-the-farewell.md).
 
 The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
 
@@ -583,7 +583,7 @@ It should share its parts with *Pick wrestlers* and Matchups, which already work
 
 ### 202. A roster page as good as the best (raised 2026-12-24)
 
-**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059).
+**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059). Briefed for Codex as [Q129](queue/Q129-the-roster-in-shape.md).
 
 **What the best do:**
 
@@ -774,7 +774,7 @@ The owner: *"The voiceovers "This match is scheduled for one fall" sound very ro
 
 ### 230. The promoter's desk, painted (raised 2026-12-25)
 
-**Status:** the painted sample is in ([Q122](queue/reports/Q122.md), [the two desks side by side](../design/painted-desk/README.md)), reviewed and accepted. Next: the owner's yes, then the build. It adds about 320 KB of pictures beside the page on a desktop and 125 KB on a phone, none of it inside the page.
+**Status:** the painted sample is in ([Q122](queue/reports/Q122.md), [the two desks side by side](../design/painted-desk/README.md)), reviewed and accepted, and the owner said yes on 2026-12-26 (D260). To be built as Version 406 (I540, checks 2150–2159), with the letter's fold moved off the text. It adds about 320 KB of pictures beside the page on a desktop and 125 KB on a phone, none of it inside the page.
 
 The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
 

@@ -248,7 +248,8 @@ The release owner edits this table. Everyone else reads it.
 | The show opens on the hall its matches are drawn in (BACKLOG 234) · **shipped** | 403 | I537 | 2120–2129 |
 | The game's code travels squeezed (BACKLOG 238) · **shipped** | 404 | I538 | 2130–2139 |
 | Your card, as the town sees it (BACKLOG 232) | 405 | I539 | 2140–2149 |
-| Next free | 406 | I540 | 2150 onward |
+| The promoter's desk, painted (BACKLOG 230) | 406 | I540 | 2150–2159 |
+| Next free | 407 | I541 | 2160 onward |
 
 ## Shared files
 
