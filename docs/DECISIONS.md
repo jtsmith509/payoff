@@ -6674,7 +6674,9 @@ week three: *"It's another example of the spreadsheet type style I want to move 
 - **On Champion** the gauge has a letter and a direction. There's no figure for heat, no forecast line and no stars to come.
 - **The feud in the middle stays there all week,** also when it's dropped, so *Undo* stays in reach. A new week opens on the hottest
   again. A pair started this week stands last until its first week is in, with its own *Undo*.
-- **Checks:** 2070–2078, `feud-road.test.ts`, `start-feud.test.ts`; the checks that read the table press *As a table* first.
+- **The dark sheet has every color of its own.** Its stars and the backs of its good, warning and bad labels were still the light theme's,
+  so in light mode the table read pale on pale. The full card and Start a feud are on the same sheet and get them too.
+- **Checks:** 2070–2079, `feud-road.test.ts`, `start-feud.test.ts`; the checks that read the table press *As a table* first.
 
 **I541 (2026-12-26). EVERY DATE A FEUD COULD BE SETTLED ON STAYS THERE TO PRESS (Version 407, backlog 240).** Page only. Found on
 the live site right after I529 went out: with a later date picked on Start a feud, an earlier one could lose its button, and
