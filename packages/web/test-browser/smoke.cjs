@@ -1154,6 +1154,12 @@ async function fullDesk(page, difficulty = 'standard') {
 }
 /** The open paper's id, or null with the desk clear. */
 const openPaperId = (page) => page.evaluate(() => document.querySelector('#inbox-paper > :not([hidden])')?.id ?? null);
+/** The built page with one squeezed block changed (I505, I538): opened, edited and squeezed again. */
+const repack = (html, id, edit) => {
+  const { deflateRawSync, inflateRawSync } = require('zlib');
+  return html.replace(new RegExp(`(id="${id}"[^>]*>)([^<]+)`), (_all, tag, data) =>
+    tag + deflateRawSync(edit(inflateRawSync(globalThis.Buffer.from(data, 'base64')).toString('utf8'))).toString('base64'));
+};
 /** Whether a box on a pay letter is ticked ('true', 'false'), or null with no such box. */
 const raiseTicked = async (page, who) => (await openLetterWith(page, `#pay-pick-${who}`)) ? page.evaluate((s) => document.querySelector(s)?.getAttribute('aria-checked') ?? null, `#inbox-paper > :not([hidden]) #pay-pick-${who}`) : null;
 /** Opens, in the Inbox, the letter holding `sel` (audit pass 2), so a check can read or press it. */
@@ -22970,13 +22976,12 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8');
-    // The backgrounds are in the squeezed lists (I505): open them, blank the one, and squeeze them again.
-    const { deflateRawSync, inflateRawSync } = require('zlib');
+    // The backgrounds are in the squeezed lists (I505).
     let cut = false;
-    const blank = html.replace(/(id="table-data"[^>]*>)([^<]+)/, (_all, tag, data) => {
-      const lists = inflateRawSync(globalThis.Buffer.from(data, 'base64')).toString('utf8'), less = lists.replace(/The Logan children[^"]+handbill\./, '');
+    const blank = repack(html, 'table-data', (lists) => {
+      const less = lists.replace(/The Logan children[^"]+handbill\./, '');
       cut = less !== lists;
-      return tag + deflateRawSync(less).toString('base64');
+      return less;
     });
     deployment = { html: blank };
     try { await page.reload(); } finally { deployment = null; }
@@ -32776,7 +32781,7 @@ async function webkitOffice(browser) {
     const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'site', 'index.html'), 'utf8');
     // Only the test server instruments the built game. Anchor at tick's opening guard, independent of minified names.
     const guard = /if\([\w$]+\.status!=="running"\)throw new Error\(`tick: the promotion has/;
-    deployment = { html: html.replace(guard, 'window.weekCalls++;$&') };
+    deployment = { html: repack(html, 'game-data', (code) => code.replace(guard, 'window.weekCalls++;$&')) };
     for (const [weeks, expected] of [[1, 4], [8, 25]]) {
       const { page, ctx, errors } = await fresh(browser, () => localStorage.setItem('payoff-motion', 'off'));
       await scratchRun(page, { seed: 2 });
@@ -36656,12 +36661,13 @@ async function webkitOffice(browser) {
     check(errors.length === 0, `and nothing on the page fails (${errors.join('; ')})`);
     await ctx.close();
   }
-  // 1740. The page's longest lists travel squeezed (I505): a browser that can't unpack them itself still opens the game, and a wrestler's own story reads the same.
+  // 1740. The page's longest lists travel squeezed (I505), and so does the game's code (I538): a browser that can't unpack
+  // them itself still opens the game, and a wrestler's own story reads the same.
   {
     const told = [];
     for (const old of [false, true]) {
       const { ctx, page, errors } = await fresh(browser, old ? () => { delete window.DecompressionStream; delete Uint8Array.fromBase64; } : undefined);
-      const gone = await page.evaluate(() => ({ table: !document.getElementById('table-data'), old: !('DecompressionStream' in window) }));
+      const gone = await page.evaluate(() => ({ table: !document.getElementById('table-data') && !document.getElementById('game-data'), old: !('DecompressionStream' in window) }));
       await page.click('#new-game'); await page.click('#scenario-promotion-1952'); await page.click('#start-scenario, #start-promotion');
       await page.waitForSelector('#draft-table'); await page.click('#draft-table button.name'); await page.waitForSelector('#card-biography p');
       told.push({ ...gone, story: await wordsAt(page, '#card-biography'), errors: errors.join('; ') });

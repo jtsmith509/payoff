@@ -6644,6 +6644,16 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I538 (2026-12-26). THE GAME'S CODE TRAVELS SQUEEZED (Version 404, backlog 238).** Page only. The page may be no bigger than 3 MiB (3,145,728 bytes, `docs/PLATFORM-PLAN.md`), and it had 32,822 left. The salary talks (389) put it 12,438 over. The limit is right, so it stays, and the code takes up less of it.
+
+- **The page goes from 3,112,906 bytes to 1,934,815.** The code is the largest thing in it, and it was the last large thing still written out in full. It's packed the way the styles and the long lists already are.
+- **The download is the same size.** The site has always sent the page squeezed, about 1.44 MB, and it still does.
+- **Nothing about the game changes.** A few lines open the code and run it on the spot, before the browser reads any further. A browser without the newest tools opens it with the unpacker the saves already use.
+- **It costs next to nothing to open.** The title was ready in 0.31 seconds against 0.28 on this machine, and in 2.28 against 2.14 with the processor slowed four times and a 10-megabit line (medians of nine and five fresh visits each way).
+- **An error still names its place:** the code is called `payoff.js` in a browser's error messages.
+- **`packages/web/scripts/size-report.mjs`** opens the squeezed block to list the code's parts, and uses the 3 MiB limit.
+- **Checks:** 743, 1240 and 1740 read the squeezed page. Every browser check runs, because the way every page starts has changed.
+
 **I537 (2026-12-25). THE SHOW OPENS IN THE HALL ITS MATCHES ARE FOUGHT IN (Version 403, backlog 234).** Page only. The owner, on the hall before the first bell: *"The painting here doesn't seem to be the correct style."* The hall had been redrawn in ink, but the people over it were still the flat cut-outs of an older painting, a third of the size the show gives it.
 
 - **It's the matches' own house:** the near fall's drawing with nobody in the ring yet. Nothing new was painted and nothing more is downloaded, because the first night needs that picture anyway. It's fetched when the card is locked.

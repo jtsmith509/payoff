@@ -4047,3 +4047,9 @@ Home's big-night panel and Load Game keep the older painting behind their words,
 **Shipped:** in Version 402 (I536), on 2026-12-25.
 
 The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.
+
+### 238. Room on the page for the approved builds (raised 2026-12-26)
+
+**Shipped:** in Version 404 (I538), on 2026-12-26.
+
+The page may be no bigger than 3 MiB, and the salary talks put it 12,438 bytes over. Eight more approved builds follow them. The game's code is now packed like the page's styles and lists, which leaves about 1.2 MB free. The download stays the same size.

@@ -18,6 +18,6 @@ async function prepare(id: string): Promise<void> {
   if (block.type === 'text/plain' && block.isConnected) block.expanded = text;
 }
 
-for (const id of ['style-data', 'finish-data', 'table-data', 'portrait-data']) {
+for (const id of ['style-data', 'finish-data', 'table-data', 'portrait-data', 'game-data']) {
   void prepare(id).catch(() => { /* Unsupported stream format. The game has its own inflater. */ });
 }
