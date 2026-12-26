@@ -741,7 +741,14 @@ The owner: "Make the Classic count." Q90 found that the last show of the story n
 
 ### 227. A small, cheap roster makes too much money (raised 2026-12-25)
 
-**Status:** found while building the owner's cap (224). Needs a study, then a design with the owner. The study is briefed as [Q125](queue/Q125-cheap-roster.md).
+**Status:** the study is in ([report](CHEAP-ROSTER-REPORT.md), Codex's Q125, 26 December 2026): it's real, and bigger over four years. Next is a design with the owner, after the salary talks (389) and Drawing Power (380), which both change it.
+
+**What it found (40 territories, four years, the booker's cards):**
+
+- **The cheap crew is richer in all forty.** The bank at the median: no cap $141,736, a cap of 45 points $266,467, the ten cheapest men signed by hand $627,029, the lowest cap $770,440. The ten cheapest men save $763,787 of pay over four years and give up $307,393 at the door.
+- **Only the top of the card sells.** The main event brings 27% of a night's draw and the next match 9%; every match under them brings less than 5%. In ten careers, two wrestlers and one match a night beat every full roster.
+- **Three rules were tried.** Making towns want new faces over four visits did the most: it cut the ten cheapest men's lead over the 45-point crew from $364,771 to $19,265, but it broke four of ten of the smallest crews. None of the three yet makes an expensive roster pay for itself.
+- **To try next:** the faces rule, with a way to see it before signing anybody, on all forty territories.
 
 Twelve new careers (seeds 1–12) run by the booker for two years, each played three ways: no cap, a cap of 45 points, and the lowest cap the page allows (32 to 43 points).
 

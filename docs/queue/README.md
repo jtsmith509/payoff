@@ -18,7 +18,6 @@ Each lane works from the top.
 | [Q127 · The show's close-ups, in ink](Q127-close-ups-in-ink.md) | Art | `queue/q127-close-ups-in-ink` | None |
 | [Q123 · The circuit as a map, and the company's file](Q123-map-and-company.md) | Build | `queue/q123-map-and-company` | 393 · I527 · 2010–2029 |
 | [Q124 · The Classic decides the money ending](Q124-the-classic-counts.md) | Build | `queue/q124-the-classic-counts` | 399 · I533 · 2080–2089 |
-| [Q125 · Why a small, cheap roster gets rich](Q125-cheap-roster.md) | Test | `queue/q125-cheap-roster` | None |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
 
