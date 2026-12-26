@@ -556,7 +556,7 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). **Approved** (D254): built as drawn, with the booker speaking last, as Version 337 (I470, checks 1400–1409). It takes in 98 and Q91's part of 59.
+**Status:** drawn on 2026-12-25: a clickable sketch with two real careers, in `design/farewell/` (the last paper, a wall with a frame for each year, everybody who worked there, the marquee going dark, one page to keep). **Approved** (D254): built as drawn, with the booker speaking last, as Version 337 (I470, checks 1400–1409). It takes in 98 and Q91's part of 59. Briefed for Codex as [Q128](queue/Q128-the-farewell.md).
 
 The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
 
@@ -566,24 +566,9 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 **To settle:** what it's made of (the paper's last front page, the office wall coming down, the people who were there), how long it runs, and what a promotion that went broke gets.
 
-### 201. Start a feud, in pictures (raised 2026-12-24)
-
-**Status:** the owner, on *Start a feud* in week one: "This page also needs a UI/UX/visuals update." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 395 (I529, checks 2040–2049).
-
-**What's wrong with it, from the owner's screen:**
-
-- **The order means nothing.** The list is sorted by heat, and in week one every pair stands at 1.00. So it falls back to the roster's order, and the first eleven rows are one man's opponents.
-- **66 rows, each saying the same thing.** The styles column is a dash in all but one of them. What does differ (whether anybody can cheer one and boo the other, and what the feud could be about) isn't on the page.
-- **Two faces against each other look like any other pair.** Only the color of a small ring says so, though the crowd holds back when there's nobody to boo.
-- **A feud is a story, and the page offers a spreadsheet.** No faces to speak of, nothing on where it could lead by December, and nothing about what you'd be selling.
-
-**To draw:** pick a wrestler from the wall of faces, and see his best opponents in order, each with a reason; the pair large, face to face; what the feud would be about; where the heat could be by the Classic. The booker's few ideas first, for anybody who'd rather not search. The full list stays for whoever wants it, sorted by something that tells the pairs apart. Running feuds get the same treatment above it.
-
-It should share its parts with *Pick wrestlers* and Matchups, which already work this way.
-
 ### 202. A roster page as good as the best (raised 2026-12-24)
 
-**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059).
+**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059). Briefed for Codex as [Q129](queue/Q129-the-roster-in-shape.md).
 
 **What the best do:**
 
@@ -689,15 +674,11 @@ This is what opens from the round badge beside the promotion's name: *Letterhead
 
 **To draw:** one mark for the promotion, used everywhere; the map with its five halls in place of the table; the champion, the best match and the biggest crowd as pictures near the top; the history once, and short. One press from here to any hall.
 
-### 217. The ticket goes into the game (raised 2026-12-25)
-
-**Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Drawn in each place as page 8 of `design/next-pages/`; **approved** (D254): Version 392 (I526, checks 2000–2009).
-
-Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
-
 ### 220. Streets in the right season (raised 2026-12-25)
 
-**Status:** an art job, not started. What Version 384 (215) left. Briefed as [Q126](queue/Q126-seasons-and-a-station.md), with the station for the map (203, 204).
+**Status:** the art is in (2026-12-26): [three streets, with Channel 6's building](../design/seasons-and-a-station/README.md), painted as [Q126](queue/reports/Q126.md). The month still has to pick the street. What Version 384 (215) left.
+
+For the build: the new streets have blank signs, while today's five carry painted lettering, so the page sets the type itself on the new ones. The closer pictures of the halls keep the weather they were painted in, so the Armory has snow in every month; a street in June above a hall in snow would be a new fault, and both need the same season. The station's cut-out and its place on the map are for Version 393, and its wide view for 397; both are measured in the design's README.
 
 Each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Paint winter streets for Fairview and Cedar Falls and a bare one for Millbrook, matched to the [five streets](../design/five-streets/README.md), and let the page pick by the month the way the road already does.
 
@@ -713,7 +694,7 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 225. The Feuds tab, in pictures (raised 2026-12-25)
 
-**Status:** to draw for the owner's yes, as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
+**Status:** **approved as drawn** (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
 
 **What's wrong today** (week three, four feuds, a wide window):
 
@@ -728,7 +709,7 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
-**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). After the approved pages unless it fits sooner. Briefed as [Q124](queue/Q124-the-classic-counts.md).
+**Status:** approved (D255, D259), as Version 399 (I533, checks 2080–2089). [Q124](queue/Q124-the-classic-counts.md) measured it and stopped where its brief says to: no single money goal set in week 40 lets the Classic decide it, because the difference between just clearing the hall's gate and selling out is about $597. It proposes two figures instead, $25,500 clear **and** a Classic that draws $500 more than every ending needs. That decided 25, 28 and 22 of 40 fresh territories at the three levels, with each level winning about as often as today. The owner said yes to both (D259). Codex tests them once more on fresh territories, then builds.
 
 The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
 
@@ -739,7 +720,14 @@ The owner: "Make the Classic count." Q90 found that the last show of the story n
 
 ### 227. A small, cheap roster makes too much money (raised 2026-12-25)
 
-**Status:** found while building the owner's cap (224). Needs a study, then a design with the owner. The study is briefed as [Q125](queue/Q125-cheap-roster.md).
+**Status:** the study is in ([report](CHEAP-ROSTER-REPORT.md), Codex's Q125, 26 December 2026): it's real, and bigger over four years. Next is a design with the owner, after the salary talks (389) and Drawing Power (380), which both change it.
+
+**What it found (40 territories, four years, the booker's cards):**
+
+- **The cheap crew is richer in all forty.** The bank at the median: no cap $141,736, a cap of 45 points $266,467, the ten cheapest men signed by hand $627,029, the lowest cap $770,440. The ten cheapest men save $763,787 of pay over four years and give up $307,393 at the door.
+- **Only the top of the card sells.** The main event brings 27% of a night's draw and the next match 9%; every match under them brings less than 5%. In ten careers, two wrestlers and one match a night beat every full roster.
+- **Three rules were tried.** Making towns want new faces over four visits did the most: it cut the ten cheapest men's lead over the 45-point crew from $364,771 to $19,265, but it broke four of ten of the smallest crews. None of the three yet makes an expensive roster pay for itself.
+- **To try next:** the faces rule, with a way to see it before signing anybody, on all forty territories.
 
 Twelve new careers (seeds 1–12) run by the booker for two years, each played three ways: no cap, a cap of 45 points, and the lowest cap the page allows (32 to 43 points).
 
@@ -771,7 +759,7 @@ The owner: *"The voiceovers "This match is scheduled for one fall" sound very ro
 
 ### 230. The promoter's desk, painted (raised 2026-12-25)
 
-**Status:** filed. Next: a painted sample beside today's desk for the owner's yes, then the build. The sample is a Codex job, [Q122](queue/Q122-painted-desk.md).
+**Status:** the painted sample is in ([Q122](queue/reports/Q122.md), [the two desks side by side](../design/painted-desk/README.md)), reviewed and accepted, and the owner said yes on 2026-12-26 (D260). To be built as Version 406 (I540, checks 2150–2159), with the letter's fold moved off the text. It adds about 320 KB of pictures beside the page on a desktop and 125 KB on a phone, none of it inside the page.
 
 The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
 
@@ -786,7 +774,7 @@ The layout stays (387): the blotter, the open paper, the spike, the folder, the 
 
 ### 232. Your card, as the town sees it (raised 2026-12-25)
 
-**Status:** to be drawn for the owner's yes, together with the Feuds tab (225).
+**Status:** **approved as drawn** (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 405 (I539, checks 2140–2149).
 
 The owner, on Home in a big-show week with the card set and not yet run: *"Shouldn't we be using in universe artifacts like posters, announcements, etc. here?"*
 
@@ -819,11 +807,13 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 
 It joins three things already planned: the television studio's page (204, Version 397), the voices to be recorded again in January (229) and the sounds that belong to a place (223). The writing rules hold: every line rests on something that happened.
 
-### 238. Room on the page for the approved builds (raised 2026-12-26)
+### 239. The show's close-ups, in ink (raised 2026-12-26)
 
-**Status:** built as Version 404 (I538), waiting for GitHub's checks and the owner's yes.
+**Status:** an art job, not started. Briefed as [Q127](queue/Q127-close-ups-in-ink.md).
 
-The page may be no bigger than 3 MiB, and the salary talks put it 12,438 bytes over. Eight more approved builds follow them. The game's code is now packed like the page's styles and lists, which leaves about 1.2 MB free. The download stays the same size.
+Seen in the live check of Version 403. The show now opens on a drawn hall and cuts to a drawn match, and between them the bell, the referee's counting hand and the two crowd close-ups are still the old painting. It's the same complaint the owner made about the opening hall (234): *"The painting here doesn't seem to be the correct style."* Redraw the four with the matches' line and tones, keeping each composition.
+
+One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUINLAN · 4,000 / 4,000" breaks before the last number. Keep the house on one line.
 
 ## Long term
 
@@ -3839,6 +3829,21 @@ This is the Card tab once the bouts are booked, the last look before *Approve & 
 
 Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter first screens) asks for a Card tab that opens on the match.
 
+### 201. Start a feud, in pictures (raised 2026-12-24)
+
+**Shipped:** in Version 395 (I529), on 2026-12-26.
+
+**What's wrong with it, from the owner's screen:**
+
+- **The order means nothing.** The list is sorted by heat, and in week one every pair stands at 1.00. So it falls back to the roster's order, and the first eleven rows are one man's opponents.
+- **66 rows, each saying the same thing.** The styles column is a dash in all but one of them. What does differ (whether anybody can cheer one and boo the other, and what the feud could be about) isn't on the page.
+- **Two faces against each other look like any other pair.** Only the color of a small ring says so, though the crowd holds back when there's nobody to boo.
+- **A feud is a story, and the page offers a spreadsheet.** No faces to speak of, nothing on where it could lead by December, and nothing about what you'd be selling.
+
+**To draw:** pick a wrestler from the wall of faces, and see his best opponents in order, each with a reason; the pair large, face to face; what the feud would be about; where the heat could be by the Classic. The booker's few ideas first, for anybody who'd rather not search. The full list stays for whoever wants it, sorted by something that tells the pairs apart. Running feuds get the same treatment above it.
+
+It should share its parts with *Pick wrestlers* and Matchups, which already work this way.
+
 ### 205. Pages that fit the window (raised 2026-12-24)
 
 **Shipped:** in Version 376 (I510), on 2026-12-25. The owner, on Home in week four: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this."
@@ -3914,6 +3919,12 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 - **The falls slip** in the show prints names in nearly the paper's color in the dark theme.
 - **Not so:** the *Roster averages* heading measures 15.9 to 1. Look at it on screen before closing it.
 - **An art job later:** each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Winter streets for Fairview and Cedar Falls, and a bare one for Millbrook.
+
+### 217. The ticket goes into the game (raised 2026-12-25)
+
+**Shipped:** in Version 392 (I526), on 2026-12-26.
+
+Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
 
 ### 218. A book, a checkbook and ticket stubs in the Books (raised 2026-12-25)
 
@@ -4036,3 +4047,15 @@ Home's big-night panel and Load Game keep the older painting behind their words,
 **Shipped:** in Version 402 (I536), on 2026-12-25.
 
 The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.
+
+### 238. Room on the page for the approved builds (raised 2026-12-26)
+
+**Shipped:** in Version 404 (I538), on 2026-12-26.
+
+The page may be no bigger than 3 MiB, and the salary talks put it 12,438 bytes over. Eight more approved builds follow them. The game's code is now packed like the page's styles and lists, which leaves about 1.2 MB free. The download stays the same size.
+
+### 240. Every date on Start a feud stays there to press (raised 2026-12-26)
+
+**Shipped:** in Version 407 (I541), on 2026-12-26.
+
+Picking a later date on the heat curve could take an earlier one's button away. Found in the live check of Version 395.

@@ -8,6 +8,19 @@ try {
   if (theme === 'Light' || theme === 'Dark') document.documentElement.dataset.theme = theme.toLowerCase();
 } catch { /* no storage: the device's own theme */ }
 
+// The loading moment (I526): as the game's own block comes in, its eighths punch the ticket's holes. The page takes the
+// ticket away itself when it draws, and that ends this.
+const punch = setInterval(() => {
+  const ticket = document.getElementById('loading');
+  if (!ticket) {
+    if (document.readyState !== 'loading') clearInterval(punch);
+    return;
+  }
+  const here = document.getElementById('game-data')?.textContent?.length ?? 0;
+  const holes = ticket.querySelectorAll('.ld-holes i');
+  holes.forEach((hole, i) => hole.classList.toggle('on', here >= Number(ticket.dataset.size) * (i + 1) / holes.length));
+}, 150);
+
 async function prepare(id: string): Promise<void> {
   const block = document.getElementById(id) as PageBlock;
   const decode = (Uint8Array as typeof Uint8Array & { fromBase64?: (s: string) => Uint8Array<ArrayBuffer> }).fromBase64;

@@ -15,11 +15,12 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
-| [Q122 · The promoter's desk, painted](Q122-painted-desk.md) | Art | `queue/q122-painted-desk` | None |
+| [Q127 · The show's close-ups, in ink](Q127-close-ups-in-ink.md) | Art | `queue/q127-close-ups-in-ink` | None |
 | [Q123 · The circuit as a map, and the company's file](Q123-map-and-company.md) | Build | `queue/q123-map-and-company` | 393 · I527 · 2010–2029 |
 | [Q124 · The Classic decides the money ending](Q124-the-classic-counts.md) | Build | `queue/q124-the-classic-counts` | 399 · I533 · 2080–2089 |
-| [Q125 · Why a small, cheap roster gets rich](Q125-cheap-roster.md) | Test | `queue/q125-cheap-roster` | None |
-| [Q126 · Streets in the right season, and Channel 6 from the air](Q126-seasons-and-a-station.md) | Art | `queue/q126-seasons-and-a-station` | None |
+| [Q128 · A farewell worth eight years](Q128-the-farewell.md) | Build | `queue/q128-the-farewell` | 337 · I470 · 1400–1409 |
+| [Q129 · The Roster, and the shape of it](Q129-the-roster-in-shape.md) | Build | `queue/q129-the-roster-in-shape` | 396 · I530 · 2050–2059 |
+| [Q130 · Play the live game in Safari, again](Q130-play-the-new-pages-in-safari.md) | Test | `queue/play-392` | None |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
 

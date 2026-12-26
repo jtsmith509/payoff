@@ -234,20 +234,23 @@ The release owner edits this table. Everyone else reads it.
 | Salary talks: he names his last price, and three answers to a raise (BACKLOG 212 and 236) | 389 | I523 | 1960–1979 |
 | The Office as a page, buttons on paper, the Roster's names (BACKLOG 222) · **shipped** | 390 | I524 | 1980–1989 |
 | Your own cap on points (BACKLOG 224) · **shipped** | 391 | I525 | 1990–1999 |
-| The ticket logo in the game (BACKLOG 217) | 392 | I526 | 2000–2009 |
+| The ticket logo in the game (BACKLOG 217) · **shipped** | 392 | I526 | 2000–2009 |
 | The circuit's map and the company's file (BACKLOG 203 and 216) | 393 | I527 | 2010–2029 |
 | The full card, in pictures (BACKLOG 200) · **shipped** | 394 | I528 | 2030–2039 |
-| Start a feud, in pictures (BACKLOG 201) | 395 | I529 | 2040–2049 |
+| Start a feud, in pictures (BACKLOG 201) · **shipped** | 395 | I529 | 2040–2049 |
 | The Roster (BACKLOG 202) | 396 | I530 | 2050–2059 |
 | The television studio (BACKLOG 204) | 397 | I531 | 2060–2069 |
-| The Feuds tab, in pictures (BACKLOG 225), to be drawn for the owner's yes | 398 | I532 | 2070–2079 |
+| The Feuds tab, in pictures (BACKLOG 225) | 398 | I532 | 2070–2079 |
 | The Classic decides the money ending in Television Bids (BACKLOG 226) | 399 | I533 | 2080–2089 |
 | What the Safari playtest found (BACKLOG 228) · **shipped** | 400 | I534 | 2090–2099 |
 | More tunes, and the radio and Channel 6 on the air (BACKLOG 231 and 233) · **shipped** | 401 | I535 | 2100–2109 |
 | Straining faces, joined necks and a referee who matches (BACKLOG 182 and 235) · **shipped** | 402 | I536 | 2110–2119 |
 | The show opens on the hall its matches are drawn in (BACKLOG 234) · **shipped** | 403 | I537 | 2120–2129 |
-| The game's code travels squeezed (BACKLOG 238) | 404 | I538 | 2130–2139 |
-| Next free | 405 | I539 | 2140 onward |
+| The game's code travels squeezed (BACKLOG 238) · **shipped** | 404 | I538 | 2130–2139 |
+| Your card, as the town sees it (BACKLOG 232) | 405 | I539 | 2140–2149 |
+| The promoter's desk, painted (BACKLOG 230) | 406 | I540 | 2150–2159 |
+| Every date on Start a feud (BACKLOG 240) · **shipped** | 407 | I541 | 2160–2169 |
+| Next free | 408 | I542 | 2170 onward |
 
 ## Shared files
 

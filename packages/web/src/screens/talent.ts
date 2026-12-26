@@ -21,7 +21,7 @@ import { signedDollars } from '../week-money';
 import { whyPair, whyNote, startPairs } from './feuds';
 import { listNames, slotTitle, pointsText, dollars, grade, Cap, cellText } from './formatters';
 import { freeAgents } from './free-agents';
-import { phoneNow, type SimCol, listStateOf, simTable } from './table';
+import { phoneNow, type SimCol, simTable } from './table';
 import { type OwnerDraft } from './television-bids';
 import { type OwnerView, nextSaturdayPrice, type Cents, type OwnerRosterEntry, capFloor, chargeFor, DRAFT, canTurn } from '@payoff/engine';
 import { board as page } from './board-page';
@@ -422,10 +422,9 @@ export function talentScreen(): HTMLElement {
     const feudWhy = free || r.status === 'away' || canStart ? null
       : h('p', { class: 'note', id: 'talent-feud-why' }, row?.feud ? 'Already in a feud: no new one until it ends.' : `No one is free to start a feud with ${name} this week.`);
     const feudBtn = !canStart ? feudWhy : h('button', { class: 'ghost', id: 'talent-start-feud', onclick: () => {
-      // Book a Feud (Start a feud) with this wrestler chosen: its list narrowed to the pairs the wrestler is in. Talent
+      // Start a feud with this wrestler chosen, his best opponents beside him (I529). Talent
       // keeps nothing picked, so coming back shows the list (on a phone, not the sheet).
-      page.dropPanel(); page.view = 'feuds'; page.feudStart = { form: null }; page.talentSelected = null;
-      listStateOf('feud-start-table', page.blind() ? 'heat' : 'stars', -1).q = name;
+      page.dropPanel(); page.view = 'feuds'; page.feudStart = { form: null, who: id }; page.talentSelected = null;
       page.focusAfter = 'feud-start-title'; page.render();
     } }, `Start a feud with ${name}`);
     return [

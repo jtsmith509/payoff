@@ -508,6 +508,12 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D260. The painted desk goes into the Inbox** (the owner, 2026-12-26: "build the painted desk into the Inbox"). The sample is [design/painted-desk](../design/painted-desk/README.md) (Codex, Q122). The layout and the words stay as they are; the wood, the blotter, the paper and the things lying about are painted. One change from the sample: the fold in an open letter moves, because it runs through a line of text. BACKLOG 230, Version 406. The owner sees pictures of it before it goes live.
+
+**D259. The money ending has two parts, and one of them is the Classic** (the owner, 2026-12-26: "use Codex's two figures for the Classic"). In a new Television Bids story, Money needs $25,500 clear **and** a Classic that draws $500 more than every ending needs. Q124 found that no single goal set in week 40 lets the last night decide it, because the hall's required gate and a full house are only about $600 apart. On forty fresh territories the two together put 25, 28 and 22 on the last night at Jobber, Veteran and Champion, with 24, 27 and 21 winning against 25, 27 and 21 today. Champion's 22 is under the 25 first asked for, and accepted. It's tested once more on territories 201–240 before it's built. A story under way keeps its $26,500. BACKLOG 226, Version 399.
+
+**D258. The Feuds tab and Home's finished card, built as drawn** (the owner, 2026-12-26: "build both pages as drawn"). The sketch is [design/feuds-and-posters](../design/feuds-and-posters/README.md). The Feuds tab leads with the hottest feud as a face-off, where it is on the road to its payoff, and one thing to do about it this week; the table stays, one press away (BACKLOG 225, Version 398). Home shows the wall poster for a big show and window cards for the road, with the forecasts on your own notes beside them and never on the print (BACKLOG 232, Version 405).
+
 **D257. A raise can be rejected or countered** (the owner, 2026-12-25). On a wrestler's letter asking for a raise: "We need to keep the "leave it for now" option, but also add "reject" and "counter" as options." Asked what they should lead to, the owner chose "Stays, but remembers". A rejected wrestler stays on his deal and stops asking for a while, likes you less, and asks for more when the deal is up. A counter works like the last-price talks (D253): he takes it or names his last price. BACKLOG 236, with Version 389.
 
 **D256. Ship what was approved, then show it** (the owner, 2026-12-25). When a version is built the way the owner approved it and every check passes, it goes live without asking again, and the pictures and a note follow right after. This covers the eight approved in D254 and D255: the ticket logo, the circuit map and the company's file, Start a feud, the Roster, the television studio, the farewell, Drawing Power and the Television Bids ending. Anything that differs from what was approved comes to the owner first, and so does every other version. The Codex queue stays paused, with one job at a time by hand.
@@ -6643,6 +6649,45 @@ A station review with no counting shows is an early look. In the deciding week t
 - One clock holds the time left on each drawing, cue and result. A pause stops the mixer. Double speed is silent. A return to 1× resumes the house without catching up on missed sounds. The buttons stay in view in two rows on phones and one on a wide screen.
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
+
+**I541 (2026-12-26). EVERY DATE A FEUD COULD BE SETTLED ON STAYS THERE TO PRESS (Version 407, backlog 240).** Page only. Found on
+the live site right after I529 went out: with a later date picked on Start a feud, an earlier one could lose its button, and
+getting back to it meant opening *Change how it goes*.
+
+- **None is dropped.** I529 left a date out when its words stood within about a quarter of the plot of another's, and four weeks out
+  of sixteen is just under that. Each is a choice, so all of them are said. One that's too soon to pick still gives way and keeps
+  its line.
+- **They lie under their lines while there's room, and wrap when there isn't:** on a narrow page, or with more than about five.
+- **The heat stands clear of its line.** Past the peak the line comes down from the left, where the figure stood. It stands on the
+  right there.
+- **Checks:** unit tests for which dates are said and how they lie; browser check 2160 picks four later dates in turn and then five
+  page sizes, and finds every ending the feud could have, none on another, and the first ready to pick again. It fails on Version 395.
+
+**I529 (2026-12-26). START A FEUD, IN PICTURES (Version 395, backlog 201).** The page, and the forecast it draws; no result changes, so the engine keeps its version. The owner, on the old page in week one: *"This page also needs a UI/UX/visuals update."* Approved as drawn (D254, page 5 of [design/next-pages](../design/next-pages/README.md)). It was a list of every pair, sorted by heat, and in week one every pair stands at 1.00.
+
+- **Start with who.** The roster is a wall of faces, strongest first, each marked face or heel. Press one and the best opponents come up in order, each with one reason: the story that fits, two faces with nobody to boo, or no spark between them. Anybody in a feud, hurt or away is grey and says why.
+- **Or take the booker's word.** He names up to three pairs he'd start, nobody in two of them, and the page opens on the first.
+- **The pair, face to face**, over what it's about: the three stories, each with its fit. Press the one that's pressed and it's about nothing.
+- **How hot it gets**, week by week, with the big shows it could be settled at along the foot. Each says what choosing it means: too soon, settle it, or go sooner, or hold on, past peak. The date first pressed is the booker's: the most heat going in before the feud is past its peak.
+- **The heat follows the story.** The old forecast ignored it. Over 242 feuds in nine headless careers, six weeks in, heat averaged 2.09. The old forecast said 1.85 and missed by 0.30 on average; this one says 1.97 and misses by 0.23. Last Word gains most, 0.32 to 0.15, because it's sold with promos and the forecast had none. The same forecast serves feuds already running.
+- **A feud starts on the story shown.** Before, leaving the choice alone started it on none.
+- **Where the hands-on choices went.** The storyline and the ending are in "Change how it goes", under the button. Every pair is still in one list, a press away, sorted by how hot each would get.
+- **On Champion** the dates and the order stay, and the curve and every forecast figure go.
+- **In a wrestler's file**, "Start a feud with" opens the page on that wrestler.
+- **On a phone** it runs in one column, in the order you'd decide: who, the pair, the story, the date, the button, the other opponents.
+- **Checks:** 2040–2045, `start-feud.test.ts`, `heat-path.test.ts`; 7, 85, 86, 91, 116, 258, 285, 290, 1350, 1530, 1580, 1585, 1711 and 1714 moved to the new page.
+
+**I526 (2026-12-26). THE TICKET GOES INTO THE GAME (Version 392, backlog 217).** Page only. The owner chose the ticket (D249, number 3) and approved where it goes (D254, page 8 of [design/next-pages](../design/next-pages/README.md)). Until now the browser tab showed an orange square with a P, a phone's home screen showed a picture of the page, and nothing in the game carried the ticket at all.
+
+- **One drawing.** `src/logo.ts` holds the ticket. Its letters are Big Shoulders Display at weight 900, traced into outlines, so a tab or a picture needs no typeface and the page doesn't carry a third weight for six letters. Its holes are cut out, never painted over, so it lies on anything.
+- **The first thing you see is your ticket.** "Press any key" (on a touch screen, "Tap to start") is printed on the stub. Press, and the stub comes off and falls while the show begins under it: no beat of the opening moved. With Motion off the ticket is simply gone.
+- **The title** carries the half the door leaves you, in place of the word. It's still the page's one heading, and still read out as "Payoff". A phone's cover loses the double lines above and below it.
+- **While the page arrives**, nothing shows for the first second. Then the ticket appears with eight holes, one punched for each eighth of the game's script that's here. A career or a test being set up shows the same ticket over the words that were there.
+- **About and Credits** open with it.
+- **Outside the page:** the tab's drawing keeps one notch a side and a bigger P, because at 16 pixels the row of holes closes up; a small picture stands by for a browser that can't show a drawn one; a phone's home screen gets the square ticket; and the picture sent with a link shows the ticket over the ring. `scripts/og-image.cjs` makes all four. The beta's link picture still says Beta.
+- **At a chat app's size** the name and the line under it read clearly in a card 300 pixels wide. An app that cuts the picture down to a small square loses the last letters, as it did before.
+- **Kept:** the plain word at the top of Settings and New Game, and the promotion's own mark, which is 216.
+- **Checks:** 2000–2004, 203, `logo.test.ts`.
 
 **I523 (2026-12-26). A WRESTLER NAMES HIS LAST PRICE, AND A RAISE CAN BE TURNED DOWN (Version 389, backlogs 212 and 236, D253 and D257).** Engine 0.80.0, new promotions only: a career under way, and the Road to December, keep the deals they were begun with. The owner: *"We need to really make sure the logic and AI for negotiating salaries is really, really good,"* and, of a raise letter, *"We need to keep the "leave it for now" option, but also add "reject" and "counter" as options."*
 
