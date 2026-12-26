@@ -22,6 +22,7 @@
     "art:portraits": "pnpm --filter @payoff/web art",
     "art:streets": "pnpm --filter @payoff/web art:streets",
     "art:halls": "pnpm --filter @payoff/web art:halls",
+    "art:desk": "pnpm --filter @payoff/web art:desk",
     "art:scenes": "pnpm --filter @payoff/web art:scenes",
     "art:flashes": "pnpm --filter @payoff/web art:flashes",
     "art:intro": "pnpm --filter @payoff/web art:intro",

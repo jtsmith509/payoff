@@ -93,6 +93,7 @@ import { mountIntro } from './intro-view';
 import { guardedPlay, guardedShow, mainCard, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
+import { paintDesk, warmDesk } from './desk-paint';
 import { artBase, anyFailed, finishBase, loadFinishImages, readyFinishImages, loadDrawing, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
 import { millbrookStubs } from './keepsakes';
 import ticketFile from '../art/streets/derived/ticket.json';
@@ -1851,6 +1852,7 @@ function prefetchPortraits(): void {
   const booker = portraitIndexRef(promotion.staff.booker.id);
   loadPortrait(booker, 'head');
   loadPortrait(booker, 'bust');
+  warmDesk();
 }
 // The index and both titles precede this script. All other scene files load on demand (I397).
 const scenes = readSceneData(document, location);
@@ -1887,6 +1889,7 @@ function background(url: string, property: string): string {
   return `var(${property}, none)`;
 }
 sceneBackground('card-stock', '--p-stock');
+paintDesk(document.documentElement, location);
 const wallAttrs = () => ({ class: 'tw-wall papered', style: `background-image: ${sceneBackground('wallpaper')}` });
 /** The booker beside his notes. */
 function bookerFace(): HTMLElement | null {
@@ -8811,7 +8814,7 @@ function inboxFile(): HTMLElement {
           front.setAttribute('aria-expanded', String(!list.hidden));
         } }, h('span', { class: 'ib-label' }, d.label), h('i', { 'aria-hidden': 'true' }), h('span', {}, `${Cap(fewWords(d.items.length))} ${d.items.length === 1 ? 'piece' : 'pieces'}`));
         return h('div', { class: 'ib-drawer' }, front, list);
-      }))));
+      }), h('i', { class: 'ib-phone', 'aria-hidden': 'true' }))));
   layPaper(el, inboxOpen);
   return el;
 }

@@ -6654,6 +6654,27 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I540 (2026-12-26). THE PROMOTER'S DESK IN PAINT (Version 406, backlog 230).** Page only. The owner, on the Inbox: *"It's still looking a
+little "16-bit"."* On the painted sample ([Q122](queue/reports/Q122.md)): *"build the painted desk into the Inbox"* (D260).
+- **The wood, the felt, the paper and the things on them are painted,** all under one lamp from the left. Where each piece lies, what it
+  says and what a press does haven't changed. The words are still real text.
+- **The pictures lie beside the page** in a folder of their own, `desk/`: 300 KB for a desktop and 134 KB for a phone, which is sent the
+  small ones only. They come in while nothing else is happening, and are kept for playing offline. `pnpm art:desk` makes them.
+- **Nothing waits for a picture.** Each piece has its own flat color underneath, in the right place, so a late picture moves nothing and a
+  missing one leaves a plain desk that reads the same.
+- **The fold in a letter moved.** In the sample it ran through a line of text. It's a strip of its own now, and lies where the letter stops
+  and your reply begins. A letter with a card to tear off has its dotted line there, so it has no fold.
+- **A slip, a telegram, a clipping and a contract** are the same painted sheet in their own colors.
+- **An ashtray, a roll of tickets, a coffee ring and a telephone** lie where there's room. The ashtray moved from beside the open letter,
+  where the game has none, to the top of the desk. The telephone is there only when all of it fits. A reader never hears of them.
+- **Two older faults went with it.** At 1,100 pixels wide the letter about pay broke names inside a word; what a raise costs now
+  goes under the name when the letter is narrow, whatever the window. And the small envelope beside an open letter drops
+  its address: Safari won't draw type that small, and the larger letters ran into the sender's.
+- **The single-file copy keeps the drawn desk.** It has no folder beside it. The booker's reports keep their own window.
+- **Checks:** 2150–2154 (every piece painted and a phone's small pictures, every word measured against the paint under it with the pictures
+  and without, ten sizes at two text sizes, the fold, the scenery and the single-file copy), each seen failing on the build before.
+  `desk-paint.test.ts` has what each window is sent and what it weighs.
+
 **I543 (2026-12-26). THE BROADCAST PICK IS A PAGE (Version 409, backlog 244).** Page only. The owner, with Channel 6's offers sliding over
 the Card tab: *"This needs to be a full page, not a slide out page."* The Office became one in Version 390 (I524), and this follows it.
 - **From every door.** Home's week button and its row, the Card tab and the steps open the page at the top, with nothing over it and the

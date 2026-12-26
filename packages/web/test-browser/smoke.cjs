@@ -96,7 +96,7 @@ function serve() {
     }
     // Portraits, scenes, the match show's art and sounds, and the opening's paintings are served as the finishes are.
     // `globalThis.__flashBlock` is the test hook, from Node: 'block' answers every /flashes/ file 404.
-    const beside = /^\/(portraits|scenes|streets|halls|flashes|sounds|intro)\//.exec(req.url);
+    const beside = /^\/(portraits|scenes|streets|halls|desk|flashes|sounds|intro)\//.exec(req.url);
     if (beside) {
       const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
       const file = path.join(site, dir, name === deployment?.next ? deployment.old : name ?? '');
@@ -1273,6 +1273,79 @@ async function fullDesk(page, difficulty = 'standard') {
   await page.raw.waitForSelector('#home');
   const rows = await mailRows(page);
   return { g, star: men[0].id, contract: rows.find((r) => r.id.startsWith('inbox-row-renewal_')).id, short: men.slice(1, 4).map((x) => x.id) };
+}
+/** A Road desk in week 42 with every kind of paper on it (I540): `fullDesk`'s letters, and a phone slip, a telegram and a clipping. */
+async function fullMail(page) {
+  await fullDesk(page);
+  const g = await saved(page);
+  const put = (id, channel, paper) => g.reports.at(-1).items.unshift({ id, channel, subjects: [], masthead: `${paper.from} · ${paper.date}`, headline: paper.subject, body: (paper.strips ?? paper.story ?? [paper.message]).join('\n\n'), paper });
+  put('zz-slip', 'phone_call', { kind: 'slip', date: 'October 11, 1952', subject: 'A call from Stan', from: 'Stan Colter', for: 'The Boss', time: '4:15', caller: 'Stan Colter', of: 'The Armory, Millbrook', phone: 'MIllbrook 4-1177', boxes: ['telephoned', 'please_call'], message: 'The Weasel missed the bus to Fairview. He says the bus missed him. Call before six.', takenBy: 'V.P.' });
+  put('zz-wire', 'telegram', { kind: 'wire', date: 'October 11, 1952', subject: 'The hall is booked', from: 'Port Quinlan', stamp: 'RECEIVED OCT 11 1952', routing: 'WU 114 PORT QUINLAN 11 402P', to: 'PORT QUINLAN WRESTLING', strips: ['HALL CONFIRMED FOR OCTOBER 25 STOP', 'SEND THE BALANCE BY FRIDAY STOP', 'NO SMOKING ON STAGE AGAIN STOP'], signed: 'HOLLIS MEMORIAL HALL' });
+  put('zz-clip', 'sports_page', { kind: 'clipping', date: 'October 12, 1952', subject: 'MILLBROOK SELLS OUT', from: 'The Courier', paper: 'The Port Quinlan Courier', headline: 'MILLBROOK SELLS OUT', deck: 'Two hundred turned away at the Armory; one of them was the mayor', story: ['Every seat in the Millbrook Armory was gone by seven on Friday.', 'The main event ran eighteen minutes.'] });
+  await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+  await page.reload();
+  await continueRun(page);
+  await page.raw.waitForSelector('#home');
+}
+/** The Inbox with every paper opened in turn, `look(name)` called on the desk and on each. */
+async function eachPaper(page, look) {
+  const show = (fn, arg) => page.evaluate(fn, arg);
+  await show(() => { document.querySelector('#tab-inbox').click(); });
+  await page.raw.waitForSelector('#view-inbox');
+  await page.waitForTimeout(500);
+  await look('desk');
+  const ids = await show(() => [...document.querySelectorAll('#inbox-rows > button')].map((e) => e.id));
+  for (const id of ids) {
+    await show((x) => { document.getElementById(x).click(); }, id);
+    await page.waitForTimeout(450);
+    await look(id.replace('inbox-row-', ''));
+    await show(() => { document.querySelector('#inbox-paper > :not([hidden]) [id^="ib-back-"]')?.click(); });
+    await page.waitForTimeout(150);
+  }
+  return ids;
+}
+/**
+ * The words in `root` that don't stand out from what they lie on, [words, ratio], under 4.5 to 1 (I540). A painted
+ * paper has no one color, so `root` is photographed with its words hidden, and each run of words is held against the
+ * twentieth of its pixels nearest to its own color.
+ */
+async function inkOnPaint(page, raw, root) {
+  const words = await page.evaluate((sel) => {
+    const box = document.querySelector(sel), at = box.getBoundingClientRect(), list = [], walk = document.createTreeWalker(box, window.NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const e = n.parentElement;
+      if (!/\w/.test(n.data) || !e.checkVisibility() || e.closest('.visually-hidden, .sr-only, .ib-stamp3, option')) continue;
+      const r = document.createRange(); r.selectNodeContents(n);
+      for (const b of r.getClientRects()) if (b.width > 3 && b.height > 3) list.push({ t: n.data.trim().slice(0, 30), c: getComputedStyle(e).color.match(/[\d.]+/g).map(Number), x: b.left - at.left, y: b.top - at.top, w: b.width, h: b.height });
+    }
+    const st = document.createElement('style'); st.id = 'no-ink';
+    st.textContent = `.week-dock, header.topbar { visibility: hidden !important } ${sel}, ${sel} * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; transition: none !important } ${sel} svg { opacity: 0 }`;
+    document.head.append(st);
+    return list;
+  }, root);
+  await page.waitForTimeout(120);
+  const png = (await raw.locator(root).screenshot()).toString('base64');
+  return page.evaluate(async ([list, data]) => {
+    document.getElementById('no-ink').remove();
+    const img = new window.Image(); img.src = `data:image/png;base64,${data}`; await img.decode();
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+    const lin = (v) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), light = (r, gr, b) => .2126 * lin(r) + .7152 * lin(gr) + .0722 * lin(b);
+    const bad = [];
+    for (const k of list) {
+      const x = Math.max(0, Math.floor(k.x)), y = Math.max(0, Math.floor(k.y)), w = Math.min(img.width - x, Math.ceil(k.w)), h = Math.min(img.height - y, Math.ceil(k.h));
+      if (w < 1 || h < 1 || k.c[3] === 0) continue;
+      const px = g.getImageData(x, y, w, h).data, al = k.c[3] ?? 1, r = [];
+      for (let i = 0; i < px.length; i += 4) {
+        const b = light(px[i], px[i + 1], px[i + 2]), f = light(...[0, 1, 2].map((n) => k.c[n] * al + px[i + n] * (1 - al)));
+        r.push((Math.max(b, f) + .05) / (Math.min(b, f) + .05));
+      }
+      r.sort((p, q) => p - q);
+      const low = r[Math.floor(r.length / 20)];
+      if (low < 4.5) bad.push([k.t, +low.toFixed(2)]);
+    }
+    return { n: list.length, bad };
+  }, [words, png]);
 }
 /** The open paper's id, or null with the desk clear. */
 const openPaperId = (page) => page.evaluate(() => document.querySelector('#inbox-paper > :not([hidden])')?.id ?? null);
@@ -12156,8 +12229,10 @@ async function webkitOffice(browser) {
     await page.emulateMedia({ colorScheme: 'dark' });
     const dark = await page.evaluate(() => {
       const lum = (x) => { const [r, g, bl] = x.match(/[\d.]+/g).slice(0, 3).map((v) => { const n = Number(v) / 255; return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
-      const st = window.getComputedStyle(document.querySelector('#inbox-paper > :not([hidden])'));
-      return { bg: lum(st.backgroundColor), ink: lum(st.color), raw: [st.backgroundColor, st.color] };
+      // The paper's own colour lies under its painted sheet (I540).
+      const paper = document.querySelector('#inbox-paper > :not([hidden])'), st = window.getComputedStyle(paper);
+      const own = st.backgroundColor === 'rgba(0, 0, 0, 0)' ? window.getComputedStyle(paper, '::before').backgroundColor : st.backgroundColor;
+      return { bg: lum(own), ink: lum(st.color), raw: [own, st.color] };
     });
     await page.emulateMedia({ colorScheme: 'light' });
     await ctx.close();
@@ -41109,6 +41184,152 @@ async function webkitOffice(browser) {
     }
     check(seen.length === 3 && seen.every((x) => x.rows === x.want && x.page && !x.over && x.side <= 0) && errors.length === 0, `a network's hour stands on the page, its lists side by side where there's room (${JSON.stringify({ seen, errors })})`);
     await ctx.close();
+  }
+  // 2150. The Inbox is a painted desk (I540): every piece on it, every open paper and everything beside it wears a picture
+  // from the site's own desk folder, and all of them arrive. A phone is sent the small ones and never asks for the large.
+  {
+    const seen = {};
+    for (const touch of [false, true]) {
+      const { ctx, page, errors } = await fresh(browser, null, touch ? { touch: true } : {}), raw = ctx.pages()[0], got = new Map(), bare = [];
+      raw.on('response', (q) => { const f = /\/desk\/([\w-]+)\.\w{8}\.webp$/.exec(q.url()); if (f) got.set(f[1], q.status()); });
+      if (!touch) await page.setViewportSize({ width: 1656, height: 930 });
+      await fullMail(page);
+      const kinds = new Set();
+      await eachPaper(page, async (name) => {
+        const r = await page.evaluate(() => {
+          const pic = (e, p) => { const s = getComputedStyle(e, p); return /\/desk\//.test(`${s.backgroundImage} ${s.borderImageSource} ${s.maskImage}`); };
+          const all = [...document.querySelectorAll('.ib-plate, .ib-cal, .ib-folder, .ib-front, .ib-needle, #inbox-rows > button:not([hidden]) .ib-obj > *, #inbox-paper > :not([hidden])')].filter((e) => e.checkVisibility());
+          return { n: all.length, bare: all.filter((e) => !['::after', '::before', null].some((p) => pic(e, p))).map((e) => e.className), kinds: all.map((e) => /paper-\w+/.exec(e.className)?.[0]).filter(Boolean), wood: pic(document.querySelector('.ib-room'), null), felt: [null, '::before', '::after'].some((p) => pic(document.querySelector('.ib-blotter'), p)) };
+        });
+        r.kinds.forEach((k) => kinds.add(k));
+        if (r.bare.length || !r.wood || !r.felt || r.n < 5) bare.push([name, r]);
+      });
+      await page.waitForTimeout(500);
+      const files = [...got.keys()].sort();
+      seen[touch ? 'phone' : 'desk'] = { files: files.length, kinds: kinds.size, bare: bare.slice(0, 2), lost: [...got].filter(([, s]) => s !== 200), wide: files.filter((f) => ['walnut', 'felt', 'letter', 'coffee', 'tickets', 'phone', 'ashtray'].includes(f)), narrow: files.filter((f) => f.endsWith('-narrow')), errors };
+      await ctx.close();
+    }
+    const { desk, phone } = seen;
+    check([desk, phone].every((x) => x.kinds === 6 && !x.bare.length && !x.lost.length && !x.errors.length) && desk.files === 20 && desk.wide.length === 7 && !desk.narrow.length && phone.files === 16 && phone.narrow.length === 3 && !phone.wide.length,
+      `every piece on the Inbox desk is painted, and a phone is sent the small pictures only (${JSON.stringify(seen)})`);
+  }
+  // 2151. The painted desk can be read (I540): on the desk, on every kind of paper, on the spike and in an open drawer, each
+  // word stands out at 4.5 to 1 or better from the paint it lies on. It does with no pictures at all, too, on each piece's
+  // own flat color.
+  {
+    const out = [];
+    for (const [w, h, lost, theme, text] of [[1656, 930, false, 'dark', 'standard'], [390, 844, false, 'light', 'largest'], [1656, 930, true, 'light', 'standard'], [900, 900, false, 'dark', 'large']]) {
+      const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], bad = [];
+      if (lost) await raw.route('**/desk/*', (r) => r.abort());
+      await fullMail(page);
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate(([a, b]) => { document.documentElement.dataset.theme = a; document.documentElement.dataset.text = b; }, [theme, text]);
+      let n = 0;
+      const look = async (name) => { const r = await inkOnPaint(page, raw, '.ib-room'); n += r.n; bad.push(...r.bad.map((x) => [name, ...x])); };
+      await eachPaper(page, look);
+      for (const id of ['zz-slip', 'zz-wire']) { await page.evaluate((x) => { document.getElementById(`inbox-row-${x}`).click(); }, id); await page.waitForTimeout(500); await page.evaluate((x) => { document.getElementById(`ib-file-${x}`).click(); }, id); await page.waitForTimeout(900); }
+      await page.evaluate(() => { document.querySelector('.ib-front').click(); }); await page.waitForTimeout(300);
+      await look('filed');
+      out.push({ w, lost, text, n, painted: await page.evaluate(() => document.documentElement.classList.contains('painted')), bad: bad.slice(0, 4), errors });
+      await ctx.close();
+    }
+    check(out.every((x) => x.painted && x.n > 400 && !x.bad.length && !x.errors.length), `every word on the painted desk can be read, with its pictures and without (${JSON.stringify(out)})`);
+  }
+  // 2152. The painted desk fits (I540): from 320 to 1656 wide and at every text size nothing goes off the side, no name in the
+  // letter about pay breaks inside a word, the drawer's date stays inside its brass frame, and the telephone is on the
+  // desk whole or not at all. A desk with little on it fits a laptop's window.
+  {
+    const { ctx, page, errors } = await fresh(browser), bad = [];
+    await fullMail(page);
+    // His renewal a month off, so the letter about pay has figures, boxes and its longest note.
+    const g = await saved(page), star = Object.values(g.world.wrestlers).filter((x) => x.status === 'active' && x.deal).sort((a, b) => a.id.localeCompare(b.id))[0];
+    star.deal.endsWeek = g.world.week + 4; star.weeksShort = 3; star.deal.guarantee = 4000; delete star.deal.traded; g.draft = null; g.answers = {};
+    await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+    await page.reload(); await continueRun(page); await page.raw.waitForSelector('#home');
+    let read = 0, rang = 0;
+    for (const text of ['standard', 'largest']) for (const [w, h] of [[1656, 930], [1280, 720], [1180, 760], [1100, 760], [900, 900], [820, 1000], [700, 900], [667, 375], [390, 844], [320, 640]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate((t) => { document.documentElement.dataset.text = t; document.querySelector('#tab-inbox').click(); }, text); await page.waitForTimeout(500);
+      const desk = await page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect(), label = document.querySelector('.ib-label'), front = box(document.querySelector('.ib-front')), phone = document.querySelector('.ib-phone');
+        const r = document.createRange(); r.selectNodeContents(label); const l = r.getBoundingClientRect(), room = box(document.querySelector('.ib-room'));
+        const tel = phone?.checkVisibility() ? parseFloat(getComputedStyle(phone, '::before').height) : 0, p = phone ? box(phone) : room;
+        return { side: document.documentElement.scrollWidth - window.innerWidth, label: +(l.width / front.width).toFixed(3), tel, whole: tel === 0 || (tel >= 184 && p.top + 6 + tel + 12 <= room.bottom - 40) };
+      });
+      if (desk.tel) rang++;
+      if (desk.side > 0 || desk.label > .4 || !desk.whole) bad.push([text, w, desk]);
+      await page.evaluate(() => { document.getElementById('inbox-row-underpaid').click(); }); await page.waitForTimeout(450);
+      const letter = await page.evaluate(() => {
+        const paper = document.querySelector('#inbox-paper > :not([hidden])'), at = paper.getBoundingClientRect(), hits = []; let n = 0;
+        for (const e of paper.querySelectorAll('.ib-raise b, .ib-raise small, .ib-raise .note, .ib-raise .num')) for (const t of e.childNodes) {
+          if (t.nodeType !== 3) continue;
+          for (const m of t.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); n++; if (new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1) hits.push(m[0]); const b = r.getBoundingClientRect(); if (b.right > at.right || b.left < at.left) hits.push(`off: ${m[0]}`); }
+        }
+        return { n, hits: hits.slice(0, 4), side: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      read += letter.n;
+      if (letter.hits.length || letter.side > 0) bad.push([text, w, letter]);
+      await page.evaluate(() => { document.querySelector('#inbox-paper > :not([hidden]) [id^="ib-back-"]')?.click(); });
+    }
+    await ctx.close();
+    const quiet = await fresh(browser);
+    await scratchRun(quiet.page, { seed: 3 });
+    await quiet.page.click('#delegate-run'); await quiet.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await quiet.page.setViewportSize({ width: 1656, height: 930 });
+    await quiet.page.evaluate(() => { document.querySelector('#tab-inbox').click(); }); await quiet.page.waitForTimeout(600);
+    const tall = await quiet.page.evaluate(() => ({ painted: document.documentElement.classList.contains('painted'), over: document.documentElement.scrollHeight - window.innerHeight }));
+    await quiet.ctx.close();
+    check(read > 300 && rang > 0 && !bad.length && tall.painted && tall.over <= 0 && !errors.length && !quiet.errors.length, `the painted desk fits every window and text size (${JSON.stringify({ read, rang, bad: bad.slice(0, 4), tall, errors })})`);
+  }
+  // 2153. The fold in a letter lies between what he wrote and your reply, never through a line of words (I540). A letter with
+  // a card to tear off has its dotted line there and no fold.
+  {
+    const { ctx, page, errors } = await fresh(browser), seen = [];
+    await fullMail(page);
+    for (const [w, h] of [[1656, 930], [1100, 760], [390, 844], [320, 640]]) for (const text of ['standard', 'largest']) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate((t) => { document.documentElement.dataset.text = t; document.querySelector('#tab-inbox').click(); }, text); await page.waitForTimeout(350);
+      for (const id of ['underpaid', 'tv-offer']) {
+        await page.evaluate((x) => { document.getElementById(`inbox-row-${x}`).click(); }, id); await page.waitForTimeout(400);
+        seen.push([id, w, text, await page.evaluate(() => {
+          const paper = document.querySelector('#inbox-paper > :not([hidden])'), slip = paper.querySelector('.reply-slip'), s = getComputedStyle(slip, '::before');
+          if (s.content === 'none' || !/desk\/fold/.test(s.backgroundImage)) return null;
+          const top = slip.getBoundingClientRect().top + parseFloat(s.marginTop), foot = top + parseFloat(s.height), hits = [], walk = document.createTreeWalker(paper, window.NodeFilter.SHOW_TEXT);
+          for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.data.trim() || !n.parentElement.checkVisibility()) continue; const r = document.createRange(); r.selectNodeContents(n); for (const b of r.getClientRects()) if (b.height > 3 && b.top + b.height * .2 < foot - 6 && b.bottom - b.height * .2 > top + 6) hits.push(n.data.trim().slice(0, 20)); }
+          return { tall: Math.round(foot - top), hits };
+        })]);
+        await page.evaluate(() => { document.querySelector('#inbox-paper > :not([hidden]) [id^="ib-back-"]')?.click(); }); await page.waitForTimeout(150);
+      }
+    }
+    const pay = seen.filter(([id]) => id === 'underpaid'), station = seen.filter(([id]) => id === 'tv-offer');
+    check(pay.length === 8 && pay.every(([, , , f]) => f && f.tall > 20 && !f.hits.length) && station.every(([, , , f]) => f === null) && !errors.length, `the fold in a letter crosses no words, and a card to tear off has none (${JSON.stringify({ pay, station: station.map((x) => x[3]), errors })})`);
+    await ctx.close();
+  }
+  // 2154. The things lying about on the painted desk are only scenery (I540): a reader never hears of them, Tab never lands on
+  // them and a press on one does nothing. The single-file copy has no pictures beside it: it keeps the drawn desk, asks
+  // for nothing and reports no fault.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await fullMail(page);
+    await page.setViewportSize({ width: 1656, height: 930 });
+    await page.evaluate(() => { document.querySelector('#tab-inbox').click(); }); await page.waitForTimeout(500);
+    const there = await page.evaluate(() => {
+      const tel = document.querySelector('.ib-phone'), b = tel.getBoundingClientRect(), head = document.querySelector('.ib-head').getBoundingClientRect();
+      tel.scrollIntoView({ block: 'center' });
+      const c = tel.getBoundingClientRect(), under = document.elementFromPoint(c.left + c.width / 2, Math.min(c.top + 90, window.innerHeight - 5));
+      const shown = [['.ib-head', '::before'], ['.ib-head', '::after'], ['.ib-grid', '::before'], ['.ib-phone', '::before']].filter(([s, p]) => { const q = getComputedStyle(document.querySelector(s), p); return q.content !== 'none' && q.display !== 'none' && /\/desk\//.test(q.backgroundImage) && q.pointerEvents === 'none'; }).length;
+      return { shown, hidden: tel.getAttribute('aria-hidden'), tab: tel.tabIndex, words: tel.textContent, press: under?.closest('button, a')?.id ?? null, wide: b.width > 100, head: head.height > 50 };
+    });
+    await ctx.close();
+    let lite = null;
+    await withLitePage(browser, async (p, faults) => {
+      const asked = []; p.on('request', (q) => { if (/\/desk\//.test(q.url())) asked.push(q.url()); });
+      await scratchRun(p, { seed: 3 });
+      await p.evaluate(() => { document.querySelector('#tab-inbox').click(); }); await p.waitForTimeout(600);
+      lite = { ...(await p.evaluate(() => ({ painted: document.documentElement.classList.contains('painted'), desk: !!document.querySelector('.ib-room')?.checkVisibility(), wood: getComputedStyle(document.querySelector('.ib-room')).backgroundImage !== 'none', phone: document.querySelector('.ib-phone')?.checkVisibility() ?? false }))), asked: asked.length, faults: [...faults] };
+    });
+    check(there.shown === 4 && there.hidden === 'true' && there.tab === -1 && there.words === '' && there.press === null && there.wide && !errors.length && lite && !lite.painted && lite.desk && lite.wood && !lite.phone && lite.asked === 0 && !lite.faults.length,
+      `the things on the desk are scenery, and the single-file copy keeps the drawn one (${JSON.stringify({ there, lite, errors })})`);
   }
 
   await browser.close();
