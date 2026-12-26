@@ -179,6 +179,8 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **From the forum scan** (2026-12-24): players name the same voice everywhere and lines that repeat as signs of a machine. Ringside still repeats. In the reading test one cheer came back 636 times. Give the crowd’s lines the same rest the booker’s have.
 
+**From the second Safari playtest** (2026-12-26, [Q130](queue/reports/play-392.md)): the paper's memory ends with the career, so a returning player reads the same column again. "Five Draws" and "Gets Even" ran word for word in two careers. "Gets Even" also fits a man with fifteen wins as well as a man who had never won, and that difference was the story. Remember across careers on the same computer, and split the challenger's first win from his latest.
+
 ### 135. Pick a reason, on other screens (raised 2026-12-23)
 
 **Status:** raised. 133 shipped in Version 306, so this is ready to design with the owner.
@@ -796,6 +798,23 @@ It joins three things already planned: the television studio's page (204, Versio
 Seen in the live check of Version 403. The show now opens on a drawn hall and cuts to a drawn match, and between them the bell, the referee's counting hand and the two crowd close-ups are still the old painting. It's the same complaint the owner made about the opening hall (234): *"The painting here doesn't seem to be the correct style."* Redraw the four with the matches' line and tones, keeping each composition.
 
 One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUINLAN · 4,000 / 4,000" breaks before the last number. Keep the house on one line.
+
+### 241. What the second Safari playtest found (raised 2026-12-26)
+
+**Status:** next free fixes, Version 408. The [report](queue/reports/play-392.md) (Q130) covers three careers in Safari's engine, WebKit 26.6 on Linux. Each point below was read against the code or its picture before it was filed.
+
+- **Two calls for one finish.** The booker's pick says 15 minutes, and further down the same page he calls for two out of three falls at 20. The number box says 15 under a slider that starts at 20. One call, everywhere on the page.
+- **The Office jumps** back to the road's ticket when a phone player changes Saturday's price.
+- **"Fresh now" beside a repeat penalty.** The feud's age and the match's repeat cost read as a contradiction. Say which is which.
+- **Names broken inside a word** when choosing the Classic's headliner at the Largest text size.
+- **The big-nights setting can't be read** in light mode: cream letters on a white box, about 1.09 to 1. Safari on a Mac draws the box itself too, so it's likely there as well.
+- **One tune goes silent for 7.5 seconds** before its last chord (measured, 2:03 to 2:10 of the file). Close the gap.
+- **The win screen names the wrong feud.** With two payoffs at four stars the headline took the opener, and the main event the player had built for ten weeks was folded under "Other". On a tie, the main event leads.
+- **Two voices at once.** Channel 6's manager was still talking when the hall announcer began. The caption also stayed on the paper after the show was skipped. Seen once.
+
+### 242. Two openers, one show (raised 2026-12-26)
+
+**Status:** open. From the same playtest (Q130). A heel lost the opener in October and again in December, to two different men, and the match show drew the same punch, the same comeback from one knee and the same raised hand both times. *"I'd like the second one to win by doing something Crane couldn't."* Remember what each wrestler's last shows used, and don't repeat a sequence for the same man while another fits.
 
 ## Long term
 
