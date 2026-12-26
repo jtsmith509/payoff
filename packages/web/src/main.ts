@@ -28,6 +28,7 @@ import { downloadPoster } from './poster';
 import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
+import { canCarry, payrollOf, quietOver, raiseReply, raiseTalk, TALKS, type RaiseAnswer } from '@payoff/engine';
 import { boutTaste, capFloor, capPoints, nameTown, pointsCapOf, renewalRoom, sumPoints, TASTE, type TownTaste } from '@payoff/engine';
 import { capNow, rosterCap, type CapInput } from './points-cap';
 import { capStrip, capWay, type SetCap } from './screens/cap-strip';
@@ -44,7 +45,7 @@ import {
   type RefusalResponse, type PremiseVersion, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState, officeTalk, presenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, heldAttractions, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type AirChoice, type BroadcastPick, type Episode, type RenewalCount, type Television,
-  draftFaces, DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, type DealTerms, type RenewalSituation, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  draftFaces, DEFAULT_HOOKS, answerTo, offerProblem, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, type DealTerms, type RenewalSituation, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { keepBouts } from './book-feud';
@@ -159,7 +160,9 @@ import { sameSide, soldFor, type AirReason } from '@payoff/engine';
 import { crowdWords } from './crowd-words';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { isTheAsk, payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
+import { answerWords, askWords, comesTo, lastWords, offerRead, talkAdvice, talkHelp, talkStamp } from './talk-copy';
 import { fixLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
+import { answerRaises, raiseCosts, raiseRead, raiseSaid, raiseTalkHelp, raiseWords, settled as raiseSettled, signedRaises, takenBack, withoutRelease, type RaiseMark, type RaiseSaid } from './raise-desk';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, capOf, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
 import { afterShow, appetite, appetiteNote, crowdFrom, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, suiting, boutReaction, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
@@ -2869,9 +2872,9 @@ function afterChange(): void {
     const was = answeredOn;
     answeredOn = null;
     view = 'inbox';
-    inboxOpen = deskLettersNow().find((l) => l.waiting && l.owed)?.key ?? null;
+    inboxOpen = was.stay ? was.key : nextOwed()?.key ?? null;
     focusDesk = false;
-    focusAfter = inboxOpen ? `inbox-${domId(inboxOpen)}` : nextOnDesk(was);
+    focusAfter = inboxOpen ? `inbox-${domId(inboxOpen)}` : nextOnDesk(was.key);
   }
   if (landing) { landing = false; landOn(); }
   if (game.demoOpening && builds.loop && !builds.loop.call && atCardsStep()) view = 'card';
@@ -3215,7 +3218,7 @@ function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
     case 'cards': return { ...a, cards: d.proposal };
     case 'refusal': return { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } };
     case 'recovery': return { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
-    case 'renewal': return { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } };
+    case 'renewal': return { ...a, renewals: { ...a.renewals, [d.key]: answerTo(a.renewals?.[d.key], d) } };
     case 'broadcast': return { ...a, broadcast: d.proposal };
     case 'air': return { ...a, air: d.proposal };
     case 'moment': return { ...a, air: { ...a.air!, moment: d.proposal } };
@@ -3454,7 +3457,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
   }));
   if (rep.tv?.offer) rep.tv = { ...rep.tv, offer: airReport(rep.tv.offer, g.world, result.world) };
   // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.
-  const letters = underpaidGroups(payWriters(rep.week)).map(({ people }) => people.map(({ id, name }) => ({ id, name, raised: used.owner?.raises?.includes(id) === true })));
+  const letters = underpaidGroups(payWriters(rep.week)).map(({ people }) => people.map(({ id, name }) => ({ id, name, ...((s) => ({ raised: s === 'paid' || s === 'signed', ...(s && s !== 'paid' && s !== 'signed' ? { no: true as const } : {}) }))(raiseSaid(used.owner, id)) })));
   if (letters.length) rep.payLetters = letters;
   // Delegate and Play ahead just saw the proposal. Recover it once for a manual week or a rebuild.
   if (!office) {
@@ -5593,7 +5596,7 @@ function weekFacts(): WeekFacts {
     // In the desk's plain words, its own button's (NAMING.md): the engine's text carries wrestler and card ids.
     fault: s?.kind === 'invalid' ? { key: s.key, message: faultReason(s.key, s.message) } : s?.kind === 'error' ? { key: 'error', message: 'Start the week\'s decisions over' } : null,
     officeNext: ahead && ahead !== 'held' ? ahead : null,
-    underpaid: payWriters(wk).map(({ r, ...p }) => ({ ...p, ...underpaidNow(r, wk) })),
+    underpaid: payWriters(wk).map(({ r, ...p }) => ({ ...p, ...underpaidNow(r, wk), ...(talksOn() ? { talks: true, ...(raiseSaid(officeNow(), p.id) === 'named' ? { named: true } : {}) } : {}) })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
     pricesKept: !!pricesAnswer()?.kept,
     news: !results && last?.week === w.week ? bigNews(last, nameOf) : [],
@@ -5606,10 +5609,14 @@ function weekFacts(): WeekFacts {
 /** Only complaints from this week's desk. A stale view after the run must not create another letter. */
 function payWriters(wk: number) {
   const roster = lastOwnerView?.calendar.week === wk ? lastOwnerView.roster : [];
-  return roster.filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no')
+  return roster.filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no' && !toldNo(r.deal))
     .map((r) => ({ r, id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id }));
 }
 
+/** Salary talks (D253, D257): every new Promotion career has them. */
+const talksOn = (): boolean => !!game?.world.economy?.talks;
+/** Told no lately: he has stopped asking, and it isn't souring him week by week. */
+const toldNo = (dl: { saidNo?: number }): boolean => talksOn() && !quietOver(dl.saidNo, game!.world.week + 1, TALKS[1]);
 /** One answer for Home, the slip, the Roster and the Office. Changing a submitted Office reopens its actual draft. */
 function underpaidNow(r: OwnerRosterEntry, wk: number) {
   const dl = r.deal!, od = officeStep();
@@ -5619,7 +5626,7 @@ function underpaidNow(r: OwnerRosterEntry, wk: number) {
   const canReopen = !!game!.answers.owner && !beforeOffice;
   const fix = underpayFix({ atOffice: !!od, canReopen, beforeOffice, canRaise: shortOf(dl) !== 'no', active: r.status === 'active',
     leaving: !!r.leaving || namesFor(o, 'release').includes(r.id), payAbove: judgedWorth(dl.worth, dl) > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS,
-    raising: o?.raises?.includes(r.id) === true });
+    raising: ['paid', 'signed'].includes(raiseSaid(o, r.id) ?? ''), answered: ['no', 'torn'].includes(raiseSaid(o, r.id) ?? '') });
   const renewalWeek = fix === 'renewal' ? `${wkNo(dl.endsWeek)} · ${dayDate(openDate(dl.endsWeek))}` : undefined;
   return { state: fix ?? 'none' as const, renewalWeek };
 }
@@ -6164,10 +6171,11 @@ function pendingWeek(cards: WeekCards) {
     mine: (m, base, which) => bookingCredit(m, base, which) !== 'booker',
     result: m => plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`,
     term: PAYROLL[w.economy?.version ?? 1].TERM, points: pointsText, pool: ov?.pool ?? [],
-    deals: (ov?.roster ?? []).map(r => ({ id: r.id, deal: r.deal, old: w.wrestlers[r.id]?.deal })),
+    deals: (ov?.roster ?? []).map(r => ({ id: r.id, deal: r.deal, old: w.wrestlers[r.id]?.deal, ...(r.leaving ? { leaving: true as const } : {}) })),
+    talks: !!w.economy?.talks, pending: step?.kind === 'decision' && step.decision.kind === 'renewal' ? step.decision.key : null,
     station: w.tv?.station.name,
     office: [
-      ...(o.turns ?? []).map(id => `Turn ${nameOf(id)}`), ...(o.raises ?? []).map(id => `Raise ${nameOf(id)}’s pay`),
+      ...(o.turns ?? []).map(id => `Turn ${nameOf(id)}`), ...(o.raises ?? []).map(id => `Raise ${nameOf(id)}’s pay`), ...raiseLines(o.raiseTalks ?? []).map(Cap),
       budget ? `December · ${dollars(budget.production)} production · ${dollars(budget.promotion)} promotion` : null,
       delta ? `December · ${signedDollars(delta.production)} production · ${signedDollars(delta.promotion)} promotion` : null,
       o.commission ? `Announce the ${o.commission.name} · ${showName(o.commission.crowning)}` : null,
@@ -7332,7 +7340,7 @@ function pairPremise(pv: BookerView, a: string, b: string): ProgramPremise | nul
   return kind ? premiseFor(pv, { premises: [{ a, b, kind }] }, a, b)?.premise ?? null : null;
 }
 /** The booker's route for a pair (D182): the same for either order, on every asking. */
-const routePick = (pv: BookerView, a: string, b: string): RoutePick => pickRoute(pv, a, b, game!.world.identity.seed, pairPremise(pv, a, b));
+const routePick = (pv: BookerView, a: string, b: string, premise: ProgramPremise | null = pairPremise(pv, a, b)): RoutePick => pickRoute(pv, a, b, game!.world.identity.seed, premise);
 /**
  * A script's beats, the booker's way (D182): walked forward along a route (his pick unless one is given), each week one
  * he'd book. Without his view (no week to read), the bigger draw goes over dirty and the blowoff is clean, as before.
@@ -7528,7 +7536,7 @@ const townById = (id: string | undefined): Town | undefined => (id === undefined
 const townNameOf = (id: string): string => townById(id)?.name ?? id;
 /** The Feuds tab (page only): the row open, Start a feud (open, and the pair being started) and Take it over's choices. */
 let feudOpen: string | null = null;
-let feudStart: { form: FeudForm | null } | null = null;
+let feudStart: BoardPage['feudStart'] = null;
 let feudTake: FeudForm | null = null;
 /** The booker's own feud calls this week, before the owner's (D209): what taking a call back goes back to. */
 let bookerFeuds: { week: number; feuds: WeekCards['feuds'] } = { week: -1, feuds: undefined };
@@ -8757,6 +8765,8 @@ function showPaper(paper: HTMLElement): void {
   const top = paper.getBoundingClientRect().top;
   if (top < parseFloat(getComputedStyle(paper).scrollMarginTop) || top > window.innerHeight * 0.45) paper.scrollIntoView({ block: 'start' });
 }
+/** The next letter the week waits for. */
+const nextOwed = () => deskLettersNow().find((l) => l.waiting && l.owed);
 /** Where the focus goes once a paper has left the blotter: the next piece that wants an answer, else the desk's heading. */
 const nextOnDesk = (gone: string): string => ((l) => (l ? `inbox-row-${domId(l.key)}` : 'inbox-title'))(deskLettersNow().find((l) => l.waiting && l.key !== gone));
 /** A piece read and put on the spike, or taken off it again. */
@@ -8787,9 +8797,9 @@ function deskPaper(x: OnDesk, id: string): HTMLElement {
 /** Take an answer off the spike, where it can still be changed: the paper comes back to the blotter. */
 function takeBack(x: OnDesk): HTMLElement | null {
   const l = x.letter, key = x.key, go = x.filed ? () => filePiece(key, false)
-    : l?.kind === 'renewal' ? ((how) => (how ? () => reviseRenewal(key, how) : null))(canRevise())
+    : l?.kind === 'renewal' ? ((how) => (how && !talkSettled(key) ? () => reviseRenewal(key, how) : null))(canRevise())
     : l?.kind === 'refusal' ? (step?.kind === 'decision' || step?.kind === 'done' ? () => changeAnswer(key) : null)
-    : l?.kind === 'underpaid' ? () => sendRaises(key, new Set())
+    : l?.kind === 'underpaid' ? (talksOn() ? raiseTakeBack(key) : () => sendRaises(key, new Set()))
     : l?.kind === 'station' ? () => { if (officeFromDesk(() => ({ television: null }))) { focusAfter = `inbox-row-${domId(key)}`; render(); } }
     // A price put back is the Office's to set again; one that was kept is only a stamp.
     : l?.kind === 'prices' && pricesAnswer()?.kept ? () => { clearPricesAnswer(); focusAfter = 'inbox-row-prices'; render(); } : null;
@@ -8997,10 +9007,10 @@ function openLetter(key: string): void { showInboxItem(key); }
 /** The step's own letter, when the step is a question someone put to the promoter (a renewal, a refusal). */
 const letterStepKey = (): string | null => (step?.kind === 'decision' && (step.decision.kind === 'renewal' || step.decision.kind === 'refusal') ? step.decision.key : null);
 /** The letter just answered on its slip: the Inbox stays open on it, or on the next owed letter (afterChange). */
-let answeredOn: string | null = null;
-/** Answer on a letter's slip: the Inbox stays open, the letter stamped. */
-function answerOnLetter(key: string, update: (a: WeekAnswers) => WeekAnswers): void {
-  answeredOn = key;
+let answeredOn: { key: string; stay: boolean } | null = null;
+/** Answer on a letter's slip: the Inbox stays open, the letter stamped. `stay`: the paper stays open too, for what comes back on it. */
+function answerOnLetter(key: string, update: (a: WeekAnswers) => WeekAnswers, stay = false): void {
+  answeredOn = { key, stay };
   answer(update);
 }
 /** Stan's ticket-price memo answered: kept as he set it, or sent back to last week's price (with the two prices). */
@@ -9032,7 +9042,7 @@ function earlierPayLetters(reports: WeekReport[]): InboxMail[] {
       seen.add(key);
       const paper = complaintPaper(dateFull(openDate(r.week)), group.map((p) => p.name));
       const raised = group.filter((p) => p.raised);
-      const payStamp = !raised.length ? undefined : raised.length === group.length ? 'RAISED' : `Raised · ${listNames(raised.map((p) => p.name))}`;
+      const payStamp = !raised.length ? (group.some((p) => p.no) ? 'NO RAISE' : undefined) : raised.length === group.length ? 'RAISED' : `Raised · ${listNames(raised.map((p) => p.name))}`;
       // It lay on the desk the week it was written, so it came with the post before.
       out.push({ key: `underpaid-old-${r.week}-${index}`, paper, payStamp, week: r.week - 1 });
     }
@@ -9051,11 +9061,18 @@ function renewalAsked(key: string, d: Decision | null): RenewalSituation | null 
   const { by } = renewalsAsked;
   if (d?.kind === 'renewal' && d.key === key) by.set(key, d.situation);
   else if (!by.has(key)) {
-    const { [key]: _answered, ...renewals } = g.answers.renewals ?? {};
-    const s = stepWeek(g.world, C, { ...g.answers, renewals });
+    const { [key]: answered, ...renewals } = g.answers.renewals ?? {};
+    // In salary talks (D253) the offer stays, so the last price it brought is read back with it.
+    const { last, ...offer } = answered?.kind === 'counter' ? answered : { last: undefined };
+    const s = stepWeek(g.world, C, { ...g.answers, renewals: last ? { ...renewals, [key]: offer as RenewalAnswer } : renewals });
     by.set(key, s.kind === 'decision' && s.decision.kind === 'renewal' && s.decision.key === key ? s.decision.situation : null);
   }
   return by.get(key) ?? null;
+}
+/** How the talks with somebody stand, as the Office sees it once the letter is answered (D253): going, or signed for these terms. */
+function talkedTo(id: string): { left: boolean; deal?: { guarantee: number; points: number } | undefined } {
+  const r = lastOwnerView?.calendar.week === game!.world.week + 1 ? lastOwnerView.roster.find((x) => x.id === id) : undefined;
+  return { left: !!r?.leaving, deal: r?.deal };
 }
 /** What a raise letter can point to (I516): the belt, the last four weeks here, and the month the pay fell behind once it's two months old. */
 function raiseFacts(id: string, champ: boolean, wk: number): RaiseFacts {
@@ -9069,17 +9086,21 @@ function deskLettersNow(mail: readonly InboxMail[] = inboxMail()): DeskLetter[] 
   const g = game;
   if (!g || !step || screen !== 'play') return [];
   const wk = g.world.week + 1, d = step.kind === 'decision' ? step.decision : null, a = g.answers;
-  const renewals: DeskInput['renewals'][number][] = Object.entries(a.renewals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.slice('renewal:'.length).split('/')[0] ?? ''), answer, pending: false }));
-  if (d?.kind === 'renewal' && !renewals.some((r) => r.key === d.key)) renewals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
+  const renewals: DeskInput['renewals'][number][] = Object.entries(a.renewals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.slice('renewal:'.length).split('/')[0] ?? ''), answer, pending: false }))
+    // An offer that brought a last price hasn't settled anything yet (D253): the letter is still open.
+    .filter((r) => !(d?.kind === 'renewal' && r.key === d.key));
+  if (d?.kind === 'renewal') renewals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
   for (const r of renewals) {
     const s = renewalAsked(r.key, d), terms = (t: DealTerms) => ({ pay: dollars(t.guarantee), points: pointsText(t.points) });
-    if (s) Object.assign(r, { now: terms(s.deal), ask: terms(s.ask), ...(s.holdsTitle && g.world.promotion?.title ? { title: g.world.promotion.title.name } : {}) });
+    if (s) Object.assign(r, { now: terms(s.deal), ask: terms(s.ask), ...(s.holdsTitle && g.world.promotion?.title ? { title: g.world.promotion.title.name } : {}),
+      ...(s.last ? { last: terms(s.last.price) } : {}), ...(s.talk && r.answer ? { stamp: talkStamp(r.answer, talkedTo(s.wrestlerId), dollars, pointsText) } : {}) });
   }
   const refusals: DeskInput['refusals'][number][] = Object.entries(a.refusals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.split(':')[2] ?? ''), answer, pending: false }));
   if (d?.kind === 'refusal' && !refusals.some((r) => r.key === d.key)) refusals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
   const wf = weekFacts();
   const filed = mailFiled(), underpaid = underpaidGroups(wf.underpaid).map(({ key, people }) => ({ key, sent: filed.includes(key), names: people.map((p) => ({
-    id: p.id, name: p.name, raisable: p.state === 'raise' || p.state === 'raised', raised: p.state === 'raised', said: raiseFacts(p.id, p.champ, wk),
+    id: p.id, name: p.name, raisable: p.state === 'raise' || p.state === 'raised' || p.state === 'answered', raised: p.state === 'raised', said: raiseFacts(p.id, p.champ, wk),
+    ...(talksOn() ? { answer: raiseSaid(officeNow(), p.id), ...((d) => (d ? { signed: d } : {}))(signedRaises(officeNow())[p.id]) } : {}),
   })) }));
   const pa = pricesAnswer(), promo = g.world.promotion;
   const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
@@ -9287,29 +9308,34 @@ function canRevise(): 'plain' | 'auto' | null {
   return d?.kind === 'renewal' || (d?.kind === 'owner' && !officeTouched()) ? 'plain' : null;
 }
 function reviseRenewal(key: string, how: 'plain' | 'auto'): void {
-  const g = game!;
+  const g = game!, said = g.answers.renewals?.[key];
   if (how === 'auto') { delete g.officeAuto; g.answers = answersWithoutOwner(g.answers); }
+  // A last price can be thought over until the week runs; the offer that brought it has been made (D253).
+  if (g.world.economy?.talks && said?.kind === 'counter' && said.last) { const { last: _last, ...offer } = said; landing = true; answer((a) => ({ ...a, renewals: { ...a.renewals, [key]: offer } })); return; }
   changeAnswer(key);
 }
+/** An offer he has taken, or walked out over, is settled: it can't be taken back (D253). */
+const talkSettled = (key: string): boolean => { const a = game!.answers.renewals?.[key]; return !!game!.world.economy?.talks && a?.kind === 'counter' && !a.last; };
 /** Keep the group on the pending contract, then on the last one answered this week. */
 function renewalGroup(key: string): HTMLElement | null {
   const g = game!, d = step?.kind === 'decision' ? step.decision : null;
   const answers = g.answers.renewals ?? {};
   const current = d?.kind === 'renewal' ? d.key : null;
   if (key !== (current ?? Object.keys(answers).at(-1)) || lastOwnerView?.calendar.week !== g.world.week + 1) return null;
-  const { rows, left, change } = contractsDue(lastOwnerView.roster, g.world.wrestlers, g.world.week + 1, answers);
+  const { rows, left, change } = contractsDue(lastOwnerView.roster, g.world.wrestlers, g.world.week + 1, answers, current), talks = !!g.world.economy?.talks;
   if (rows.length < 2) return null;
   const how = canRevise();
   return h('section', { class: 'contracts-due', 'aria-label': 'Contracts due' },
     h('div', { class: 'pay-line' }, h('b', {}, 'Contracts due'), h('b', {}, left ? `${left} left` : 'All answered')),
     h('div', { class: 'note num' }, `Renewals · ${signedDollars(change)} a week`),
-    h('ul', {}, rows.map(({ id, key: k, deal, answer }) => {
-      const status = !answer ? (k === current ? 'Up now' : 'Waiting') : answer.kind === 'accept' ? 'Renewed'
+    h('ul', {}, rows.map(({ id, key: k, deal, answer, now, left: gone }) => {
+      const word = talks && answer ? talkStamp(answer as RenewalAnswer, { left: gone, deal: now as { guarantee: number; points: number } | undefined }, dollars, pointsText) : '';
+      const status = !answer ? (k === current ? (answers[k] ? 'Named a last price' : 'Up now') : 'Waiting') : word ? word.charAt(0) + word.slice(1).toLowerCase() : answer.kind === 'accept' ? 'Renewed'
         : answer.kind === 'let_go' ? 'Let go' : `Offered ${dollars(answer.guarantee)} · ${pointsText(answer.points)} pts`;
       return h('li', { class: 'pay-line', 'data-id': id, 'aria-current': k === current ? 'step' : null },
         h('div', {}, h('b', {}, nameOf(id)), h('div', { class: 'note num' }, `${dollars(deal.guarantee)} a week · ${pointsText(deal.points)} pts`)),
         h('span', {}, status),
-        answer && how ? h('button', { class: 'link tap44', 'aria-label': `Change · ${nameOf(id)}`, onclick: () => reviseRenewal(k, how) }, 'Change') : null);
+        answer && how && !talkSettled(k) ? h('button', { class: 'link tap44', 'aria-label': `Change · ${nameOf(id)}`, onclick: () => reviseRenewal(k, how) }, 'Change') : null);
     })));
 }
 
@@ -9337,6 +9363,7 @@ const letterMenu = (key: string) => h('div', { class: 'reply-delegate' }, delega
 function paySlipFor(l: DeskLetter): HTMLElement | null {
   const people = underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.key === l.key)?.people;
   if (!people) return null;
+  if (talksOn()) return raiseSlip(l, people);
   const week = game!.world.week + 1, many = people.length > 1;
   const rows = people.map(({ id, r, name, sore }) => ({ id, name, sore, r, deal: r.deal!, ...underpaidNow(r, week) }));
   const eligible = rows.filter((x) => x.state === 'raise' || x.state === 'raised'), given = new Set(eligible.filter((x) => x.state === 'raised').map((x) => x.id)), ticked = markOn(`${l.key}|${[...given].join()}`, () => new Set(given)).v;
@@ -9377,6 +9404,158 @@ function paySlipFor(l: DeskLetter): HTMLElement | null {
   update();
   return h('div', { class: 'ib-raises' }, h('div', { class: 'ib-legend' }, h('h4', {}, 'Raises for one year'), eligible.length > 1 ? all : null), list, eligible.length ? total : null,
     paperFoot(l.key, eligible.length ? send : l.waiting || l.stamp ? null : h('button', { class: 'primary', id: `ib-file-${domId(l.key)}`, onclick: () => filePiece(l.key, true) }, 'File it'), l.stamp ? 'Put it back on the spike' : 'Leave it for now'));
+}
+/**
+ * The raise letter under salary talks (the owner, 2026-12-25: "add "reject" and "counter" as options"; D257, I523). Each
+ * man gets his raise, an offer under it, a no, or nothing yet. An offer is answered on the spot, on the letter.
+ */
+function raiseSlip(l: DeskLetter, people: ReturnType<typeof payWriters>): HTMLElement {
+  const g = game!, week = g.world.week + 1, many = people.length > 1, office = (officeStep()?.view ?? lastOwnerView)!, o = officeNow();
+  const men = people.map((p) => {
+    const deal = p.r.deal!, now = underpaidNow(p.r, week), can = ['raise', 'raised', 'answered'].includes(now.state);
+    return { ...p, ...now, deal, x: pro(p.id), said: raiseSaid(o, p.id), answer: o?.raiseTalks?.find((a) => a.id === p.id), talk: can ? raiseTalk(g.world, C, p.id) : null, room: renewalRoom(office, p.id) };
+  });
+  type Man = (typeof men)[number];
+  // Whoever can still be told something here: anybody but the man an offer has gone to.
+  const open = men.filter((m) => m.talk && m.answer?.say !== 'offer'), ids = open.map((m) => m.id);
+  const given = new Map(open.flatMap((m): Array<[string, RaiseMark]> => (m.said === 'paid' ? [[m.id, 'pay']] : m.said === 'no' ? [[m.id, 'no']] : [])));
+  const marks = markOn(`${l.key}|${[...given].join()}`, () => new Map<string, RaiseMark | 'offer'>(given)).v;
+  const toSend = () => new Map([...marks].filter((e): e is [string, RaiseMark] => e[1] !== 'offer'));
+  const total = h('p', { id: 'pay-total', class: 'num', role: 'status', 'aria-atomic': 'true' });
+  const send = h('button', { id: 'pay-apply', class: 'primary', onclick: () => sendRaiseAnswers(l.key, ids, toSend()) }, 'Send it back signed') as HTMLButtonElement;
+  const all = open.length > 1 ? h('button', { id: 'pay-all', class: 'link', onclick: () => { for (const id of ids) marks.set(id, 'pay'); focusAfter = 'pay-all'; render(); } }, 'Raise them all') : null;
+  const line = (m: Man, label: string, t: { guarantee: number; points: number }, cls?: string) => h('tr', { class: cls }, h('th', { scope: 'row' }, label), h('td', { class: 'num' }, dollars(t.guarantee)), h('td', { class: 'num' }, pointsText(t.points)), h('td', { class: 'num worth' }, dollars(comesTo(t, m.talk!.ask.perPoint))));
+  const table = (m: Man, ...more: Child[]) => h('table', { class: 'ib-terms talks' }, h('thead', {}, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, 'A week'), h('th', { scope: 'col' }, 'Points'), h('th', { scope: 'col' }, 'Comes to'))),
+    h('tbody', {}, line(m, `${m.x.His} deal now`, m.deal), line(m, `What ${m.x.he} asks`, m.talk!.ask), more));
+  const says = (m: Man, how: 'took' | 'torn' | 'named', price: { guarantee: number; points: number }) => h('blockquote', { class: 'ib-says' }, h('p', {}, `“${raiseWords(how, `${m.deal.endsWeek}/${m.id}`, price as never, dollars, pointsText)}”`), h('cite', {}, shortName(m.id)));
+  const facts = (m: Man) => {
+    const again = week + TALKS[1].NO_WEEKS;
+    return { now: `${dollars(m.deal.guarantee)} a week`, until: `${MONTH_NAMES[nightDate(m.deal.endsWeek, 'Sat').getUTCMonth()]} ${nightDate(m.deal.endsWeek, 'Sat').getUTCFullYear()}`, again: again + 4 < m.deal.endsWeek ? MONTH_NAMES[nightDate(again, 'Mon').getUTCMonth()]! : null, owed: m.deal.owed ?? 0, tight: !canCarry(g.world.history, m.talk!.ask.guarantee - m.deal.guarantee, payrollOf(g.world.economy!, C)) };
+  };
+  const costs = (m: Man, say: 'pay' | 'offer' | 'no' | 'leave') => raiseCosts(say, m.x, facts(m), dollars);
+  const more = (m: Man) => `+${dollars(m.talk!.ask.guarantee - m.deal.guarantee)} a week`;
+
+  /** The offer's own lines: two figures, what he'd make of them, and the button that puts it to him. */
+  const offerBlock = (m: Man): { table: HTMLElement; ask: HTMLElement[] } => {
+    const talk = m.talk!, ask = { guarantee: talk.ask.guarantee, points: offerablePoints(talk.ask.points) };
+    const held = markOn(`offer|${l.key}|${m.id}`, () => ({ guarantee: Math.ceil((m.deal.guarantee + ask.guarantee) / 200), points: Math.min(ask.points, m.room > 0 ? offerablePoints(m.room) : ask.points) }));
+    const said = h('p', { id: `raise-line-${m.id}`, 'aria-live': 'polite' }), worth = h('span', {});
+    const terms = () => ({ guarantee: Math.round(held.v.guarantee * 100), points: held.v.points });
+    const make = h('button', { class: 'primary', id: `raise-make-${m.id}`, 'aria-describedby': said.id, onclick: () => {
+      const t = terms(), offer = { guarantee: t.guarantee as Cents, points: t.points };
+      if (raiseRead(talk, offer, m.room, m.x, dollars).problem) return;
+      const reply = raiseReply(talk, offer, m.room);
+      putRaise(l.key, { id: m.id, say: 'offer', ...offer, ...(reply.says === 'takes' ? { deal: offer } : reply.says === 'no' ? { torn: true as const } : {}) });
+    } }, 'Make the offer') as HTMLButtonElement;
+    const patch = () => {
+      const t = terms(), a = raiseRead(talk, t, m.room, m.x, dollars);
+      said.className = a.problem ? 'error' : '';
+      said.replaceChildren(a.problem ? `${Cap(a.problem)}.` : a.line!, a.risk ? ' ' : '', a.risk ? h('b', { class: 'warn' }, a.risk) : '');
+      make.disabled = a.problem !== null;
+      worth.textContent = Number.isFinite(t.guarantee) && Number.isFinite(t.points) ? dollars(comesTo(t, talk.ask.perPoint)) : '';
+    };
+    const field = (id: string, label: string, key: 'guarantee' | 'points', by: number) => h('label', {}, h('span', { class: 'visually-hidden' }, `${label} for ${m.name}`), key === 'guarantee' ? '$' : null,
+      h('input', { type: 'number', id, min: by, step: by, value: String(held.v[key]), 'aria-describedby': said.id, oninput: (e: Event) => { held.v = { ...held.v, [key]: Number((e.target as HTMLInputElement).value) }; patch(); } }));
+    patch();
+    return { table: table(m, h('tr', { class: 'you' }, h('th', { scope: 'row' }, 'What you’ll pay'), h('td', { class: 'num' }, field(`raise-pay-${m.id}`, 'Dollars a week', 'guarantee', 1)), h('td', { class: 'num' }, field(`raise-points-${m.id}`, 'Points', 'points', 0.01)), h('td', { class: 'num worth' }, worth))),
+      ask: [said, h('div', { class: 'rt-act' }, make)] };
+  };
+  /** An offer has gone to him: what he said, and his last price while that's still open. */
+  const answered = (m: Man, a: Extract<RaiseAnswer, { say: 'offer' }>): Child[] => {
+    const last = m.talk!.last(m.room), how = a.torn ? 'torn' as const : a.deal && !a.last ? 'took' as const : 'named' as const;
+    const put = (word: 'pay' | 'leave') => putRaise(l.key, { id: a.id, say: 'offer', guarantee: a.guarantee, points: a.points, last: word, ...(word === 'pay' ? { deal: { guarantee: last.guarantee, points: last.points } } : {}) }, true);
+    return [says(m, how, how === 'took' ? a.deal! : last), table(m, line(m, how === 'took' ? 'What he signed for'.replace('he', m.x.he) : 'What you offered', a, how === 'took' ? 'you' : undefined), how === 'named' ? line(m, `${m.x.His} last price`, last, 'you last') : null),
+      how === 'took' ? h('p', {}, 'A new deal for a year. It starts when the week runs.')
+      : how === 'torn' ? h('p', {}, `${m.x.He} works on for what ${m.x.he} has, thinks less of you, and wants more when ${m.x.his} deal is up.`)
+      : a.last === 'pay' ? h('p', {}, `You’ll pay it: ${dollars(last.guarantee)} a week and ${pointsText(last.points)} points for a year, from when the week runs.`)
+      : a.last === 'leave' ? h('p', {}, `You left it on the table. ${m.x.He} counts that as a no.`)
+      : [h('p', { class: 'note' }, `Run the week without an answer and ${m.x.he} counts it as a no. ${costs(m, 'no')}`),
+        h('div', { class: 'rt-act' }, h('button', { class: 'primary', id: `raise-last-${m.id}`, onclick: () => put('pay') }, `Pay ${dollars(last.guarantee)}`), h('button', { class: 'link red', id: `raise-refuse-${m.id}`, onclick: () => put('leave') }, `Leave ${m.x.him} on ${m.x.his} old deal`))]];
+  };
+  const row = (m: Man): HTMLElement => {
+    const { id, name, deal, x, state, renewalWeek } = m;
+    const late = h('small', {}, m.sore ? h('b', { class: 'error' }, 'Sore. ') : null, `Behind for ${deal.weeksShort} ${deal.weeksShort === 1 ? 'week' : 'weeks'}.`, tradeCredit(deal) ? ` ${tradeCredit(deal)}` : '');
+    const head = (note: Child) => h('div', { class: 'ib-raise' }, face(id, 40), h('span', {}, h('b', {}, name), late), note);
+    if (!m.talk) return h('li', { 'data-id': id }, head(h('span', { class: 'note' }, state === 'none' ? namesFor(officeNow(), 'release').includes(id) ? 'Being released this week' : 'No raise due' : state === 'before-office' && step?.kind === 'decision' && step.decision.kind === 'renewal' ? 'After the contract' : state === 'raise' || state === 'raised' || state === 'answered' ? 'No raise due' : fixLine(state, renewalWeek))));
+    const item = (...kids: Child[]) => h('li', { 'data-id': id, id: `raise-row-${id}`, tabindex: -1 }, head(h('span', { class: 'num' }, more(m))), kids);
+    if (m.answer?.say === 'offer') return item(answered(m, m.answer));
+    // One man: the terms, his three choices, then the offer's own button where the letter is signed. A group keeps each man's together.
+    const under = h('div', { class: 'rt-under' }), after = h('div', { class: 'rt-under' });
+    const show = () => {
+      const say = marks.get(id), offer = say === 'offer' ? offerBlock(m) : null;
+      if (many) { under.replaceChildren(...(offer ? [offer.table, ...offer.ask] : [h('p', { class: 'note' }, costs(m, say === 'pay' || say === 'no' ? say : 'leave'))])); return; }
+      under.replaceChildren(offer?.table ?? table(m));
+      after.replaceChildren(...(offer?.ask ?? []));
+    };
+    const pick = (v: RaiseMark | 'offer' | 'leave') => { if (v === 'leave') marks.delete(id); else marks.set(id, v); show(); update(); };
+    show();
+    const ask = m.talk.ask, now = `${dollars(deal.guarantee)} and ${pointsText(deal.points)} points now. ${x.He} asks ${dollars(ask.guarantee)} and ${pointsText(ask.points)}.`;
+    if (many) return item(h('p', { class: 'num rt-now' }, now), penChoice(`Your answer to ${name}`, 'ib-rings rt-picks', [
+      { value: 'pay' as const, id: `pay-pick-${id}`, body: 'Give it' }, { value: 'offer' as const, id: `raise-offer-${id}`, body: 'Offer less' }, { value: 'no' as const, id: `raise-no-${id}`, body: `Say no` }, { value: 'leave' as const, id: `raise-leave-${id}`, body: 'Leave it' },
+    ], 'ring', marks.get(id) ?? 'leave', pick), under);
+    const told = (title: string, say: 'pay' | 'offer' | 'no') => h('span', {}, h('b', {}, title), h('small', {}, costs(m, say)));
+    return item(under, penChoice(`Your answer to ${name}`, 'ib-tell rt-tell', [
+      { value: 'pay' as const, id: `pay-pick-${id}`, body: told(`Give ${x.him} the raise`, 'pay') }, { value: 'offer' as const, id: `raise-offer-${id}`, body: told('Offer less', 'offer') }, { value: 'no' as const, id: `raise-no-${id}`, body: told('Say no', 'no') },
+    ], 'cross', marks.get(id) ?? null, pick), after);
+  };
+  const list = h('ul', { id: 'underpaid-list', class: 'rt-list' }, men.map(row));
+  function update(): void {
+    const say = toSend(), up = open.filter((m) => say.get(m.id) === 'pay'), no = open.filter((m) => say.get(m.id) === 'no').length, n = up.length;
+    const figures = office.pointLimit && o ? rosterFigures(office, { ...o, ...answerRaises(o, ids, say) }) : null, over = !!figures?.stopped && n > 0;
+    const sum = up.reduce((s, m) => s + m.talk!.ask.guarantee - m.deal.guarantee, 0), changed = ids.some((id) => say.get(id) !== given.get(id));
+    total.className = over ? 'num error' : 'num';
+    if (over) total.replaceChildren(`${figures!.room}. Give fewer raises, or make room on the roster. `, capWay(figures!.raiseTo, office.pointLimit!, setPointsCap, 'pay-apply') ?? '');
+    else total.textContent = [n ? `${Cap(fewWords(n))} ${n === 1 ? 'raise' : 'raises'} for a year: +${dollars(sum)} a week, from when the week runs.` : '', no ? `${Cap(fewWords(no))} ${no === 1 ? 'no' : 'noes'}.` : '',
+      !n && !no && given.size ? 'Nothing after all: the letter goes back unanswered.' : ''].filter(Boolean).join(' ');
+    total.hidden = !over && !total.textContent;
+    send.textContent = !n && !no && given.size ? 'Take it all back' : 'Send it back signed';
+    send.disabled = over || !changed;
+    // One man, one offer on the table: its own button sends it.
+    send.hidden = !many && marks.get(open[0]?.id ?? '') === 'offer';
+  }
+  update();
+  const file = l.waiting || l.stamp ? null : h('button', { class: 'primary', id: `ib-file-${domId(l.key)}`, onclick: () => filePiece(l.key, true) }, 'File it'), solo = !many && open[0] && !given.size ? open[0] : null;
+  return h('div', { class: 'ib-raises rt' }, h('div', { class: 'ib-legend' }, h('h4', {}, many ? 'An answer for each of them' : 'Your answer'), all), list, open.length ? total : null,
+    paperFoot(l.key, open.length ? send : file, l.stamp ? 'Put it back on the spike' : 'Leave it for now', helpCard('raise-help', 'How raises work', raiseTalkHelp(TALKS[1].NO_WEEKS))),
+    solo ? h('p', { class: 'note', id: 'raise-wait' }, costs(solo, 'leave')) : null);
+}
+/** The letter a man's raise is asked in, opened from his row on the Roster; null when he hasn't one this week. */
+function openRaiseLetter(id: string): (() => void) | null {
+  if (!talksOn()) return null;
+  const key = underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.people.some((p) => p.id === id))?.key;
+  return key ? () => { view = 'inbox'; inboxOpen = key; dropPanel(); dialogFor = null; focusAfter = `inbox-${domId(key)}`; render(); } : null;
+}
+/** One man's answer goes on the Office's list, and the letter stays open for what he says. */
+function putRaise(key: string, a: RaiseAnswer, done = false): void {
+  if (done) sendOff(document.getElementById(`inbox-${domId(key)}`), 'signed');
+  if (!officeFromDesk((o) => ({ raises: (o.raises ?? []).filter((id) => id !== a.id), raiseTalks: [...(o.raiseTalks ?? []).filter((x) => x.id !== a.id), a].sort((p, q) => (p.id < q.id ? -1 : 1)) }))) return;
+  const l = deskLettersNow().find((x) => x.key === key), stay = !done || !!l?.waiting;
+  inboxOpen = stay ? key : null;
+  focusAfter = stay ? `raise-row-${a.id}` : nextOnDesk(key);
+  render();
+}
+/** The letter goes back with a raise or a no beside each name that has one. */
+function sendRaiseAnswers(key: string, ids: readonly string[], marks: ReadonlyMap<string, RaiseMark>): void {
+  if (marks.size) sendOff(document.getElementById(`inbox-${domId(key)}`), 'sent');
+  if (!officeFromDesk((o) => answerRaises(o, ids, marks))) return;
+  marked = null;
+  fileMail(key, marks.size > 0);
+  const waits = !!deskLettersNow().find((x) => x.key === key)?.waiting && marks.size > 0;
+  inboxOpen = waits ? key : null;
+  focusAfter = waits ? `inbox-${domId(key)}` : marks.size ? nextOnDesk(key) : `inbox-row-${domId(key)}`;
+  render();
+}
+/** Take a raise letter's answers back off the spike, where any of them can still be changed. */
+function raiseTakeBack(key: string): (() => void) | null {
+  const ids = (underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.key === key)?.people ?? []).map((p) => p.id), o = officeNow();
+  if (!ids.some((id) => raiseSaid(o, id) && !raiseSettled(o?.raiseTalks?.find((a) => a.id === id)))) return null;
+  return () => {
+    if (!officeFromDesk((d) => takenBack(d, ids))) return;
+    marked = null;
+    fileMail(key, false);
+    focusAfter = `inbox-row-${domId(key)}`;
+    render();
+  };
 }
 /** The Office as it stands: its draft while it's open, else its answer. */
 const officeNow = (): OwnerDraft | OwnerDecisions | undefined => ((d) => (d ? weekOfficeDraft(d) : game!.answers.owner))(officeStep());
@@ -9437,8 +9616,9 @@ function partyTo(l: DeskLetter): Party {
 }
 /**
  * A renewal as the contract itself (I521): the old terms, his ask, and the line you write in. It starts at the ask, so
- * signing it as it lies takes the ask; write in less and signing it is an offer he can turn down. Answered, it shows what
- * went in. Null when the week can't say what was asked: the memo stands in for it.
+ * signing it as it lies takes the ask; write in less and signing it is an offer he can turn down. In salary talks (D253)
+ * he says why he asks it, each line shows what it comes to at his gates, and an offer that isn't enough brings the paper
+ * back with his last price on it: pay it, or let him go. Answered, it shows what went in. Null when the week can't say what was asked: the memo stands in for it.
  */
 function contractPaper(l: DeskLetter, elId: string): HTMLElement | null {
   const d = step?.kind === 'decision' && step.decision.kind === 'renewal' && step.decision.key === l.key && !l.stamp ? step.decision : null;
@@ -9446,79 +9626,97 @@ function contractPaper(l: DeskLetter, elId: string): HTMLElement | null {
   if (!s) return null;
   const id = s.wrestlerId, x = pro(id), t = PAYROLL[d?.view.pointLimit ? 2 : 1], p = partyTo(l), said = game!.answers.renewals?.[l.key];
   const title = game!.world.promotion?.title?.name ?? 'championship', ask = { guarantee: s.ask.guarantee / 100, points: offerablePoints(s.ask.points) };
-  const row = (label: string, pay: Child, points: Child, cls?: string) => h('tr', { class: cls }, h('th', { scope: 'row' }, label), h('td', { class: 'num' }, pay), h('td', { class: 'num' }, points));
-  const terms = (...rows: Child[]) => h('table', { class: 'ib-terms', id: d ? 'deal-terms' : undefined }, h('thead', {}, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, 'A week'), h('th', { scope: 'col' }, 'Points'))),
-    h('tbody', {}, row(`${x.His} deal now`, dollars(s.deal.guarantee), pointsText(s.deal.points)), row(`What ${x.he} asks`, dollars(s.ask.guarantee), pointsText(s.ask.points)), rows));
-  const page = (...kids: Child[]) => h('article', { class: 'paper paper-contract item', id: elId, tabindex: -1, 'aria-label': `Contract for ${p.billed}` }, kids);
-  const opening = [h('h3', {}, 'Agreement'), h('p', {}, 'between ', h('b', {}, p.office), ' and ', h('b', {}, p.legal), p.legal === p.billed ? null : [', billed as ', h('b', {}, p.billed), ','], ' for fifty-two weeks. ', l.stamp ? null : `${x.His} old deal runs out this week.`)];
+  const talk = s.talk, last = s.last, worthOf = (t: { guarantee: number; points: number }) => (talk ? dollars(comesTo(t, talk.perPoint)) : null);
+  const row = (label: string, pay: Child, points: Child, cls?: string, worth?: Child) => h('tr', { class: cls }, h('th', { scope: 'row' }, label), h('td', { class: 'num' }, pay), h('td', { class: 'num' }, points), talk ? h('td', { class: 'num worth' }, worth) : null);
+  const line1 = (label: string, t: { guarantee: number; points: number }, cls?: string) => row(label, dollars(t.guarantee), pointsText(t.points), cls, worthOf(t));
+  const terms = (...rows: Child[]) => h('table', { class: `ib-terms${talk ? ' talks' : ''}`, id: d ? 'deal-terms' : undefined }, h('thead', {}, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, 'A week'), h('th', { scope: 'col' }, 'Points'), talk ? h('th', { scope: 'col' }, 'Comes to') : null)),
+    h('tbody', {}, line1(`${x.His} deal now`, s.deal), line1(`What ${x.he} asks`, s.ask), rows));
+  const page = (...kids: Child[]) => h('article', { class: 'paper paper-contract item', id: elId, tabindex: -1, 'aria-label': `Contract for ${p.billed}${talk && l.stamp ? `: ${l.stamp}` : ''}` }, kids);
+  const opening = [h('h3', {}, 'Agreement'), h('p', {}, 'between ', h('b', {}, p.office), ' and ', h('b', {}, p.legal), p.legal === p.billed ? null : [', billed as ', h('b', {}, p.billed), ','], ` for ${(last?.offer ?? (said?.kind === 'counter' ? said : null))?.weeks ? 'twenty-six' : 'fifty-two'} weeks. `, l.stamp ? null : `${x.His} old deal runs out this week.`)];
+  // What he says for himself: why he asks it, the least he'd sign for, or his answer to an offer.
+  const says = (words: string) => h('blockquote', { class: 'ib-says', id: d ? 'renewal-says' : undefined }, h('p', {}, `“${words}”`), h('cite', {}, shortName(id)));
+  const peer = talk?.reasons.find((r) => r.kind === 'peer')?.id;
+  const saysNow = !talk ? null : says(last ? lastWords(last.price, s.mood, l.key, dollars, pointsText)
+    : askWords(talk.reasons, peer ? { peer: { name: shortName(peer), pay: dollars(game!.world.wrestlers[peer]?.deal?.guarantee ?? 0), he: pro(peer).he } } : {}, l.key));
   if (!d) {
-    const paid = said?.kind === 'accept' ? s.ask : said?.kind === 'counter' ? said : null;
-    return page(opening, terms(paid ? row('What you wrote', dollars(paid.guarantee), pointsText(paid.points), 'you') : null), h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${l.stamp}` }, l.stamp), renewalGroup(l.key), paperFoot(l.key, null, 'Put it back on the spike'));
+    const paid = said?.kind === 'accept' ? s.ask : said?.kind === 'counter' ? said : null, settled = talkSettled(l.key), next = settled ? nextOwed() : undefined;
+    return page(opening, settled ? says(answerWords(talkedTo(id).left, l.key)) : saysNow, terms(paid ? line1('What you wrote', paid, 'you') : null, last ? line1(`${x.His} last price`, last.price, 'you') : null), h('p', { class: 'reply-stamp', 'aria-label': `Stamped: ${l.stamp}` }, l.stamp), renewalGroup(l.key),
+      paperFoot(l.key, next ? h('button', { class: 'primary', id: 'contract-next', onclick: () => openPaper(next.key) }, `Open ${next.kind === 'renewal' ? 'the next contract' : 'the next letter'}`) : null, settled ? 'Put it on the spike' : 'Put it back on the spike'));
   }
-  const p0 = d.proposal, room = renewalRoom(d.view, id), above = s.ask.points > room;
+  const p0 = d.proposal, room = renewalRoom(d.view, id), above = (last?.price ?? s.ask).points > room;
   // The owner's own cap (I525), when it leaves him less room than the game does: how far it would have to go to carry his ask.
   const cap = d.view.pointsCap, capped = cap !== undefined && cap < d.view.pointLimit!, noRoom = room > 0 ? undefined : capped ? 'cap' as const : 'limit' as const;
-  const raise = capped && above ? capWay(Math.min(d.view.pointLimit!, Math.ceil(sumPoints([cap, -room, s.ask.points]))), d.view.pointLimit!, setPointsCap, 'renewal-accept') : null;
-  type Terms = { guarantee: number; points: number };
+  const raise = capped && above ? capWay(Math.min(d.view.pointLimit!, Math.ceil(sumPoints([cap, -room, (last?.price ?? s.ask).points]))), d.view.pointLimit!, setPointsCap, 'renewal-accept') : null;
+  type Terms = { guarantee: number; points: number; weeks?: 26 };
   const current = () => draftFor<Terms>(d.key, () => ask);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   // What's written in, what's wrong with it, and what the office makes of it.
   const assess = (c: Terms) => {
-    const offer = { guarantee: Math.round(c.guarantee * 100), points: c.points }, full = isTheAsk(s.ask, offer);
-    if (full) return { offer, full, problem: null, read: above ? null : `That’s ${x.his} ask, and ${x.he} signs.` };
+    const offer = { guarantee: Math.round(c.guarantee * 100), points: c.points, ...(talk?.short && c.weeks ? { weeks: c.weeks } : {}) }, full = !offer.weeks && isTheAsk(s.ask, offer), risk = null as string | null;
+    if (full) return { offer, full, problem: null, read: above ? null : `That’s ${x.his} ask, and ${x.he} signs.`, risk };
     const problem = d.view.pointLimit && offer.points !== offerablePoints(offer.points) ? 'offer points to the nearest hundredth'
       : offer.points > room ? noRoom ? capped ? 'your cap is full' : 'there are no points left' : `only ${pointsText(room)} points ${capped ? 'fit under your cap' : 'are available'}`
-      : counterProblem(s.ask, offer)?.replaceAll('his ask', 'the ask') ?? null;
+      : (talk ? offerProblem(s.ask, offer, talk.short)?.replace('sign him at his ask instead', `write in ${x.his} ask and sign`).replaceAll('his ask', `${x.his} ask`) : counterProblem(s.ask, offer)?.replaceAll('his ask', 'the ask')) ?? null;
+    if (talk) { const said = problem ? null : offerRead(s.ask, talk, offer as never, x, dollars); return { offer, full, problem, read: said?.line ?? null, risk: said?.risk ?? null }; }
     const est = problem ? null : counterEstimate(s.ask, { guarantee: offer.guarantee, points: counterPoints(s.ask, offer.points) } as never, s.mood, t);
     const read = !est ? null
       : `Less than ${x.he} asks. ${level() === 'easy' ? `The office reckons ${x.he}’d take it about ${pct(est.mid)} of the time.`
       : level() === 'standard' ? `The office reckons ${x.he}’d take it somewhere between ${pct(est.low)} and ${pct(est.high)} of the time.`
       : `${bookerName()}: “${est.mid >= 0.7 ? `${x.He}’ll take that.` : est.mid >= 0.4 ? `${x.He} might take that. ${x.He} might not.` : `${x.He} won’t take that.`}”`}`;
-    return { offer, full, problem, read };
+    return { offer, full, problem, read, risk };
   };
   type Read = ReturnType<typeof assess>;
   // A held offer says why beside it, with a link back to the figures (audit pass 2).
   const lineOf = (a: Read) => a.problem ? h('p', { class: 'error', id: 'counter-problem' }, `${Cap(a.problem)}. `,
-    h('button', { type: 'button', class: 'link', id: 'counter-fix', onclick: () => document.getElementById('counter-guarantee')?.focus() }, 'Change the offer')) : h('p', { id: 'counter-read' }, a.read);
+    h('button', { type: 'button', class: 'link', id: 'counter-fix', onclick: () => document.getElementById('counter-guarantee')?.focus() }, 'Change the offer')) : h('p', { id: 'counter-read' }, a.read, a.risk ? [' ', h('b', { class: 'warn', id: 'counter-risk' }, a.risk)] : null);
   const choose = (r: RenewalAnswer, how: 'signed' | 'torn') => {
-    sendOff(document.getElementById(elId), how);
-    answerOnLetter(d.key, (a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
+    // An offer is his to answer, and the paper stays for it; anything else settles it, and the paper goes on the spike.
+    const offered = !!talk && !last && r.kind === 'counter';
+    if (!offered) sendOff(document.getElementById(elId), how);
+    answerOnLetter(d.key, (a) => ({ ...a, renewals: { ...a.renewals, [d.key]: answerTo(a.renewals?.[d.key], d, r) } }), offered);
   };
   const line = h('div', { id: 'counter-line', 'aria-live': 'polite' });
   // One line to sign on. At the ask it takes the ask; under it, it makes the offer. Each is its own button, one shown at a time.
   const accept = h('button', { class: 'ib-sign', id: 'renewal-accept', disabled: above, 'aria-describedby': above ? 'renewal-room' : null, onclick: () => choose({ kind: 'accept' }, 'signed') }, h('span', {}, 'Sign here'),
-    h('span', { class: 'visually-hidden' }, `: ${dollars(s.ask.guarantee)} a week and ${pointsText(s.ask.points)} points, ${x.his} ask`)) as HTMLButtonElement;
-  const counter = h('button', { class: 'ib-sign', id: 'renewal-counter', 'aria-describedby': 'counter-line', onclick: () => { const a = assess(current()); if (!a.problem) choose({ kind: 'counter', guarantee: a.offer.guarantee as never, points: a.offer.points }, 'signed'); } }) as HTMLButtonElement;
+    h('span', { class: 'visually-hidden' }, `: ${dollars((last?.price ?? s.ask).guarantee)} a week and ${pointsText((last?.price ?? s.ask).points)} points, ${x.his} ${last ? 'last price' : 'ask'}`)) as HTMLButtonElement;
+  const counter = h('button', { class: 'ib-sign', id: 'renewal-counter', 'aria-describedby': 'counter-line', onclick: () => { const a = assess(current()); if (!a.problem) choose({ kind: 'counter', guarantee: a.offer.guarantee as never, points: a.offer.points, ...(a.offer.weeks ? { weeks: 26 } : {}) }, 'signed'); } }) as HTMLButtonElement;
+  const worth = talk ? h('span', { id: 'counter-worth' }) : null;
   const patch = () => {
     const a = assess(current());
     line.replaceChildren(lineOf(a));
-    accept.hidden = !a.full;
+    accept.hidden = !last && !a.full;
     counter.hidden = a.full;
     counter.disabled = a.problem !== null;
-    counter.replaceChildren(h('span', {}, 'Sign the offer'), h('span', { class: 'visually-hidden' }, a.problem ? '' : `: ${dollars(a.offer.guarantee)} a week and ${pointsText(a.offer.points)} points`));
+    if (worth) worth.textContent = Number.isFinite(a.offer.guarantee) && Number.isFinite(a.offer.points) ? worthOf(a.offer) : '';
+    counter.replaceChildren(h('span', {}, talk ? 'Make the offer' : 'Sign the offer'), h('span', { class: 'visually-hidden' }, a.problem ? '' : `: ${dollars(a.offer.guarantee)} a week and ${pointsText(a.offer.points)} points`));
   };
   // Writing keeps the draft and patches the line and the button in place, so one press signs (salary review P2).
   const write = (next: Partial<Terms>) => { setDraft(d.key, { ...current(), ...next }, false); patch(); };
   const input = (id2: string, label: string, value: number, max: number, stepBy: number, key: keyof Terms) => h('label', {}, h('span', { class: 'visually-hidden' }, label), key === 'guarantee' ? '$' : null,
-    h('input', { type: 'number', id: id2, min: stepBy, step: stepBy, max, value: String(value), 'aria-describedby': 'counter-line', oninput: (e: Event) => write({ [key]: Number((e.target as HTMLInputElement).value) }) })) as HTMLElement;
+    h('input', { type: 'number', id: id2, min: stepBy, step: stepBy, ...(talk ? {} : { max }), value: String(value), 'aria-describedby': 'counter-line', oninput: (e: Event) => write({ [key]: Number((e.target as HTMLInputElement).value) }) })) as HTMLElement;
   const draft = current(), pay = input('counter-guarantee', 'Dollars a week', draft.guarantee, ask.guarantee, 1, 'guarantee'), pts = input('counter-points', 'Points', draft.points, ask.points, 0.01, 'points');
+  // Half a year, where he's past his best and could be offered one (D253).
+  const term = talk?.short && !last ? h('fieldset', { class: 'ib-term' }, h('legend', {}, 'For'), ([['year', 'A year', undefined], ['half', 'Half a year', 26]] as const).map(([k, words, weeks]) =>
+    h('label', {}, h('input', { type: 'radio', name: 'offer-weeks', id: `offer-${k}`, checked: draft.weeks === weeks, onchange: () => write({ weeks: weeks as never }) }), ' ', words))) : null;
   const his = p0.kind === 'counter' ? h('button', { class: 'link', id: 'renewal-advice', onclick: () => {
     pay.querySelector('input')!.value = String(p0.guarantee / 100);
     pts.querySelector('input')!.value = String(p0.points);
-    write({ guarantee: p0.guarantee / 100, points: p0.points });
+    if (term) (term.querySelector(p0.weeks ? '#offer-half' : '#offer-year') as HTMLInputElement).checked = true;
+    write({ guarantee: p0.guarantee / 100, points: p0.points, weeks: p0.weeks as never });
     counter.focus({ preventScroll: true });
   } }, `Write in ${bookerShort(bookerName())}’s figures`) : null;
-  const help = renewalHelp({ term: t.TERM }), credit = tradeCredit({ ...s.deal, worth: s.ask.guarantee });
+  const help = talk ? talkHelp({ term: t.TERM, short: talk.short }) : renewalHelp({ term: t.TERM }), credit = tradeCredit({ ...s.deal, worth: s.ask.guarantee });
   if (credit) {
     const short = isShort(shortfall(judgedWorth(s.ask.guarantee, s.deal), s.deal.guarantee), t);
     help.unshift({ title: 'The opening deal', text: credit + (short ? ' The guarantee still falls short.' : ' The guarantee counts as fair pay.') + ' The trade ends at renewal.' });
   }
   patch();
-  return page(h('aside', { class: 'ib-note', id: 'renewal-note' }, h('i', { class: 'ib-clip', 'aria-hidden': 'true' }), h('p', { class: 'hand' }, `${plainName(renewalAdvice(p0, x, dollars, pointsText, noRoom))} ${x.He} seems ${MOOD_WORDS[s.mood]}.`), h('p', { class: 'hand' }, bookerShort(bookerName())), his), opening,
-    h('div', { id: 'renewal' }, terms(row('What you’ll pay', pay, pts, 'you')), line,
+  const advice = talk ? talkAdvice(p0, !!last, x, dollars, pointsText, noRoom) : renewalAdvice(p0, x, dollars, pointsText, noRoom);
+  return page(h('aside', { class: 'ib-note', id: 'renewal-note' }, h('i', { class: 'ib-clip', 'aria-hidden': 'true' }), h('p', { class: 'hand' }, `${plainName(advice)} ${x.He} seems ${MOOD_WORDS[s.mood]}.`), h('p', { class: 'hand' }, bookerShort(bookerName())), his), opening, saysNow,
+    h('div', { id: 'renewal' }, last ? terms(line1('What you offered', last.offer), line1(`${x.His} last price`, last.price, 'you last')) : terms(row('What you’ll pay', pay, pts, 'you', worth)), term, last ? null : line,
       d.view.pointLimit ? h('p', { id: 'renewal-room', class: above ? 'error' : 'note' }, noRoom ? capped ? `Your cap of ${cap} is full, with the old deal’s points counted back in.` : 'No points are left, with the old deal’s counted back in.' : `${pointsText(room)} points ${capped ? `fit under your cap of ${cap}` : 'available'}, including the old deal. One point pays 1% of the gate on nights worked.${above ? capped ? ' The ask doesn’t fit: write in fewer.' : ' The ask exceeds the limit: write in fewer.' : ''}`, raise ? [' ', raise] : null) : null,
-      h('p', { class: 'note', id: 'deal-change' }, payrollLine(s.ask.guarantee - s.deal.guarantee, s.committed ?? 0, dollars)),
-      h('div', { class: 'ib-line' }, accept, counter, h('small', {}, `For ${p.office}`)),
+      h('p', { class: 'note', id: 'deal-change' }, payrollLine((last?.price ?? s.ask).guarantee - s.deal.guarantee, s.committed ?? 0, dollars, last ? `${x.his} price` : 'the ask')),
+      h('div', { class: 'ib-line' }, accept, last ? null : counter, h('small', {}, `For ${p.office}`)),
       paperFoot(l.key, h('button', { class: 'link red', id: 'renewal-let-go', onclick: () => choose({ kind: 'let_go' }, 'torn') }, `Tear it up and let ${x.him} go`), 'Leave it for now', helpCard('renewal-help', 'How renewals work', help)),
       h('p', { class: 'note', id: 'renewal-gone' }, `Torn up, ${x.he} works this week as advertised, on ${x.his} old deal, and leaves at the end of it.${s.holdsTitle ? ` The ${title} is vacated when ${x.he} goes.` : ''}`),
       renewalGroup(l.key), h('details', { class: 'files' }, h('summary', {}, `Your file on ${x.him}`), fileOn(d.view, id)), letterMenu(d.key)));
@@ -12094,7 +12292,7 @@ function receipt(): ReceiptRow[] {
   const rows: ReceiptRow[] = [];
   for (const [key, r] of Object.entries(a.renewals ?? {})) {
     const id = key.slice('renewal:'.length).split('/')[0]!;
-    rows.push({ what: `${nameOf(id)}'s deal`, key, mine: mine(key, r), detail: r.kind === 'accept' ? `sign at ${pro(id).his} ask` : r.kind === 'let_go' ? `let ${pro(id).him} go` : `offer ${dollars(r.guarantee)} a week and ${pointsText(r.points)} points` });
+    rows.push({ what: `${nameOf(id)}'s deal`, key, mine: mine(key, r), detail: r.kind === 'accept' ? `sign at ${pro(id).his} ask` : r.kind === 'let_go' ? `let ${pro(id).him} go` : g.world.economy?.talks ? talkStamp(r, talkedTo(id), dollars, pointsText).toLowerCase() : `offer ${dollars(r.guarantee)} a week and ${pointsText(r.points)} points` });
   }
   if (a.owner) {
     const o = a.owner, b = o.eventBudget;
@@ -12158,12 +12356,18 @@ function decisionPanel(d: Decision): Child {
 // ---- the office ---------------------------------------------------------------------
 
 
+/** The Office's words for answers under salary talks: who signed for less than he asked, and who was told no (D257). */
+function raiseLines(talks: readonly RaiseAnswer[]): string[] {
+  const by = (...said: RaiseSaid[]) => listNames(talks.filter((a) => said.includes(raiseSaid({ raiseTalks: [a] }, a.id))).map((a) => nameOf(a.id)));
+  const deals = talks.flatMap((a) => (a.say === 'offer' && a.deal ? [`raise ${nameOf(a.id)} to ${dollars(a.deal.guarantee)}`] : [])), no = by('no', 'torn'), wait = by('named');
+  return [...deals, ...(no ? [`no raise for ${no}`] : []), ...(wait ? [`${wait}’s last price unanswered`] : [])];
+}
 const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ ...(p.commission ? { commission: { name: p.commission.name, crowning: p.commission.crowning } } : {}), ...(p.saturdayPrice !== undefined ? { sat: p.saturdayPrice, ...(p.saturdayBy === 'office' ? { satOffice: true } : {}) } : {}), price: p.ticketPrice, hire: null, release: null, own: true, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
 /** The Office's draft from a decision already made (D180), so Change reopens it as it was set. */
 const ownerDraftOf = (o: OwnerDecisions): OwnerDraft => ({
   ...ownerInit(o), ...choices(namesFor(o, 'hire'), namesFor(o, 'release')),
   ...(o.eventBudgetChange ? { prodChange: Math.round(o.eventBudgetChange.production / 100), promoChange: Math.round(o.eventBudgetChange.promotion / 100) } : {}),
-  ...(o.turns?.length ? { turns: [...o.turns] } : {}), ...(o.raises?.length ? { raises: [...o.raises] } : {}),
+  ...(o.turns?.length ? { turns: [...o.turns] } : {}), ...(o.raises?.length ? { raises: [...o.raises] } : {}), ...(o.raiseTalks?.length ? { raiseTalks: [...o.raiseTalks] } : {}),
   ...(o.television ? { television: o.television } : {}),
   ...(o.visitor ? { visitor: visitorDraftOf(o.visitor) } : {}),
   ...(o.bids ? { bids: bidsDraftOf(o.bids) } : {}),
@@ -12204,6 +12408,7 @@ function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft)
     ...(eventAdjustRates(d.view.calendar, C).raise > 0 && ((o.prodChange ?? 0) !== 0 || (o.promoChange ?? 0) !== 0) ? { eventBudgetChange: { production: Math.round(o.prodChange ?? 0) * 100, promotion: Math.round(o.promoChange ?? 0) * 100 } } : {}),
     ...(o.turns?.filter((t) => !namesFor(o, 'release').includes(t)).length ? { turns: o.turns.filter((t) => !namesFor(o, 'release').includes(t)) } : {}),
     ...(o.raises?.filter((t) => !namesFor(o, 'release').includes(t)).length ? { raises: o.raises.filter((t) => !namesFor(o, 'release').includes(t)) } : {}),
+    ...((talks) => (talks.length ? { raiseTalks: talks } : {}))(withoutRelease(o.raiseTalks, namesFor(o, 'release'))),
     ...(o.commission ? { commission: { name: o.commission.name, crowning: o.commission.crowning } } : {}),
     ...(o.television && tvAnswerOpen(o.television) ? { television: o.television } : {}),
     ...((ask) => (ask ? { visitor: ask } : {}))(visitorAsk(o.visitor)),
@@ -12454,6 +12659,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     namesFor(o, 'release').join() !== namesFor(init, 'release').join() ? (o.release ? `release ${moveNames(o, 'release')}` : 'release nobody') : null,
     o.turns?.length ? `turn ${listNames(o.turns.map((id) => nameOf(id)))}` : null,
     o.raises?.filter((id) => !namesFor(o, 'release').includes(id)).length ? `raise ${listNames(o.raises.filter((id) => !namesFor(o, 'release').includes(id)).map((id) => nameOf(id)))}` : null,
+    ...raiseLines(withoutRelease(o.raiseTalks, namesFor(o, 'release'))),
     budgetWeek && !over() ? `${dollars(ownerTotal(o) * 100)} committed to December` : null,
     !budgetWeek && budgetDelta > 0 ? `${dollars(budgetDelta * 100)} more committed to December` : null,
     !budgetWeek && budgetDelta < 0 ? `${dollars(-budgetDelta * 100)} less for December` : null,
@@ -12473,6 +12679,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     o.hire ? `sign ${moveNames(o, 'hire')}` : null, o.release ? `release ${moveNames(o, 'release')}` : null,
     o.turns?.length ? `turn ${listNames(o.turns.map((id) => nameOf(id)))}` : null,
     o.raises?.filter((id) => !namesFor(o, 'release').includes(id)).length ? `raise ${listNames(o.raises.filter((id) => !namesFor(o, 'release').includes(id)).map((id) => nameOf(id)))}` : null,
+    ...raiseLines(withoutRelease(o.raiseTalks, namesFor(o, 'release'))),
     budgetWeek ? `December budget ${dollars(ownerTotal(o) * 100)}` : (o.prodChange ?? 0) || (o.promoChange ?? 0) ? 'a change to the December budget' : null,
     o.commission ? `announce the ${o.commission.name}, crowned in week ${wkNo(o.commission.crowning)}` : null,
     tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s trial` : o.television === 'decline' ? `decline ${game!.world.tv!.station.name}'s trial` : null) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
@@ -15782,7 +15989,7 @@ function shortWeeks(dl?: DealView): number {
 }
 function shortOf(dl: DealView): 'no' | 'short' | 'sore' {
   const weeks = shortWeeks(dl);
-  return weeks > PAYROLL[1].UNDERPAY_GRACE ? 'sore' : weeks > 0 ? 'short' : 'no';
+  return weeks > PAYROLL[1].UNDERPAY_GRACE && !toldNo(dl) ? 'sore' : weeks > 0 ? 'short' : 'no';
 }
 /** The deal cell's words on one line (D227): guarantee and points, the week it ends, and with `mark` its Underpaid mark. */
 function dealText(r: OwnerRosterEntry, mark = false): string {
@@ -15797,7 +16004,7 @@ function underpaidCell(r: OwnerRosterEntry): HTMLElement | string {
   if (!dl) return '—';
   const sh = shortOf(dl), x = pro(r.id);
   // A fold, not hover text, so a tap opens the why on a phone (Codex P3); the fold carries the fix (2026-12-11).
-  const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.`;
+  const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `${toldNo(dl) ? `. You turned ${x.him} down in week ${wkNo(dl.saidNo!)}, and ${x.he} has stopped asking for now` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}`}. ${Cap(worthText(dl, r.id))}.`;
   const id = `short-${r.id}`;
   const short = sh === 'no' ? null : h('details', { class: 'short-mark', id, ...stayOpen(id) },
     h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why, tradeCredit(dl) ? ' ' + tradeCredit(dl) : ''), payControls(r, 'fold'));
@@ -17486,7 +17693,7 @@ const feudPage: BoardPage = {
   level, weekOfficeDraft, ownerDraftOf, setDraft, actionBar, changeAnswer, reopenOffice, setPointsCap, landOn, stepBefore,
   pro, bandRank, tradeLine, potentialFor, styleShort, mixedGame, shortWeeks, underpaidCell, dropPanel,
   statusWord, dealText, bookedThisWeek, mark, worthText, openPay, shortOf, profile, stepElsewhere, detailsBox,
-  sheetNow, underpaidNow,
+  sheetNow, underpaidNow, payLevel: () => (talksOn() ? 'easy' : level()), raiseSaidOf: (id) => (talksOn() ? raiseSaid(officeNow(), id) : null), openRaiseLetter,
   ageOf, profileOf, backgroundOf, attractionOf, attractionDates, drawsNow, townById, bookerName,
   flatPay, cardPrintings, filePayItem, whoByName,
   notOpponent, divisionWords: DIVISION_WORDS, noFeudLine, starRangeShort, bustOf, motionOn,
@@ -17504,7 +17711,7 @@ const feudPage: BoardPage = {
   get feudTake() { return feudTake; }, set feudTake(value: FeudForm | null) { feudTake = value; },
   get feudStart() { return feudStart; }, set feudStart(value: BoardPage['feudStart']) { feudStart = value; },
   get bookerFeuds() { return bookerFeuds; }, get shortlistBack() { return shortlistBack; },
-  noClassic, classicWeek, horizon, forecastBout, deskTries, stepScripted, pairFaces, setPremise, starRange,
+  noClassic, classicWeek, horizon, forecastBout, deskTries, stepScripted, pairFaces, shortName, setPremise, starRange,
   programNow, ic, wkNo, classicShort, divOfId, canMeet, classic, spanOf, showWords, who, decemberOpen,
   premiseChosen, routePick, afterScriptChange, endOptions, reschedulePlan, addScript, heatAfter, loopNightsOf,
   startedView, removeScript, routeLabel, routeReason, boutLink, rescheduleScript, setRoute, shortlistBackLink,

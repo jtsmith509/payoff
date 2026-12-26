@@ -151,6 +151,10 @@ export function renderItem(it: InboxItem, dir: Directory): Paper {
     case 'deal': {
       const who = name(c.wrestlerId), x = pro(c.wrestlerId);
       const re = `${who}'s contract`;
+      // Salary talks (D253): what he was offered, and the last price he named.
+      type Terms = { readonly guarantee?: unknown; readonly points?: unknown; readonly weeks?: unknown };
+      const said = (v: unknown) => (v && typeof v === 'object' ? (v as Terms) : undefined), offered = said(c.offer), last = said(c.last);
+      const terms = (o: Terms | undefined) => `${usd(o?.guarantee)} a week and ${pts(o?.points)}`;
       if (c.kind === 'ending') {
         const want = c.trend === 'more' ? `${x.He}'ll want more than ${x.he}'s on.` : c.trend === 'less' ? `${x.He} may take less than ${x.he}'s on.` : `${x.He}'ll likely ask about what ${x.he}'s on.`;
         // When he signed it, if he signed with this office (an opening roster's deals date from before the books).
@@ -158,15 +162,21 @@ export function renderItem(it: InboxItem, dir: Directory): Paper {
         return memo(re, `${who}'s contract runs out ${weekOf(c.endsWeek, 'in a few weeks')}. ${x.He}'s on ${usd(c.guarantee)} a week and ${pts(c.points)}${since}. ${want}`, `You'll have to decide that week, before I book.`);
       }
       if (c.kind === 'renewed') {
-        return memo(re, c.how === 'countered'
-          ? `${who} took your offer: ${usd(c.guarantee)} a week and ${pts(c.points)} for another year. ${x.He} wanted ${usd(c.ask)}.`
+        return memo(re, c.how === 'countered' && last
+          ? `${who} wouldn't sign for ${terms(offered)}. ${x.He} named ${x.his} last price, ${terms(last)}, and you paid it. ${x.He}'s signed for ${last.weeks ? 'half a year' : 'another year'}.`
+          : c.how === 'countered'
+          ? `${who} took your offer: ${usd(c.guarantee)} a week and ${pts(c.points)} for ${offered?.weeks ? 'half a year' : 'another year'}. ${x.He} wanted ${usd(c.ask)}.`
           : c.how === 'raised'
           ? `${who} has a new contract: ${usd(c.guarantee)} a week and ${pts(c.points)} for a year, up from ${usd(c.from)}. That settles what ${x.he}'s owed.`
           : `${who} is signed for another year at ${usd(c.guarantee)} a week and ${pts(c.points)}.`);
       }
       const belt = c.holdsTitle ? ` ${x.He} takes the belt with ${x.him}: it's vacant when ${x.he} goes.` : '';
-      const offer = c.offer && typeof c.offer === 'object' ? (c.offer as { guarantee?: unknown }).guarantee : undefined;
-      return memo(re, c.how === 'refused' && offer !== undefined
+      const offer = offered?.guarantee;
+      return memo(re, c.how === 'refused' && c.insult === true
+        ? `${who} took ${terms(offered)} as an insult and walked out. ${x.He} works this week as advertised and leaves at the end of it.${belt}`
+        : c.how === 'let_go' && last
+        ? `${who} named ${x.his} last price, ${terms(last)}, and you let ${x.him} go. ${x.He} works this week as advertised and leaves at the end of it.${belt}`
+        : c.how === 'refused' && offer !== undefined
         ? `${who} turned down ${usd(offer)} a week. ${x.He} works this week as advertised and leaves at the end of it.${belt}`
         : c.how === 'refused' ? `${who} turned down our offer. ${x.He} works this week as advertised and leaves at the end of it.${belt}`
         : `You let ${who} go. ${x.He} works this week as advertised and leaves at the end of it.${belt}`);

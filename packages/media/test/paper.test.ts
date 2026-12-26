@@ -235,4 +235,16 @@ describe('the facts\' added colour, only when the item holds it', () => {
     expect(paperText(ending).body).toContain(`signed the week of ${dateShort(nightDate(10, 'Mon'))}`);
     expect(paperText(renderItem(FULL.deal_ending!, dir)).body).not.toContain('signed the week');
   });
+  it('salary talks say what was offered, what he named and what came of it (D253)', () => {
+    const memo = (content: Record<string, unknown>) => paperText(renderItem(item({ claim: 'deal', subjects: ['S'], content: { wrestlerId: 'S', ask: 70_000, ...content } }), dir)).body;
+    const offer = { guarantee: 60_000, points: 1.8 }, last = { guarantee: 65_000, points: 1.9 };
+    expect(memo({ kind: 'renewed', how: 'countered', guarantee: 65_000, points: 1.9, offer, last })).toMatch(/^Sid Sabre wouldn't sign for \$600 a week and 1\.8 points\. He named his last price, \$650 a week and 1\.9 points, and you paid it\. He's signed for another year\.$/);
+    expect(memo({ kind: 'renewed', how: 'countered', guarantee: 60_000, points: 1.8, offer })).toMatch(/^Sid Sabre took your offer: \$600 a week and 1\.8 points for another year\. He wanted \$700\.$/);
+    expect(memo({ kind: 'renewed', how: 'countered', guarantee: 60_000, points: 1.8, offer: { ...offer, weeks: 26 } })).toContain('for half a year.');
+    expect(memo({ kind: 'renewed', how: 'countered', guarantee: 65_000, points: 1.9, offer: { ...offer, weeks: 26 }, last: { ...last, weeks: 26 } })).toContain("He's signed for half a year.");
+    expect(memo({ kind: 'not_renewed', how: 'let_go', offer, last, holdsTitle: false })).toMatch(/^Sid Sabre named his last price, \$650 a week and 1\.9 points, and you let him go\. He works this week/);
+    expect(memo({ kind: 'not_renewed', how: 'refused', offer, insult: true, holdsTitle: true })).toMatch(/^Sid Sabre took \$600 a week and 1\.8 points as an insult and walked out\. He works this week .+ He takes the belt with him/);
+    // An older career's one refusal still reads as it did.
+    expect(memo({ kind: 'not_renewed', how: 'refused', offer, holdsTitle: false })).toMatch(/^Sid Sabre turned down \$600 a week\./);
+  });
 });

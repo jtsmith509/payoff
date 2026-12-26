@@ -6,6 +6,7 @@ const base = { atOffice: true, canRaise: true, active: true, leaving: false, end
 
 describe('which fix the Underpaid mark offers', () => {
   it('a raise at the Office when he can be raised', () => expect(underpayFix(base)).toBe('raise'));
+  it('says a raise was turned down, and that the deal runs on', () => { expect(underpayFix({ ...base, answered: true })).toBe('answered'); expect(fixLine('answered')).toMatch(/turned down/i); });
   it('next week outside the Office', () => expect(underpayFix({ ...base, atOffice: false })).toBe('next-week'));
   it('the renewal when his deal ends within the clear weeks', () => {
     expect(underpayFix({ ...base, canRaise: false, endsWeek: 14 })).toBe('renewal');

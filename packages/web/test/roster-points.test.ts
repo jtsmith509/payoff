@@ -38,6 +38,10 @@ describe('Points in the Office', () => {
   it('drops malformed and repeated choices in saved Office drafts', () => {
     const o = { ...moves, price: 150, production: 0, promotion: 0 };
     expect(draftValueOk('owner', o)).toBe(true);
+    // An offer half written in a contract (I523): two figures, for a year or for half of one.
+    expect(draftValueOk('renewal:C1/2', { guarantee: 180, points: 2.7 })).toBe(true);
+    expect(draftValueOk('renewal:C1/2', { guarantee: 180, points: 2.7, weeks: 26 })).toBe(true);
+    expect(draftValueOk('renewal:C1/2', { guarantee: 180, points: 2.7, weeks: 12 })).toBe(false);
     expect(draftValueOk('owner', { ...o, extraHires: ['d'] })).toBe(false);
     expect(draftValueOk('owner', { ...o, extraReleases: [3] })).toBe(false);
     expect(draftValueOk('owner', { ...o, extraReleases: [null] })).toBe(false);

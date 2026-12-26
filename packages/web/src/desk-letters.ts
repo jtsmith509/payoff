@@ -3,7 +3,8 @@
  * the reply goes on that paper. Made here from the owed call, like the station bids. Pure.
  */
 import type { Paper } from '@payoff/media';
-import type { RefusalResponse, RenewalAnswer, StoryWindow } from '@payoff/engine';
+import type { DealTerms, RefusalResponse, RenewalAnswer, StoryWindow } from '@payoff/engine';
+import { raiseStamp, type RaiseSaid } from './raise-desk';
 import { fewWords } from './saturday-lead';
 
 export type LetterKind = 'renewal' | 'refusal' | 'underpaid' | 'prices' | 'belt' | 'proposal' | 'station';
@@ -35,10 +36,13 @@ export interface DeskInput {
   /** Keys are the engine's decision keys (`renewal:…`, `refusal:…`), so a letter's key is its decision's. */
   renewals: ReadonlyArray<{ key: string; name: string; answer: RenewalAnswer | null; pending: boolean;
     /** The deal that ends and what's asked for the next, as printed; and the title that goes with the wrestler (I502). */
-    now?: { pay: string; points: string }; ask?: { pay: string; points: string }; title?: string }>;
+    now?: { pay: string; points: string }; ask?: { pay: string; points: string }; title?: string;
+    /** Salary talks (D253): the last price named on this letter, and the stamp that says how they ended. */
+    last?: { pay: string; points: string }; stamp?: string }>;
   refusals: ReadonlyArray<{ key: string; name: string; answer: RefusalResponse | null; pending: boolean }>;
   /** `sent`: the letter went back signed this week, whoever was left out of it. */
-  underpaid: ReadonlyArray<{ key: string; sent?: boolean; names: ReadonlyArray<{ id: string; name: string; raisable: boolean; raised: boolean; said?: RaiseFacts }> }>;
+  underpaid: ReadonlyArray<{ key: string; sent?: boolean; names: ReadonlyArray<{ id: string; name: string; raisable: boolean; raised: boolean; said?: RaiseFacts;
+    /** Salary talks (D257): how his own answer stands, with the deal when he signed for less than he asked. */ answer?: RaiseSaid; signed?: DealTerms }> }>;
   prices: { key: 'prices'; was: string; now: string; kept: boolean; changed: boolean } | null;
 }
 
@@ -73,11 +77,14 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
   const out: DeskLetter[] = [];
   for (const r of x.renewals) {
     // The terms are on the slip below too; the memo stands on its own once the slip is gone (the owner's testing: it was blank).
-    const paper = memo(x, `${r.name} · Contract up this week`, [
+    const paper = r.last ? memo(x, `${r.name} · Last price`, [
+      `${r.name} turned down your offer and named a last price: ${r.last.pay} a week and ${r.last.points} points.${r.ask ? ` The ask was ${r.ask.pay} and ${r.ask.points} points.` : ''}`,
+      `Pay it, or this is the last week that name is on the bill${r.title ? `, and the ${r.title} is vacant` : ''}.`,
+    ]) : memo(x, `${r.name} · Contract up this week`, [
       `${r.name}'s deal runs out this week.${r.now && r.ask ? ` It pays ${r.now.pay} a week and ${r.now.points} points. The ask is ${r.ask.pay} and ${r.ask.points} points, for another year.` : ''}`,
       `Without a new deal, this is the last week that name is on the bill${r.title ? `, and the ${r.title} is vacant` : ''}.`,
     ]);
-    const stamp = r.answer ? dated(replyStamp('renewal', r.answer, money), x) : null;
+    const stamp = r.answer ? dated(r.stamp ?? replyStamp('renewal', r.answer, money), x) : null;
     out.push({ key: r.key, kind: 'renewal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
   }
   for (const r of x.refusals) {
@@ -91,6 +98,13 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
   }
   for (const u of x.underpaid) {
     const paper = complaintPaper(x.date, u.names.map((n) => n.name), u.names[0]?.said);
+    const own = u.names.filter((n) => n.raisable && n.answer !== undefined);
+    if (own.length) {
+      // Each man has an answer of his own: nothing goes on the spike while one of them is still waiting to hear.
+      const said = own.filter((n) => n.answer).length, open = own.some((n) => n.answer === 'named' || (n.answer === null && !(u.sent && said))), usd = money ?? ((c: number) => `$${Math.round(c / 100)}`);
+      out.push({ key: u.key, kind: 'underpaid', paper, waiting: open, owed: false, stamp: open ? null : raiseStamp(own.map((n) => n.answer ?? null), usd, own.length === 1 ? own[0]!.signed : undefined) });
+      continue;
+    }
     const raised = u.names.filter((n) => n.raised).length;
     const waiting = u.names.some((n) => n.raisable && !n.raised) && !(u.sent && raised > 0);
     const stamp = waiting || !raised ? null : raised === u.names.length ? replyStamp('underpaid', 'raised') : `${raised} RAISED`;

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, autoWeek, bookerViewOf, heatPath, pairKey, startRoadToDecember, stepWeek, type BookerView } from '../src';
+import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, PREMISE_OPEN, PREMISE_ROUTE, autoWeek, bookerViewOf, heatPath, openPremise, pairKey, startRoadToDecember, stepWeek, type BookerView } from '../src';
 
 const C = loadPinnedConstants();
 
@@ -31,6 +31,28 @@ describe('heatPath', () => {
     for (const p of path) expect(p.staleIn).toBe(p.built - 1 > C.MAX_RUN);
     const fresh = path.filter((p) => !p.stale);
     fresh.forEach((p, k) => { if (k) expect(p.heat).toBeGreaterThanOrEqual(fresh[k - 1]!.heat - 1e-9); });
+  });
+
+  it('reads the story a feud opens on (I529): its route builds more, its opening week follows the fit, and Last Word has its promos', () => {
+    const w = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C).world, view = bookerViewOf(w, C)!;
+    const on = new Set(view.roster.map((r) => r.id)), p = [...view.pairs.values()].find((x) => !x.program && on.has(x.a) && on.has(x.b))!, from = w.week + 1;
+    const run = (kind?: 'size' | 'lastWord' | 'oldGuard', fit: 'strong' | 'fair' | 'weak' = 'fair', running = false) => {
+      const story = kind ? openPremise({ kind, favoured: p.a, fit }) : undefined;
+      const program = { startWeek: from, weeks: 0, ...(running && story ? { premise: story } : {}) };
+      return heatPath({ ...view, pairs: new Map(view.pairs).set(pairKey(p.a, p.b), { ...p, program }) }, p.a, p.b, from, from + 6, 2.75, C, () => 4, running ? undefined : story).map((x) => x.heat);
+    };
+    const plain = run(), size = run('size'), strong = run('size', 'strong'), weak = run('size', 'weak');
+    // The first week, on the scale heat grows on: the route, then the fit.
+    const grew = (xs: number[]) => Math.log(xs[0]!) - Math.log(p.estHeat);
+    expect(size.at(-1)!).toBeGreaterThan(plain.at(-1)!);
+    expect(strong[0]!).toBeGreaterThan(size[0]!);
+    expect(weak[0]!).toBeLessThan(size[0]!);
+    expect(grew(size) / grew(plain)).toBeGreaterThan(1 + (PREMISE_ROUTE - 1) / 2);
+    expect(PREMISE_OPEN.weak).toBeLessThan(1);
+    // Last Word is sold with promos, and the booker books them: it never reads as a feud left to go quiet, new or running.
+    for (const xs of [run('lastWord'), run('lastWord', 'fair', true)]) xs.forEach((x, k) => expect(x).toBeGreaterThan(plain[k]!));
+    // A running feud's own story stands, whatever is passed.
+    expect(run('size', 'fair', true)).toEqual(size);
   });
 
   it('a new pairing\'s hottest start for the Classic never brings it in stale (I501)', () => {

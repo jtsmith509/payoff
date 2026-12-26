@@ -4,8 +4,10 @@ import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedKeyedStream, seedIndexedStream, snapshotStreams } from '../core/rng';
-import { committedPoints, offerablePoints, counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, judgedWorth, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
-import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, renewalPolicy, renewalRoom, seedSaturdayHouses, soldExtra } from '../ai/owner';
+import { canCarry, committedPoints, RAISE_CLEAR_WEEKS, offerablePoints, counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, judgedWorth, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
+import { quietOver, raiseProblem, raiseReply, raiseTalk } from '../econ/raise-talks';
+import { askFor, circumstancesOf, firstSpotOwed, gladOf, lastPrice as leastHeSigns, offerProblem, readOffer, shortOpen, talkDeal, talksOf, type Bargainer, type Offer, type TalkAsk } from '../econ/talks';
+import { nextSaturdayHouses, renewalPolicy, renewalRoom, seedSaturdayHouses, soldExtra } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayoff, type PayoffRecipient, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
@@ -337,6 +339,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const pointLimit = world.economy?.version === 2 ? c.CONTRACT_POINT_CAP : undefined;
   const payroll = world.economy ? payrollOf(world.economy, c) : null;
   const market = payroll ? marketOf(world, payroll) : 1;
+  // Salary talks (D253): he names his last price. Absent in an older career, which keeps one counter and one draw.
+  const talks = payroll ? talksOf(world.economy) : null;
   if (payroll) for (const id of roster) if (!w(id).deal && !w(id).attraction?.deal) throw new Error(`tick: ${id} is on a personal-deal roster without a deal`);
   let rosterPrecedent = promo0.rosterPrecedent;
   /** Do Business events (§4.12–4.13), applied after the week's per-match updates and shocks (§6.3 order). */
@@ -555,7 +559,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         book.peek(promo0.staff.booker.id, id, 'face', g.face.value, promo0.staff.booker.grades.talentEvaluation / 100),
         book.peek(promo0.staff.booker.id, id, 'heel', g.heel.value, promo0.staff.booker.grades.talentEvaluation / 100)),
       ...(x.turnedWeek !== undefined ? { turnedWeek: x.turnedWeek, turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}),
-      ...(x.deal && terms ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, worth: terms.guarantee, weeksShort: x.weeksShort ?? 0, ...(x.deal.traded ? { traded: x.deal.traded } : {}) }) } : {}),
+      ...(x.deal && terms ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, worth: terms.guarantee, weeksShort: x.weeksShort ?? 0, ...(x.deal.traded ? { traded: x.deal.traded } : {}), ...(talks && x.owed ? { owed: x.owed } : {}), ...(talks && x.saidNo !== undefined ? { saidNo: x.saidNo } : {}) }) } : {}),
       ...(x.deal && terms && pointLimit !== undefined ? { raisePoints: terms.points } : {}),
       // A prospect's ask (D157): the deal he'd sign for this week, shown before you sign him.
       ...(!x.deal && terms ? { ask: Object.freeze(terms) } : {}),
@@ -738,10 +742,61 @@ export function tick(world: World, ctx: TickContext): TickResult {
     }
     const due = roster.filter((id) => w(id).status === 'active' && w(id).deal !== undefined && w(id).deal!.endsWeek <= cal.week).sort((a, b) => (w(a).deal!.key < w(b).deal!.key ? -1 : 1));
     let committed = 0;
+    // The talks (D253, I523): he opens with his ask and his reasons; an offer he won't take gets the least he'd sign for,
+    // and an insult gets nothing. He signs for what he said whatever was offered first, so trying offers tells nobody more.
+    const talkRenewal = (id: string, t: NonNullable<typeof talks>): void => {
+      const x = w(id), ch = characters[id]!, from = x.deal!, key = `renewal:${from.key}`, mood = moodOf(x.promoterLoyalty);
+      const reject = (why: string): never => { throw new DecisionRejected('renewal', key, `tick: ${why}`); };
+      const ask: TalkAsk = askFor(worthOf(world.identity.seed, x, ch, market, payroll), circumstancesOf({
+        id, age: Math.floor(ageAt(ch, cal.week)), starPower: x.starPower, deal: from, ...(x.owed ? { owed: x.owed } : {}), ...(x.saidNo !== undefined ? { no: true } : {}), mood, week: cal.week, history: world.history, economy: world.economy!, reigns: promo0.title?.lineage ?? [],
+        // The others as the week opened: answering one letter doesn't change the next.
+        others: promo0.roster.flatMap((o) => { const y = world.wrestlers[o], d = y?.deal; return o === id || !d || y.attraction || y.status !== 'active' ? [] : [{ id: o, starPower: y.starPower, guarantee: d.guarantee, signedWeek: d.signedWeek, ...(d.cut !== undefined ? { cut: d.cut } : {}) }]; }),
+      }, t), t, pointLimit === undefined ? (p) => Math.round(p * 1000) / 1000 : offerablePoints);
+      const short = shortOpen(ageAt(ch, cal.week), x.starPower, from.power, t), terms = Object.freeze({ guarantee: ask.guarantee, points: ask.points });
+      const situation = Object.freeze({ wrestlerId: id, deal: from, ask: terms, holdsTitle: promo0.title?.holder === id, committed, mood, talk: Object.freeze({ reasons: ask.reasons, sure: ask.sure, perPoint: ask.perPoint, short }) });
+      const answer = (s: typeof situation & { last?: { price: Offer; offer: Offer } }): RenewalAnswer => (hooks.renewalDecision ? hooks.renewalDecision({ constants: c, view: ownerViewNow, situation: s }) : renewalPolicy(ownerViewNow, s, c, payroll));
+      const room = renewalRoom(ownerViewNow, id), a = answer(situation), newKey = `${id}/${nextSigning(from)}`;
+      const base = { key: from.key, signedWeek: from.signedWeek, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points };
+      const sign = (how: 'accepted' | 'countered', o: Offer, more: Record<string, unknown> = {}): void => {
+        if (o.points > room) reject(`the new deal exceeds the point limit. Up to ${room} points are available.`);
+        x.deal = talkDeal(ask, o, { key: newKey, week: cal.week, term: payroll.TERM, power: x.starPower, since: from.since ?? from.signedWeek }, t);
+        x.promoterLoyalty = clamp(x.promoterLoyalty + gladOf(x.deal.cut!, t), 0, 100);
+        delete x.owed; delete x.saidNo;
+        committed += o.guarantee - from.guarantee;
+        emit('deal', null, [ownerId, id], { kind: 'renewed', how, ...base, ...more, newKey, guarantee: o.guarantee, points: o.points, endsWeek: x.deal.endsWeek });
+      };
+      const leave = (how: 'refused' | 'let_go', more: Record<string, unknown> = {}): void => {
+        x.pendingDeparture = true;
+        x.leaving = 'not_renewed';
+        if (how === 'let_go' && outside) x.letGo = true;
+        emit('deal', null, [ownerId, id], { kind: 'not_renewed', how, ...base, ...more, holdsTitle: situation.holdsTitle });
+      };
+      if (a.kind === 'accept') sign('accepted', terms);
+      else if (a.kind === 'let_go') leave('let_go');
+      else if (a.kind === 'counter') {
+        const problem = offerProblem(ask, a, short);
+        if (problem) reject(`the counter to ${id}: ${problem}`);
+        const offer: Offer = Object.freeze({ guarantee: cents(a.guarantee), points: a.points, ...(a.weeks ? { weeks: a.weeks } : {}) });
+        if (offer.points > room) reject(`the counter exceeds the point limit. Up to ${room} points are available.`);
+        const trait = (k: 'loyalty' | 'ego' | 'businessSense') => traitValue(ch, k);
+        const him: Bargainer = { promoterLoyalty: x.promoterLoyalty, loyalty: trait('loyalty'), ego: trait('ego'), businessSense: trait('businessSense'), draw: counterDraw(world.identity.seed, from.key) };
+        const { says } = readOffer(ask, offer, him, t);
+        if (says === 'takes') sign('countered', offer, { offer });
+        else if (says === 'walks') leave('refused', { offer, insult: true });
+        else {
+          const price = leastHeSigns(ask, him, t, Math.max(0, room), offer.weeks), b = answer({ ...situation, last: Object.freeze({ price, offer }) });
+          if (b.kind === 'accept') sign('countered', price, { offer, last: price });
+          else if (b.kind === 'let_go') leave('let_go', { offer, last: price });
+          else reject(`${id} has named his last price: pay it or let him go`);
+        }
+      } else reject(`an answer to ${id}'s renewal must be accept, counter or let go`);
+      ownerViewNow = Object.freeze({ ...ownerViewNow, roster: Object.freeze(roster.map(ownerEntry)) });
+    };
     for (const id of due) {
       const x = w(id), from = x.deal!, key = `renewal:${from.key}`;
       const ask = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, nextSigning(from), payroll);
       const situation = Object.freeze({ wrestlerId: id, deal: from, ask: Object.freeze({ guarantee: ask.guarantee, points: ask.points }), holdsTitle: promo0.title?.holder === id, committed, mood: moodOf(x.promoterLoyalty) });
+      if (talks) { talkRenewal(id, talks); continue; }
       const a: RenewalAnswer = hooks.renewalDecision ? hooks.renewalDecision({ constants: c, view: ownerViewNow, situation }) : renewalPolicy(ownerViewNow, situation, c, payroll);
       const base = { key: from.key, signedWeek: from.signedWeek, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points };
       const room = renewalRoom(ownerViewNow, id);
@@ -828,6 +883,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (payroll) {
       const x = w(id);
       x.deal = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, listing?.yours ? listing.yours.signed + 1 : nextSigning(x.deal), payroll);
+      if (talks) x.deal = Object.freeze({ ...x.deal, power: x.starPower, since: cal.week });
       emit('deal', null, [id], { kind: 'signed', key: x.deal.key, signedWeek: x.deal.signedWeek, guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek });
     }
   }
@@ -885,9 +941,44 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const from = x.deal;
     const ask = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll!.TERM, nextSigning(from), payroll!);
     if (ask.guarantee <= from.guarantee) throw new DecisionRejected('owner', 'owner', `tick: ${id} is paid at or above his worth; a raise must pay more`);
-    x.deal = ask;
+    x.deal = talks ? Object.freeze({ ...ask, cut: 0, power: x.starPower, since: from.since ?? from.signedWeek }) : ask;
+    if (talks) { x.promoterLoyalty = clamp(x.promoterLoyalty + gladOf(0, talks), 0, 100); delete x.owed; delete x.saidNo; }
     delete x.weeksShort;
     emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'raised', key: from.key, signedWeek: from.signedWeek, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points, newKey: ask.key, guarantee: ask.guarantee, points: ask.points, endsWeek: ask.endsWeek });
+  }
+  // The other answers to a man who asked (D257): less than his worth, or a no. He stays on his deal either way.
+  const raiseTalks = decisions.raiseTalks ?? [];
+  if (raiseTalks.length && !talks) throw new DecisionRejected('owner', 'owner', 'tick: an offer or a no to a raise needs salary talks');
+  for (const [i, a] of raiseTalks.entries()) {
+    const no = (why: string): never => { throw new DecisionRejected('owner', 'owner', `tick: ${why}`); };
+    if (raises.includes(a.id) || raiseTalks.findIndex((o) => o.id === a.id) !== i) no(`${a.id}'s letter has two answers`);
+    const x = wrestlers[a.id] ? w(a.id) : undefined;
+    if (!x || !roster.includes(a.id) || x.status !== 'active' || !x.deal || x.leaving) return no(`the owner can't answer ${a.id}: not an active roster wrestler on a deal`);
+    if (!x.weeksShort) no(`${a.id} hasn't asked for a raise`);
+    const from = x.deal, talk = raiseTalk(world, c, a.id);
+    if (from.endsWeek <= cal.week + RAISE_CLEAR_WEEKS) no(`${a.id}'s deal ends in week ${from.endsWeek}; it comes up for renewal instead`);
+    if (!talk) return no(`${a.id} is paid at or above his worth`);
+    const base = { key: from.key, signedWeek: from.signedWeek, ask: talk.ask.guarantee, askPoints: talk.ask.points };
+    const turnedDown = (how: 'turned_down' | 'insult' | 'last_price', more: Record<string, unknown> = {}): void => {
+      x.saidNo = cal.week;
+      x.promoterLoyalty = clamp(x.promoterLoyalty - talks!.NO_SORE, 0, 100);
+      x.payPull = (x.payPull ?? 0) + talks!.NO_SORE; // if he jumps over it, he jumped for money
+      emit('deal', null, [ownerId, a.id], { kind: 'no_raise', how, ...base, ...more, guarantee: from.guarantee, points: from.points, endsWeek: from.endsWeek });
+    };
+    if (a.say === 'no') { turnedDown('turned_down'); continue; }
+    const problem = raiseProblem(talk, a), room = renewalRoom(ownerViewNow, a.id), offer: Offer = Object.freeze({ guarantee: cents(a.guarantee), points: a.points });
+    if (problem) no(`the offer to ${a.id}: ${problem}`);
+    if (offer.points > room) no(`the offer exceeds the point limit. Up to ${room} points are available.`);
+    const said = raiseReply(talk, offer, room);
+    if (said.says === 'no') turnedDown('insult', { offer });
+    else if (said.says === 'names' && a.last !== 'pay') turnedDown('last_price', { offer, last: said.last });
+    else {
+      const terms = said.says === 'names' ? said.last : offer, newKey = `${a.id}/${nextSigning(from)}`;
+      x.deal = talkDeal(talk.ask, terms, { key: newKey, week: cal.week, term: payroll!.TERM, power: x.starPower, since: from.since ?? from.signedWeek }, talks!);
+      x.promoterLoyalty = clamp(x.promoterLoyalty + gladOf(x.deal.cut!, talks!), 0, 100);
+      delete x.weeksShort; delete x.owed; delete x.saidNo;
+      emit('deal', null, [ownerId, a.id], { kind: 'renewed', how: 'raised', ...base, from: from.guarantee, fromPoints: from.points, offer, ...(said.says === 'names' ? { last: said.last } : {}), newKey, guarantee: terms.guarantee, points: terms.points, endsWeek: x.deal.endsWeek });
+    }
   }
   if (pointLimit !== undefined) {
     const points = committedPoints(roster.map(w));
@@ -1039,7 +1130,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
       const x = w(id);
-      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: styleThisWeek(id) } : {}), ...(world.promos && x.selfPromos ? { selfPromos: x.selfPromos } : {}) });
+      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: styleThisWeek(id) } : {}), ...(world.promos && x.selfPromos ? { selfPromos: x.selfPromos } : {}), ...(talks && firstSpotOwed(world.history, id, x.deal, cal.week) ? { fresh: true as const } : {}) });
     })),
     pairs,
     booker: bookerGrades,
@@ -2263,6 +2354,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const weeksShort = isShort(u, payroll) ? (x.weeksShort ?? 0) + 1 : 0;
       if (weeksShort) x.weeksShort = weeksShort; else delete x.weeksShort;
       pull[id] = underpayPull(u, weeksShort, payroll);
+      if (talks) {
+        // He counts what he goes without, in the weeks the money was there for it (D257). Told no, he stops souring over it until he's ready to ask again.
+        const gone = judgedWorth(ask.guarantee, x.deal) - x.deal.guarantee;
+        if (pull[id] && gone > 0 && x.deal.endsWeek > cal.week + RAISE_CLEAR_WEEKS && canCarry(world.history, gone, payroll)) x.owed = (x.owed ?? 0) + gone;
+        if (!quietOver(x.saidNo, cal.week, talks)) pull[id] = 0;
+      }
       const kept = (x.payPull ?? 0) * (1 - payroll.UNDERPAY_FADE) + pull[id]!;
       if (kept > 1e-6) x.payPull = kept; else delete x.payPull;
     }

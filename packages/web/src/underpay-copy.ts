@@ -4,13 +4,14 @@
  */
 import type { HelpSection } from './help-copy';
 
-export type UnderpayFix = 'raise' | 'raised' | 'next-week' | 'before-office' | 'renewal' | null;
+export type UnderpayFix = 'raise' | 'raised' | 'answered' | 'next-week' | 'before-office' | 'renewal' | null;
 
 /** An answered Office that can reopen still counts as this week's, even on the last chance to raise someone.
  * Today's renewal has its own memo. A release takes precedence over an earlier draft of a raise. */
-export function underpayFix(o: { atOffice: boolean; canReopen?: boolean; beforeOffice?: boolean; canRaise: boolean; active: boolean; leaving: boolean; payAbove: boolean; endsWeek: number; week: number; clearWeeks: number; raising?: boolean }): UnderpayFix {
+export function underpayFix(o: { atOffice: boolean; canReopen?: boolean; beforeOffice?: boolean; canRaise: boolean; active: boolean; leaving: boolean; payAbove: boolean; endsWeek: number; week: number; clearWeeks: number; raising?: boolean; /** Told no this week, or insulted by an offer (D257). */ answered?: boolean }): UnderpayFix {
   if (!o.active || o.leaving || !o.payAbove || o.endsWeek <= o.week) return null;
   if (o.raising) return 'raised';
+  if (o.answered) return 'answered';
   const thisWeek = o.atOffice || o.canReopen || o.beforeOffice;
   const office = thisWeek ? o.week : o.week + 1;
   if (o.endsWeek <= office + o.clearWeeks) return 'renewal';
@@ -59,6 +60,7 @@ export function replaceRaises(existing: readonly string[], eligible: readonly st
 
 export function fixLine(fix: Exclude<UnderpayFix, 'raise' | null>, renewalWeek?: string): string {
   if (fix === 'raised') return 'Raise approved · Starts when the week runs';
+  if (fix === 'answered') return 'Turned down · The old deal runs on';
   if (fix === 'before-office') return 'At the Office after the first decisions';
   if (fix === 'next-week') return 'Revisit next week';
   return renewalWeek ? `Renewal in Week ${renewalWeek}` : 'At renewal';

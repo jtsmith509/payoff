@@ -3,7 +3,8 @@
  * letter and the Office's page. It counts points alone. A cap stops a new promise; it never touches a deal already signed.
  */
 import { sumPoints, type OwnerView } from '@payoff/engine';
-import { batch, namesFor, type RosterMoves } from './contracts';
+import { batch, namesFor, type PayMoves } from './contracts';
+import { signedRaises } from './raise-desk';
 
 export interface CapInput {
   /** Points on the deals signed today. */
@@ -42,13 +43,14 @@ export function capSaid(i: CapInput, n: CapNow): string {
 export function rosterCap(v: Pick<OwnerView, 'roster' | 'pool' | 'pointLimit' | 'pointsCap'>, moves: Moves, confirmed: Moves | null | undefined): CapInput {
   return { now: sumPoints(v.roster.map((r) => r.deal?.points ?? 0)), after: batch(v.roster, v.pool, moves).points, limit: v.pointLimit!, cap: v.pointsCap ?? null,
     // More dollars and no more points is no new promise of the gate.
-    fresh: newPromises({ ...moves, raises: moves.raises?.filter((id) => v.roster.some((r) => r.id === id && (r.raisePoints ?? Infinity) > (r.deal?.points ?? 0))) }, confirmed) };
+    fresh: newPromises({ ...moves, raises: [...(moves.raises ?? []).filter((id) => v.roster.some((r) => r.id === id && (r.raisePoints ?? Infinity) > (r.deal?.points ?? 0))),
+      ...Object.entries(signedRaises(moves)).filter(([id, t]) => t.points > (v.roster.find((r) => r.id === id)?.deal?.points ?? 0)).map(([id]) => id)], raiseTalks: [] }, confirmed) };
 }
 
-type Moves = RosterMoves & { raises?: readonly string[] };
+type Moves = PayMoves;
 /** Whether these moves sign or raise anybody the office hasn't already confirmed this week. */
 export function newPromises(moves: Moves, confirmed: Moves | null | undefined): boolean {
-  const had = new Set([...namesFor(confirmed, 'hire'), ...(confirmed?.raises ?? [])]);
+  const had = new Set([...namesFor(confirmed, 'hire'), ...(confirmed?.raises ?? []), ...Object.keys(signedRaises(confirmed))]);
   return [...namesFor(moves, 'hire'), ...(moves.raises ?? [])].some((id) => !had.has(id));
 }
 
