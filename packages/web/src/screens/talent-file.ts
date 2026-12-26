@@ -22,6 +22,7 @@ import { comparisonTable, fileHeads, fileRows } from '../then-now';
 import { titleOf } from '../title';
 import { lately } from './board-rows';
 import { openPlan } from './feud-actions';
+import { feudSpot } from './feuds';
 import { quarterStars, FINISH_WORDS, grade, Cap, dollars, listNames } from './formatters';
 import { type FinishType, STIPULATION_RULES, type Weekday, type PresenceRead, type WrestlerProfile, styleLine, heightText, type DraftContracts, type DraftPool, type Economy, officeDraft, isMaskedRingName, signatureMoveId, presenceRead, type OwnerRosterEntry } from '@payoff/engine';
 import { board as page } from './board-page';
@@ -242,7 +243,7 @@ export function wrestlerFile(id: string, draft: DraftForFile | null): HTMLElemen
       ? talentSection('card-then', 'Then and now', comparisonTable('Talent since signing', fileHeads, fileRows(g, r, page.flatPay(g)))) : null,
     talentSection('card-feud', 'Current program', feud
       ? h('div', { class: 'tf-program' }, h('p', {}, h('b', {}, rival), ` · ${counted(feud.program!.weeks, 'week', 'weeks')} completed`),
-        h('button', { class: 'tf-btn', id: 'card-view-feud', onclick: () => { page.view = 'feuds'; page.dialogFor = null; page.feudOpen = pairKey(feud.a, feud.b); page.focusAfter = `feud-toggle-${feud.a}-${feud.b}`; page.render(); } }, 'View feud'))
+        h('button', { class: 'tf-btn', id: 'card-view-feud', onclick: () => { page.view = 'feuds'; page.dialogFor = null; page.feudOpen = pairKey(feud.a, feud.b); page.focusAfter = feudSpot(feud.a, feud.b, 'toggle'); page.render(); } }, 'View feud'))
       : h('p', { class: 'tf-note' }, 'No running feud.')),
     ((x) => (x ? talentSection('card-cards', 'Picture cards', x) : null))(page.cardPrintings(id)),
     talentSection('card-results', 'Recent results',
