@@ -6654,6 +6654,22 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I547 (2026-12-26). THE SHOW REMEMBERS (Version 413, backlog 242).** Page only. The playtest of Version 392 watched one heel lose the opener in October and
+again in December, to two different men, with the same punch, the same comeback and the same raised hand: *"I'd like the second one to win by doing something
+Crane couldn't."* The planner kept two matches running from looking alike and forgot everything when the night ended.
+
+- **What counts as the same.** From each man's side: the big pictures of his match, in order, and which of the two is doing each.
+- **What it does.** Before a big show plays, the page plans the last six again from their reports, in order. When a match comes out the way either man's last
+  two shows told theirs, it is drawn again, up to sixteen times, and the least repeated wins; his last show counts for more than the one before it. Six shows
+  back holds 99.4% of the wrestlers' last two.
+- **More ways to tell it.** An ordinary opener had two. The winner's turn can now be a strike or a hold in place of the comeback, and the second man can answer
+  a draw with a hold. An upset still has its comeback, a disqualification still ends on the hold that lost it, and two matches running still differ.
+- **Measured** on sixteen careers of two years: on the undercard, 6.0% of a man's matches had the same big pictures as his last show, now 2.0%; second from the
+  top, 2.7%, now 1.0%; main events, none before or after. The ones left had no other way open, because the match before them that night had used it.
+- Nothing is saved, no result changes, and a match nobody's last shows resemble is told exactly as before.
+
+**Checks:** 2220. `show-plan.test.ts` (7 new).
+
 **I546 (2026-12-26). THE PAPER'S LAST LINES (Version 412, backlog 129).** Page only. The owner, on the paper's writing: *"still feeling very
 mechanical, wooden, rote and formulaic."* Two parts of it still repeated: the clipping when a feud ends, and the notes At ringside.
 - **Thirty clippings and eighty-four crowd notes,** written by Gemini and edited in [the last lines](writing/LAST-LINES.md). A script carries

@@ -41604,6 +41604,48 @@ async function webkitOffice(browser) {
     check(!narrow.length, 'The season sits beside the heading on a desk. Title details leave room for the date and opponent ' + narrow);
     await ctx.close();
   }
+  // 2220. A big show remembers the ones before it (Version 413, backlog 242): a man whose last show told his match this way gets another telling, and the night's results are the same.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { show: true });
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 12 ', '#recap');
+    const g = await careerNow(page);
+    const bigOf = (r) => r.nights.find((n) => Array.isArray(n.matches) && n.kind !== 'loop'); // older weeks are packed
+    /** The week's big show from this career: the pictures each match below the main event was told with, in order, and what happened. */
+    const showOf = async (career) => {
+      await saveTradeState(page, career);
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.evaluate(() => {
+        window.__told = [];
+        new window.MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'ms-canvas') window.__told.push([document.querySelector('#ms-bout')?.textContent ?? '', m.target.getAttribute('data-frame')]); })
+          .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-frame'] });
+      });
+      await page.click('#delegate-run');
+      await page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 60000 });
+      await page.raw.click('#ms-speed');
+      await page.waitForFunction(() => /^Main event/.test(document.querySelector('#ms-bout')?.textContent ?? ''), undefined, { timeout: 90000 });
+      const told = await page.evaluate(() => window.__told);
+      await page.raw.click('#ms-skip');
+      const night = bigOf((await careerNow(page)).reports.at(-1)), by = new Map();
+      for (const [bout, frame] of told) if (/^Bout/.test(bout)) by.set(bout, [...(by.get(bout) ?? []), frame]);
+      return { told: [...by.values()].map((x) => x.join(' ')), night };
+    };
+    const old = g.reports.filter((r) => bigOf(r));
+    const blank = globalThis.structuredClone(g), again = globalThis.structuredClone(g);
+    for (const r of blank.reports) if (bigOf(r)) { for (const m of bigOf(r).matches) delete m.ids; delete r.forecast?.causes; }
+    const first = await showOf(blank);
+    // the same night, after shows in which the same men had the same matches
+    for (const r of again.reports) if (bigOf(r)) { bigOf(r).matches = globalThis.structuredClone(first.night.matches); delete r.forecast?.causes; }
+    const second = await showOf(again);
+    const outcome = (n) => JSON.stringify(n.matches.map((m) => [m.a, m.b, m.winner, m.finish, m.minutes, m.critic, m.official]));
+    const changed = first.told.filter((x, i) => x !== second.told[i]).length;
+    check(old.length === 2 && first.told.length >= 4 && first.told.length === second.told.length, `two shows behind it, and every match below the main event seen twice (${old.length}; ${first.told.length}, ${second.told.length})`);
+    check(changed > 0, `at least one of them is told another way after a show that told it so (${changed} of ${first.told.length}: ${JSON.stringify(first.told)} then ${JSON.stringify(second.told)})`);
+    check(outcome(first.night) === outcome(second.night), 'what happened that night is the same');
+    check(errors.length === 0, `no errors (${errors.slice(0, 2).join(' | ')})`);
+    await ctx.close();
+  }
 
   await browser.close();
   server.close();

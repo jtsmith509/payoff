@@ -78,7 +78,7 @@ import { changeFinish, type WinTransferInput } from '@payoff/engine';
 import { powerForecast, spSigned, spMoved } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
 import { planFlash, planHall, type FlashPlan, type HallPlan } from './flash-plan';
-import { planShow } from './show-plan';
+import { planShow, showsBefore, type ShowInput } from './show-plan';
 import { openingFiles, playShow, type PlayOpts } from './show-play';
 import { openingFor } from './show-cues';
 import { browserSwitch } from './browser-switch';
@@ -8009,6 +8009,8 @@ function decisionsOf(n: Night, id: string): HTMLElement {
     h('ol', {}, n.matches.map((m) => h('li', { class: 'official-ruling' }, officialResult(m)))),
   ]);
 }
+/** How many shows back the planner reads: far enough for almost every man's last two. */
+const SHOWS_BACK = 6;
 /**
  * The match show for a week just run (the match-show plan, Task 6): the big night's plan, each frame's painting, the
  * ring moment's finish, the files and the sound, and the hand-over when it ends. Null when it can't play (no flash or
@@ -8025,26 +8027,37 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     const l = fighterLook(id);
     return l.head === null ? null : { id, build: l.build, head: l.head, trunks: l.trunks };
   };
-  const flash = (id: FlashId, a: string, b: string, caged: boolean): FlashPlan => {
+  const flash = (id: FlashId, a: string, b: string, caged: boolean, thin = state === 'light'): FlashPlan => {
     const f: FlashIndex['frames'][FlashId] | undefined = flashes.frames[id], fa = fighter(a), fb = fighter(b);
     if (!f || !fa || !fb) return { ok: false, reason: `${id} can't be drawn for ${a} and ${b}` };
-    const p = planFlash(f, fa, fb, heads, { thin: state === 'light', cage: caged ? cage : null, ink: flashes.heads, failed: flashInkFailed });
+    const p = planFlash(f, fa, fb, heads, { thin, cage: caged ? cage : null, ink: flashes.heads, failed: flashInkFailed });
     // The cage's file is in neither list (the planner leaves it to the caller): it loads beside the heads.
     return p.ok && caged && cage && f.kind === 'wide' ? { ...p, heads: [...p.heads, cage.file] } : p;
   };
-  const m = ringMoment(r, titleOf(world)?.lineage ?? []);
-  const fin = m && m.night === big ? finishPlanOf(m) : null;
-  const finishAt = fin?.ok && m ? big.matches.indexOf(m.bout) : -1;
+  /** What the planner needs to know about a week's big show, and its painted finish. */
+  const showOf = (x: WeekReport, night: Night) => {
+    const m = ringMoment(x, titleOf(world)?.lineage ?? []), fin = m && m.night === night ? finishPlanOf(m) : null;
+    const at = fin?.ok && m ? night.matches.indexOf(m.bout) : -1, house = venueState(night.attendance, night.capacity), thin = house === 'light';
+    const show: ShowInput = {
+      night, nightIndex: x.nights.indexOf(night), week: x.week,
+      sides: (id) => world.wrestlers[id]?.alignment,
+      canDraw: (id, a, b) => flash(id, a, b, false, thin).ok,
+      finishBout: at >= 0 ? at : null,
+      sellout: house === 'sellout', thin,
+      hits: Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.hit])) as Partial<Record<FlashId, number>>,
+    };
+    return { show, fin };
+  };
+  const { show, fin } = showOf(r, big);
   const sounds = Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.sound])) as Record<FlashId, string>;
-  const plan = planShow({
-    night: big, nightIndex: r.nights.indexOf(big), week: r.week,
-    sides: (id) => world.wrestlers[id]?.alignment,
-    canDraw: (id, a, b) => flash(id, a, b, false).ok,
-    finishBout: finishAt >= 0 ? finishAt : null,
-    sellout: state === 'sellout',
-    thin: state === 'light',
-    hits: Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.hit])) as Partial<Record<FlashId, number>>,
-  }, sounds, showResultLine, nightLine);
+  // The last few shows, planned again: nobody's match is told the way his last one was (I547). An old report that can't be read costs the memory, never the show.
+  const seen = (() => {
+    try {
+      const nights = g.reports.filter((x) => x.week < r.week).flatMap((x) => { const n = bigNightOf(x); return n ? [{ x, n }] : []; });
+      return showsBefore(nights.slice(-SHOWS_BACK).map(({ x, n }) => showOf(x, n).show), sounds);
+    } catch { return []; }
+  })();
+  const plan = planShow({ ...show, seen }, sounds, showResultLine, nightLine);
   if (showLength() === 'main') plan.bouts = plan.bouts.filter(mainCard(big, r.titleChanges));
   if (!plan.bouts.length) return null;
   const frameAt = (bout: number, frame: number): FlashPlan => {

@@ -722,7 +722,7 @@ Left for a clean-up: the older arena painting, its layers and its drawing code a
 
 ### 242. Two openers, one show (raised 2026-12-26)
 
-**Status:** open. From the same playtest (Q130). A heel lost the opener in October and again in December, to two different men, and the match show drew the same punch, the same comeback from one knee and the same raised hand both times. *"I'd like the second one to win by doing something Crane couldn't."* Remember what each wrestler's last shows used, and don't repeat a sequence for the same man while another fits.
+**Status:** built (Version 413, I547), not live. From the same playtest (Q130). A heel lost the opener in October and again in December, to two different men, and the match show drew the same punch, the same comeback from one knee and the same raised hand both times. *"I'd like the second one to win by doing something Crane couldn't."* Remember what each wrestler's last shows used, and don't repeat a sequence for the same man while another fits.
 
 ### 243. A raise letter from each wrestler (raised 2026-12-26)
 

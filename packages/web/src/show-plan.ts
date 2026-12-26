@@ -39,6 +39,8 @@ export interface ShowInput {
   thin: boolean;
   /** Each frame's hit as a share of its length, from the flash index; a slip mark off the cover lands there (0.5 if absent). */
   hits?: Partial<Record<FlashId, number>>;
+  /** The shows before this one, newest first: a wrestler's match isn't told the way one of his last two was (I547). */
+  seen?: readonly ShowPlan[];
 }
 /** A sound the timeline plays inside a frame: `at` ms from the frame's start; `quiet` plays it at the thin house's level. */
 export interface Cue { at: number; sound: string; quiet?: boolean }
@@ -88,8 +90,9 @@ function mulberry32(seed: number): () => number {
 interface Beat3 { frame: FlashId; a: string; b: string }
 
 /** One bout's frames before the drawable filter. `n` is the count after `bell`, the ending included (a floor applies where the result needs more).
- *  `before` is the wide pictures of the bout just shown: two bouts running don't open on the same one, or turn on the same one (I518). */
-function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'under', finish: boolean, sellout: boolean, rnd: () => number, pin: boolean, before: readonly FlashId[] = []): { beats: Beat3[]; crowdOk: boolean } {
+ *  `before` is the wide pictures of the bout just shown: two bouts running don't open on the same one, or turn on the same one (I518).
+ *  `turn` asks for the winner's other turn, for a man whose last shows used the comeback (I547). */
+function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'under', finish: boolean, sellout: boolean, rnd: () => number, pin: boolean, before: readonly FlashId[] = [], turn = false): { beats: Beat3[]; crowdOk: boolean } {
   const stars = m.critic ?? m.official ?? 0;
   const hot = stars >= 3;
   const close = hot || m.minutes > 12;
@@ -123,11 +126,11 @@ function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'u
   if (W !== null) {
     if ((!dirty && !dq) || m.upset || n >= 4) {
       const plain = tier !== 'main' && !m.upset && !dirty && !dq && !falls;
-      wides.push(mk(plain && before.includes('comeback') ? (opening === 'strike' ? 'hold' : 'strike') : 'comeback', W));
+      wides.push(mk(plain && (turn || before.includes('comeback')) ? (opening === 'strike' ? 'hold' : 'strike') : 'comeback', W));
     }
     if (dq) wides.push(mk('hold', L));
     if (dirty) wides.push(mk('cheat', W));
-  } else wides.push(mk('strike', ids[1]));
+  } else wides.push(mk(turn && opening === 'strike' ? 'hold' : 'strike', ids[1]));
 
   // a pinfall ends on count, or on mat then count when the count has room for both
   ending = finish || (scene && !pin) ? [] : pin ? (matThenCount && wides.length + 2 <= n ? ['mat', 'count'] : ['count']) : ['crowd'];
@@ -172,6 +175,17 @@ function storyOf(m: MatchLine, ids: [string, string], tier: 'main' | 'semi' | 'u
   const end = ending.map((f): Beat3 => ({ frame: f, a: W ?? ids[0], b: W === null ? ids[1] : L }));
   return { beats: [...seq, ...end], crowdOk };
 }
+
+/** How a match is told from one man's side: its wide pictures, and which of the two is doing each. A match too short for one is its inserts. */
+function routeOf(frames: readonly Beat3[], id: string): string {
+  const told = frames.filter((f) => f.frame !== 'bell'), wide = told.filter((f) => isWide(f.frame));
+  return (wide.length ? wide : told).map((f) => `${f.a === id ? '+' : '-'}${f.frame}`).join(' ');
+}
+/** The routes of a man's last two matches in the shows before, newest first. */
+const lastRoutes = (seen: readonly ShowPlan[], id: string): string[] =>
+  seen.flatMap((p) => p.bouts.filter((b) => b.ids.includes(id)).slice(-1).map((b) => routeOf(b.frames, id))).slice(0, 2);
+/** How many ways of telling a match are tried before settling for the least repeated. */
+const TELLINGS = 16;
 
 interface CoverCtx {
   m: MatchLine; ids: [string, string]; W: string | null; tier: 'main' | 'semi' | 'under'; crowdOk: boolean; finish: boolean;
@@ -317,21 +331,32 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
     const ids: [string, string] = [m.ids[0], m.ids[1]];
     const finish = input.finishBout === index;
     const tier = index === last || finish ? 'main' : index === last - 1 ? 'semi' : 'under';
-    const rnd = mulberry32(fnv1a(`${week}:${nightIndex}:${index}`));
     const winnerId = m.winner === null ? null : winnerIdOf(m);
     const W = winnerId !== null && ids.includes(winnerId) ? winnerId : null;
     const ending = endingFor(m, W, input.sides);
-    const { beats: story, crowdOk } = storyOf(m, ids, tier, finish, input.sellout, rnd, ending.pin, bouts.at(-1)?.frames.map((f) => f.frame).filter(isWide));
-    let kept: Beat3[] = [{ frame: 'bell' as FlashId, a: ids[0], b: ids[1] }, ...story].filter((f) => input.canDraw(f.frame, f.a, f.b));
-    // The disqualified wrestler holds on at the bell. Protect that picture through trimming.
-    const witnessed = m.scene === 'break-1' && m.scene === sceneFor(m) && kept.at(-1)?.frame === 'hold' && kept.at(-1)?.a !== W;
-    if (W !== null && !witnessed) {
-      for (;;) {
-        let i = kept.length - 1;
-        while (i >= 0 && !isWide(kept[i]!.frame)) i--;
-        if (i < 0 || kept[i]!.a === W) break;
-        kept = kept.filter((_, j) => j !== i);
+    const tell = (go: number): { kept: Beat3[]; crowdOk: boolean } => {
+      const rnd = mulberry32(fnv1a(`${week}:${nightIndex}:${index}${go ? `:${go}` : ''}`));
+      const { beats: story, crowdOk } = storyOf(m, ids, tier, finish, input.sellout, rnd, ending.pin, bouts.at(-1)?.frames.map((f) => f.frame).filter(isWide), go % 2 === 1);
+      let kept: Beat3[] = [{ frame: 'bell' as FlashId, a: ids[0], b: ids[1] }, ...story].filter((f) => input.canDraw(f.frame, f.a, f.b));
+      // The disqualified wrestler holds on at the bell. Protect that picture through trimming.
+      const witnessed = m.scene === 'break-1' && m.scene === sceneFor(m) && kept.at(-1)?.frame === 'hold' && kept.at(-1)?.a !== W;
+      if (W !== null && !witnessed) {
+        for (;;) {
+          let i = kept.length - 1;
+          while (i >= 0 && !isWide(kept[i]!.frame)) i--;
+          if (i < 0 || kept[i]!.a === W) break;
+          kept = kept.filter((_, j) => j !== i);
+        }
       }
+      return { kept, crowdOk };
+    };
+    // Told the first way that neither man's last two shows used; his last show's way counts for more than the one before it.
+    const past = ids.map((id) => ({ id, routes: lastRoutes(input.seen ?? [], id) }));
+    const worn = (frames: readonly Beat3[]) => past.reduce((sum, { id, routes }) => { const at = routes.indexOf(routeOf(frames, id)); return sum + (at < 0 ? 0 : 2 - at); }, 0);
+    let { kept, crowdOk } = tell(0);
+    for (let go = 1, least = worn(kept); least > 0 && go < TELLINGS; go++) {
+      const other = tell(go), again = worn(other.kept);
+      if (again < least) { ({ kept, crowdOk } = other); least = again; }
     }
     const foul = kept.some(f => f.frame === 'cheat');
     const calls = callsFor(m, index === last);
@@ -353,6 +378,10 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
   });
   return { bouts, thin: input.thin, soundSeed: fnv1a(`${week}:${nightIndex}:sound`) };
 }
+
+/** The shows before this one, planned again in order so each knows the ones before it, newest first (I547). Nothing about them is saved. */
+export const showsBefore = (shows: readonly ShowInput[], sounds: Record<FlashId, string>): ShowPlan[] =>
+  shows.reduce<ShowPlan[]>((seen, show) => [planShow({ ...show, seen }, sounds, () => ''), ...seen], []);
 
 /** How long a bout's result stays up. */
 export const resultMs = (b: Pick<ShowBout, 'note'>): number => RESULT_MS + (b.note ? NOTE_MS : 0);
