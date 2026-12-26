@@ -6654,6 +6654,25 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I543 (2026-12-26). THE BROADCAST PICK IS A PAGE (Version 409, backlog 244).** Page only. The owner, with Channel 6's offers sliding over
+the Card tab: *"This needs to be a full page, not a slide out page."* The Office became one in Version 390 (I524), and this follows it.
+- **From every door.** Home's week button and its row, the Card tab and the steps open the page at the top, with nothing over it and the
+  Card's tab lit. It has no tab of its own: there's one broadcast a week, and it's made from the card.
+- **Back goes to the door it was opened by,** from any tab, with the choice still made. The Office has a tab, so for it only Home counts as
+  a door; without a step of its own the broadcast would have sent Back out of the game.
+- **The week button says what's next.** On the page it reads *Put it on the air* and airs the choice that's open. Its id is `week-air`, so a
+  double-click on Home's *Answer the broadcast pick* never sends a pick nobody has read. Once it's answered the game stands on Home.
+- **A live call stays on the page.** The set grows, with the question and its two answers beside it, and the focus on the question. Before,
+  the panel closed and another opened. On a phone the station's caption moves to the top while a call is waiting: it lay over both answers.
+- **The layout.** The booker's line and the choices are down the left as rows, each with its faces, its figure and its odds; the set at home
+  is large on the right with what the choice should do under it. A window of 1656 by 930 shows all of it. Under about 1,210 pixels the older
+  layout stays, and a phone has one column.
+- **Television Bids' hour** keeps its lists (it books two bouts and a talker). They stand side by side in a wide window, which takes a third
+  off its length.
+- What the station offers, what each offer does and what each level is told haven't changed.
+- **Checks:** 2180–2185 (every door and Back, the week button, the live call, nine sizes at two text sizes, contrast at two levels, Television
+  Bids), each seen failing on the build before. `hub-next` has the week button's test.
+
 **I542 (2026-12-26). WHAT THE SECOND SAFARI PLAYTEST FOUND, AND THE HALL ON HOME (Version 408, backlogs 241 and 234).** Page only. The
 report is [play-392](queue/reports/play-392.md) (Q130). The owner, on Home's empty arena: "This looks like older animation."
 - **One call for the booker's pick.** His card said a plain match at 15 minutes while the panel under it called two out of three falls at

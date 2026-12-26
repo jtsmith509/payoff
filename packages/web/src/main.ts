@@ -2872,8 +2872,11 @@ function afterChange(): void {
   reconcileGuide();
   focusDesk = true;
   // An answer closes its panel and returns Home (hub T5, spec §3); a Change door shows the step it took back.
+  const picking = view === 'air';
   view = 'home';
   dropPanel();
+  // The show stopped for a live call comes up where the pick was made (I543): nobody goes Home in the middle of it.
+  if (picking && step.kind === 'decision' && step.decision.kind === 'moment') { view = 'air'; focusDesk = false; focusAfter = 'moment-head'; }
   // An answer given on its paper keeps the Inbox open (audit pass 2): on the next letter the week waits for, else on the
   // clear desk, the answered one on its spike (I521).
   if (answeredOn) {
@@ -3719,8 +3722,8 @@ function layers(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('dialog[open]'), ...cards];
 }
 let returning = false;
-/** The Office opened from Home counts as one layer over it (I524). */
-const pageLayer = (): number => (officeFrom ? 1 : 0);
+/** The Office opened from Home, or the broadcast from any tab, counts as one layer over it (I524, I543). */
+const pageLayer = (): number => (pageFrom ? 1 : 0);
 function syncDialogHistory(): void {
   if (returning) return;
   const depth = layers().length + pageLayer();
@@ -3747,7 +3750,7 @@ window.addEventListener('popstate', () => {
   }
   const open = layers();
   if (open.length + pageLayer() <= (history.state?.payoffDepth ?? 0)) return;
-  if (!open.length) { leaveOffice(); return; }
+  if (!open.length) { leavePage(); return; }
   // Run the same cancel/close handlers as Escape, including the sheet underneath a file.
   const top = open.at(-1)!;
   if (!(top instanceof HTMLDialogElement)) top.hidePopover();
@@ -3766,7 +3769,8 @@ guardHeldKeys();
 
 /** Draw the screen, then mark any export still waiting on the file-save service (`runExport`) on its rebuilt button. */
 function render(): void {
-  if (view !== 'office' || screen !== 'play') officeFrom = null;
+  settleAir();
+  if ((view !== 'office' && view !== 'air') || screen !== 'play') pageFrom = null;
   renderScreen();
   syncDialogHistory();
   rememberIntro();
@@ -5511,7 +5515,7 @@ function focusScreenHeading(): void {
 function deskOnScreen(): boolean {
   if (!game || screen !== 'play' || !step) return false;
   const at = step.kind === 'decision' ? step.decision.kind : null;
-  return view === 'home' ? !resultsDueNow() && !dueReview() : (view === 'card' && at === 'cards') || (view === 'office' && at === 'owner');
+  return view === 'home' ? !resultsDueNow() && !dueReview() : (view === 'card' && at === 'cards') || (view === 'office' && at === 'owner') || view === 'air';
 }
 
 // ---- the frame's facts (hub T4) ----------------------------------------------------------------------------------------
@@ -5595,6 +5599,7 @@ function weekFacts(): WeekFacts {
     step: at,
     office: d?.kind === 'owner' ? officeReason(d.view.calendar) ?? 'held' : null,
     officeShown: d?.kind === 'owner' && view === 'office' && !tvOfferWaiting(),
+    airShown: view === 'air' && (d?.kind === 'air' || d?.kind === 'broadcast'),
     who: d?.kind === 'renewal' || d?.kind === 'refusal' ? nameOf(d.situation.wrestlerId) : null,
     renewalKey: d?.kind === 'renewal' ? d.key : null,
     refusalKey: d?.kind === 'refusal' ? d.key : null,
@@ -5655,7 +5660,7 @@ function frameFacts(wf: WeekFacts, calls: readonly Call[]): FrameFacts {
   const p = game!.world.promotion;
   return {
     // A fold keeps the promotion's last figures in the world, but it has no standing: the top bar reads a dash.
-    view, cash: p?.cash ?? 0, prestige: p && game!.world.status !== 'folded' ? p.prestige : null, countdown: countdown(),
+    view: view === 'air' ? 'card' : view, cash: p?.cash ?? 0, prestige: p && game!.world.status !== 'folded' ? p.prestige : null, countdown: countdown(),
     // The answers due this week (spec §7), the main event's own call aside; none while the first-week guide leads.
     owed: game!.guide ? 0 : calls.filter((c) => c.stamp === 'owed' && c.kind !== 'call').length,
     // The tabs step aside while the results or the year's review are on Home (spec §5).
@@ -5744,7 +5749,9 @@ function dropPanel(): void { panel = null; panelOpener = null; panelCall = null;
 function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus = 'panel-title'): void {
   if (k === 'step' && atCardsStep()) { toCard(); return; }
   // The Office is a page of its own from every door (I524): never a panel over Home.
-  if (k === 'office' || (k === 'step' && stepKindOf(step) === 'owner')) { toOfficePage(focus, opener); return; }
+  if (k === 'office' || (k === 'step' && stepKindOf(step) === 'owner')) { toPage('office', focus, opener); return; }
+  // So is the broadcast (I543): the pick, the live call, and a pick that can't stand.
+  if (k === 'step' && stepKindOf(step) === 'broadcast') { toPage('air', focus, opener); return; }
   // A renewal or a refusal is answered on its letter (audit pass 2), not in a panel.
   const lk = k === 'step' ? letterStepKey() : null;
   if (lk) { openLetter(lk); return; }
@@ -5759,30 +5766,35 @@ function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus 
   render();
 }
 /**
- * The door on Home the Office was opened by, and where Home stood: Back goes there, as it did when the Office was a
- * panel. Without it, Back would leave the game (I524).
+ * The door the Office or the broadcast was opened by, and where its page stood: Back goes there, as it did when they were
+ * panels. Without it, Back would leave the game (I524). The Office has a tab, so only Home counts as its door; the
+ * broadcast has none, so every tab does (I543).
  */
-let officeFrom: { door: string; y: number } | null = null;
-/** The Office's page, from the top, with the focus on its heading or on the control asked for. */
-function toOfficePage(focus = 'panel-title', door = ''): void {
-  officeFrom = view === 'home' && door ? { door, y: window.scrollY } : null;
-  openFile('office');
+let pageFrom: { view: View; door: string; y: number } | null = null;
+/** The Office's page or the broadcast's, from the top, with the focus on its heading or on the control asked for. */
+function toPage(page: 'office' | 'air', focus = 'panel-title', door = ''): void {
+  // Asked for from the page itself, Back still goes to the door it was first opened by.
+  if (view !== page) pageFrom = door && (page === 'air' || view === 'home') ? { view, door, y: window.scrollY } : null;
+  openFile(page);
+  // The show has stopped for a live call: its question is what the page is for.
+  if (page === 'air' && focus === 'panel-title' && document.getElementById('moment-head')) focus = 'moment-head';
   const at = focus === 'panel-title' ? document.getElementById('desk-title') : document.getElementById(focus);
   if (focus !== 'panel-title') at?.scrollIntoView({ block: 'center' });
   at?.focus({ preventScroll: true });
 }
-/** Back, from the Office to the door it was opened by. What was changed there stays changed, unconfirmed. */
-function leaveOffice(): void {
-  const from = officeFrom!;
-  view = 'home';
+/** Back, from such a page to the door it was opened by. What was changed there stays changed, unconfirmed. */
+function leavePage(): void {
+  const from = pageFrom!;
+  pageFrom = null;
+  view = from.view;
   render();
   const door = document.getElementById(from.door);
   if (from.door.startsWith('take-')) door?.closest<HTMLDetailsElement>('#week-details')?.setAttribute('open', '');
-  (door ?? document.getElementById('home-title'))?.focus({ preventScroll: true });
+  (door ?? document.getElementById(from.view === 'home' ? 'home-title' : `tab-${from.view}`))?.focus({ preventScroll: true });
   const stand = () => window.scrollTo({ top: from.y, behavior: 'instant' });
   stand();
   // Home's own bottom bar on a phone can be a line taller; the page is long enough only once it's been measured.
-  window.requestAnimationFrame(() => window.requestAnimationFrame(() => { if (view === 'home') stand(); }));
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => { if (view === from.view) stand(); }));
 }
 /**
  * This week's sections that live in the big date's panels now (hub final review): the headliner's shortlist in the
@@ -5825,6 +5837,17 @@ function settlePanel(): void {
   view = 'home';
   if (away) return;
   focusAfter = nextFocus();
+}
+/**
+ * The broadcast's page is there while the week waits on the broadcast (I543). Its pick made, or the week gone on another
+ * way, the game stands on Home with the focus on the week button, as it did when the pick was a panel.
+ */
+function settleAir(): void {
+  if (view !== 'air') return;
+  const away = !game || screen !== 'play' || resultsDueNow() || !!dueReview();
+  if (!away && stepKindOf(step) === 'broadcast') return;
+  view = 'home';
+  if (!away) focusAfter = nextFocus();
 }
 /** The week button's control for what the week needs next, else Home's heading: where an answer's focus goes on Home. */
 function nextFocus(): string {
@@ -5892,12 +5915,13 @@ function toStepDesk(): void {
 }
 /**
  * After a Change door's answer is taken back (afterChange): the step it reopened, shown. The cards on the Card tab, the
- * Office on its own (I524), any other step in its panel. Nothing is rendered.
+ * Office and the broadcast on their own (I524, I543), any other step in its panel. Nothing is rendered.
  */
 function landOn(): void {
   const s = step;
   if (atCardsStep()) { view = 'card'; return; }
   if (stepKindOf(s) === 'owner') { dropPanel(); view = 'office'; return; }
+  if (stepKindOf(s) === 'broadcast') { dropPanel(); view = 'air'; return; }
   if (!s || s.kind === 'done') return;
   const lk = letterStepKey();
   if (lk) { view = 'inbox'; inboxOpen = lk; focusDesk = false; focusAfter = `inbox-${domId(lk)}`; return; }
@@ -6120,8 +6144,9 @@ function runNext(a: NextAction): void {
     return;
   }
   const c = firstOwed(calls);
-  // On the Office's own page the button is its Confirm (I524).
+  // On the Office's own page the button is its Confirm (I524), and on the broadcast's its Put it on the air (I543).
   if (a.id === 'week-confirm') { confirmOffice(); return; }
+  if (a.id === 'week-air') { document.getElementById('broadcast-air')?.click(); return; }
   // Confirm office changes confirms them from wherever it's pressed; a change that can't stand opens the Office on it.
   if (c?.kind === 'office' && weekFacts().office === 'changing' && s?.kind === 'decision' && s.decision.kind === 'owner') { confirmOffice(); return; }
   if (c) { openCallCard(c, a.id); return; }
@@ -7588,7 +7613,7 @@ let bookerFeuds: { week: number; feuds: WeekCards['feuds'] } = { week: -1, feuds
 /** A full card's question (D209): which of this week's bouts the feud replaces; a locked one is asked about again. */
 let feudAsk: FeudAsk | null = null;
 
-const VIEW_TITLE: Record<Exclude<View, 'home'>, string> = { card: 'Card', roster: 'Roster', feuds: 'Feuds', circuit: 'Circuit', books: 'Books', inbox: 'Inbox', office: 'Office' };
+const VIEW_TITLE: Record<Exclude<View, 'home'>, string> = { card: 'Card', roster: 'Roster', feuds: 'Feuds', circuit: 'Circuit', books: 'Books', inbox: 'Inbox', office: 'Office', air: 'The broadcast' };
 /**
  * A tab other than Home (D134 M1, hub T4): full width under the tabs. The Feuds view holds the December plan, the feuds
  * and the season's weeks; Roster is the Talent screen; Inbox and Books as they were. Until their pages are built (hub
@@ -7603,6 +7628,8 @@ function viewPanel(v: Exclude<View, 'home'>): HTMLElement {
   const body = v === 'feuds' ? [boxed('feuds-board-panel', feudsBoard())]
     : v === 'roster' ? [boxed('talent-screen', talentScreen())] : v === 'inbox' ? [inboxFile()] : v === 'books' ? [booksFile()]
     : v === 'circuit' ? [circuitPage()]
+    // The broadcast has no tab of its own: it's the cards' next question, so the Card's tab is lit while it's asked.
+    : v === 'air' ? [desk()]
     // The Card and Office tabs (hub T5): the desk at their step; before it, what comes first; after it, the answer as
     // taken, read-only, with Change. Visiting never changes an answer.
     : v === 'card' ? [step?.kind === 'decision' && at === 'cards' ? desk() : stepBefore('cards') ? stepElsewhere('card') : cardsOffStep()]
@@ -9828,8 +9855,10 @@ function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
         h('p', {}, h('b', {}, bookerName()), ' · “I’ve put the card together, boss. How do you want the main event to finish?”')),
       body, bar ? actionBar(bar) : null);
   }
+  // The broadcast's page is about the broadcast (I543): what the office settled waits under it.
+  const airing = s.kind === 'decision' && s.decision.kind === 'air';
   // The plans strip stands aside while the plans' own panel is up (no id twice, A3).
-  return h('section', { class: `panel desk${officeStep() ? ' of-desk' : ''}`, 'aria-labelledby': 'desk-title' }, headBeside ? null : head, atCards ? (priceBeside ? null : showLine()) : officeFold(), headBeside ? null : cardCoach(), headBeside || panel === 'plans' ? null : plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
+  return h('section', { class: `panel desk${officeStep() ? ' of-desk' : ''}`, 'aria-labelledby': 'desk-title' }, headBeside ? null : head, atCards ? (priceBeside ? null : showLine()) : airing ? null : officeFold(), headBeside ? null : cardCoach(), headBeside || panel === 'plans' ? null : plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, airing ? officeFold() : null, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
 }
 /** Whether the bar's Delegate… is open, kept across renders of the same step, and the step it was open on. */
 let delegateOpen = false;

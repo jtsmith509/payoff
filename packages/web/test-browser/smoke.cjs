@@ -172,13 +172,14 @@ function shimResults(page) {
   const shut = async () => { if (await $('dialog.panel[open]')) { await click('#panel-close'); await wfs('dialog.panel[open]', { state: 'detached' }).catch(() => {}); } };
   // What a step was last opened for: the takeover's Dismiss sits on Home, and the step comes back after.
   let opened = null;
-  // The Office is a page (I524). Where this shim opened it, a control of Home's is one press of Home away, as it was
+  // The Office is a page (I524), and so is the broadcast (I543). Where this shim opened one, a control of Home's is one press of Home away, as it was
   // under the panel; a check that opened the Office itself stays there.
   let atOffice = false, left = false;
   const homeAgain = async (sel) => {
-    if (!atOffice || !(await $('#view-office')) || !(await $('#tab-home'))) return;
+    if (!atOffice || !(await $('#view-office, #view-air')) || !(await $('#tab-home'))) return;
+    const air = !!(await $('#view-air'));
     await click('#tab-home');
-    if (!(await $(sel).catch(() => null))) { await click('#tab-office').catch(() => {}); return; }
+    if (!(await $(sel).catch(() => null))) { await click(air ? '[data-week-button]' : '#tab-office').catch(() => {}); return; }
     atOffice = false; left = sel === '#intro-close';
   };
   const toStep = async (sel, wait = true) => {
@@ -201,15 +202,15 @@ function shimResults(page) {
     const cards = wb === 'week-call' || wb === 'week-card' || wb === 'approve-run';
     // A step's panel already open is the step's: what isn't in it yet is still to come.
     // (Not Home's own: a goals or headliner panel open from a tile (hub T6) is shut for the step's.)
-    if (hosted && !carded && (await $('dialog.panel[open]:not([data-kind="goals"]):not([data-kind="headliner"]), #view-office #confirm-owner'))) return;
+    if (hosted && !carded && (await $('dialog.panel[open]:not([data-kind="goals"]):not([data-kind="headliner"]), #view-office #confirm-owner, #view-air'))) return;
     opened = sel;
     // On a touch screen the panel ignores taps for its first 600 ms (A3c): a check's next tap waits that out.
     // ...and a check measuring what it shows waits for its slide (180 ms) to end.
     // A changed Office is confirmed by the week button itself (I515): a check that wants the sheet opens it from Home, the
     // same panel over the same tab at every width (a phone keeps the Office's own tab under More).
     const office = async () => { if (await $('#tab-home[aria-pressed="false"]')) await click('#tab-home'); const own = await page.evaluate(() => /Office/.test(document.querySelector('#home-first')?.textContent ?? '')); await click(own ? '#home-first' : '#tab-office'); };
-    const press = async () => { await shut(); if (await page.evaluate(() => /^Confirm office/.test(document.querySelector('[data-week-button]')?.textContent.trim() ?? ''))) await office(); else await click('[data-week-button]'); await wfs('dialog.panel[open], #view-card, #view-inbox, #view-office', { timeout: 10000 }).catch(() => {});
-      atOffice = !!(await $('#view-office'));
+    const press = async () => { await shut(); if (await page.evaluate(() => /^Confirm office/.test(document.querySelector('[data-week-button]')?.textContent.trim() ?? ''))) await office(); else await click('[data-week-button]'); await wfs('dialog.panel[open], #view-card, #view-inbox, #view-office, #view-air', { timeout: 10000 }).catch(() => {});
+      atOffice = !!(await $('#view-office, #view-air'));
       await page.waitForFunction(() => !document.querySelector('dialog.panel[open]')?.getAnimations().some((a) => a.playState === 'running'), null, { timeout: 2000 }).catch(() => {}); if (await page.evaluate(() => window.navigator.maxTouchPoints > 0)) await page.waitForTimeout(650); };
     if (wb === 'week-answer' && hosted) { await press(); return; }
     if (wb === 'week-call' && hosted && !carded && !(await $('#tab-card[aria-pressed="true"]'))) { await press(); return; }
@@ -397,7 +398,7 @@ function shimResults(page) {
       if (await $('#call-lock')) await takeCall(page);
       return click('#approve-run', opts);
     }
-    const tab = typeof sel === 'string' && /^#tab-/.test(sel), was = tab || !!(await $('#view-office'));
+    const tab = typeof sel === 'string' && /^#tab-/.test(sel), was = tab || !!(await $('#view-office, #view-air'));
     if (tab) atOffice = false;
     if (sel === '#intro-close' && opened && (left || (await $('dialog.panel[open]')))) { const was = opened; left = false; await shut(); await click(sel, opts); await toStep(was); return; }
     await panelLast(sel); await openMenu(sel); await openRowFor(sel);
@@ -406,8 +407,8 @@ function shimResults(page) {
     // A Lock that stays grey says why under it: the reason belongs in the failure, with the last presses the page saw
     // (Version 368: check 305 stuck once on GitHub and never again; Version 370: the call's Lock did, in check 94).
     const done = await click(sel, opts).catch(async (e) => { throw sel === '#lock-bout' || sel === '#call-lock' ? new Error(`${e.message}\n${await stuckLock(page)}`) : e; });
-    // A door on another page led to the Office (the card's Change, a letter's link): Home is one press away again.
-    if (!was && (await $('#view-office'))) atOffice = true;
+    // A door on another page led to the Office or the broadcast (the card's Change, a letter's link): Home is one press away again.
+    if (!was && (await $('#view-office, #view-air'))) atOffice = true;
     // The checks before I532 read the table; its own press the tab with `raw`, and get the pictures.
     if (sel === '#tab-feuds') await feudsTable();
     return done;
@@ -14384,7 +14385,7 @@ async function webkitOffice(browser) {
       return { wb: await weekButton(page), change, why };
     });
     const { broadcast: b, plan, fix, verdict, fold, fault } = out;
-    const ok1 = !!b?.first && b.before?.label === 'Approve card ▶' && b.before.sub === 'Broadcast next' && b.before.id === 'approve-run' && b.after?.label === 'Answer the broadcast pick';
+    const ok1 = !!b?.first && b.before?.label === 'Approve card ▶' && b.before.sub === 'Broadcast next' && b.before.id === 'approve-run' && b.after?.label === 'Put it on the air';
     const ok2 = /^(Run week|Approve & run) ▶$/.test(plan?.ready?.label ?? '') && /^Review (conflict|plan)$/.test(plan.asked?.label ?? '') && plan.focus === 'plan-ask' && plan.reports === 1;
     const ok3 = fix?.wb?.label === 'Fix the card' && fix.wb.id === 'week-card' && !!fix.status && fix.wb.sub === fix.status && fix.landed?.card && fix.landed.focus === 'loop-time';
     const ok4 = verdict?.wb?.label === 'See the season\'s verdict ▶' && fold?.wb?.label === 'See how it ended ▶' && fold.prestige === 'Prestige —';
@@ -22240,7 +22241,7 @@ async function webkitOffice(browser) {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
         await page.setViewportSize({ width, height: 850 });
         const issues = await page.evaluate(sel => {
-          const section = document.querySelector(sel), dialog = section?.closest('dialog') ?? section?.closest('#view-office');
+          const section = document.querySelector(sel), dialog = section?.closest('dialog') ?? section?.closest('#view-office, #view-air');
           if (!dialog) return ['page missing'];
           const clipped = [document.documentElement, dialog, section, ...section.querySelectorAll('.scroll, fieldset, .bid-letter, .bc-option')].filter(e =>
             e.clientWidth && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className);
@@ -31352,7 +31353,7 @@ async function webkitOffice(browser) {
     for (const [width, height] of [[320, 640], [390, 844], [1280, 900]]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(200);
-      fits.push(await page.evaluate(() => { const d = document.querySelector('#broadcast'), box = d.getBoundingClientRect(), go = document.querySelector('#broadcast-air').getBoundingClientRect();
+      fits.push(await page.evaluate(() => { const d = document.querySelector('#broadcast'), box = d.getBoundingClientRect(), go = (window.innerWidth > 700 ? document.querySelector('#broadcast-air') : document.querySelector('[data-week-button]')).getBoundingClientRect(); // a phone's own bar airs the pick (I543)
         const out = [...d.querySelectorAll('h4, p, b, button, .rb-value, .rb-name')].filter((e) => e.offsetParent && !e.closest('.visually-hidden') && (!e.querySelector('.visually-hidden') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > box.right + 3)).map((e) => e.textContent.slice(0, 30));
         return { side: document.documentElement.scrollWidth > window.innerWidth, inner: d.scrollWidth > d.clientWidth + 1, out, button: go.height >= 44 && (window.innerWidth > 700 || (go.top > 0 && go.bottom <= window.innerHeight)), taps: [...d.querySelectorAll('.ad-swap')].every((b) => b.getBoundingClientRect().height >= 44) }; }));
     }
@@ -39036,14 +39037,14 @@ async function webkitOffice(browser) {
     const words = async () => page.waitForFunction(() => document.getElementById('on-air')?.textContent, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
     // The line is under three seconds: hold its words on the page while three sizes are measured, each once its panel has slid in.
     const desk = await page.waitForFunction(() => { const el = document.getElementById('on-air'); if (el) el.remove = () => { el.dataset.said = 'yes'; }; return el?.textContent; }, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
-    // Clear of the close button and the panel's own button, on a phone and a desktop.
+    // Clear of the week button and the page's own button, on a phone and a desktop.
     const top = [];
     for (const [width, height] of [[1100, 900], [390, 844], [320, 568]]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(500);
       top.push(await page.evaluate(() => {
         const el = document.getElementById('on-air'), b = el?.getBoundingClientRect(), hits = (sel) => { const x = document.querySelector(sel).getBoundingClientRect(); return !x.width || (x.left < b.right && b.left < x.right && x.top < b.bottom && b.top < x.bottom); };
-        return !!b && el.getClientRects().length === 1 && el.matches(':popover-open') && b.left >= 0 && b.right <= window.innerWidth && b.top >= 0 && b.bottom <= window.innerHeight && !hits('dialog[open] .panel-close, dialog[open] header button') && !hits('#broadcast-air');
+        return !!b && el.getClientRects().length === 1 && el.matches(':popover-open') && b.left >= 0 && b.right <= window.innerWidth && b.top >= 0 && b.bottom <= window.innerHeight && !hits('[data-week-button]') && !hits('#broadcast-air');
       }));
     }
     await page.setViewportSize({ width: 1100, height: 900 });
@@ -40794,6 +40795,153 @@ async function webkitOffice(browser) {
       }
     }
     check(!bad.length && !errors.length, '2059. All names, figures and comparisons fit ' + JSON.stringify({ bad: bad.slice(0, 8), errors }));
+    await ctx.close();
+  }
+  // 2180. The broadcast is a page (I543), not a panel over Home: from Home's week button and its row, and from the Card
+  // tab, it opens at the top with nothing over it, the Card's tab lit and the focus on its heading. Back returns to the
+  // door it was opened by, where Home stood, and the choice looked at is still the one chosen.
+  for (const touch of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch });
+    const r = page.raw;
+    await toBroadcast(page);
+    if (touch) await page.setViewportSize({ width: 390, height: 844 });
+    const at = () => page.evaluate(() => ({ air: !!document.querySelector('#view-air #broadcast-air'), over: !!document.querySelector('dialog[open]'), home: !!document.querySelector('#home'), tab: document.querySelector('[id^="tab-"][aria-pressed="true"]')?.id ?? null,
+      focus: document.activeElement?.id ?? null, y: Math.round(window.scrollY), button: document.querySelector('[data-week-button] .week-label')?.textContent ?? null, on: document.querySelector('.ad-offer.on')?.id ?? null, depth: window.history.state?.payoffDepth ?? 0 }));
+    const home = async () => { await page.keyboard.press('Escape'); if (!(await r.$('#tab-home[aria-pressed="true"]'))) await r.click('#tab-home'); await page.waitForTimeout(700); };
+    const seen = {};
+    await home(); await r.click('[data-week-button]'); await page.waitForTimeout(700); seen.button = await at();
+    await r.click('#tab-card'); await page.waitForTimeout(700); seen.card = await at(); await r.click('[data-week-button]'); await page.waitForTimeout(700); seen.fromCard = await at();
+    await home(); await page.evaluate(() => { document.getElementById('call-open-broadcast').scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(100);
+    const from = await at();
+    await r.click('#call-open-broadcast'); await page.waitForTimeout(700); seen.row = await at();
+    const other = await page.evaluate(() => document.querySelector('.ad-offer:not(.on) button')?.id);
+    await r.click(`#${other}`); await page.waitForTimeout(700); const chosen = await at();
+    await page.goBack().catch(() => {}); await page.waitForTimeout(500); const back = await at();
+    if (back.home) { await r.click('#call-open-broadcast'); await page.waitForTimeout(700); }
+    const again = await at();
+    // From the Card tab, which was under the panel before, Back goes to the Card; before I543's fix it left the game.
+    await r.click('#tab-card'); await page.waitForTimeout(700); await r.click('[data-week-button]'); await page.waitForTimeout(700); await page.goBack().catch(() => {}); await page.waitForTimeout(500); const card = await at();
+    const page1 = (x) => x.air && !x.over && !x.home && x.tab === 'tab-card' && x.focus === 'desk-title' && x.y === 0 && x.button === 'Put it on the air';
+    check(page1(seen.button) && page1(seen.fromCard) && !seen.card.air && page1(seen.row) && chosen.on !== seen.row.on && back.home && !back.over && back.focus === 'call-open-broadcast' && Math.abs(back.y - from.y) <= 2 && again.on === chosen.on && !card.air && !card.home && card.tab === 'tab-card' && card.focus === 'week-answer' && errors.length === 0,
+      `the broadcast opens as its own page, and Back goes to its door (${touch ? 'phone' : 'desk'}: ${JSON.stringify({ seen, from, chosen, back, again, card, errors })})`);
+    await ctx.close();
+  }
+  // 2181. The week button on the broadcast's page puts the open choice on the air (I543), and the game stands on Home with
+  // the week to run and no step left behind in the browser's history. A double-click on Home's button never sends a pick
+  // nobody has read.
+  {
+    const { ctx, page, errors } = await fresh(browser), r = page.raw;
+    await toBroadcast(page);
+    await page.keyboard.press('Escape'); if (!(await r.$('#tab-home[aria-pressed="true"]'))) await r.click('#tab-home'); await page.waitForTimeout(700);
+    const depth = await page.evaluate(() => window.history.state?.payoffDepth ?? 0);
+    await ctx.pages()[0].dblclick('[data-week-button]'); await page.waitForTimeout(500);
+    const twice = { page: !!(await r.$('#view-air')), sent: !!(await careerNow(page)).answers.air };
+    const other = await page.evaluate(() => [...document.querySelectorAll('.ad-offer:not(.on)')].at(-1)?.id.replace('air-', ''));
+    await page.waitForTimeout(700); await r.click(`#air-pick-${other}`); await page.waitForTimeout(700);
+    const label = await page.evaluate(() => document.querySelector('[data-week-button] .week-label')?.textContent);
+    await r.click('[data-week-button]'); await page.waitForTimeout(900);
+    const after = await page.evaluate(() => ({ home: !!document.querySelector('#home'), air: !!document.querySelector('#view-air'), over: !!document.querySelector('dialog[open]'), button: document.querySelector('[data-week-button] .week-label')?.textContent, depth: window.history.state?.payoffDepth ?? 0 }));
+    const sent = (await careerNow(page)).answers.air?.reason;
+    check(twice.page && !twice.sent && label === 'Put it on the air' && after.home && !after.air && !after.over && /^Run week/.test(after.button) && after.depth === depth && sent === other && errors.length === 0,
+      `the week button airs the open choice and goes Home (${JSON.stringify({ twice, other, label, after, depth, sent, errors })})`);
+    await ctx.close();
+  }
+  // 2182. A live call comes up on the page the pick was made on (I543): never Home first, nothing over it, the focus on the
+  // question. The week button leads to the question and answers nothing. On a phone the station's caption keeps off the two
+  // answers. Answered, the game stands on Home with the week to run.
+  {
+    const { ctx, page, errors } = await fresh(browser), r = page.raw;
+    await toBroadcast(page, { seed: 4 }); await airWeek(page, 'star'); await nextAir(page);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(700);
+    await page.evaluate(() => { window.__home = 0; new window.MutationObserver(() => { if (document.querySelector('#home')) window.__home += 1; }).observe(document.body, { childList: true, subtree: true }); });
+    await r.click('#broadcast-air'); await page.raw.waitForSelector('#moment-head'); await page.waitForTimeout(700);
+    const at = () => page.evaluate(() => ({ air: !!document.querySelector('#view-air #moment'), over: !!document.querySelector('dialog[open]'), home: window.__home, focus: document.activeElement?.id ?? null, button: document.querySelector('[data-week-button] .week-label')?.textContent }));
+    const asked = await at();
+    const caption = await page.evaluate(() => { const c = document.getElementById('on-air') ?? Object.assign(document.createElement('p'), { id: 'on-air', popover: 'manual', textContent: 'Good evening, everybody. It’s half an hour of wrestling, and we’ll do our best to keep them out of the front row.' });
+      if (!c.isConnected) document.body.append(c); if (!c.matches(':popover-open')) c.showPopover(); window.scrollTo(0, 0); const k = c.getBoundingClientRect(); return { h: Math.round(k.height), over: ['moment-bold', 'moment-safe'].filter((id) => { const b = document.getElementById(id).getBoundingClientRect(); return b.top < k.bottom && k.top < b.bottom; }) }; });
+    await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(700);
+    await r.click('[data-week-button]'); await page.waitForTimeout(500); const pressed = await at();
+    await page.waitForTimeout(700); await r.click('#moment-safe'); await page.waitForTimeout(900);
+    const done = await page.evaluate(() => ({ home: !!document.querySelector('#home'), air: !!document.querySelector('#view-air'), button: document.querySelector('[data-week-button] .week-label')?.textContent }));
+    check(asked.air && !asked.over && asked.home === 0 && asked.focus === 'moment-head' && asked.button === 'Answer the live call' && caption.h > 20 && !caption.over.length && pressed.air && pressed.focus === 'moment-head' && done.home && !done.air && /^Run week/.test(done.button) && errors.length === 0,
+      `a live call stays on the broadcast's page (${JSON.stringify({ asked, caption, pressed, done, errors })})`);
+    await ctx.close();
+  }
+  // 2183. The broadcast's page fits (I543). A window as large as a laptop's shows all of it without scrolling. At every
+  // width and at the largest text the page never runs sideways, no words on a choice meet other words on it, nothing under
+  // the set covers the button, and the painting fills its frame, for the pick and for a live call.
+  {
+    const { ctx, page, errors } = await fresh(browser), r = page.raw, bad = [];
+    let read = 0;
+    await toBroadcast(page, { seed: 4 }); await airWeek(page, 'star'); await nextAir(page);
+    const look = async (what) => {
+      for (const [w, h] of [[2000, 1100], [1656, 930], [1440, 789], [1280, 719], [1100, 760], [820, 1180], [844, 390], [390, 844], [320, 568]]) for (const text of ['standard', 'largest']) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate((x) => { document.documentElement.dataset.text = x; }, text); await page.waitForTimeout(500);
+        const m = await page.evaluate(() => {
+          const words = (el) => { const out = [], walk = document.createTreeWalker(el, 4); for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.data.trim() || !n.parentElement.checkVisibility() || n.parentElement.closest('.visually-hidden')) continue; const q = document.createRange(); q.selectNodeContents(n); for (const b of q.getClientRects()) if (b.width > 1) out.push({ b, n, t: n.data.trim().slice(0, 24) }); } return out; };
+          const meets = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 3 && b.top < a.bottom - 3;
+          const hits = [];
+          for (const o of document.querySelectorAll('.ad-offer')) { const t = words(o); for (let i = 0; i < t.length; i++) { for (let j = i + 1; j < t.length; j++) if (t[i].n !== t[j].n && meets(t[i].b, t[j].b)) hits.push([t[i].t, t[j].t]); const k = o.getBoundingClientRect(); if (t[i].b.right > k.right + 1 || t[i].b.bottom > k.bottom + 1) hits.push(['out', t[i].t]); } }
+          const go = document.getElementById('broadcast-air')?.getBoundingClientRect(), does = document.getElementById('broadcast-does');
+          if (go && does?.checkVisibility()) for (const t of words(does)) if (meets(t.b, go)) hits.push(['button', t.t]);
+          const room = document.querySelector('.ad-room').getBoundingClientRect(), art = document.querySelector('.ad-picture').getBoundingClientRect();
+          return { hits, n: document.querySelectorAll('.ad-offer, .ad-answer').length, side: document.documentElement.scrollWidth - window.innerWidth, tall: document.documentElement.scrollHeight - window.innerHeight,
+            gap: Math.round(Math.max(art.top - room.top, room.bottom - art.bottom, art.left - room.left, room.right - art.right) - 2) };
+        });
+        read += m.n;
+        const wide = w >= 1212;
+        if (m.hits.length || m.side > 0 || (wide && m.gap > 0) || (w === 1656 && text === 'standard' && m.tall > 0)) bad.push([what, w, text, m]);
+      }
+      await page.evaluate(() => { document.documentElement.dataset.text = 'standard'; });
+    };
+    await look('pick'); await page.setViewportSize({ width: 1656, height: 930 }); await page.waitForTimeout(500);
+    await r.click('#broadcast-air'); await page.raw.waitForSelector('#moment-head'); await page.waitForTimeout(500);
+    await look('live');
+    const page1 = !!(await r.$('#view-air'));
+    check(page1 && read >= 9 * 2 * 4 && !bad.length && errors.length === 0, `the broadcast's page fits at nine sizes (${JSON.stringify({ page1, read, bad: bad.length, first: bad.slice(0, 4), errors })})`);
+    await ctx.close();
+  }
+  // 2184. Every word on the broadcast's page reads at 4.5 to 1 or better, in both themes and at every level (I543), and a
+  // Champion still sees what each choice is for without a number.
+  {
+    const bad = [], levels = [];
+    for (const level of ['standard', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await toBroadcast(page, { level });
+      for (const [w, h] of [[1656, 930], [390, 844]]) for (const theme of ['dark', 'light']) {
+        await page.setViewportSize({ width: w, height: h }); await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await page.evaluate(() => { for (const d of document.querySelectorAll('#view-air details')) d.open = true; }); await page.waitForTimeout(400);
+        const low = await lowContrast(page, '#view-air :is(h2, h4, p, li, b, span, small, button, summary):not(.ad-room *)');
+        if (low.length) bad.push([level, w, theme, low.slice(0, 3)]);
+      }
+      levels.push(await page.evaluate(() => ({ page: !!document.querySelector('#view-air'), offers: document.querySelectorAll('.ad-offer').length, figures: [...document.querySelectorAll('.ad-main b')].filter((b) => /\d/.test(b.textContent)).length })));
+      if (errors.length) bad.push(errors[0]);
+      await ctx.close();
+    }
+    check(levels.every((x) => x.page && x.offers >= 3) && levels[0].figures >= 3 && levels[1].figures === 0 && !bad.length, `the broadcast's page can be read (${JSON.stringify({ levels, bad: bad.slice(0, 4) })})`);
+  }
+  // 2185. A network's hour in Television Bids is on the same page (I543): the bouts, who talks and the second bout stand
+  // side by side in a wide window, the last two in a narrower one, and one under another on a phone, never running sideways.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game'); await page.click('#scenario-tv-bids'); await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 }); if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#bids-challenger'); await page.click('#confirm-owner');
+    for (let k = 0; k < 40; k++) {
+      await page.waitForSelector('#broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 60000 });
+      if (await page.raw.$('#broadcast-second')) break;
+      if (await page.raw.$('#broadcast-air')) await page.click('#broadcast-air');
+      else if (await page.raw.$('#run-week')) await page.click('#run-week');
+      else if (await page.raw.$('#results-continue')) { await page.click('#results-continue'); await page.waitForSelector('#confirm-owner'); await takeRenewals(page); await page.click('#confirm-owner'); }
+      else await runCards(page);
+    }
+    const seen = [];
+    for (const [w, h, rows] of [[1656, 930, 1], [1100, 760, 2], [390, 844, 3]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600);
+      seen.push(await page.evaluate((n) => { const at = ['broadcast-options', 'broadcast-speakers', 'broadcast-second'].map((id) => document.getElementById(id).getBoundingClientRect());
+        return { want: n, rows: new Set(at.map((b) => Math.round(b.top / 12))).size, page: !!document.querySelector('#view-air #broadcast-air'), over: !!document.querySelector('dialog[open]'), side: document.documentElement.scrollWidth - window.innerWidth }; }, rows));
+    }
+    check(seen.length === 3 && seen.every((x) => x.rows === x.want && x.page && !x.over && x.side <= 0) && errors.length === 0, `a network's hour stands on the page, its lists side by side where there's room (${JSON.stringify({ seen, errors })})`);
     await ctx.close();
   }
 

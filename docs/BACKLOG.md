@@ -746,7 +746,7 @@ There was one. When the letter was built (Version 244, I377) it asked a single q
 
 ### 244. The Broadcast Pick is a page (raised 2026-12-26)
 
-**Status:** in hand, Version 409 (I543, checks 2180–2189).
+**Status:** built, Version 409 (I543, checks 2180–2185); goes to the owner with pictures before it ships.
 
 The owner, with Channel 6's offers sliding over the Card tab: *"This needs to be a full page, not a slide out page."*
 

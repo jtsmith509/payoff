@@ -160,7 +160,7 @@ export function broadcastMoment(i: {
   return h('div', { class: `stack ad ${TINT[offer.reason]}`, id: 'broadcast' }, h('p', { class: 'lead', id: 'broadcast-head' }, i.head),
     h('div', { class: 'ad-top ad-asks' },
       tvSet({ id: 'broadcast-set', names: option.names, cue: cueOf(offer, false, i.townName), billed: billedAs(option.form, option.names, i.nameOf), room: i.room, bust: i.bust }),
-      h('div', { class: 'ad-moment', id: 'moment' }, h('p', { class: 'ad-live' }, 'Live'), h('h4', { id: 'moment-head' }, words.head), h('p', {}, words.text), h('p', { class: 'note', id: 'moment-lean' }, i.lean), choice('bold'), choice('safe'))));
+      h('div', { class: 'ad-moment', id: 'moment' }, h('p', { class: 'ad-live' }, 'Live'), h('h4', { id: 'moment-head', tabindex: -1 }, words.head), h('p', {}, words.text), h('p', { class: 'note', id: 'moment-lean' }, i.lean), choice('bold'), choice('safe'))));
 }
 
 // ---- what it did -------------------------------------------------------------------
