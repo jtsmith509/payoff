@@ -92,15 +92,15 @@ describe('Review 31 · Road to December', () => {
   const closing = (gain: number) => ({ ...start, week: scenario.endWeek,
     promotion: { ...start.promotion!, cash: cents(scenario.startCash + gain) } });
 
-  it('counts a qualifying headliner once and keeps the earlier payoff on an official tie', () => {
+  it('counts a qualifying headliner once, and gives an official tie to the later match on the card (I542)', () => {
     const world = closing(1);
-    for (const stars of [4, 3.25]) {
-      const bouts = [payoff(3.25, false), payoff(stars)];
+    for (const [early, stars] of [[3.25, 4], [3.25, 3.25], [3.5, 3.25]] as const) {
+      const bouts = [payoff(early, false), payoff(stars)];
       const verdict = ROAD.judge(scenario, world, [classic(), ...bouts]);
       const card = bouts.map(e => matchLine(world, e, scenario.seed));
       expect(verdict.won).toBe(true);
       expect(card.at(-1)).toMatchObject({ a: 'The Midnight Condor', b: '"Flash" Earl Radford', blowoff: true });
-      expect(roadEvidence(world, 0, { capacity: 4000, attendance: 4000, matches: card }).judged).toBe(stars === 4 ? card[1] : card[0]);
+      expect(roadEvidence(world, 0, { capacity: 4000, attendance: 4000, matches: card }).judged).toBe(early > stars ? card[0] : card[1]);
     }
   });
 
