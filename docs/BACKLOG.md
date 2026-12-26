@@ -570,7 +570,11 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 ### 202. A roster page as good as the best (raised 2026-12-24)
 
-**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059). Briefed for Codex as [Q129](queue/Q129-the-roster-in-shape.md).
+**Status:** Built in [Q129](queue/Q129-the-roster-in-shape.md) for Version 396 (I530, checks 2050–2059) from [page six](../design/next-pages/README.md), approved in D254. Booking keeps the sortable table and adds the year of deals, the best grades by name, the shape of each division, up to three facts about shortages and a side-by-side comparison of two or three wrestlers. The pay strip stays. Free agents share the grade key. Release moved to the wrestler’s panel and remains in the Office.
+
+**Open:** None for the approved page.
+
+**The owner’s question (2026-12-24).** “This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt.”
 
 **What the best do:**
 
@@ -590,12 +594,6 @@ Most of this was read through search results, because the sites themselves are b
 5. **Use the empty panel.** *Select a wrestler* fills a quarter of the page with nothing. Show the first name on the list, or the shape of the roster.
 
 **And take away:** "Booked" on every row (mark who *isn't*), the pay trade under each name outside the Contracts view, and a Release button on every row (it belongs with the wrestler it's about).
-
-### 203. The circuit as a map you can walk (raised 2026-12-24)
-
-**Status:** built in Version 393 (I527, Q123, D254). The [painted map](../design/map-and-company/README.md) opens on the Circuit tab. Press a hall, then follow the road with the arrows, the keyboard or a swipe. All five halls are on every sheet. Port Adair joins the map in Television Bids. The houses, earnings and tastes come from the player's own books. Champion keeps the tastes hidden. One press opens the figures, including seats and rent.
-
-**Open:** the station belongs to the studio (204, Version 397). Nothing else for this item.
 
 ### 204. The television studio (raised 2026-12-24)
 
@@ -638,12 +636,6 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 | Average roster power after two years | 499 | 496 |
 
 It changes the engine, so new careers only, with a full calibration (Version 380, I514, checks 1830–1839).
-
-### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
-
-**Status:** built in Version 393 with 203 (I527, Q123, D254). The same round seal opens the [letterhead](../design/map-and-company/README.md) and heads it. The five halls lead straight to their booking sheets. The history runs once, above the champion or biggest draw, the best match and the biggest crowd. The company's inks are listed under “Colors.”
-
-**Open:** nothing.
 
 ### 220. Streets in the right season (raised 2026-12-25)
 
@@ -3817,6 +3809,12 @@ Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter fir
 
 It should share its parts with *Pick wrestlers* and Matchups, which already work this way.
 
+### 203. The circuit as a map you can walk (raised 2026-12-24)
+
+**Shipped:** in Version 393 (I527), on 2026-12-26.
+
+**Open:** the station belongs to the studio (204, Version 397). Nothing else for this item.
+
 ### 205. Pages that fit the window (raised 2026-12-24)
 
 **Shipped:** in Version 376 (I510), on 2026-12-25. The owner, on Home in week four: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this."
@@ -3902,6 +3900,12 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 - **The falls slip** in the show prints names in nearly the paper's color in the dark theme.
 - **Not so:** the *Roster averages* heading measures 15.9 to 1. Look at it on screen before closing it.
 - **An art job later:** each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Winter streets for Fairview and Cedar Falls, and a bare one for Millbrook.
+
+### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
+
+**Shipped:** in Version 393 (I527), on 2026-12-26.
+
+**Open:** nothing.
 
 ### 217. The ticket goes into the game (raised 2026-12-25)
 
