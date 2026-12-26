@@ -77,14 +77,21 @@ export function dateWord(d: StartDate, chosen: number | null): string {
   return !d.ready ? 'too soon' : d.stale ? 'past peak' : d.week === chosen ? 'settle it' : chosen !== null && d.week < chosen ? 'or go sooner' : 'or hold on';
 }
 
+/** Hundredths of the plot between two dates that leave room for both their words at any width it's drawn. */
+const ROOM = 26;
 /**
- * The dates with room for their words under the plot, `gap` hundredths of it apart: the ones that must be said, in that
- * order, then the soonest. The rest keep their line on the plot.
+ * The dates said under the plot: every one it could be settled on (`can`), however close, since each is a choice (I541),
+ * and the others where there's room for their words. The rest keep their line on the plot.
  */
-export function spreadDates(weeks: readonly number[], first: readonly number[], x: (week: number) => number, gap = 26): number[] {
-  const out: number[] = [];
-  for (const wk of [...first, ...weeks]) if (weeks.includes(wk) && out.every((o) => Math.abs(x(o) - x(wk)) >= gap)) out.push(wk);
+export function spreadDates(weeks: readonly number[], can: readonly number[], x: (week: number) => number): number[] {
+  const out = weeks.filter((wk) => can.includes(wk));
+  for (const wk of weeks) if (!out.includes(wk) && out.every((o) => Math.abs(x(o) - x(wk)) >= ROOM)) out.push(wk);
   return out.sort((a, b) => a - b);
+}
+/** How those dates lie: under their lines, under them on a wide page only, or in a row that wraps. */
+export function rowOf(weeks: readonly number[], x: (week: number) => number): '' | 'tight' | 'plain' {
+  const near = Math.min(100, ...weeks.slice(1).map((wk, k) => x(wk) - x(weeks[k]!)));
+  return near >= ROOM ? '' : near >= 20 ? 'tight' : 'plain';
 }
 
 /** The plot's scale, in hundredths of its box: weeks across, heat up from 1, with at least three steps. */

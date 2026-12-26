@@ -1,6 +1,6 @@
 /** Start a feud in pictures (I529): who suits whom, the booker's ideas, the dates and the plot, and the words beside them. */
 import { describe, expect, it } from 'vitest';
-import { bestAgainst, bookerIdeas, briefNames, dateWord, foeWhy, plotOf, rankLeads, spreadDates, type StartLead } from '../src/start-feud';
+import { bestAgainst, bookerIdeas, briefNames, dateWord, foeWhy, plotOf, rankLeads, rowOf, spreadDates, type StartLead } from '../src/start-feud';
 
 const lead = (a: string, b: string, x: Partial<StartLead> = {}): StartLead => ({ a, b, heat: 2, end: 8, stars: 3, power: 800, sides: ['face', 'heel'], kind: 'size', fit: 'fair', fits: true, ...x });
 
@@ -66,11 +66,22 @@ describe('Start a feud', () => {
     expect(dateWord({ week: 12, ready: true, stale: true }, 12)).toBe('past peak');
   });
 
-  it('says as many dates as there is room for, the chosen one always', () => {
+  it('says every date it could be settled on, however close, and the others where there\'s room (I541)', () => {
     const x = (wk: number) => wk * 2;
     expect(spreadDates([4, 17, 30, 43], [17], x)).toEqual([4, 17, 30, 43]);
-    expect(spreadDates([4, 8, 12, 17, 43], [12, 8], x)).toEqual([12, 43]);
+    expect(spreadDates([4, 8, 12, 17, 43], [8, 12, 17], x)).toEqual([8, 12, 17, 43]);
     expect(spreadDates([], [8], x)).toEqual([]);
+    // Eleven weeks ahead with March 22 picked, as the live page had it: Feb. 23 and April 26 are still there to press.
+    const p = plotOf(Array.from({ length: 17 }, (_, k) => ({ week: k + 1, heatIn: 1 + k / 10 })));
+    expect(spreadDates([4, 8, 12, 17], [8, 12, 17], p.x)).toEqual([8, 12, 17]);
+  });
+
+  it('lines the dates up under the plot while they fit, and lets them wrap when they don\'t', () => {
+    const x = (wk: number) => wk;
+    expect(rowOf([0, 30, 60], x)).toBe('');
+    expect(rowOf([0, 25, 60], x)).toBe('tight');
+    expect(rowOf([0, 14, 60], x)).toBe('plain');
+    expect(rowOf([10], x)).toBe('');
   });
 
   it('plots the weeks on a scale that starts at 1 and always has room for the line', () => {

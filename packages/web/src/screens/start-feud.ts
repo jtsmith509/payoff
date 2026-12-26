@@ -13,7 +13,7 @@ import { plainName } from '../plain-name';
 import { payoffLimit, reachableEnds } from '../plan-status';
 import { FIT_WORD, fitWhy, premiseFor, premiseReads } from '../premise';
 import { withoutFactor } from '../running-order';
-import { bestAgainst, bookerIdeas, briefNames, dateWord, foeWhy, NO_SPARK, plotOf, rankLeads, spreadDates, type StartDate, type StartLead } from '../start-feud';
+import { bestAgainst, bookerIdeas, briefNames, dateWord, foeWhy, NO_SPARK, plotOf, rankLeads, rowOf, spreadDates, type StartDate, type StartLead } from '../start-feud';
 import { faceGroups, moveFace } from '../wrestler-wall';
 import { board as page } from './board-page';
 import { plannerView, turnsThisWeek } from './board-rows';
@@ -126,13 +126,13 @@ function wall(people: Person[], leads: readonly StartLead[], who: string | null,
 function curve(pv: BookerView, f: FeudForm, path: readonly HeatPathWeek[], ends: readonly number[]): HTMLElement {
   const shown = path.filter((p) => p.week <= (ends.find((wk) => wk > f.end!) ?? f.end!)), plot = plotOf(shown), blind = page.blind();
   const dates: StartDate[] = shown.filter((p) => p.big).map((p) => ({ week: p.week, ready: ends.includes(p.week), stale: p.staleIn }));
-  const named = new Set(spreadDates(dates.map((d) => d.week), [f.end!, ends[0]!], plot.x)), at = shown.find((p) => p.week === f.end)!, first = shown[0]!, stars = fbPair(pv, f.a, f.b).f;
+  const named = spreadDates(dates.map((d) => d.week), ends, plot.x), at = shown.find((p) => p.week === f.end)!, first = shown[0]!, stars = fbPair(pv, f.a, f.b).f;
   const day = (d: StartDate) => {
     const words = [h('b', {}, satOf(d.week)), h('span', {}, dateWord(d, f.end))], place = blind ? {} : { style: `left: ${plot.x(d.week)}%` };
     return d.ready ? h('button', { type: 'button', class: 'nf-date', id: `feud-date-${f.a}-${f.b}-${d.week}`, 'aria-pressed': String(d.week === f.end), ...place, onclick: () => { f.end = d.week; redraw(`feud-date-${f.a}-${f.b}-${d.week}`); } }, words)
       : h('span', { class: 'nf-date', ...place }, words);
   };
-  const days = h('div', { class: `nf-dates${blind ? ' plain' : ''}`, role: 'group', 'aria-label': 'When to settle it' }, dates.filter((d) => named.has(d.week)).map(day));
+  const days = h('div', { class: `nf-dates ${blind ? 'plain' : rowOf(named, plot.x)}`, role: 'group', 'aria-label': 'When to settle it' }, dates.filter((d) => named.includes(d.week)).map(day));
   if (blind) return h('section', { class: 'nf-box nf-curve', 'aria-labelledby': 'feud-curve-title' }, h('div', { class: 'nf-h' }, h('h3', { id: 'feud-curve-title' }, 'When to settle it')), days);
   return h('section', { class: 'nf-box nf-curve', 'aria-labelledby': 'feud-curve-title' },
     h('div', { class: 'nf-h' }, h('h3', { id: 'feud-curve-title' }, 'How hot it gets'), stars ? h('span', { id: 'feud-start-stars' }, `${page.starRange(stars)} as a main event`) : null),
@@ -141,7 +141,7 @@ function curve(pv: BookerView, f: FeudForm, path: readonly HeatPathWeek[], ends:
       dates.map((d) => h('i', { class: `nf-day${d.week === f.end ? ' on' : ''}`, style: `left: ${plot.x(d.week)}%` })),
       page.raw(`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${plot.line}"/></svg>`, 'nf-line'),
       shown.map((p) => h('i', { class: 'nf-week', style: `left: ${plot.x(p.week)}%; top: ${plot.y(p.heatIn)}%`, title: `${satOf(p.week)}: heat ${p.heatIn.toFixed(2)}` })),
-      h('b', { class: 'nf-heat', id: 'feud-start-heat', style: `left: ${plot.x(at.week)}%; top: ${plot.y(at.heatIn)}%` }, at.heatIn.toFixed(2))),
+      h('b', { class: `nf-heat${plot.x(at.week) < 90 && (shown[shown.indexOf(at) - 1]?.heatIn ?? 0) > at.heatIn ? ' falling' : ''}`, id: 'feud-start-heat', style: `left: ${plot.x(at.week)}%; top: ${plot.y(at.heatIn)}%` }, at.heatIn.toFixed(2))),
     days);
 }
 

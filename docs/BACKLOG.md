@@ -815,6 +815,12 @@ Seen in the live check of Version 403. The show now opens on a drawn hall and cu
 
 One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUINLAN · 4,000 / 4,000" breaks before the last number. Keep the house on one line.
 
+### 240. Every date on Start a feud stays there to press (raised 2026-12-26)
+
+**Status:** built as Version 407 (I541), on GitHub's checks.
+
+Picking a later date on the heat curve could take an earlier one's button away. Found in the live check of Version 395.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
