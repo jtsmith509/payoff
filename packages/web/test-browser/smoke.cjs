@@ -38892,18 +38892,21 @@ async function webkitOffice(browser) {
     await page.keyboard.press('ArrowLeft');
     const friday = await wordsAt(page, '#dialog-title');
     if (await r.$('.road-stops')) await r.click('.road-stops [data-town="T-C"]');
-    await page.keyboard.press('Escape');
-    await r.waitForSelector('#file-dialog', { state: 'hidden' });
-    const back = await page.evaluate(() => document.activeElement?.id);
+    // A dialog loses [open] before its close event hands focus back to the stop.
+    const leave = async id => {
+      await page.keyboard.press('Escape');
+      await r.waitForFunction(stop => !document.querySelector('#file-dialog[open]') && document.activeElement?.id === stop,
+        id, { timeout: 3000 }).catch(() => {});
+      return page.evaluate(() => document.activeElement?.id);
+    };
+    const back = await leave('circuit-T-C-venue');
     let listBack;
     if (await r.$('#road-list')) {
       await r.click('#road-list');
       await r.click('#circuit-T-B-link');
       await r.focus('#dialog-close');
       await page.keyboard.press('ArrowLeft');
-      await page.keyboard.press('Escape');
-      await r.waitForSelector('#file-dialog', { state: 'hidden' });
-      listBack = await page.evaluate(() => document.activeElement?.id);
+      listBack = await leave('circuit-T-A-link');
     }
     check(results.every(a => a.length === 5 && a.every(([id, focus], i) => id === TOWNS[i] && focus === 'dialog-title')) && /Lone Pine/.test(friday) && back === 'circuit-T-C-venue' && listBack === 'circuit-T-A-link' && !errors.length, 'Every hall takes focus and leaving returns to its own stop ' + JSON.stringify({ results, friday, back, listBack, errors }));
     await ctx.close();
