@@ -1,3 +1,10 @@
+import { FACES } from '../../engine/src/gen/faces';
+import { CITIES, CITY_TIERS } from '../../engine/src/gen/naming/cities';
+import { REGION_IDS } from '../../engine/src/gen/naming/types';
+import { NICKNAMES, TITLES } from '../../engine/src/gen/naming/ring-names';
+import { MOMENT_WORDS } from '../src/air-words';
+import { BUILDINGS } from '../src/places';
+import { iconSvg } from '../src/art';
 import { describe, expect, it } from 'vitest';
 import * as schema from '../../constants/src/schema';
 import * as blocked from '../../engine/src/gen/naming/blocked-names';
@@ -15,7 +22,7 @@ import * as station from '../src/station-line-list';
 describe('the page’s long lists, squeezed', () => {
   it('come back word for word, key for key', async () => {
     const { text, standIns } = await packTables();
-    const back = (JSON.parse(text) as unknown[]).slice(0, -1);
+    const back = (JSON.parse(text) as unknown[]).slice(0, standIns.size);
     expect(back).toEqual([lives, paper, cast, schema, cards, station, booker, blocked].map((m) => ({ ...m })));
     // The order of a list's keys is kept too: the constants are read in it.
     expect(JSON.stringify(back)).toBe(JSON.stringify([lives, paper, cast, schema, cards, station, booker, blocked]));
@@ -28,13 +35,27 @@ describe('the page’s long lists, squeezed', () => {
     const pools = specs.map((s) => JSON.stringify(tiered(s)));
     const all = Object.values(CULTURES).flatMap((c) => [c.male, c.female, c.surnames]);
     for (const pool of all) expect(pools).toContain(JSON.stringify(pool));
-    // Seven files: eighteen heritages with three lists each, and the two everyday lists.
-    expect([names.size, specs.length]).toEqual([7, all.length + 2]);
+    // Seven files of names, plus six files with mixed code and data (I527).
+    expect(names.size).toBe(13);
+    expect(specs.length).toBe(all.length + 2);
     expect([...names.values()].join('')).not.toMatch(/Kowalski|Harold/);
     const { specs: two, code } = liftNames('const A = tiered(`Ann  Bo\n | Cy`), B = tiered(`Di`);', 4, 9);
     expect(two).toEqual(['Ann Bo | Cy', 'Di']);
     expect(code).toContain('const A = tiered(NAMES[4]), B = tiered(NAMES[5]);');
     expect(() => liftNames("const A = tiered(`Ann`), B = tiered('Bo');", 0, 9)).toThrow();
+  });
+
+  it('keeps every city in order, name choice, face, hall and line of copy (I527)', async () => {
+    const { names, text } = await packTables();
+    const data = JSON.parse(text).at(-1);
+    expect(data).toMatchObject({ FACES, NICKNAMES, TITLES, BUILDINGS, MOMENT_WORDS });
+    expect(REGION_IDS.flatMap(region => CITY_TIERS.flatMap(tier =>
+      (data.TABLE[region][tier]?.split('; ') ?? []).map((pair: string) => {
+        const [name, state] = pair.split('/');
+        return { name, state, region, tier };
+      })))).toEqual(CITIES);
+    for (const [name, path] of Object.entries(data.ICONS)) expect(iconSvg(name)).toContain(path);
+    expect([...names.values()].join('')).not.toMatch(/Boston\/MA|w-strong-u30-01|Rawhide|National Guard drills/);
   });
 
   it('are asked for by the same names', () => {
