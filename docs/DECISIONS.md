@@ -6654,6 +6654,113 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I547 (2026-12-26). THE SHOW REMEMBERS (Version 413, backlog 242).** Page only. The playtest of Version 392 watched one heel lose the opener in October and
+again in December, to two different men, with the same punch, the same comeback and the same raised hand: *"I'd like the second one to win by doing something
+Crane couldn't."* The planner kept two matches running from looking alike and forgot everything when the night ended.
+
+- **What counts as the same.** From each man's side: the big pictures of his match, in order, and which of the two is doing each.
+- **What it does.** Before a big show plays, the page plans the last six again from their reports, in order. When a match comes out the way either man's last
+  two shows told theirs, it is drawn again, up to sixteen times, and the least repeated wins; his last show counts for more than the one before it. Six shows
+  back holds 99.4% of the wrestlers' last two.
+- **More ways to tell it.** An ordinary opener had two. The winner's turn can now be a strike or a hold in place of the comeback, and the second man can answer
+  a draw with a hold. An upset still has its comeback, a disqualification still ends on the hold that lost it, and two matches running still differ.
+- **Measured** on sixteen careers of two years: on the undercard, 6.0% of a man's matches had the same big pictures as his last show, now 2.0%; second from the
+  top, 2.7%, now 1.0%; main events, none before or after. The ones left had no other way open, because the match before them that night had used it.
+- Nothing is saved, no result changes, and a match nobody's last shows resemble is told exactly as before.
+
+**Checks:** 2220. `show-plan.test.ts` (7 new).
+
+**I546 (2026-12-26). THE PAPER'S LAST LINES (Version 412, backlog 129).** Page only. The owner, on the paper's writing: *"still feeling very
+mechanical, wooden, rote and formulaic."* Two parts of it still repeated: the clipping when a feud ends, and the notes At ringside.
+- **Thirty clippings and eighty-four crowd notes,** written by Gemini and edited in [the last lines](writing/LAST-LINES.md). A script carries
+  them from that page into the game's list, and a test holds the two together word for word. Nothing is written while you play.
+- **A line runs only when it's true.** Each clipping has its own condition, counted from the whole record of the two: the score before the
+  last match, how it was won, a losing run, draws, empty seats, who stood under them on the card. When several are true the one that has
+  waited longest runs. None comes back inside half a year, and no crowd note inside eight weeks.
+- **Under each crowd note is one plain line:** which towns warmed to him or cooled on him, and why. The note is the paper's color; the line is
+  what a player can use. A note about a run gives the count itself, so the line under it doesn't say it again.
+- **The front page and a clipping don't tell the same story.** When the front page leads with how a feud ended, there's no clipping of it. When
+  it leads with something else about the two of them, that they were level at nine wins each, say, the clipping tells another thing. In
+  the careers below, both had told it 37 times.
+- **"Gets even" is two stories now.** It fit a man with fifteen wins as well as a man who had never won. 175, *{a} beats {b} at last*, is the
+  first win over somebody he'd met eight times or more. It's the one line here that isn't Gemini's.
+- **A stalled feud's remark rests too.** It has two or three wordings for each kind of story. One the paper ran in the last eight weeks waits.
+- **The paper remembers across careers** (I534), and now for these lines too.
+- **Measured over eighteen promotions, 2,496 weeks.** Before, 1,856 of 3,174 crowd notes and 115 of 708 clippings had run in the eight weeks
+  before. Now none do. A second program recounted 15,714 facts in the printed lines, and in twelve Road years with them, from the
+  weekly results alone: none was wrong.
+- **Checks:** 2210–2213 (three feuds ending on one night, the plain line, four sizes in both themes, a second career), each seen failing on the
+  build before. 687, 688, 692, 694 and 1583 read the new wording, and 2092 the longer memory. `last-lines.test.ts` has every condition with a
+  near miss.
+
+**I540 (2026-12-26). THE PROMOTER'S DESK IN PAINT (Version 406, backlog 230).** Page only. The owner, on the Inbox: *"It's still looking a
+little "16-bit"."* On the painted sample ([Q122](queue/reports/Q122.md)): *"build the painted desk into the Inbox"* (D260).
+- **The wood, the felt, the paper and the things on them are painted,** all under one lamp from the left. Where each piece lies, what it
+  says and what a press does haven't changed. The words are still real text.
+- **The pictures lie beside the page** in a folder of their own, `desk/`: 300 KB for a desktop and 134 KB for a phone, which is sent the
+  small ones only. They come in while nothing else is happening, and are kept for playing offline. `pnpm art:desk` makes them.
+- **Nothing waits for a picture.** Each piece has its own flat color underneath, in the right place, so a late picture moves nothing and a
+  missing one leaves a plain desk that reads the same.
+- **The fold in a letter moved.** In the sample it ran through a line of text. It's a strip of its own now, and lies where the letter stops
+  and your reply begins. A letter with a card to tear off has its dotted line there, so it has no fold.
+- **A slip, a telegram, a clipping and a contract** are the same painted sheet in their own colors.
+- **An ashtray, a roll of tickets, a coffee ring and a telephone** lie where there's room. The ashtray moved from beside the open letter,
+  where the game has none, to the top of the desk. The telephone is there only when all of it fits. A reader never hears of them.
+- **Two older faults went with it.** At 1,100 pixels wide the letter about pay broke names inside a word; what a raise costs now
+  goes under the name when the letter is narrow, whatever the window. And the small envelope beside an open letter drops
+  its address: Safari won't draw type that small, and the larger letters ran into the sender's.
+- **The single-file copy keeps the drawn desk.** It has no folder beside it. The booker's reports keep their own window.
+- **Checks:** 2150–2154 (every piece painted and a phone's small pictures, every word measured against the paint under it with the pictures
+  and without, ten sizes at two text sizes, the fold, the scenery and the single-file copy), each seen failing on the build before.
+  `desk-paint.test.ts` has what each window is sent and what it weighs.
+
+**I543 (2026-12-26). THE BROADCAST PICK IS A PAGE (Version 409, backlog 244).** Page only. The owner, with Channel 6's offers sliding over
+the Card tab: *"This needs to be a full page, not a slide out page."* The Office became one in Version 390 (I524), and this follows it.
+- **From every door.** Home's week button and its row, the Card tab and the steps open the page at the top, with nothing over it and the
+  Card's tab lit. It has no tab of its own: there's one broadcast a week, and it's made from the card.
+- **Back goes to the door it was opened by,** from any tab, with the choice still made. The Office has a tab, so for it only Home counts as
+  a door; without a step of its own the broadcast would have sent Back out of the game.
+- **The week button says what's next.** On the page it reads *Put it on the air* and airs the choice that's open. Its id is `week-air`, so a
+  double-click on Home's *Answer the broadcast pick* never sends a pick nobody has read. Once it's answered the game stands on Home.
+- **A live call stays on the page.** The set grows, with the question and its two answers beside it, and the focus on the question. Before,
+  the panel closed and another opened. On a phone the station's caption moves to the top while a call is waiting: it lay over both answers.
+- **The layout.** The booker's line and the choices are down the left as rows, each with its faces, its figure and its odds; the set at home
+  is large on the right with what the choice should do under it. A window of 1656 by 930 shows all of it. Under about 1,210 pixels the older
+  layout stays, and a phone has one column.
+- **Television Bids' hour** keeps its lists (it books two bouts and a talker). They stand side by side in a wide window: at 1656 pixels
+  across the page is 1,295 tall, and stacked it would be 1,889.
+- **One man alone fills the set,** and his place in the list, the way a pair does. In the panel he stood between two dark bars. All hundred
+  portraits were laid out in the crop: every face clears the frame and the caption.
+- What the station offers, what each offer does and what each level is told haven't changed.
+- **Checks:** 2180–2185 (every door and Back, the week button, the live call, nine sizes at two text sizes, contrast at two levels, Television
+  Bids), each seen failing on the build before. `hub-next` has the week button's test.
+
+**I542 (2026-12-26). WHAT THE SECOND SAFARI PLAYTEST FOUND, AND THE HALL ON HOME (Version 408, backlogs 241 and 234).** Page only. The
+report is [play-392](queue/reports/play-392.md) (Q130). The owner, on Home's empty arena: "This looks like older animation."
+- **One call for the booker's pick.** His card said a plain match at 15 minutes while the panel under it called two out of three falls at
+  20. Pressing his pick, or leaving it pressed, now settles the kind of match and the length everywhere on the page (`hisPick`).
+- **Safari keeps its place.** Its engine goes back to the top when the part of the page with the pressed button is swapped for a new
+  drawing; Chrome's doesn't. `Legacy` now puts back the scroll of the page and of any panel around it. Found by logging every change to the
+  page in WebKitGTK, which runs in our own container; the call panel had the same jump as the Office.
+- **A feud four to eight weeks old has "room to grow".** It used to be "fresh now", beside a line that takes stars off the match for being
+  on again too soon. Only a match that hasn't been on lately is called fresh.
+- **Names stay whole in the headliner chooser.** The pair has its own line on a desktop. It broke into eight lines at the standard size
+  too, not only at Largest.
+- **Boxes on dark panels are dark in Safari.** `color-scheme: dark` on Settings and the full card: Safari draws a choice box itself, and
+  wrote cream on white.
+- **The gap in one tune is closed.** The band stopped, six seconds of nothing, one last chord. Three bars are cut, so the chord lands on the
+  beat about two seconds after the last hit. `derive-music` now refuses a tune that is silent for more than four seconds.
+- **On a tie, the win screen leads with the bout higher on the card,** so the main event before the opener.
+- **One voice at a time.** A show beginning stops Channel 6 in the middle of a line, or while the line is still loading, and takes its words
+  off the screen.
+- **A clipping's headline is set to fit its paper.** "CHAMPIONSHIP" in capitals was wider than the clipping and was cut in every browser. The
+  type now goes by the headline's longest word.
+- **The hall on Home and on Load Game is the matches' own.** The ink house and ropes with nobody in the ring, made from the match masters at
+  1,680 pixels (the old file had 800). It has empty seats when the town's last big show filled less than two thirds of its hall, and a crowd
+  otherwise. It's a fact, so every level sees it. The files are in `halls/`: the scenes folder has no room for them. The older painting
+  is left only on the `?arena` preview.
+- **Checks:** 2170–2177, each seen failing on the build before. Checks 501 and 737 wait for the new file; 1451 refuses "fresh now" anywhere.
+
 **I532 (2026-12-26). THE FEUDS TAB, IN PICTURES (Version 398, backlog 225).** Page only. The owner, with a picture of the tab in
 week three: *"It's another example of the spreadsheet type style I want to move away from."* Approved as drawn (D258,
 [design/feuds-and-posters](../design/feuds-and-posters/README.md)).
@@ -7046,6 +7153,13 @@ getting back to it meant opening *Change how it goes*.
 - **Both stay lit.** The matches below still show the winner in the light. The main event reads as a poster, and its result is in the line under it.
 - **The drawing stays** in the opening show and on big Saturdays until its necks and faces are repainted.
 - **Checks:** 1760, painted and drawn, at four widths. Check 1500 asks for the two corners in place of the lock-up.
+
+**I477 (2026-12-25). A wrestler’s career record (Version 344, Q98, backlog 117, Review 34).** Page only. The engine, results and saves are unchanged.
+
+- **1. Career record.** Keep the Recent results ledger, including finishes, the loop’s range in quarter stars and the four most recent rows. Build the rest on opening. The record below opens on the whole career, with a choice of calendar year. Lead with the number of bouts and the figures for wins, losses and draws. Omit empty figures. The biggest crowd names the town and date and opens that night’s card. Count each actual appearance by wrestler ID, including a substitute’s nights. Two of three falls counts once. Keep draws and no contests apart. Give the main events, sellouts and largest house headlined, minutes, title matches, challenges, new reigns and defenses. The Drawing Power peak comes from the dated roster samples in the Records. Each rating has its own average, rated count, four-star and five-star figures and best bout. An unrated match still counts toward the record.
+- **3. Head to head.** Put the wrestler whose file is open on the left. The two faces trade places with their figures when the other file opens. Group the meetings by year and fold a loop against the same opponent into one row. Show each side’s wins by finish, DQ losses, the first and latest dates, the biggest house, the championship decisions and every meeting. Pick one feud or return to all meetings, including those between feuds. Use the saved declarations, weekly premises, endings and current program. A missing start is marked. A result opens the night’s running order with that performance in bold, even when a packed loop has lost its booking ID.
+- **4. Reigns.** Follow the title to the lineage in the Books. Count elapsed weeks from each win to the end or the last week played. Each reign opens on its own title bouts, including defenses by draw, DQ or no contest. Keep a recorded vacancy reason and flag gaps in the saved decisions. Say it in sentences: “Held twice, for 2 weeks in all”, then “Won Jan. 5, 1952 · 2 weeks · 1 defense · vacant after he was released”. A missing rating is left out. Results line up in one column on every row.
+- **Checks.** `records.test.ts` recounts twenty files against individual saved nights by season and all time. It checks the five-night substitution, two of three falls, separate ratings and two feuds with a meeting between them. Browser 1470 opens a championship result from both files after Play ahead and reload. 1471 adds up eight seasons and checks 320, 390 and 430 px at the largest text size. 1472 follows two reigns through a draw and a vacancy and checks the title rows and pickers at four widths. [Pictures of the live and revised files](../design/career-record/README.md).
 
 **I476 (2026-12-25). Two periods side by side (Version 343, backlog 117's Review 30).** Page only. No rule, price or result changed. The Books showed one week, one season or everything, so asking whether March beat February meant writing both down.
 

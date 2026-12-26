@@ -224,6 +224,9 @@ writeFileSync(join(siteDir, '_headers'), `/*
 /halls/*
   Cache-Control: public, max-age=31536000, immutable
 
+/desk/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /scenes/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -257,7 +260,7 @@ function ship(name: string, files: { src: string; name: string }[]): number {
 }
 checkPortraitBudget(ship('portraits', portraits.files));
 checkSceneBudget(ship('scenes', scenes.files));
-for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b art/sounds/show art/sounds/air', '.mp3'], ['intro', 'art/intro/derived', '.webp'], ['streets', 'art/streets/derived', '.webp'], ['halls', 'art/halls/derived', '.webp']] as const) {
+for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b art/sounds/show art/sounds/air', '.mp3'], ['intro', 'art/intro/derived', '.webp'], ['streets', 'art/streets/derived', '.webp'], ['halls', 'art/halls/derived', '.webp'], ['desk', 'art/desk/derived', '.webp']] as const) {
   const bytes = ship(name, dir.split(' ').map(d => join(here, d)).flatMap(src => readdirSync(src).filter(f => f.endsWith(ext)).map(f => ({ src: join(src, f), name: f }))));
   if (name === 'intro') checkIntroBudget(bytes);
 }

@@ -82,12 +82,25 @@ export function planStipNote(m: MatchBooking, finish: FinishType, booker: string
 /**
  * The guided main event's slot (K2; the mobile playtest, High 02): the booker's pairing with his format as he proposed it,
  * the stipulation, its fall score and the length, and the winner and finish left to the player. A stipulation left unset
- * was asked of the booker again for the bare pairing, so his two-out-of-three falls could turn into a plain match.
+ * was asked of the booker again for the bare pairing, so his two-out-of-three falls could turn into a plain match, and his
+ * plain match into two out of three falls (I542): a plain match is kept as one.
  */
 export function guideSlot(m: MatchBooking): BoutPlan {
   return { wrestlers: [m.wrestlers[0], m.wrestlers[1]], minutes: m.minutes, minutesBy: 'booker',
     // A fall apiece belongs to his draw, which isn't carried: the score follows the player's finish (pickFinish).
-    ...(m.stip ? { stip: m.stip, ...(m.falls && m.falls !== '1-1' ? { falls: m.falls } : {}) } : {}) };
+    ...(m.stip ? { stip: m.stip, ...(m.falls && m.falls !== '1-1' ? { falls: m.falls } : {}) } : { stip: null }) };
+}
+
+/**
+ * The kind and length of the booker's own pick among his pitches (I542): what he called with that winner and finish. Two out
+ * of three falls runs longer than the bare pitch, and choosing the pitch without them dropped them. Null for another pitch,
+ * and where the player has chosen a different kind.
+ */
+export function hisPick(his: Pick<BoutPlan, 'plannedWinner' | 'finish' | 'minutes' | 'stip' | 'falls'> | null, pitch: { winner: string; finish: FinishType },
+  kind: BoutPlan['stip']): Pick<BoutPlan, 'stip' | 'falls'> & { minutes: number } | null {
+  if (!his || his.minutes === undefined || his.plannedWinner !== pitch.winner || his.finish !== pitch.finish) return null;
+  if (kind !== undefined && kind !== (his.stip ?? null)) return null;
+  return { minutes: his.minutes, ...(his.stip ? { stip: his.stip } : {}), ...(his.stip && his.falls ? { falls: his.falls } : {}) };
 }
 
 /**

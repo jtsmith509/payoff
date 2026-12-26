@@ -9,6 +9,7 @@
     "art": "tsx art/derive.ts",
     "art:streets": "tsx art/derive-streets.ts",
     "art:halls": "tsx art/derive-halls.ts",
+    "art:desk": "tsx art/derive-desk.ts",
     "art:scenes": "tsx art/derive-scenes.ts",
     "art:finishes": "tsx art/derive-finishes.ts",
     "art:flashes": "tsx art/derive-flashes.ts",

@@ -1,6 +1,6 @@
 # The last lines, edited
 
-**Status:** edited on 2026-12-26 from [the lines as received](LAST-LINES-RECEIVED.md) against [their brief](LAST-LINES-BRIEF.md). Not in the game yet. Square brackets mark the facts the game fills in; the rest stays as written. "He" and "him" follow the wrestler.
+**Status:** edited on 2026-12-26 from [the lines as received](LAST-LINES-RECEIVED.md) against [their brief](LAST-LINES-BRIEF.md). In the game's list since Version 412, carried there by a script; a test holds the two together. Square brackets mark the facts the game fills in; the rest stays as written. "He" and "him" follow the wrestler.
 
 14 of the thirty clippings and eight of the eighty-four crowd notes were changed. A line was changed when its remark could be false in somebody's career, when it drew a lesson, or when it read badly aloud. Nothing here is written while anybody plays.
 

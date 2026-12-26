@@ -18,7 +18,7 @@ it('ships a worker for this page and exactly the files beside it, including the 
   expect(worker).toContain('payoff-page-' + build);
   const data = /"([A-Za-z0-9+/=]{1000,})"/.exec(worker)![1]!;
   const actual = gunzipSync(Buffer.from(data, 'base64')).toString().split('\n');
-  const files = ['portraits', 'scenes', 'streets', 'finishes', 'flashes', 'sounds', 'intro', 'halls']
+  const files = ['portraits', 'scenes', 'streets', 'finishes', 'flashes', 'sounds', 'intro', 'halls', 'desk']
     .flatMap(dir => readdirSync(join(site, dir)).map(file => '/' + dir + '/' + file));
   expect(actual.sort()).toEqual(files.sort());
 });

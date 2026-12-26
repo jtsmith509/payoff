@@ -49,6 +49,21 @@ describe('what the paper may say (I522)', () => {
     expect(numbers(fits([...lost(3), week(4, [night(0, [bout('Cole', 'Drake', 'Cole', 'dirty')])])]))).toContain(114);
   });
 
+  it('tells a first win over somebody apart from getting even with him (I546)', () => {
+    const lost = (n: number) => week(n, loop(bout('Cole', 'Drake', 'Drake')));
+    const back = week(4, [night(0, [bout('Cole', 'Drake', 'Cole', 'dirty')]), ...[1, 2, 3].map((k) => night(k, [bout('Cole', 'Drake', 'Cole')]))]);
+    const first = fits([lost(1), lost(2), lost(3), back]);
+    expect(facts(first, 175)).toMatchObject({ a: 'Cole', b: 'Drake', n: 12, m: 4, k: 1, d: 'Monday' });
+    // The story is about Monday, so the photograph is Monday's.
+    expect(first.find((f) => f.n === 175)!.at).toBe(0);
+    expect(numbers(first).filter((n) => n === 127 || n === 128)).toEqual([]);
+    expect(tell(175, facts(first, 175)!).story).toBe('Before Monday, Cole had met Drake twelve times and never won. This week he won in all four towns, cheating in one of them. I asked him what had changed, and he said it was Monday.');
+    // He'd won before: that's getting even.
+    const again = fits([week(1, loop(bout('Cole', 'Drake', 'Cole'))), lost(2), lost(3), back]);
+    expect(numbers(again)).toContain(127);
+    expect(numbers(again)).not.toContain(175);
+  });
+
   it('gives a month only when it isn’t this one, with the year once a year has gone round', () => {
     const lose = (n: number) => week(n, loop(bout('Drake', 'Cole', 'Drake')));
     const run = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, k) => lose(from + k));
@@ -217,7 +232,7 @@ describe('which story leads (I522)', () => {
   it('reads back only a story it can print', () => {
     const told = { n: 49, v: { a: 'Cole', b: 'Drake' }, at: 2 }, plain = { town: 'Millbrook', form: 'main/0', repeat: false };
     expect(readTold(told)).toBe(told);
-    for (const bad of [null, 'story', { ...told, n: 0 }, { ...told, n: 175 }, { ...told, v: undefined }, { ...told, v: { a: ['Cole'] } }, { ...told, v: { n: NaN } }, { ...told, at: 1.5 }]) expect(readTold(bad)).toBeNull();
+    for (const bad of [null, 'story', { ...told, n: 0 }, { ...told, n: 176 }, { ...told, v: undefined }, { ...told, v: { a: ['Cole'] } }, { ...told, v: { n: NaN } }, { ...told, at: 1.5 }]) expect(readTold(bad)).toBeNull();
     expect(readEditions({ 3: told, 4: plain, x: told, 5: { town: 'Millbrook' }, 6: null })).toEqual({ 3: told, 4: plain });
     expect(readEditions(undefined)).toEqual({});
   });

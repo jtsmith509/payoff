@@ -78,7 +78,7 @@ import { changeFinish, type WinTransferInput } from '@payoff/engine';
 import { powerForecast, spSigned, spMoved } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
 import { planFlash, planHall, type FlashPlan, type HallPlan } from './flash-plan';
-import { planShow } from './show-plan';
+import { planShow, showsBefore, type ShowInput } from './show-plan';
 import { openingFiles, playShow, type PlayOpts } from './show-play';
 import { openingFor } from './show-cues';
 import { browserSwitch } from './browser-switch';
@@ -93,11 +93,13 @@ import { mountIntro } from './intro-view';
 import { guardedPlay, guardedShow, mainCard, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
-import { anyFailed, finishBase, loadFinishImages, readyFinishImages, loadDrawing, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
+import { paintDesk, warmDesk } from './desk-paint';
+import { artBase, anyFailed, finishBase, loadFinishImages, readyFinishImages, loadDrawing, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
 import { millbrookStubs } from './keepsakes';
 import ticketFile from '../art/streets/derived/ticket.json';
 import streetIndex from '../art/streets/derived/index.json';
 import hallIndex from '../art/halls/derived/index.json';
+import hallRoute from '../art/halls/derived/route.json';
 import { PER_FIGURE, columnPrices, dollarCut, hallWords, saturdaySaid } from './office-picture';
 import { crowdKey, freshly, hallCard, moneyCut, roadColumns, said, saturdayHall, type HallView } from './screens/office';
 import { dressingRoom, rosterChanges } from './screens/dressing-room';
@@ -122,7 +124,7 @@ import { handoffLabel, lengthLine, lockTarget, type LockKey, type LockWhy, type 
 import { afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, marketOpen, type BidsDraft } from './bids';
 import { asMail, awayWords, backWeek, biggestPromo, buzzLine, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv, type WeekAir } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
-import { DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type StipulationKind } from '@payoff/engine';
+import { DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type BoutIdea, type StipulationKind } from '@payoff/engine';
 import { type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
@@ -149,7 +151,7 @@ import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupWarning } from './matchup-warnings';
 import { bookersMarks, bookersSuggestion, decemberReasons, proposalLines } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
-import { callShortfall, applyCall, asBlowoff, callSlot, keepCall, finishOptions, minutesFloor, notBlowoff, pickFinish, pickStip, planStipNote } from './finishes';
+import { callShortfall, applyCall, asBlowoff, callSlot, hisPick, keepCall, finishOptions, minutesFloor, notBlowoff, pickFinish, pickStip, planStipNote } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { officeName } from './free-agents';
@@ -184,6 +186,7 @@ import { bigShowOf, isTold, readEditions, saysWho, type Editions } from './paper
 import { numberWords, peopleIn, tell } from './paper-tell';
 import { readElsewhere, rememberRead } from './paper-read';
 import { weekStory } from './paper-week';
+import { lastLines, linesIn } from './last-lines';
 import { printedRange, rangeText } from './expected';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewClippings, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -856,7 +859,7 @@ function lengthAdvice(f: BoutForecast, minutes: number): string | null {
   if (f.length === 'short') return `Rushed: a ${minutes}-minute bout in this slot feels cut short. ${Cap(against)}`;
   return null;
 }
-const FRESHNESS_WORDS = { building: 'Building', ready: 'Fresh now', peaking: 'Peaking', stale: 'Going stale' } as const;
+const FRESHNESS_WORDS = { building: 'Building', ready: 'Room to grow', peaking: 'Peaking', stale: 'Going stale' } as const;
 
 /** Forget a card's flagged length fields: its lineup is being rebuilt or replaced. */
 function clearBadMinutes(which: 'loop' | 'big'): void { for (const k of [...badMinutes.keys()]) if (k.startsWith(`${which}-`)) badMinutes.delete(k); }
@@ -1850,6 +1853,7 @@ function prefetchPortraits(): void {
   const booker = portraitIndexRef(promotion.staff.booker.id);
   loadPortrait(booker, 'head');
   loadPortrait(booker, 'bust');
+  warmDesk();
 }
 // The index and both titles precede this script. All other scene files load on demand (I397).
 const scenes = readSceneData(document, location);
@@ -1873,7 +1877,11 @@ setSceneSource(id => scenes.get(id) ?? null, sceneReady);
 /** A stable CSS reference while the file loads. A late arrival cannot put the road on a Saturday poster. */
 function sceneBackground(id: string, property = `--scene-${id}`): string {
   const url = sceneOf(id)?.base;
-  if (!url) return 'none';
+  return url ? background(url, property) : 'none';
+}
+/** The matches' own hall with nobody in the ring yet (I542): its crowd, or a thin one. */
+const hallAtNight = (thin = false): string => background(`${artBase(location, 'halls')}${hallRoute[thin ? 'night-thin' : 'night']}`, thin ? '--hall-thin' : '--hall-night');
+function background(url: string, property: string): string {
   const ready = sceneReady(url);
   if (ready) {
     backgrounds.delete(property);
@@ -1882,6 +1890,7 @@ function sceneBackground(id: string, property = `--scene-${id}`): string {
   return `var(${property}, none)`;
 }
 sceneBackground('card-stock', '--p-stock');
+paintDesk(document.documentElement, location);
 const wallAttrs = () => ({ class: 'tw-wall papered', style: `background-image: ${sceneBackground('wallpaper')}` });
 /** The booker beside his notes. */
 function bookerFace(): HTMLElement | null {
@@ -2868,8 +2877,11 @@ function afterChange(): void {
   reconcileGuide();
   focusDesk = true;
   // An answer closes its panel and returns Home (hub T5, spec §3); a Change door shows the step it took back.
+  const picking = view === 'air';
   view = 'home';
   dropPanel();
+  // The show stopped for a live call comes up where the pick was made (I543): nobody goes Home in the middle of it.
+  if (picking && step.kind === 'decision' && step.decision.kind === 'moment') { view = 'air'; focusDesk = false; focusAfter = 'moment-head'; }
   // An answer given on its paper keeps the Inbox open (audit pass 2): on the next letter the week waits for, else on the
   // clear desk, the answered one on its spike (I521).
   if (answeredOn) {
@@ -3508,6 +3520,9 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   if (!rebuilding) g.briefFrom ??= rep.week;
   if (!rebuilding) printPaper(g, rep, result); // a rebuilt save keeps the papers it was saved with
+  // The feuds that ended and the crowds that turned, in lines the paper hasn't used lately (I546), after its front page is chosen.
+  const led = g.editions?.[rep.week];
+  lastLines(rep, g.reports, g.world, result, { start: g.scenario.startWeek, led: isTold(led) ? led : undefined, ...(rebuilding ? {} : { read: readElsewhere(careerOf(g)) }) });
   if (rep.forecast?.causes) rep.forecast.causes.rest = restingCauses(rep.week, g.reports);
   g.reports.push(rep);
   // A rebuild or a delegated start can reach the first commit without opening the Office.
@@ -3715,8 +3730,8 @@ function layers(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('dialog[open]'), ...cards];
 }
 let returning = false;
-/** The Office opened from Home counts as one layer over it (I524). */
-const pageLayer = (): number => (officeFrom ? 1 : 0);
+/** The Office opened from Home, or the broadcast from any tab, counts as one layer over it (I524, I543). */
+const pageLayer = (): number => (pageFrom ? 1 : 0);
 function syncDialogHistory(): void {
   if (returning) return;
   const depth = layers().length + pageLayer();
@@ -3743,7 +3758,7 @@ window.addEventListener('popstate', () => {
   }
   const open = layers();
   if (open.length + pageLayer() <= (history.state?.payoffDepth ?? 0)) return;
-  if (!open.length) { leaveOffice(); return; }
+  if (!open.length) { leavePage(); return; }
   // Run the same cancel/close handlers as Escape, including the sheet underneath a file.
   const top = open.at(-1)!;
   if (!(top instanceof HTMLDialogElement)) top.hidePopover();
@@ -3762,7 +3777,8 @@ guardHeldKeys();
 
 /** Draw the screen, then mark any export still waiting on the file-save service (`runExport`) on its rebuilt button. */
 function render(): void {
-  if (view !== 'office' || screen !== 'play') officeFrom = null;
+  settleAir();
+  if ((view !== 'office' && view !== 'air') || screen !== 'play') pageFrom = null;
   renderScreen();
   syncDialogHistory();
   rememberIntro();
@@ -4433,7 +4449,7 @@ function loadScreen(): HTMLElement[] {
     const bix = backups.indexOf(r.id);
     const backupNote = r.kind !== 'backup' ? null : heldBackups.has(r.id) ? 'Kept when you switched games, so it isn\'t dropped while this page is open.'
       : bix >= BACKUPS ? 'The oldest backup: it\'s dropped when the next new week is saved.' : 'The game as it stood when a new week began.';
-    const art = sceneBackground('arena-inside');
+    const art = hallAtNight();
     return h('div', { class: 'save-poster', id: 'save-poster', role: 'region', 'aria-label': what },
       h('div', { class: 'sp-art', style: `background-image: ${art}` },
         h('span', { class: 'crest big' }, seal(prof)),
@@ -5507,7 +5523,7 @@ function focusScreenHeading(): void {
 function deskOnScreen(): boolean {
   if (!game || screen !== 'play' || !step) return false;
   const at = step.kind === 'decision' ? step.decision.kind : null;
-  return view === 'home' ? !resultsDueNow() && !dueReview() : (view === 'card' && at === 'cards') || (view === 'office' && at === 'owner');
+  return view === 'home' ? !resultsDueNow() && !dueReview() : (view === 'card' && at === 'cards') || (view === 'office' && at === 'owner') || view === 'air';
 }
 
 // ---- the frame's facts (hub T4) ----------------------------------------------------------------------------------------
@@ -5591,6 +5607,7 @@ function weekFacts(): WeekFacts {
     step: at,
     office: d?.kind === 'owner' ? officeReason(d.view.calendar) ?? 'held' : null,
     officeShown: d?.kind === 'owner' && view === 'office' && !tvOfferWaiting(),
+    airShown: view === 'air' && (d?.kind === 'air' || d?.kind === 'broadcast'),
     who: d?.kind === 'renewal' || d?.kind === 'refusal' ? nameOf(d.situation.wrestlerId) : null,
     renewalKey: d?.kind === 'renewal' ? d.key : null,
     refusalKey: d?.kind === 'refusal' ? d.key : null,
@@ -5651,7 +5668,7 @@ function frameFacts(wf: WeekFacts, calls: readonly Call[]): FrameFacts {
   const p = game!.world.promotion;
   return {
     // A fold keeps the promotion's last figures in the world, but it has no standing: the top bar reads a dash.
-    view, cash: p?.cash ?? 0, prestige: p && game!.world.status !== 'folded' ? p.prestige : null, countdown: countdown(),
+    view: view === 'air' ? 'card' : view, cash: p?.cash ?? 0, prestige: p && game!.world.status !== 'folded' ? p.prestige : null, countdown: countdown(),
     // The answers due this week (spec §7), the main event's own call aside; none while the first-week guide leads.
     owed: game!.guide ? 0 : calls.filter((c) => c.stamp === 'owed' && c.kind !== 'call').length,
     // The tabs step aside while the results or the year's review are on Home (spec §5).
@@ -5740,7 +5757,9 @@ function dropPanel(): void { panel = null; panelOpener = null; panelCall = null;
 function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus = 'panel-title'): void {
   if (k === 'step' && atCardsStep()) { toCard(); return; }
   // The Office is a page of its own from every door (I524): never a panel over Home.
-  if (k === 'office' || (k === 'step' && stepKindOf(step) === 'owner')) { toOfficePage(focus, opener); return; }
+  if (k === 'office' || (k === 'step' && stepKindOf(step) === 'owner')) { toPage('office', focus, opener); return; }
+  // So is the broadcast (I543): the pick, the live call, and a pick that can't stand.
+  if (k === 'step' && stepKindOf(step) === 'broadcast') { toPage('air', focus, opener); return; }
   // A renewal or a refusal is answered on its letter (audit pass 2), not in a panel.
   const lk = k === 'step' ? letterStepKey() : null;
   if (lk) { openLetter(lk); return; }
@@ -5755,30 +5774,35 @@ function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus 
   render();
 }
 /**
- * The door on Home the Office was opened by, and where Home stood: Back goes there, as it did when the Office was a
- * panel. Without it, Back would leave the game (I524).
+ * The door the Office or the broadcast was opened by, and where its page stood: Back goes there, as it did when they were
+ * panels. Without it, Back would leave the game (I524). The Office has a tab, so only Home counts as its door; the
+ * broadcast has none, so every tab does (I543).
  */
-let officeFrom: { door: string; y: number } | null = null;
-/** The Office's page, from the top, with the focus on its heading or on the control asked for. */
-function toOfficePage(focus = 'panel-title', door = ''): void {
-  officeFrom = view === 'home' && door ? { door, y: window.scrollY } : null;
-  openFile('office');
+let pageFrom: { view: View; door: string; y: number } | null = null;
+/** The Office's page or the broadcast's, from the top, with the focus on its heading or on the control asked for. */
+function toPage(page: 'office' | 'air', focus = 'panel-title', door = ''): void {
+  // Asked for from the page itself, Back still goes to the door it was first opened by.
+  if (view !== page) pageFrom = door && (page === 'air' || view === 'home') ? { view, door, y: window.scrollY } : null;
+  openFile(page);
+  // The show has stopped for a live call: its question is what the page is for.
+  if (page === 'air' && focus === 'panel-title' && document.getElementById('moment-head')) focus = 'moment-head';
   const at = focus === 'panel-title' ? document.getElementById('desk-title') : document.getElementById(focus);
   if (focus !== 'panel-title') at?.scrollIntoView({ block: 'center' });
   at?.focus({ preventScroll: true });
 }
-/** Back, from the Office to the door it was opened by. What was changed there stays changed, unconfirmed. */
-function leaveOffice(): void {
-  const from = officeFrom!;
-  view = 'home';
+/** Back, from such a page to the door it was opened by. What was changed there stays changed, unconfirmed. */
+function leavePage(): void {
+  const from = pageFrom!;
+  pageFrom = null;
+  view = from.view;
   render();
   const door = document.getElementById(from.door);
   if (from.door.startsWith('take-')) door?.closest<HTMLDetailsElement>('#week-details')?.setAttribute('open', '');
-  (door ?? document.getElementById('home-title'))?.focus({ preventScroll: true });
+  (door ?? document.getElementById(from.view === 'home' ? 'home-title' : `tab-${from.view}`))?.focus({ preventScroll: true });
   const stand = () => window.scrollTo({ top: from.y, behavior: 'instant' });
   stand();
   // Home's own bottom bar on a phone can be a line taller; the page is long enough only once it's been measured.
-  window.requestAnimationFrame(() => window.requestAnimationFrame(() => { if (view === 'home') stand(); }));
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => { if (view === from.view) stand(); }));
 }
 /**
  * This week's sections that live in the big date's panels now (hub final review): the headliner's shortlist in the
@@ -5821,6 +5845,17 @@ function settlePanel(): void {
   view = 'home';
   if (away) return;
   focusAfter = nextFocus();
+}
+/**
+ * The broadcast's page is there while the week waits on the broadcast (I543). Its pick made, or the week gone on another
+ * way, the game stands on Home with the focus on the week button, as it did when the pick was a panel.
+ */
+function settleAir(): void {
+  if (view !== 'air') return;
+  const away = !game || screen !== 'play' || resultsDueNow() || !!dueReview();
+  if (!away && stepKindOf(step) === 'broadcast') return;
+  view = 'home';
+  if (!away) focusAfter = nextFocus();
 }
 /** The week button's control for what the week needs next, else Home's heading: where an answer's focus goes on Home. */
 function nextFocus(): string {
@@ -5888,12 +5923,13 @@ function toStepDesk(): void {
 }
 /**
  * After a Change door's answer is taken back (afterChange): the step it reopened, shown. The cards on the Card tab, the
- * Office on its own (I524), any other step in its panel. Nothing is rendered.
+ * Office and the broadcast on their own (I524, I543), any other step in its panel. Nothing is rendered.
  */
 function landOn(): void {
   const s = step;
   if (atCardsStep()) { view = 'card'; return; }
   if (stepKindOf(s) === 'owner') { dropPanel(); view = 'office'; return; }
+  if (stepKindOf(s) === 'broadcast') { dropPanel(); view = 'air'; return; }
   if (!s || s.kind === 'done') return;
   const lk = letterStepKey();
   if (lk) { view = 'inbox'; inboxOpen = lk; focusDesk = false; focusAfter = `inbox-${domId(lk)}`; return; }
@@ -6116,8 +6152,9 @@ function runNext(a: NextAction): void {
     return;
   }
   const c = firstOwed(calls);
-  // On the Office's own page the button is its Confirm (I524).
+  // On the Office's own page the button is its Confirm (I524), and on the broadcast's its Put it on the air (I543).
   if (a.id === 'week-confirm') { confirmOffice(); return; }
+  if (a.id === 'week-air') { document.getElementById('broadcast-air')?.click(); return; }
   // Confirm office changes confirms them from wherever it's pressed; a change that can't stand opens the Office on it.
   if (c?.kind === 'office' && weekFacts().office === 'changing' && s?.kind === 'decision' && s.decision.kind === 'owner') { confirmOffice(); return; }
   if (c) { openCallCard(c, a.id); return; }
@@ -6528,10 +6565,15 @@ function bustOf(id: string): Node {
   return withBust(id, (url, waiting) => url ? h('img', { src: url, alt: '' })
     : waiting ? h('span', { class: 'fo-ground', style: 'display:block;height:100%;background:inherit' }) : raw(portraitSvg(id, 150, portraitOpts(id)), 'fo-drawn'));
 }
-/** The big panel's arena (spec §2): the hall's painting on a Saturday or the Classic, the road's on a loop week. */
+/** The big panel's arena (spec §2): the hall on a Saturday or the Classic, as full as the town last left it (I542); the road's on a loop week. */
 function homeArt(big: boolean, pair: boolean): string | HTMLElement | null {
-  if (big) return sceneBackground('arena-inside');
-  const week = game!.world.week + 1, stop = firstStop(week);
+  const week = game!.world.week + 1;
+  if (big) {
+    const night = weekNights(calendarWeek(week)).find((n) => n.card === 'big'), town = night && townAtIndex(game!.world, night.townIndex)?.name;
+    const last = game!.reports.flatMap((r) => r.nights).findLast((n) => n.kind !== 'loop' && n.town === town);
+    return hallAtNight(!!last && venueState(last.attendance, last.capacity) === 'light');
+  }
+  const stop = firstStop(week);
   if (!stop) return null;
   const date = nightDate(week, stop.day), day = dayName(date);
   const road = sceneSvg(() => roadSceneSvg({
@@ -7579,7 +7621,7 @@ let bookerFeuds: { week: number; feuds: WeekCards['feuds'] } = { week: -1, feuds
 /** A full card's question (D209): which of this week's bouts the feud replaces; a locked one is asked about again. */
 let feudAsk: FeudAsk | null = null;
 
-const VIEW_TITLE: Record<Exclude<View, 'home'>, string> = { card: 'Card', roster: 'Roster', feuds: 'Feuds', circuit: 'Circuit', books: 'Books', inbox: 'Inbox', office: 'Office' };
+const VIEW_TITLE: Record<Exclude<View, 'home'>, string> = { card: 'Card', roster: 'Roster', feuds: 'Feuds', circuit: 'Circuit', books: 'Books', inbox: 'Inbox', office: 'Office', air: 'The broadcast' };
 /**
  * A tab other than Home (D134 M1, hub T4): full width under the tabs. The Feuds view holds the December plan, the feuds
  * and the season's weeks; Roster is the Talent screen; Inbox and Books as they were. Until their pages are built (hub
@@ -7594,6 +7636,8 @@ function viewPanel(v: Exclude<View, 'home'>): HTMLElement {
   const body = v === 'feuds' ? [boxed('feuds-board-panel', feudsBoard())]
     : v === 'roster' ? [boxed('talent-screen', talentScreen())] : v === 'inbox' ? [inboxFile()] : v === 'books' ? [booksFile()]
     : v === 'circuit' ? [circuitPage()]
+    // The broadcast has no tab of its own: it's the cards' next question, so the Card's tab is lit while it's asked.
+    : v === 'air' ? [desk()]
     // The Card and Office tabs (hub T5): the desk at their step; before it, what comes first; after it, the answer as
     // taken, read-only, with Change. Visiting never changes an answer.
     : v === 'card' ? [step?.kind === 'decision' && at === 'cards' ? desk() : stepBefore('cards') ? stepElsewhere('card') : cardsOffStep()]
@@ -7846,6 +7890,7 @@ const music = officeMusic(() => { showMixer(); return showAudio?.ctx ?? null; },
 /** A show takes the office music away. It comes back when the show is over and the band has finished (backlog 170). */
 let musicBack: number | undefined;
 function holdMusic(on: boolean): void {
+  if (on) stationQuiet();
   window.clearTimeout(musicBack);
   musicBack = undefined;
   const left = on ? 0 : showAudio?.mixer.bandLeft() ?? 0;
@@ -7903,8 +7948,15 @@ function radioNext(): OnAir | null {
   let shut = () => {};
   return { url: `${soundBase(location)}${line.id}.mp3`, start: () => { rememberAir(line.id); shut = airWords('Radio', line.words); }, end: () => shut() };
 }
-/** Set while Channel 6 is speaking: the timer that ends it. */
-let stationTalks = 0;
+/** Set while Channel 6 is speaking: the timer that ends it, and how its words leave the screen. */
+let stationTalks = 0, stationShut = () => {};
+/** A show begins: Channel 6 gives way, and so does a line still loading (I542). One voice at a time. */
+function stationQuiet(): void {
+  showAudio?.mixer.stop(300);
+  window.clearTimeout(stationTalks);
+  stationTalks = 0;
+  stationShut();
+}
 /** The broadcasts Channel 6 has spoken for in this page life, by game, week and moment. */
 const stationSpoke = new Set<string>();
 /** Channel 6 says one line a broadcast (I535): only the station the recordings name, under the Sound switch, and after a press. */
@@ -7920,8 +7972,8 @@ async function stationSays(at: StationMoment, week: number, f: StationFacts): Pr
     m.play(line.id);
     music?.under(ms);
     rememberAir(line.id);
-    const shut = airWords('Channel 6', line.words);
-    stationTalks = window.setTimeout(() => { stationTalks = 0; shut(); }, ms);
+    stationShut = airWords('Channel 6', line.words);
+    stationTalks = window.setTimeout(() => { stationTalks = 0; stationShut(); }, ms);
   } catch { /* silent */ }
 }
 /** Whether this broadcast is Channel 6's to speak for at this moment. */
@@ -7957,6 +8009,8 @@ function decisionsOf(n: Night, id: string): HTMLElement {
     h('ol', {}, n.matches.map((m) => h('li', { class: 'official-ruling' }, officialResult(m)))),
   ]);
 }
+/** How many shows back the planner reads: far enough for almost every man's last two. */
+const SHOWS_BACK = 6;
 /**
  * The match show for a week just run (the match-show plan, Task 6): the big night's plan, each frame's painting, the
  * ring moment's finish, the files and the sound, and the hand-over when it ends. Null when it can't play (no flash or
@@ -7973,26 +8027,37 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     const l = fighterLook(id);
     return l.head === null ? null : { id, build: l.build, head: l.head, trunks: l.trunks };
   };
-  const flash = (id: FlashId, a: string, b: string, caged: boolean): FlashPlan => {
+  const flash = (id: FlashId, a: string, b: string, caged: boolean, thin = state === 'light'): FlashPlan => {
     const f: FlashIndex['frames'][FlashId] | undefined = flashes.frames[id], fa = fighter(a), fb = fighter(b);
     if (!f || !fa || !fb) return { ok: false, reason: `${id} can't be drawn for ${a} and ${b}` };
-    const p = planFlash(f, fa, fb, heads, { thin: state === 'light', cage: caged ? cage : null, ink: flashes.heads, failed: flashInkFailed });
+    const p = planFlash(f, fa, fb, heads, { thin, cage: caged ? cage : null, ink: flashes.heads, failed: flashInkFailed });
     // The cage's file is in neither list (the planner leaves it to the caller): it loads beside the heads.
     return p.ok && caged && cage && f.kind === 'wide' ? { ...p, heads: [...p.heads, cage.file] } : p;
   };
-  const m = ringMoment(r, titleOf(world)?.lineage ?? []);
-  const fin = m && m.night === big ? finishPlanOf(m) : null;
-  const finishAt = fin?.ok && m ? big.matches.indexOf(m.bout) : -1;
+  /** What the planner needs to know about a week's big show, and its painted finish. */
+  const showOf = (x: WeekReport, night: Night) => {
+    const m = ringMoment(x, titleOf(world)?.lineage ?? []), fin = m && m.night === night ? finishPlanOf(m) : null;
+    const at = fin?.ok && m ? night.matches.indexOf(m.bout) : -1, house = venueState(night.attendance, night.capacity), thin = house === 'light';
+    const show: ShowInput = {
+      night, nightIndex: x.nights.indexOf(night), week: x.week,
+      sides: (id) => world.wrestlers[id]?.alignment,
+      canDraw: (id, a, b) => flash(id, a, b, false, thin).ok,
+      finishBout: at >= 0 ? at : null,
+      sellout: house === 'sellout', thin,
+      hits: Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.hit])) as Partial<Record<FlashId, number>>,
+    };
+    return { show, fin };
+  };
+  const { show, fin } = showOf(r, big);
   const sounds = Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.sound])) as Record<FlashId, string>;
-  const plan = planShow({
-    night: big, nightIndex: r.nights.indexOf(big), week: r.week,
-    sides: (id) => world.wrestlers[id]?.alignment,
-    canDraw: (id, a, b) => flash(id, a, b, false).ok,
-    finishBout: finishAt >= 0 ? finishAt : null,
-    sellout: state === 'sellout',
-    thin: state === 'light',
-    hits: Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.hit])) as Partial<Record<FlashId, number>>,
-  }, sounds, showResultLine, nightLine);
+  // The last few shows, planned again: nobody's match is told the way his last one was (I547). An old report that can't be read costs the memory, never the show.
+  const seen = (() => {
+    try {
+      const nights = g.reports.filter((x) => x.week < r.week).flatMap((x) => { const n = bigNightOf(x); return n ? [{ x, n }] : []; });
+      return showsBefore(nights.slice(-SHOWS_BACK).map(({ x, n }) => showOf(x, n).show), sounds);
+    } catch { return []; }
+  })();
+  const plan = planShow({ ...show, seen }, sounds, showResultLine, nightLine);
   if (showLength() === 'main') plan.bouts = plan.bouts.filter(mainCard(big, r.titleChanges));
   if (!plan.bouts.length) return null;
   const frameAt = (bout: number, frame: number): FlashPlan => {
@@ -8766,7 +8831,7 @@ function inboxFile(): HTMLElement {
           front.setAttribute('aria-expanded', String(!list.hidden));
         } }, h('span', { class: 'ib-label' }, d.label), h('i', { 'aria-hidden': 'true' }), h('span', {}, `${Cap(fewWords(d.items.length))} ${d.items.length === 1 ? 'piece' : 'pieces'}`));
         return h('div', { class: 'ib-drawer' }, front, list);
-      }))));
+      }), h('i', { class: 'ib-phone', 'aria-hidden': 'true' }))));
   layPaper(el, inboxOpen);
   return el;
 }
@@ -9813,8 +9878,10 @@ function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
         h('p', {}, h('b', {}, bookerName()), ' · “I’ve put the card together, boss. How do you want the main event to finish?”')),
       body, bar ? actionBar(bar) : null);
   }
+  // The broadcast's page is about the broadcast (I543): what the office settled waits under it.
+  const airing = s.kind === 'decision' && s.decision.kind === 'air';
   // The plans strip stands aside while the plans' own panel is up (no id twice, A3).
-  return h('section', { class: `panel desk${officeStep() ? ' of-desk' : ''}`, 'aria-labelledby': 'desk-title' }, headBeside ? null : head, atCards ? (priceBeside ? null : showLine()) : officeFold(), headBeside ? null : cardCoach(), headBeside || panel === 'plans' ? null : plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
+  return h('section', { class: `panel desk${officeStep() ? ' of-desk' : ''}`, 'aria-labelledby': 'desk-title' }, headBeside ? null : head, atCards ? (priceBeside ? null : showLine()) : airing ? null : officeFold(), headBeside ? null : cardCoach(), headBeside || panel === 'plans' ? null : plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, airing ? officeFold() : null, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
 }
 /** Whether the bar's Delegate… is open, kept across renders of the same step, and the step it was open on. */
 let delegateOpen = false;
@@ -14203,7 +14270,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const advice = markedAdvice(mark, ideas, name, pro, level() as IdeaLevel, !!planned,
         fit === 'nopayoff' || fit === 'stall' ? fit : undefined, ...voice, [...namesOn(base), ...pair.map(name)]);
       // His recommendation runs as long as the card has room for (his call); the other idea is shortened by as much.
-      return { ideas, advice, planned, squeeze: Math.max(0, ideas[0].minutes - (call?.minutes ?? ideas[0].minutes)) };
+      // On the call, his call is the match on his own card.
+      return { ideas, advice, planned, his: b.call && main ? main : call, squeeze: Math.max(0, ideas[0].minutes - (call?.minutes ?? ideas[0].minutes)) };
     };
     // Several parts of the same view ask for the same pitch. A typed edit creates a fresh slot.
     const pitched = new WeakMap<BoutPlan, ReturnType<typeof planIdeas>>();
@@ -14215,11 +14283,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       return ideas;
     };
     /** An idea's length on this card: cut by the squeeze, never under a bout's least or its stipulation's (2 out of 3 falls needs 20, D228). */
-    const ideaMinutes = (m: number, squeeze: number): number => Math.max(MATCH_MINUTES_MIN, live().stip ? STIPULATION_RULES[live().stip!].minMinutes : 0, m - squeeze);
+    const ideaMinutes = (x: BoutIdea, { squeeze, his }: ReturnType<typeof planIdeas>): number => hisPick(his, x, live().stip)?.minutes
+      ?? Math.max(MATCH_MINUTES_MIN, live().stip ? STIPULATION_RULES[live().stip!].minMinutes : 0, x.minutes - squeeze);
     const ideasBlock = (): HTMLElement | null => {
       const s = live(), pair = s.wrestlers;
       if (!pair?.[0] || !pair[1]) return null;
-      const { ideas, squeeze, advice, planned } = ideasOf(pair);
+      const pitch = ideasOf(pair), { ideas, advice, planned, his } = pitch;
       const lvl = level() as IdeaLevel;
       return h('div', { class: 'booker-ideas', id: 'booker-ideas' },
         h('div', { class: 'ideas-head' }, bookerFace(), h('p', { id: 'booker-reason' }, h('b', {}, planned ? 'Your plan · ' : `${bookerShort(bookerName())} · `), advice.reason || advice.finWhy || "The booker's ideas",
@@ -14227,12 +14296,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           !planned && advice.winner && advice.finish && !s.blowoff && topTwo && game!.world.townMemory && againWords(roadOf(pair, s, advice.winner, advice.finish)) ? ' They’ve seen that ending, and I’d still run it once more.' : null)),
         choiceLines(which, pair),
         h('div', { class: 'idea-options' }, ideas.map((x, k) => {
-          const minutes = ideaMinutes(x.minutes, squeeze);
+          const minutes = ideaMinutes(x, pitch), kind = live().stip === undefined ? hisPick(his, x, undefined) : null;
           const read = mentions([...namesOn(base), ...pair.map(name)]);
           const decision = ideaLine(x, minutes, shortName);
           const on = s.plannedWinner === x.winner && s.finish === x.finish && s.minutes === minutes;
           const blocked = finishOptions(s, game!.world.finishes).find(f => f.finish === x.finish && !f.enabled);
-          return h('button', { class: `step-opt idea${on ? ' on' : ''}`, id: `idea-${k}`, 'aria-pressed': String(on), disabled: !!blocked, onclick: () => { focusAfter = `idea-${k}`; set(pickFinish({ ...live(), plannedWinner: x.winner, minutes, minutesBy: 'booker' }, x.finish), { clearMinutes: true }); } },
+          return h('button', { class: `step-opt idea${on ? ' on' : ''}`, id: `idea-${k}`, 'aria-pressed': String(on), disabled: !!blocked, onclick: () => { focusAfter = `idea-${k}`; set(pickFinish({ ...live(), ...kind, plannedWinner: x.winner, minutes, minutesBy: 'booker' }, x.finish), { clearMinutes: true }); } },
             // One line per idea (the copy deck §5): the decision itself; the booker's own pick badged; the reason only when it adds, and never twice: his pick's is at the head of the box.
             h('span', { class: 'so-top' }, h('b', { class: 'num' }, decision), k === advice.pick ? h('span', { class: 'badge booker-call' }, `${bookerShort(bookerName())}'s pick`) : null),
             blocked ? h('span', { class: 'note idea-why' }, blocked.why) : reasonAdds(x.why) && !(k === advice.pick && advice.reason) ? h('span', { class: 'note idea-why' }, read(ideaReason(x.why, x.finish, name, pro, lvl, ...voice))) : null);
@@ -14242,8 +14311,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const pitchLength = (minutes: number, rec: number): PitchNote | null => {
       const s = live(), pair = s.wrestlers;
       if (!pair?.[0] || !pair[1] || minutes === rec) return null;
-      const { ideas, squeeze, advice } = ideasOf(pair);
-      const k = ideas.findIndex((x) => ideaMinutes(x.minutes, squeeze) === minutes && x.winner === s.plannedWinner && x.finish === s.finish);
+      const pitch = ideasOf(pair), { ideas, squeeze, advice } = pitch;
+      const k = ideas.findIndex((x) => ideaMinutes(x, pitch) === minutes && x.winner === s.plannedWinner && x.finish === s.finish);
       if (k < 0) return null;
       const why = minutes > rec ? 'a big night gives its bouts more time' : squeeze > 0 ? 'cut to fit the time left on the card' : 'he plays this story shorter';
       return { booker: bookerShort(bookerName()), first: k === advice.pick, minutes, why };
@@ -16854,16 +16923,17 @@ function ringsideNotes(r: WeekReport, prefix: string): HTMLElement | null {
   if (!notes?.length) return null;
   return h('section', { class: 'crowd-notes', 'aria-label': 'At ringside' },
     h('h3', { class: 'fp-kicker' }, 'At ringside'),
-    notes.map(({ day, matchId, line }, i) => {
+    notes.map(({ day, matchId, line, why }, i) => {
       const n = r.nights.find(x => x.day === day), m = n?.matches.find(x => x.id === matchId);
       if (!n || !m) return null;
       const result = m.winner ? `${m.winner} over ${m.winner === m.a ? m.b : m.a}` : `${m.a} vs ${m.b}`;
-      const read = mentions(onBill(n));
+      const read = mentions(onBill(n), true);
       read(result);
       return h('div', { class: 'crowd-bout' },
         h('div', {}, boutLink(r.week, matchId, `${prefix}-reaction-${i}`, result, day),
           h('span', { class: 'note' }, ` · ${n.town}, ${nightLabel(r.week, day)}`)),
-        h('p', { class: 'crowd-reaction' }, read(crowdWords(line.replace(/\bStar Power\b/g, 'Drawing Power'), r.week, start))));
+        h('p', { class: 'crowd-reaction' }, read(crowdWords(line.replace(/\bStar Power\b/g, 'Drawing Power'), r.week, start))),
+        why ? h('p', { class: 'note crowd-why' }, read(why)) : null);
     }));
 }
 
@@ -16939,7 +17009,7 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
   const big = r.nights.find(n => n.kind !== 'loop');
   const papers = mailOf(r).filter(it => it.channel === 'sports_page');
   const kinds = splitDecisions(r.decisions), weekBouts = boutWeeks(r), told = toldOf(r)?.t;
-  if (told && !past) rememberRead(careerOf(game!), told.n);
+  if (!past) for (const n of [...(told ? [told.n] : []), ...linesIn(r)]) rememberRead(careerOf(game!), n);
   return illustratedPaper(r, {
     constants: C,
     level: level(), history: game!.reports, name: nameOf, face: id => face(id, 160), file: paperFile,

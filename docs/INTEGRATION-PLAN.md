@@ -186,7 +186,7 @@ The release owner edits this table. Everyone else reads it.
 | [The Circuit Report](queue/Q95-circuit-report.md) (BACKLOG 117, Review 24), with room in the page (BACKLOG 199) · **shipped** | 341 | I474, I505 | 1440–1449, 1740 |
 | [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (BACKLOG 117, Review 19) · **shipped** | 342 | I475 | 1450–1459 |
 | [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) · **shipped** | 343 | I476 | 1460–1469 |
-| [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) | 344 | I477 | 1470–1479 |
+| [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) · **shipped** | 344 | I477 | 1470–1479 |
 | [A date you pinned is a date he keeps](queue/Q104-the-dropped-feud.md) (BACKLOG 160) · **shipped** | 345 | I478 | 1480–1489 |
 | [Book the bout face to face](queue/Q105-book-the-bout.md) (BACKLOG 158) · **shipped** | 346 | I479 | 1490–1499 |
 | [A finished card worth looking at](queue/Q106-the-finished-card.md) (BACKLOG 159) · **shipped** | 347 | I480 | 1500–1509 |
@@ -248,14 +248,15 @@ The release owner edits this table. Everyone else reads it.
 | The show opens on the hall its matches are drawn in (BACKLOG 234) · **shipped** | 403 | I537 | 2120–2129 |
 | The game's code travels squeezed (BACKLOG 238) · **shipped** | 404 | I538 | 2130–2139 |
 | Your card, as the town sees it (BACKLOG 232) | 405 | I539 | 2140–2149 |
-| The promoter's desk, painted (BACKLOG 230) | 406 | I540 | 2150–2159 |
+| The promoter's desk, painted (BACKLOG 230) · **shipped** | 406 | I540 | 2150–2159 |
 | Every date on Start a feud (BACKLOG 240) · **shipped** | 407 | I541 | 2160–2169 |
-| What the second Safari playtest found (BACKLOG 241) | 408 | I542 | 2170–2179 |
-| The Broadcast Pick as a page of its own (BACKLOG 244) | 409 | I543 | 2180–2189 |
+| What the second Safari playtest found (BACKLOG 241) · **shipped** | 408 | I542 | 2170–2179 |
+| The Broadcast Pick as a page of its own (BACKLOG 244) · **shipped** | 409 | I543 | 2180–2189 |
 | A raise letter from each wrestler (BACKLOG 243), if the owner says yes | 410 | I544 | 2190–2199 |
 | Streets in the right season (BACKLOG 220) | 411 | I545 | 2200–2209 |
-| The paper's last lines (129) | 412 | I546 | 2210–2219 |
-| Next free | 413 | I547 | 2220 onward |
+| The paper's last lines (129) · **shipped** | 412 | I546 | 2210–2219 |
+| The show remembers (242) · **shipped** | 413 | I547 | 2220–2229 |
+| Next free | 414 | I548 | 2230 onward |
 
 ## Shared files
 

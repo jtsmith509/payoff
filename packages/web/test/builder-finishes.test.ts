@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { boutsToMatches, stipulationProblems, type BoutPlan, type Card, type FinishRules, type MatchBooking } from '@payoff/engine';
 import type { Constants } from '@payoff/constants';
-import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, finishOptions, guideSlot, keepCall, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from '../src/finishes';
+import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, finishOptions, guideSlot, hisPick, keepCall, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from '../src/finishes';
 import { checkBuild } from '../src/save';
 
 const RULES: FinishRules = { version: 1 };
@@ -141,9 +141,9 @@ describe('the guided main event starts from the booker\'s whole proposal (the mo
   it('keeps his stipulation, fall score and length, and leaves the winner and finish to the player', () => {
     expect(guideSlot(main)).toEqual({ wrestlers: ['logan', 'rourke'], minutes: 20, minutesBy: 'booker', stip: 'falls', falls: '2-1' });
   });
-  it('leaves the stipulation unset, the booker\'s to call, when he booked none', () => {
+  it('keeps his plain match plain: he isn\'t asked again for the bare pairing, where he might call falls (I542)', () => {
     const { stip: _s, falls: _f, ...plain } = main;
-    expect(guideSlot(plain)).toEqual({ wrestlers: ['logan', 'rourke'], minutes: 20, minutesBy: 'booker' });
+    expect(guideSlot(plain)).toEqual({ wrestlers: ['logan', 'rourke'], minutes: 20, minutesBy: 'booker', stip: null });
   });
   it('leaves a fall apiece behind with his draw, so the slot stays legal until the player picks a finish', () => {
     expect(guideSlot({ ...main, finish: 'draw', falls: '1-1' })).toEqual({ wrestlers: ['logan', 'rourke'], minutes: 20, minutesBy: 'booker', stip: 'falls' });
@@ -151,6 +151,22 @@ describe('the guided main event starts from the booker\'s whole proposal (the mo
   it('locks his format through the player\'s own winner and finish', () => {
     const s = pickFinish({ ...guideSlot(main), plannedWinner: 'logan' }, 'dq');
     expect([s.stip, s.falls, s.minutes]).toEqual(['falls', '2-1', 20]);
+  });
+});
+
+describe('the booker\'s own pick is his whole call (I542)', () => {
+  const falls = { plannedWinner: 'logan', finish: 'dq' as const, minutes: 20, stip: 'falls' as const, falls: '2-1' as const };
+  it('takes his length and his kind when the pitch is the winner and finish he called', () => {
+    expect(hisPick(falls, { winner: 'logan', finish: 'dq' }, undefined)).toEqual({ minutes: 20, stip: 'falls', falls: '2-1' });
+    expect(hisPick({ ...falls, stip: undefined, falls: undefined, minutes: 16 }, { winner: 'logan', finish: 'dq' }, undefined)).toEqual({ minutes: 16 });
+  });
+  it('is no part of another pitch, nor of a kind the player chose', () => {
+    expect(hisPick(falls, { winner: 'rourke', finish: 'dq' }, undefined)).toBeNull();
+    expect(hisPick(falls, { winner: 'logan', finish: 'clean' }, undefined)).toBeNull();
+    expect(hisPick(falls, { winner: 'logan', finish: 'dq' }, null)).toBeNull();
+    expect(hisPick(falls, { winner: 'logan', finish: 'dq' }, 'cage')).toBeNull();
+    expect(hisPick(falls, { winner: 'logan', finish: 'dq' }, 'falls')).toEqual({ minutes: 20, stip: 'falls', falls: '2-1' });
+    expect(hisPick(null, { winner: 'logan', finish: 'dq' }, undefined)).toBeNull();
   });
 });
 

@@ -32,6 +32,9 @@ function postmark(p: Paper): HTMLElement | null {
 /** What the wrestler signs and is billed as, for the front of a contract. */
 export interface Party { legal: string; billed: string; office: string; from: string }
 
+/** The widest word of a headline, in ems of the paper's bold face: a capital takes about .72, anything else .58. */
+const widest = (text: string): number => Math.max(1, ...text.split(/\s+/).map((w) => [...w].reduce((n, c) => n + (c >= 'A' && c <= 'Z' ? .72 : .58), 0)));
+
 /** The thing itself, as it lies there closed. */
 function drawn(look: Look, p: Paper, party?: Party): Child {
   if (look === 'contract') return h('span', { class: 'ib-deal' }, h('i', { class: 'ib-clip' }), words('span', 'ib-tag hand', `This week. ${party?.from.charAt(0) ?? ''}.`), h('b', {}, 'Agreement'),
@@ -43,7 +46,7 @@ function drawn(look: Look, p: Paper, party?: Party): Child {
     case 'memo': return h('span', { class: 'ib-memo' }, h('i', { class: 'ib-pin' }), h('b', {}, 'Memo'), h('em', {}, `RE: ${p.re}`), lines(3), words('span', 'hand s-in', p.initial));
     case 'slip': return h('span', { class: 'ib-pink' }, h('b', {}, 'While you were out'), words('span', 'hand', p.caller), h('em', {}, p.boxes.includes('called') ? '☒ Called to see you' : '☒ Telephoned'), lines(2));
     case 'wire': return h('span', { class: 'ib-wire' }, h('b', {}, 'Telegram'), h('i', {}, `=${p.to}=`), h('i', {}, p.strips[0]));
-    case 'clipping': return h('span', { class: 'ib-news' }, h('b', {}, p.headline), lines(4));
+    case 'clipping': return h('span', { class: 'ib-news' }, h('b', { style: `--em: ${widest(p.headline).toFixed(2)}` }, p.headline), lines(4));
   }
 }
 /** A piece on the desk: the thing, its caption, and by when an answer is wanted. A button, named in full. */
