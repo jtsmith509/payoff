@@ -179,7 +179,7 @@ The release owner edits this table. Everyone else reads it.
 | [The booker and the paper remember](queue/Q88-booker-remembers.md) (BACKLOG 59, 52 and 57) · **shipped** | 334 | I467 | 1370–1379 |
 | [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (BACKLOG 29 and 78) · **shipped** | 335 | I468 | 1380–1389 |
 | [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (BACKLOG 69 and 58) · **shipped** | 336 | I469 | 1390–1399 |
-| The farewell (BACKLOG 192, 98 and part of 59), in place of [Q91](queue/Q91-last-edition.md) | 337 | I470 | 1400–1409 |
+| The farewell (BACKLOG 192, 98 and part of 59), in place of [Q91](queue/Q91-last-edition.md) · **shipped** | 337 | I470 | 1400–1409 |
 | [The town's card](queue/Q92-town-card-grades.md) (BACKLOG 65) · **shipped** | 338 | I471 | 1410–1419 |
 | [Two more picture cards](queue/Q93-two-more-cards.md) (BACKLOG 63) · **shipped** | 339 | I472 | 1420–1429 |
 | [Three small leftovers](queue/Q94-three-leftovers.md) (BACKLOG 52, 60 and 94) · **shipped** | 340 | I473 | 1430–1439 |

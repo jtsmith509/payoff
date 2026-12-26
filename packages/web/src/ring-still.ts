@@ -8,8 +8,10 @@ import { flashBase, type FlashIndex } from './flash-index';
 import { pictureIn } from './image-load';
 import { planFlash } from './flash-plan';
 
-/** A finish, the two locking up before one, or a new champion raising the belt. */
-export type RingShot = FinishType | 'lockup' | 'belt';
+/** A finish, the two locking up before one, or a new champion raising the belt. The rest are moments from the match itself. */
+export type RingShot = FinishType | 'lockup' | 'belt' | 'slam' | Moment;
+type Moment = 'strike' | 'hold' | 'nearfall' | 'comeback' | 'chop'; // not the mat: that close-up shows nobody's face
+const MOMENTS: ReadonlySet<string> = new Set<Moment>(['strike', 'hold', 'nearfall', 'comeback', 'chop']);
 /** What the night adds to a result's picture (I494): a cage match's cage, and a poor house's empty rows. */
 export interface StillNight { cage?: boolean; thin?: boolean }
 type Pair = readonly [Fighter, Fighter];
@@ -23,14 +25,14 @@ export const stillKey = (pair: Pair, top: string, shot: RingShot, night: StillNi
 export function planStill({ finishes, flashes }: Art, pair: Pair, top: string, shot: RingShot, night: StillNight = {}): Still | null {
   if (!finishes || !flashes) return null;
   const [a, b] = ordered(pair, top);
-  if (shot === 'dirty' || shot === 'lockup') {
-    const frame = flashes.frames[shot === 'dirty' ? 'cheat' : 'lockup'];
+  if (shot === 'dirty' || shot === 'lockup' || MOMENTS.has(shot)) {
+    const frame = flashes.frames[shot === 'dirty' ? 'cheat' : shot as Moment | 'lockup'];
     if (!frame) return null;
     const cage = night.cage ? cageLayer(finishes) : null;
     const p = planFlash(frame, a, b, finishes.heads, { thin: !!night.thin, cage, ink: flashes.heads });
     return p.ok ? { view: p.plan, finishes: cage ? [...p.heads, cage.file] : p.heads, flashes: p.files } : null;
   }
-  const kind = shot === 'belt' ? 'belt' : shot === 'clean' ? 'slam' : shot === 'dq' ? 'decisive' : 'called_off';
+  const kind = shot === 'belt' ? 'belt' : shot === 'clean' || shot === 'slam' ? 'slam' : shot === 'dq' ? 'decisive' : 'called_off';
   const p = planFinish({ a, b, kind, house: night.thin ? 'light' : 'strong', cage: !!night.cage }, finishes, flashes.heads);
   if (!p.ok) return null;
   const view = shot === 'clean' ? p.result : p.moment;
