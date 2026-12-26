@@ -180,7 +180,7 @@ describe('records on the way into Load Game', () => {
     // A story (I522) is kept with the facts it printed, and only if the paper can still print it.
     const told = { n: 35, v: { t: 'Port Quinlan', d: 'Saturday' }, at: 5 };
     for (const good of [told, { ...told, at: undefined }]) expect(savedEditions({ 39: good }, raw.world)).toEqual({ 39: good });
-    for (const bad of [{ ...told, n: 0 }, { ...told, n: 175 }, { ...told, n: 1.5 }, { ...told, v: null }, { ...told, v: { t: ['Port Quinlan'] } }, { ...told, v: { n: null } }, { ...told, at: 'Sat' }]) {
+    for (const bad of [{ ...told, n: 0 }, { ...told, n: 176 }, { ...told, n: 1.5 }, { ...told, v: null }, { ...told, v: { t: ['Port Quinlan'] } }, { ...told, v: { n: null } }, { ...told, at: 'Sat' }]) {
       expect(savedEditions({ 39: bad }, raw.world), JSON.stringify(bad)).toEqual({});
     }
     expect(savedEditions({ 42: told }, raw.world)).toEqual({});
@@ -193,7 +193,10 @@ describe('records on the way into Load Game', () => {
   it('refuses malformed lists the paper will print, including the archived weeks', () => {
     const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
     const week = raw.reports[0];
-    for (const part of [{ crowd: [null] }, { decisions: [{}] }, { plans: 1 }, { titleChanges: [{}] },
+    const note = { day: 'Mon', matchId: 'M1', line: 'A note.', why: 'Millbrook warmed to Cole: an upset.' };
+    expect(saveInfo({ ...raw, reports: [{ ...week, crowd: [note], notes: [12, 84], feudsEnded: [{ a: 'A', b: 'B', how: 'blowoff', clip: 30 }] }] }, id, calendarWeek).status).toBe('ok');
+    for (const part of [{ crowd: [null] }, { crowd: [{ ...note, why: 4 }] }, { notes: 3 }, { notes: [0] }, { notes: [85] }, { notes: [1.5] },
+      { feudsEnded: [{ a: 'A', b: 'B', how: 'blowoff', clip: 31 }] }, { feudsEnded: [{ a: 'A', b: 'B', how: 'blowoff', clip: '3' }] }, { decisions: [{}] }, { plans: 1 }, { titleChanges: [{}] },
       { visitor: [false] }, { items: [{ ...raw.reports[1].items[0], subjects: 4 }] }]) {
       expect.soft(saveInfo({ ...raw, reports: [{ ...week, ...part }] }, id, calendarWeek).status).toBe('damaged');
     }

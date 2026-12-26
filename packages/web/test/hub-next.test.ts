@@ -21,6 +21,12 @@ describe('nextAction', () => {
     expect(next({ step: 'owner', office: 'changing', officeShown: true })?.label).toBe('Confirm office changes');
     expect(next({ step: 'renewal', who: 'Sid Tully', officeShown: true })?.label).toBe('Answer Sid Tully');
   });
+  it('puts the pick on the air from the broadcast\'s own page, under an id of its own (I543)', () => {
+    expect(next({ step: 'broadcast' })).toMatchObject({ label: 'Answer the broadcast pick', id: 'week-answer' });
+    expect(next({ step: 'broadcast', airShown: true })).toEqual({ label: 'Put it on the air', sub: null, id: 'week-air', act: 'panel', panel: 'step' });
+    // The live call has two answers, so the button only leads to it.
+    expect(next({ step: 'broadcast', live: true, airShown: true })).toMatchObject({ label: 'Answer the live call', id: 'week-answer' });
+  });
   it('one owed call: Answer with its name, its line under it', () => {
     expect(next({ step: 'renewal', who: 'Sid Tully' })).toEqual({ label: 'Answer Sid Tully', sub: 'A contract is up', id: 'week-answer', act: 'panel', panel: 'step' });
   });

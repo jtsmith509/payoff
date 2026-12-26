@@ -179,6 +179,7 @@ export const PAPER_STORIES: readonly (readonly [string, string])[] = [
   ['Down again on television', "{c} on {d}'s program. The station wants an audience of {p:m}. The last three programs got {p:x}, {p:y} and {p:n}. By the third week running, nobody's calling it bad luck."],
   ['A brawl on television', "{a} and {b} got into a brawl on {d}'s program from {t}. The station wanted an audience of {p:m} and got {p:n}. If you're going to start a fight on television, it helps if somebody's looking."],
   ['A loss for the champion', "{a} beat the champion, {b}, on {d}'s program. The match wasn't for the belt, so {b} still has it. I asked how you can beat the champion on television and leave without the belt. Nobody had a short answer."],
+  ['{a} beats {b} at last', 'Before {d}, {a} had met {b} {x:n} and never won. This week he won in all {m} towns[k?, cheating in {k} of them|]. I asked him what had changed, and he said it was {d}.'],
 ];
 /** What another office did, for the free agents' stories: letting people go, then hiring. */
 export const OFFICE_NEWS: Readonly<Record<string, string>> = {

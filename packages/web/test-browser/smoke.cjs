@@ -96,7 +96,7 @@ function serve() {
     }
     // Portraits, scenes, the match show's art and sounds, and the opening's paintings are served as the finishes are.
     // `globalThis.__flashBlock` is the test hook, from Node: 'block' answers every /flashes/ file 404.
-    const beside = /^\/(portraits|scenes|streets|halls|flashes|sounds|intro)\//.exec(req.url);
+    const beside = /^\/(portraits|scenes|streets|halls|desk|flashes|sounds|intro)\//.exec(req.url);
     if (beside) {
       const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
       const file = path.join(site, dir, name === deployment?.next ? deployment.old : name ?? '');
@@ -172,13 +172,14 @@ function shimResults(page) {
   const shut = async () => { if (await $('dialog.panel[open]')) { await click('#panel-close'); await wfs('dialog.panel[open]', { state: 'detached' }).catch(() => {}); } };
   // What a step was last opened for: the takeover's Dismiss sits on Home, and the step comes back after.
   let opened = null;
-  // The Office is a page (I524). Where this shim opened it, a control of Home's is one press of Home away, as it was
+  // The Office is a page (I524), and so is the broadcast (I543). Where this shim opened one, a control of Home's is one press of Home away, as it was
   // under the panel; a check that opened the Office itself stays there.
   let atOffice = false, left = false;
   const homeAgain = async (sel) => {
-    if (!atOffice || !(await $('#view-office')) || !(await $('#tab-home'))) return;
+    if (!atOffice || !(await $('#view-office, #view-air')) || !(await $('#tab-home'))) return;
+    const air = !!(await $('#view-air'));
     await click('#tab-home');
-    if (!(await $(sel).catch(() => null))) { await click('#tab-office').catch(() => {}); return; }
+    if (!(await $(sel).catch(() => null))) { await click(air ? '[data-week-button]' : '#tab-office').catch(() => {}); return; }
     atOffice = false; left = sel === '#intro-close';
   };
   const toStep = async (sel, wait = true) => {
@@ -201,15 +202,15 @@ function shimResults(page) {
     const cards = wb === 'week-call' || wb === 'week-card' || wb === 'approve-run';
     // A step's panel already open is the step's: what isn't in it yet is still to come.
     // (Not Home's own: a goals or headliner panel open from a tile (hub T6) is shut for the step's.)
-    if (hosted && !carded && (await $('dialog.panel[open]:not([data-kind="goals"]):not([data-kind="headliner"]), #view-office #confirm-owner'))) return;
+    if (hosted && !carded && (await $('dialog.panel[open]:not([data-kind="goals"]):not([data-kind="headliner"]), #view-office #confirm-owner, #view-air'))) return;
     opened = sel;
     // On a touch screen the panel ignores taps for its first 600 ms (A3c): a check's next tap waits that out.
     // ...and a check measuring what it shows waits for its slide (180 ms) to end.
     // A changed Office is confirmed by the week button itself (I515): a check that wants the sheet opens it from Home, the
     // same panel over the same tab at every width (a phone keeps the Office's own tab under More).
     const office = async () => { if (await $('#tab-home[aria-pressed="false"]')) await click('#tab-home'); const own = await page.evaluate(() => /Office/.test(document.querySelector('#home-first')?.textContent ?? '')); await click(own ? '#home-first' : '#tab-office'); };
-    const press = async () => { await shut(); if (await page.evaluate(() => /^Confirm office/.test(document.querySelector('[data-week-button]')?.textContent.trim() ?? ''))) await office(); else await click('[data-week-button]'); await wfs('dialog.panel[open], #view-card, #view-inbox, #view-office', { timeout: 10000 }).catch(() => {});
-      atOffice = !!(await $('#view-office'));
+    const press = async () => { await shut(); if (await page.evaluate(() => /^Confirm office/.test(document.querySelector('[data-week-button]')?.textContent.trim() ?? ''))) await office(); else await click('[data-week-button]'); await wfs('dialog.panel[open], #view-card, #view-inbox, #view-office, #view-air', { timeout: 10000 }).catch(() => {});
+      atOffice = !!(await $('#view-office, #view-air'));
       await page.waitForFunction(() => !document.querySelector('dialog.panel[open]')?.getAnimations().some((a) => a.playState === 'running'), null, { timeout: 2000 }).catch(() => {}); if (await page.evaluate(() => window.navigator.maxTouchPoints > 0)) await page.waitForTimeout(650); };
     if (wb === 'week-answer' && hosted) { await press(); return; }
     if (wb === 'week-call' && hosted && !carded && !(await $('#tab-card[aria-pressed="true"]'))) { await press(); return; }
@@ -397,7 +398,7 @@ function shimResults(page) {
       if (await $('#call-lock')) await takeCall(page);
       return click('#approve-run', opts);
     }
-    const tab = typeof sel === 'string' && /^#tab-/.test(sel), was = tab || !!(await $('#view-office'));
+    const tab = typeof sel === 'string' && /^#tab-/.test(sel), was = tab || !!(await $('#view-office, #view-air'));
     if (tab) atOffice = false;
     if (sel === '#intro-close' && opened && (left || (await $('dialog.panel[open]')))) { const was = opened; left = false; await shut(); await click(sel, opts); await toStep(was); return; }
     await panelLast(sel); await openMenu(sel); await openRowFor(sel);
@@ -406,8 +407,8 @@ function shimResults(page) {
     // A Lock that stays grey says why under it: the reason belongs in the failure, with the last presses the page saw
     // (Version 368: check 305 stuck once on GitHub and never again; Version 370: the call's Lock did, in check 94).
     const done = await click(sel, opts).catch(async (e) => { throw sel === '#lock-bout' || sel === '#call-lock' ? new Error(`${e.message}\n${await stuckLock(page)}`) : e; });
-    // A door on another page led to the Office (the card's Change, a letter's link): Home is one press away again.
-    if (!was && (await $('#view-office'))) atOffice = true;
+    // A door on another page led to the Office or the broadcast (the card's Change, a letter's link): Home is one press away again.
+    if (!was && (await $('#view-office, #view-air'))) atOffice = true;
     // The checks before I532 read the table; its own press the tab with `raw`, and get the pictures.
     if (sel === '#tab-feuds') await feudsTable();
     return done;
@@ -1272,6 +1273,79 @@ async function fullDesk(page, difficulty = 'standard') {
   await page.raw.waitForSelector('#home');
   const rows = await mailRows(page);
   return { g, star: men[0].id, contract: rows.find((r) => r.id.startsWith('inbox-row-renewal_')).id, short: men.slice(1, 4).map((x) => x.id) };
+}
+/** A Road desk in week 42 with every kind of paper on it (I540): `fullDesk`'s letters, and a phone slip, a telegram and a clipping. */
+async function fullMail(page) {
+  await fullDesk(page);
+  const g = await saved(page);
+  const put = (id, channel, paper) => g.reports.at(-1).items.unshift({ id, channel, subjects: [], masthead: `${paper.from} · ${paper.date}`, headline: paper.subject, body: (paper.strips ?? paper.story ?? [paper.message]).join('\n\n'), paper });
+  put('zz-slip', 'phone_call', { kind: 'slip', date: 'October 11, 1952', subject: 'A call from Stan', from: 'Stan Colter', for: 'The Boss', time: '4:15', caller: 'Stan Colter', of: 'The Armory, Millbrook', phone: 'MIllbrook 4-1177', boxes: ['telephoned', 'please_call'], message: 'The Weasel missed the bus to Fairview. He says the bus missed him. Call before six.', takenBy: 'V.P.' });
+  put('zz-wire', 'telegram', { kind: 'wire', date: 'October 11, 1952', subject: 'The hall is booked', from: 'Port Quinlan', stamp: 'RECEIVED OCT 11 1952', routing: 'WU 114 PORT QUINLAN 11 402P', to: 'PORT QUINLAN WRESTLING', strips: ['HALL CONFIRMED FOR OCTOBER 25 STOP', 'SEND THE BALANCE BY FRIDAY STOP', 'NO SMOKING ON STAGE AGAIN STOP'], signed: 'HOLLIS MEMORIAL HALL' });
+  put('zz-clip', 'sports_page', { kind: 'clipping', date: 'October 12, 1952', subject: 'MILLBROOK SELLS OUT', from: 'The Courier', paper: 'The Port Quinlan Courier', headline: 'MILLBROOK SELLS OUT', deck: 'Two hundred turned away at the Armory; one of them was the mayor', story: ['Every seat in the Millbrook Armory was gone by seven on Friday.', 'The main event ran eighteen minutes.'] });
+  await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+  await page.reload();
+  await continueRun(page);
+  await page.raw.waitForSelector('#home');
+}
+/** The Inbox with every paper opened in turn, `look(name)` called on the desk and on each. */
+async function eachPaper(page, look) {
+  const show = (fn, arg) => page.evaluate(fn, arg);
+  await show(() => { document.querySelector('#tab-inbox').click(); });
+  await page.raw.waitForSelector('#view-inbox');
+  await page.waitForTimeout(500);
+  await look('desk');
+  const ids = await show(() => [...document.querySelectorAll('#inbox-rows > button')].map((e) => e.id));
+  for (const id of ids) {
+    await show((x) => { document.getElementById(x).click(); }, id);
+    await page.waitForTimeout(450);
+    await look(id.replace('inbox-row-', ''));
+    await show(() => { document.querySelector('#inbox-paper > :not([hidden]) [id^="ib-back-"]')?.click(); });
+    await page.waitForTimeout(150);
+  }
+  return ids;
+}
+/**
+ * The words in `root` that don't stand out from what they lie on, [words, ratio], under 4.5 to 1 (I540). A painted
+ * paper has no one color, so `root` is photographed with its words hidden, and each run of words is held against the
+ * twentieth of its pixels nearest to its own color.
+ */
+async function inkOnPaint(page, raw, root) {
+  const words = await page.evaluate((sel) => {
+    const box = document.querySelector(sel), at = box.getBoundingClientRect(), list = [], walk = document.createTreeWalker(box, window.NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const e = n.parentElement;
+      if (!/\w/.test(n.data) || !e.checkVisibility() || e.closest('.visually-hidden, .sr-only, .ib-stamp3, option')) continue;
+      const r = document.createRange(); r.selectNodeContents(n);
+      for (const b of r.getClientRects()) if (b.width > 3 && b.height > 3) list.push({ t: n.data.trim().slice(0, 30), c: getComputedStyle(e).color.match(/[\d.]+/g).map(Number), x: b.left - at.left, y: b.top - at.top, w: b.width, h: b.height });
+    }
+    const st = document.createElement('style'); st.id = 'no-ink';
+    st.textContent = `.week-dock, header.topbar { visibility: hidden !important } ${sel}, ${sel} * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; transition: none !important } ${sel} svg { opacity: 0 }`;
+    document.head.append(st);
+    return list;
+  }, root);
+  await page.waitForTimeout(120);
+  const png = (await raw.locator(root).screenshot()).toString('base64');
+  return page.evaluate(async ([list, data]) => {
+    document.getElementById('no-ink').remove();
+    const img = new window.Image(); img.src = `data:image/png;base64,${data}`; await img.decode();
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+    const lin = (v) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), light = (r, gr, b) => .2126 * lin(r) + .7152 * lin(gr) + .0722 * lin(b);
+    const bad = [];
+    for (const k of list) {
+      const x = Math.max(0, Math.floor(k.x)), y = Math.max(0, Math.floor(k.y)), w = Math.min(img.width - x, Math.ceil(k.w)), h = Math.min(img.height - y, Math.ceil(k.h));
+      if (w < 1 || h < 1 || k.c[3] === 0) continue;
+      const px = g.getImageData(x, y, w, h).data, al = k.c[3] ?? 1, r = [];
+      for (let i = 0; i < px.length; i += 4) {
+        const b = light(px[i], px[i + 1], px[i + 2]), f = light(...[0, 1, 2].map((n) => k.c[n] * al + px[i + n] * (1 - al)));
+        r.push((Math.max(b, f) + .05) / (Math.min(b, f) + .05));
+      }
+      r.sort((p, q) => p - q);
+      const low = r[Math.floor(r.length / 20)];
+      if (low < 4.5) bad.push([k.t, +low.toFixed(2)]);
+    }
+    return { n: list.length, bad };
+  }, [words, png]);
 }
 /** The open paper's id, or null with the desk clear. */
 const openPaperId = (page) => page.evaluate(() => document.querySelector('#inbox-paper > :not([hidden])')?.id ?? null);
@@ -12155,8 +12229,10 @@ async function webkitOffice(browser) {
     await page.emulateMedia({ colorScheme: 'dark' });
     const dark = await page.evaluate(() => {
       const lum = (x) => { const [r, g, bl] = x.match(/[\d.]+/g).slice(0, 3).map((v) => { const n = Number(v) / 255; return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
-      const st = window.getComputedStyle(document.querySelector('#inbox-paper > :not([hidden])'));
-      return { bg: lum(st.backgroundColor), ink: lum(st.color), raw: [st.backgroundColor, st.color] };
+      // The paper's own colour lies under its painted sheet (I540).
+      const paper = document.querySelector('#inbox-paper > :not([hidden])'), st = window.getComputedStyle(paper);
+      const own = st.backgroundColor === 'rgba(0, 0, 0, 0)' ? window.getComputedStyle(paper, '::before').backgroundColor : st.backgroundColor;
+      return { bg: lum(own), ink: lum(st.color), raw: [own, st.color] };
     });
     await page.emulateMedia({ colorScheme: 'light' });
     await ctx.close();
@@ -14402,7 +14478,7 @@ async function webkitOffice(browser) {
       return { wb: await weekButton(page), change, why };
     });
     const { broadcast: b, plan, fix, verdict, fold, fault } = out;
-    const ok1 = !!b?.first && b.before?.label === 'Approve card ▶' && b.before.sub === 'Broadcast next' && b.before.id === 'approve-run' && b.after?.label === 'Answer the broadcast pick';
+    const ok1 = !!b?.first && b.before?.label === 'Approve card ▶' && b.before.sub === 'Broadcast next' && b.before.id === 'approve-run' && b.after?.label === 'Put it on the air';
     const ok2 = /^(Run week|Approve & run) ▶$/.test(plan?.ready?.label ?? '') && /^Review (conflict|plan)$/.test(plan.asked?.label ?? '') && plan.focus === 'plan-ask' && plan.reports === 1;
     const ok3 = fix?.wb?.label === 'Fix the card' && fix.wb.id === 'week-card' && !!fix.status && fix.wb.sub === fix.status && fix.landed?.card && fix.landed.focus === 'loop-time';
     const ok4 = verdict?.wb?.label === 'See the season\'s verdict ▶' && fold?.wb?.label === 'See how it ended ▶' && fold.prestige === 'Prestige —';
@@ -22201,13 +22277,13 @@ async function webkitOffice(browser) {
     road.verdict.goals[2].met = true;
     const profit = await read(road);
     if (!['+$33,045.34', '$178,853.08', '$211,898.42'].every(t => profit.goals.includes(t))) bad.push(profit);
-    // An exact tie stays in card order. A better headliner that also settled a feud earns both credits just once.
+    // An exact tie goes to the main event (I542). A better headliner that also settled a feud earns both credits just once.
     road.verdict.won = road.verdict.goals[0].met = true;
     main.blowoff = true;
     main.official = payoff.official = 3.25;
     const tied = await read(road);
-    if (!tied.heading.includes(payoff.a) || !tied.goals.includes('Right on the 3.25★ target') ||
-        !tied.goals.includes(main.a) || !await page.raw.$('#judged-match details')) bad.push(tied);
+    if (!tied.heading.includes(main.a) || !tied.goals.includes('Right on the 3.25★ target') ||
+        !tied.goals.includes(payoff.a) || !await page.raw.$('#judged-match details')) bad.push(tied);
     main.official = 4;
     road.difficulty = 'easy';
     const dual = await read(road);
@@ -22392,7 +22468,7 @@ async function webkitOffice(browser) {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
         await page.setViewportSize({ width, height: 850 });
         const issues = await page.evaluate(sel => {
-          const section = document.querySelector(sel), dialog = section?.closest('dialog') ?? section?.closest('#view-office');
+          const section = document.querySelector(sel), dialog = section?.closest('dialog') ?? section?.closest('#view-office, #view-air');
           if (!dialog) return ['page missing'];
           const clipped = [document.documentElement, dialog, section, ...section.querySelectorAll('.scroll, fieldset, .bid-letter, .bc-option')].filter(e =>
             e.clientWidth && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className);
@@ -27060,17 +27136,17 @@ async function webkitOffice(browser) {
     const body = await waitingBackground(page, 'body', 'card-stock', off);
     stock.release();
     await body();
-    const hall = await delayPictures(page, '**/scenes/arena-inside.*');
+    const hall = await delayPictures(page, '**/halls/night.*');
     await page.waitForSelector('#confirm-owner');
     await playTo(page, 43);
     await toWeek(page);
-    const home = await waitingBackground(page, '#home .big-panel', 'arena-inside', off);
+    const home = await waitingBackground(page, '#home .big-panel', 'night', off);
     hall.release();
     await home();
     await page.reload();
-    const poster = await delayPictures(page, '**/scenes/arena-inside.*');
+    const poster = await delayPictures(page, '**/halls/night.*');
     await page.raw.click('#load-game');
-    const load = await waitingBackground(page, '#save-poster .sp-art', 'arena-inside', off);
+    const load = await waitingBackground(page, '#save-poster .sp-art', 'night', off);
     poster.release();
     await load();
     check(!errors.length, 'Backgrounds settle with Motion ' + (off ? 'off' : 'on'));
@@ -27223,7 +27299,7 @@ async function webkitOffice(browser) {
   for (const blocked of [false, true]) {
     const { ctx, page, errors } = await fresh(browser);
     const attempts = [], cache = new Set();
-    if (blocked) await page.route('**/scenes/*', route => { attempts.push(route.request().url()); return route.abort(); });
+    if (blocked) await page.route(/\/(scenes|halls)\//, route => { attempts.push(route.request().url()); return route.abort(); });
     page.on('response', r => { if (r.url().includes('/scenes/')) cache.add(r.headers()['cache-control']); });
     await page.reload();
     await newRun(page);
@@ -27249,8 +27325,8 @@ async function webkitOffice(browser) {
     await page.raw.click('#tab-home');
     await page.raw.waitForSelector('#home .big-panel');
     const hall = () => page.evaluate(() => getComputedStyle(document.querySelector('#home .big-panel')).backgroundImage);
-    if (!blocked) await page.waitForFunction(() => getComputedStyle(document.querySelector('#home .big-panel')).backgroundImage.includes('/scenes/arena-inside.'), null, { timeout: 8000 }).catch(() => {});
-    const crowd = blocked ? !(await hall()).includes('/scenes/') : (await hall()).includes('/scenes/arena-inside.');
+    if (!blocked) await page.waitForFunction(() => getComputedStyle(document.querySelector('#home .big-panel')).backgroundImage.includes('/halls/night.'), null, { timeout: 8000 }).catch(() => {});
+    const crowd = blocked ? (await hall()) === 'none' : (await hall()).includes('/halls/night.');
     await page.click('#confirm-owner');
     await page.click('#delegate-run');
     await page.waitForSelector('#front-page', { timeout: 120000 });
@@ -28837,25 +28913,25 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 1);
-    const at = r.crowd.findIndex(c => /after four weeks of heavy bookings/.test(c.line)), x = r.crowd[at];
+    const at = r.crowd.findIndex(c => /heavy bookings from before you took over/.test(c.why ?? '')), x = r.crowd[at];
     const n = r.nights.find(n => n.day === x.day), m = n.matches.find(m => m.id === x.matchId);
-    const printed = await page.locator('.crowd-reaction').nth(at).evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
-    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line.replace('The Phantom Terror', 'the Terror').replace(' after four weeks of heavy bookings.', '. The town had seen plenty of that act before you took over.') && !/Nobody can say why|four weeks/.test(printed[1]) && !errors.length,
-      `The paper puts the true town and pairing over a candid reason (${printed[1]})`);
+    const printed = await page.locator('.crowd-reaction').nth(at).evaluate(el => [el.previousElementSibling.innerText, el.innerText, el.nextElementSibling?.innerText]);
+    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1].includes(n.town) && printed[2] === `${n.town} cooled on the Terror: heavy bookings from before you took over.` && !/Nobody can say why|four weeks/.test(printed.join(' ')) && !errors.length,
+      `The paper puts the true town and pairing over the note and its plain reason (${JSON.stringify(printed)})`);
     await ctx.close();
   }
-  // 688. The same response on the road gets one full line, starting with the first town.
+  // 688. The same response on the road gets one note, set in the first town, and the plain line under it names every town in order.
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 2);
-    const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
-    const x = r.crowd.find(c => /\. So did /.test(c.line));
-    const [, first, who, rest] = /^(.+) (?:cheered|went quiet for) (.+) after \d+ straight wins\. So did (.+)\.$/.exec(x?.line ?? '') ?? [];
+    const lines = await page.$$eval('#results-screen .crowd-bout', els => els.map(el => [el.querySelector('.crowd-reaction').innerText, el.querySelector('.crowd-why')?.innerText]));
+    const told = /^(.+? and .+?) (?:warmed to|cooled on) (.+?)(?::.+)?\.$/, x = r.crowd.find(c => told.test(c.why ?? ''));
+    const [, towns, who] = told.exec(x?.why ?? '') ?? [], [first, ...later] = (towns ?? '').split(/, | and /), short = who?.split(' ').at(-1);
     const nights = r.nights.filter(n => n.matches.some(m => m.id === x?.matchId)), from = nights.findIndex(n => n.town === first);
-    const later = (rest ?? '').split(/, | and /);
-    check(lines.length === r.crowd.length && lines.includes(x?.line.replace(who, who.split(' ').at(-1))) && nights[from]?.day === x.day && later.every(t => nights.findIndex(n => n.town === t) > from) &&
-      x.line.split(who).length === 2 && !errors.length,
-      `The first town tells the story and the rest share the line without repeating the name (${JSON.stringify(lines)})`);
+    const [note, why] = lines[r.crowd.indexOf(x)] ?? [];
+    check(lines.length === r.crowd.length && nights[from]?.day === x.day && later.length > 0 && later.every(t => nights.findIndex(n => n.town === t) > from)
+      && note?.includes(first) && later.every(t => !note.includes(t)) && [first, ...later, short].every(t => why?.includes(t)) && !errors.length,
+      `The first town tells the story and the line under it names the rest (${JSON.stringify(lines)})`);
     await ctx.close();
   }
   // 689. The pairing over the line opens the right bout on a repeated loop.
@@ -28908,7 +28984,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     await walkPaper(page, 4);
-    const silent = await page.$$eval('.crowd-reaction', els => els.every(x => !/Nobody can say why|went quiet for Thorne/.test(x.textContent)));
+    const silent = await page.$$eval('.crowd-reaction', els => els.every(x => !/Nobody can say why|Thorne/.test(x.textContent)));
     await walkRoster(page);
     const row = '#roster-board-tr-C0027';
     const cold = await page.textContent(row + ' .power-mark.cold');
@@ -28940,7 +29016,7 @@ async function webkitOffice(browser) {
     await page.click('#see-results');
     await page.raw.waitForSelector('.crowd-reaction');
     const after = (await saved(page)).world.wrestlers.C0009.crowd;
-    check((await page.locator('.crowd-reaction').first().textContent()) === printed && printed === 'Lone Pine went quiet for the Terror. The town had seen plenty of that act before you took over.' && r.crowd[0].line === 'Lone Pine went quiet for The Phantom Terror after four weeks of heavy bookings.' && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
+    check((await page.locator('.crowd-reaction').first().textContent()) === printed && /\bLone Pine\b/.test(printed) && printed === r.crowd[0].line.replace('The Phantom Terror', 'the Terror') && /Phantom Terror/.test(r.crowd[0].line) && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
       'The saved crowd response survives Continue');
     await ctx.close();
   }
@@ -31517,7 +31593,7 @@ async function webkitOffice(browser) {
     for (const [width, height] of [[320, 640], [390, 844], [1280, 900]]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(200);
-      fits.push(await page.evaluate(() => { const d = document.querySelector('#broadcast'), box = d.getBoundingClientRect(), go = document.querySelector('#broadcast-air').getBoundingClientRect();
+      fits.push(await page.evaluate(() => { const d = document.querySelector('#broadcast'), box = d.getBoundingClientRect(), go = (window.innerWidth > 700 ? document.querySelector('#broadcast-air') : document.querySelector('[data-week-button]')).getBoundingClientRect(); // a phone's own bar airs the pick (I543)
         const out = [...d.querySelectorAll('h4, p, b, button, .rb-value, .rb-name')].filter((e) => e.offsetParent && !e.closest('.visually-hidden') && (!e.querySelector('.visually-hidden') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > box.right + 3)).map((e) => e.textContent.slice(0, 30));
         return { side: document.documentElement.scrollWidth > window.innerWidth, inner: d.scrollWidth > d.clientWidth + 1, out, button: go.height >= 44 && (window.innerWidth > 700 || (go.top > 0 && go.bottom <= window.innerHeight)), taps: [...d.querySelectorAll('.ad-swap')].every((b) => b.getBoundingClientRect().height >= 44) }; }));
     }
@@ -36239,7 +36315,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 1);
-    const lines = await page.$$eval('#results-screen .crowd-reaction', (els) => els.map((e) => e.textContent));
+    const lines = await page.$$eval('#results-screen .crowd-why', (els) => els.map((e) => e.textContent));
     const g = await saved(page), stale = Object.keys(g.world.wrestlers).filter((id) => g.world.wrestlers[id].crowd?.mark?.reason === 'stale' && g.world.promotion.roster.includes(id));
     await walkRoster(page);
     const files = [];
@@ -36249,7 +36325,7 @@ async function webkitOffice(browser) {
       files.push(await page.textContent('#card-lately'));
       await page.keyboard.press('Escape');
     }
-    check(r.crowd.some((c) => /four weeks of heavy bookings/.test(c.line)) && lines.some((l) => / seen plenty of that act before you took over\.$/.test(l)) && !lines.some((l) => /heavy bookings/.test(l))
+    check(r.crowd.some((c) => /heavy bookings/.test(c.why ?? '')) && lines.some((l) => /: heavy bookings from before you took over\.$/.test(l)) && !lines.some((l) => /four weeks/.test(l))
       && files.length > 0 && files.every((f) => /a heavy schedule before you took over/.test(f) && !/four weeks/.test(f)) && errors.length === 0,
       `the first paper and the Talent File say whose heavy bookings they were (${JSON.stringify({ lines, files, errors })})`);
     await ctx.close();
@@ -37208,7 +37284,7 @@ async function webkitOffice(browser) {
     const faces = await wordsAt(page, '.ww-ring');
     for (const [where, text] of [['matchups', ring], ['faces', faces]]) {
       if (!/Settled/.test(text) || !/Tired feud: /.test(text) || !/same match again/i.test(text) || !/\d+ nights?: /.test(text)) issues.push([where, text]);
-      if (/Fresh now/.test(text) && !/feud[^.]*Fresh now/i.test(text)) issues.push([where, 'fresh and worn read as one claim', text]);
+      if (/\bfresh now/i.test(text)) issues.push([where, 'fresh and worn read as one claim', text]);
     }
     await page.raw.click('#wall-book');
     await page.click('#winner-' + a);
@@ -39117,9 +39193,10 @@ async function webkitOffice(browser) {
     await page.raw.waitForSelector('#front-page');
     const again = await page.textContent('#front-page .fp-banner');
     await ctx.close();
-    const n = (xs) => xs.map((x) => x.told).filter((x) => x !== null);
-    check(kept.length === 1 && n(one).length === 3 && JSON.stringify(kept[0][1]) === JSON.stringify([...new Set(n(one))])
-      && both.length === 2 && JSON.stringify(both[1][1]) === JSON.stringify([...new Set(n(two))]) && n(two).filter((x) => n(one).includes(x)).length <= 1 && again === two.at(-1).banner && !errors.length,
+    // Numbers over a thousand are the paper's clippings and crowd notes (I546, check 2213).
+    const n = (xs) => xs.map((x) => x.told).filter((x) => x !== null), stories = (xs) => JSON.stringify(xs.filter((x) => x < 1000));
+    check(kept.length === 1 && n(one).length === 3 && stories(kept[0][1]) === JSON.stringify([...new Set(n(one))])
+      && both.length === 2 && stories(both[1][1]) === JSON.stringify([...new Set(n(two))]) && n(two).filter((x) => n(one).includes(x)).length <= 1 && again === two.at(-1).banner && !errors.length,
       `2092. The same territory played twice doesn't read the same paper twice (${JSON.stringify({ one, two, kept, both, again, errors })})`);
   }
   // 2093. The desk's small papers say what they are in letters a browser's smallest type size can't break: the memo's heading
@@ -39202,14 +39279,14 @@ async function webkitOffice(browser) {
     const words = async () => page.waitForFunction(() => document.getElementById('on-air')?.textContent, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
     // The line is under three seconds: hold its words on the page while three sizes are measured, each once its panel has slid in.
     const desk = await page.waitForFunction(() => { const el = document.getElementById('on-air'); if (el) el.remove = () => { el.dataset.said = 'yes'; }; return el?.textContent; }, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => null);
-    // Clear of the close button and the panel's own button, on a phone and a desktop.
+    // Clear of the week button and the page's own button, on a phone and a desktop.
     const top = [];
     for (const [width, height] of [[1100, 900], [390, 844], [320, 568]]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(500);
       top.push(await page.evaluate(() => {
         const el = document.getElementById('on-air'), b = el?.getBoundingClientRect(), hits = (sel) => { const x = document.querySelector(sel).getBoundingClientRect(); return !x.width || (x.left < b.right && b.left < x.right && x.top < b.bottom && b.top < x.bottom); };
-        return !!b && el.getClientRects().length === 1 && el.matches(':popover-open') && b.left >= 0 && b.right <= window.innerWidth && b.top >= 0 && b.bottom <= window.innerHeight && !hits('dialog[open] .panel-close, dialog[open] header button') && !hits('#broadcast-air');
+        return !!b && el.getClientRects().length === 1 && el.matches(':popover-open') && b.left >= 0 && b.right <= window.innerWidth && b.top >= 0 && b.bottom <= window.innerHeight && !hits('[data-week-button]') && !hits('#broadcast-air');
       }));
     }
     await page.setViewportSize({ width: 1100, height: 900 });
@@ -40492,6 +40569,240 @@ async function webkitOffice(browser) {
       `The company's file shows its foot, a hall names the right man and its page buttons share a line — ${JSON.stringify({ file, twice, bare: bare.slice(0, 3), said: said.slice(0, 4), lines, errors })}`);
     await ctx.close();
   }
+  // 2170. The booker's own pick is one call (I542): the pitch, the kind of match and the length further down agree before
+  // it's taken and after, on the call and in the builder, where two out of three falls used to be dropped by taking it.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], out = [];
+    const read = () => page.evaluate(() => { const t = (s) => document.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+      const his = [...document.querySelectorAll('.idea')].find((x) => x.querySelector('.booker-call')), kind = [...document.querySelectorAll('summary')].map((x) => x.textContent).find((x) => x.includes('What kind')) ?? '';
+      return { pick: his?.id ?? null, pitch: Number(/· (\d+) min/.exec(his?.textContent ?? '')?.[1] ?? NaN), call: Number(/call: (\d+) min/.exec(t('#minutes-booker'))?.[1] ?? NaN),
+        box: document.querySelector('#step-minutes input[type="number"]')?.value ?? null, kind: kind.replace(/^.*What kind\? (· )?/, '').replace(/^the booker's call: /, '') }; });
+    const both = async (where) => { await raw.waitForTimeout(300); const before = await read(); if (!before.pick) return; await raw.waitForTimeout(650); await page.raw.click(`#${before.pick}`); await raw.waitForTimeout(300); out.push({ where, before, after: await read() }); };
+    for (const seed of [1, 3]) {
+      await scratchRun(page, { seed }); await page.click('#confirm-owner'); await toWeek(page); await raw.waitForTimeout(700);
+      await page.click('#week-call'); await page.raw.waitForSelector('#booker-ideas'); await both(`the call, ${seed}`);
+      if (seed === 3) {
+        await page.click('#call-book-all'); await page.waitForSelector('#bout-title');
+        for (let k = 0; k < 8; k++) {
+          if (await page.raw.$('#change-feud')) { await raw.waitForTimeout(650); await page.raw.click('#change-feud'); }
+          await openList(page);
+          const id = await page.evaluate((n) => document.querySelectorAll('.mu-tile')[n]?.id ?? null, k); if (!id) break;
+          await bookMatch(page, `#${id}`); await page.raw.waitForSelector('#booker-ideas'); await both(id);
+        }
+      }
+      await page.reload();
+    }
+    const bad = out.filter(({ before: b, after: a }) => !(b.pitch === b.call && b.kind === a.kind && a.pitch === b.pitch && a.box === String(b.pitch) && a.call === b.pitch) || (b.box && b.box !== String(b.pitch)));
+    check(out.length >= 8 && !bad.length && out.some((x) => x.before.kind === 'None') && out.some((x) => /falls/.test(x.before.kind) && !x.where.startsWith('the call')) && !errors.length,
+      `the booker's pick, the kind and the length are one call, before and after it's taken (${out.length} matches; ${JSON.stringify({ bad: bad.slice(0, 4), kinds: out.map((x) => x.before.kind.slice(0, 5)), errors })})`);
+    await ctx.close();
+  }
+  // 2171. A redraw keeps the page where it was (I542): Safari goes back to the top when the part of the page with the pressed
+  // button is swapped for a new one, and a panel loses its place too. Chrome doesn't, so the swap is made to do it here.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true }), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 }); await playAheadTo(page, 'Week 4 ', '#recap'); await page.click('#recap-close, #recap-accept').catch(() => {});
+    await page.waitForSelector('#confirm-owner'); await page.waitForSelector('#sat-price');
+    await raw.setViewportSize({ width: 390, height: 844 }); await raw.waitForTimeout(600);
+    await page.evaluate(() => {
+      const swap = window.Element.prototype.replaceChildren;
+      window.Element.prototype.replaceChildren = function (...nodes) { const pressed = this.contains(document.activeElement); swap.apply(this, nodes); if (pressed && this.isConnected) { window.__swaps = (window.__swaps ?? 0) + 1; for (let at = this.parentElement; at; at = at.parentElement) if (at.scrollTop) at.scrollTo({ top: 0, behavior: 'instant' }); } };
+      document.querySelector('#sat-price').scrollIntoView({ block: 'center' });
+    });
+    await raw.waitForTimeout(700);
+    const at = () => page.evaluate(() => ({ y: Math.round(window.scrollY), top: Math.round(document.querySelector('#sat-price').getBoundingClientRect().top), price: document.querySelector('#sat-price').getAttribute('aria-valuenow'), swaps: window.__swaps ?? 0 }));
+    const before = await at(); await page.raw.click('#sat-up'); await raw.waitForTimeout(500);
+    const after = await at();
+    await page.click('#confirm-owner'); await toWeek(page); await raw.waitForTimeout(700); await page.raw.click('#week-call'); await page.raw.waitForSelector('#step-finish'); await raw.waitForTimeout(500);
+    const inPanel = () => page.evaluate(() => ({ top: Math.round(document.querySelector('#step-finish').getBoundingClientRect().top), down: Math.round(document.querySelector('#step-finish').closest('.panel-body')?.scrollTop ?? -1), on: document.querySelector('#finish-dirty')?.getAttribute('aria-pressed'), swaps: window.__swaps ?? 0 }));
+    await page.evaluate(() => document.querySelector('#step-finish').scrollIntoView({ block: 'center' })); await raw.waitForTimeout(700);
+    const panel = await inPanel(); await page.raw.click('#finish-dirty'); await raw.waitForTimeout(500);
+    const chosen = await inPanel();
+    check(before.y > 400 && after.swaps > 0 && after.price !== before.price && Math.abs(after.top - before.top) <= 4, `Saturday's price stays under the thumb when it's changed (${JSON.stringify({ before, after })})`);
+    check(panel.down > 200 && chosen.swaps > panel.swaps && chosen.on === 'true' && Math.abs(chosen.top - panel.top) <= 4 && !errors.length, `the call's finishes stay under the thumb when one is chosen (${JSON.stringify({ panel, chosen, errors })})`);
+    await ctx.close();
+  }
+  // 2172. A feud with room to grow isn't called fresh beside the cost of putting the same match on again (I542).
+  {
+    const { ctx, page, errors } = await fresh(browser), seen = [];
+    await scratchRun(page, { seed: 3 });
+    await playOfficeWeek(page);
+    const g = await saved(page), main = g.reports.at(-1).nights[0].matches.find((m) => m.slot === 'main'), [a, b] = main.ids;
+    const rel = g.world.relationships.find((r) => [r.a, r.b].every((id) => main.ids.includes(id))), other = g.world.relationships.find((r) => r.program);
+    rel.program = { ...other.program, weeks: 5, loopMeetings: 4, by: 'owner' };
+    delete rel.program.premise;
+    await promotionRun(page, g);
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await openList(page);
+    await page.locator(`#match-${a}-${b}, #match-${b}-${a}`).first().click();
+    seen.push(await wordsAt(page, '#mu-ring'));
+    await page.click('#pick-wrestlers');
+    await wallPick(page, 'a', a);
+    await page.raw.click('#wall-face-' + b);
+    seen.push(await wordsAt(page, '.ww-ring'));
+    await page.raw.click('#wall-book');
+    seen.push(await wordsAt(page, '#bout-feud'));
+    check([0, 2].every((k) => /week 5 · Room to grow/i.test(seen[k])) && !seen.some((x) => /fresh/i.test(x)) && /same match again/i.test(seen[0]) && !errors.length,
+      'A feud five weeks in has room to grow, and only a new match is fresh ' + JSON.stringify({ seen, errors }));
+    await ctx.close();
+  }
+  // 2173. The names in the headliner chooser keep whole words at every size of page and text (I542).
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], broken = [];
+    await newRun(page, 1);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.raw.click('#tab-home');
+    await page.raw.click('#call-open-headliner');
+    await page.raw.waitForSelector('dialog.panel[open] #headliner-list');
+    let pairs = 0;
+    for (const text of ['standard', 'largest']) for (const [width, height] of [[1656, 930], [1280, 720], [1000, 720], [930, 720], [760, 900], [390, 844], [320, 740]]) {
+      await raw.setViewportSize({ width, height });
+      const got = await raw.evaluate(async (t) => {
+        document.documentElement.dataset.text = t;
+        await new Promise((r) => setTimeout(r, 400));
+        const names = [...document.querySelectorAll('dialog.panel[open] .feud-share .share-pair b')], cut = [];
+        for (const el of names) {
+          const node = el.firstChild, words = node.textContent.matchAll(/\S+/g);
+          for (const w of words) {
+            const r = document.createRange(); r.setStart(node, w.index); r.setEnd(node, w.index + w[0].length);
+            if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) cut.push(w[0]);
+          }
+        }
+        const panel = document.querySelector('dialog.panel[open]');
+        return { names: names.filter((x) => x.checkVisibility()).length, cut, wide: panel.scrollWidth > panel.clientWidth + 1, lines: Math.max(...names.map((x) => Math.round(x.getBoundingClientRect().height / parseFloat(window.getComputedStyle(x).lineHeight || '20')))) };
+      }, text);
+      pairs = Math.max(pairs, got.names);
+      if (got.cut.length || got.wide || !got.names || (width >= 1000 && got.lines > 1)) broken.push([text, width, got]);
+    }
+    check(pairs > 1 && !broken.length && !errors.length, 'Every pair in the headliner chooser is written in whole words ' + JSON.stringify({ pairs, broken, errors }).slice(0, 1200));
+    await ctx.close();
+  }
+  // 2174. A choice box on a panel that's dark in both themes tells the browser so (I542): Safari paints the box itself, and drew cream words on white.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], bad = [];
+    const boxes = (where) => page.evaluate((w) => {
+      const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (.299 * r + .587 * g + .114 * b) > 150; };
+      const all = [...document.querySelectorAll('select, input:not([type="checkbox"], [type="radio"], [type="range"]), textarea')].filter((x) => x.checkVisibility());
+      return { where: w, count: all.length, bad: all.filter((x) => { const s = window.getComputedStyle(x); return light(s.color) !== /dark/.test(s.colorScheme); }).map((x) => x.id || x.tagName) };
+    }, where);
+    const note = async (where) => { const got = await boxes(where); if (!got.count || got.bad.length) bad.push(got); return got.count; };
+    await page.evaluate(() => localStorage.setItem('payoff-theme', 'light'));
+    await page.reload();
+    await titleInfo(page);
+    let count = await note('settings');
+    await page.click('#tab-feedback');
+    const wrote = await boxes('feedback');
+    if (wrote.bad.length) bad.push(wrote);
+    await settingsBack(page);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#confirm-owner');
+    await toWeek(page);
+    await takeCall(page);
+    await page.raw.click('#tab-card');
+    await raw.waitForTimeout(700);
+    await page.raw.click('#loop-hero [id$="-change"]');
+    await page.raw.waitForSelector('.fk-card select');
+    count += await note('card');
+    check(count > 3 && !bad.length && !errors.length, 'Every box you choose or write in is read on its own ground in the light theme ' + JSON.stringify({ count, bad, errors }));
+    await ctx.close();
+  }
+  // 2175. One voice at a time (I542): when the hall's show begins, Channel 6 stops talking and its words leave the screen.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => {
+      window.__soundLog = []; window.__long = [];
+      const start = window.AudioBufferSourceNode.prototype.start, stop = window.AudioBufferSourceNode.prototype.stop;
+      window.AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer?.duration > 60) window.__long.push(this); return start.apply(this, a); };
+      window.AudioBufferSourceNode.prototype.stop = function (...a) { this.cutAt = a[0] ?? 0; return stop.apply(this, a); };
+    }, { show: true }), raw = ctx.pages()[0];
+    await toBroadcast(page);
+    const bigNow = async () => !!(await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december')); return [17, 21, 25].includes(g.world.week + 1); }));
+    for (let k = 0; k < 8 && !(await bigNow()); k++) {
+      await airWeek(page);
+      // The next desk line is held on the air far longer than it takes to run the week.
+      const file = path.join(__dirname, '..', 'art', 'music', 'derived');
+      if (k === 2) await page.waitForFunction(() => !document.getElementById('on-air'), null, { timeout: 20000 });
+      if (k === 2) await raw.route('**/sounds/tv-*.mp3', (r) => r.fulfill({ contentType: 'audio/mpeg', body: fs.readFileSync(path.join(file, fs.readdirSync(file).find((x) => x.endsWith('.mp3')))) }));
+      await nextAir(page);
+    }
+    const said = await page.waitForFunction(() => document.getElementById('on-air')?.textContent, null, { timeout: 15000 }).then((x) => x.jsonValue()).catch(() => null);
+    const talking = await page.evaluate(() => window.__long.length === 1 && window.__long[0].cutAt === undefined);
+    await page.click('#broadcast-air');
+    await page.waitForSelector('#moment-safe, #run-week');
+    if (await page.$('#moment-safe')) await page.click('#moment-safe');
+    await page.waitForSelector('#run-week');
+    const still = await page.evaluate(() => !!document.getElementById('on-air'));
+    await page.raw.click('#run-week');
+    await page.raw.waitForSelector('#ms-next', { timeout: 120000 });
+    const show = await page.evaluate(() => ({ words: document.getElementById('on-air')?.textContent ?? null, cut: window.__long[0]?.cutAt !== undefined }));
+    await page.waitForFunction(() => window.__soundLog.some((x) => x.id.startsWith('say-')), null, { timeout: 20000 }).catch(() => {});
+    const hall = await page.evaluate(() => window.__soundLog.map((x) => x.id).filter((x) => x.startsWith('say-')).length);
+    check(/^Channel 6 /.test(said ?? '') && talking && still && show.words === null && show.cut && hall > 0 && !errors.length,
+      'Channel 6 gives way to the hall: its voice stops and its words go when the show begins ' + JSON.stringify({ said, talking, still, show, hall, errors }));
+    await ctx.close();
+  }
+  // 2176. A clipping's headline fits its paper (I542): a new champion's capitals on the desk and beside an open letter, whole words, at each size.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    const { contract } = await fullDesk(page);
+    const g = await saved(page), headline = '"SNEAKY" DALE VRONSKY NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER', body = 'He won the vacant belt.';
+    g.reports.at(-1).items.push({ id: 'crowned', channel: 'sports_page', subjects: [], masthead: 'The Port Quinlan Courier · October 20, 1952', headline, body, paper: { kind: 'clipping', date: 'October 20, 1952', subject: headline, from: 'The Courier', paper: 'The Courier', headline, story: [body] } });
+    await saveTradeState(page, g); await continueRun(page);
+    const rows = await mailRows(page), row = rows.find((r) => /CHAMPIONSHIP/i.test(r.name));
+    const seen = [];
+    for (const [width, height, text] of [[1656, 930, ''], [1100, 900, 'largest'], [820, 900, ''], [390, 844, ''], [320, 700, 'largest']]) {
+      await raw.setViewportSize({ width, height });
+      await raw.evaluate((t) => { if (t) document.documentElement.dataset.text = t; else delete document.documentElement.dataset.text; }, text);
+      for (const open of [false, true]) {
+        if (open) await openMail(page, contract); else { await raw.click('#tab-home').catch(() => {}); await raw.evaluate(() => document.querySelector('#tab-inbox').click()); }
+        await raw.waitForTimeout(500);
+        seen.push(await raw.evaluate(([w, open]) => {
+          const news = [...document.querySelectorAll('.ib-news')].find((x) => /CHAMPIONSHIP/.test(x.textContent)), b = news?.querySelector('b');
+          if (!b?.checkVisibility()) return { w, open, drawn: false };
+          // Unturned, the paper's own box and the type's can be compared edge to edge.
+          const turned = news.closest('.ib-obj'); turned.style.transition = turned.style.transform = 'none';
+          const box = news.getBoundingClientRect(), r = document.createRange(), node = b.firstChild, words = [...node.data.matchAll(/\S+/g)];
+          const at = words.map((m) => { r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); return [...r.getClientRects()]; });
+          const over = Math.max(...at.flat().map((x) => x.right)) - box.right, broken = at.filter((x) => new Set(x.map((y) => Math.round(y.top))).size > 1).length;
+          turned.style.transform = '';
+          return { w, open, drawn: true, over: Math.round(over * 10) / 10, broken, room: Math.round(box.width) };
+        }, [width, open]));
+      }
+    }
+    const shown = seen.filter((x) => x.drawn);
+    check(!!row && shown.length >= 8 && shown.every((x) => x.over <= -0.04 * x.room && !x.broken) && !errors.length, 'a new champion\'s headline fits its clipping ' + JSON.stringify({ seen, errors }));
+    await ctx.close();
+  }
+  // 2177. The hall on Home before a big show and on Load Game is the matches' own (I542), sharp on a wide screen, and as full
+  // as the town last left it.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 4 ', '#recap').catch(() => {});
+    const g = await careerNow(page), seen = {};
+    const picture = (sel) => page.evaluate(async (s) => {
+      const el = document.querySelector(s), url = /url\("([^"]+)"\)/.exec(getComputedStyle(el).backgroundImage)?.[1] ?? '', img = new window.Image();
+      img.src = url; await img.decode().catch(() => {});
+      return [url.split('/').slice(-2).join('/').replace(/\.[0-9a-f]+\.webp$/, ''), img.naturalWidth >= 1600, el.checkVisibility()].join(' ');
+    }, sel);
+    for (const [name, paid] of [['first', null], ['full', 3900], ['thin', 900]]) {
+      const x = globalThis.structuredClone(g);
+      if (paid) { Object.assign(x.reports.at(-1).nights.at(-1), { kind: 'big', town: 'Port Quinlan', capacity: 4000, attendance: paid }); delete x.reports.at(-1).forecast.causes; }
+      await saveTradeState(page, x); await continueRun(page);
+      await page.raw.click('#tab-home');
+      await page.waitForFunction(() => /url/.test(getComputedStyle(document.querySelector('.big-panel')).backgroundImage), null, { timeout: 8000 }).catch(() => {});
+      seen[name] = await picture('.big-panel');
+    }
+    await page.reload();
+    await raw.click('#load-game');
+    await page.waitForFunction(() => /url/.test(getComputedStyle(document.querySelector('.sp-art')).backgroundImage), null, { timeout: 8000 }).catch(() => {});
+    seen.load = await picture('.sp-art');
+    await ctx.close();
+    check(seen.first === 'halls/night true true' && seen.full === seen.first && seen.thin === 'halls/night-thin true true' && seen.load === seen.first && !errors.length,
+      'Home and Load Game show the matches\' own hall, as full as the town last left it ' + JSON.stringify({ seen, errors }));
+    await ctx.close();
+  }
   // 2079. The Feuds tab reads in both themes (I532): its sheet is dark in each, so every color on it is the sheet's own, in the
   // pictures and in the table.
   {
@@ -40726,6 +41037,613 @@ async function webkitOffice(browser) {
       }
     }
     check(!bad.length && !errors.length, '2059. All names, figures and comparisons fit ' + JSON.stringify({ bad: bad.slice(0, 8), errors }));
+    await ctx.close();
+  }
+  // 2180. The broadcast is a page (I543), not a panel over Home: from Home's week button and its row, and from the Card
+  // tab, it opens at the top with nothing over it, the Card's tab lit and the focus on its heading. Back returns to the
+  // door it was opened by, where Home stood, and the choice looked at is still the one chosen.
+  for (const touch of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch });
+    const r = page.raw;
+    await toBroadcast(page);
+    if (touch) await page.setViewportSize({ width: 390, height: 844 });
+    const at = () => page.evaluate(() => ({ air: !!document.querySelector('#view-air #broadcast-air'), over: !!document.querySelector('dialog[open]'), home: !!document.querySelector('#home'), tab: document.querySelector('[id^="tab-"][aria-pressed="true"]')?.id ?? null,
+      focus: document.activeElement?.id ?? null, y: Math.round(window.scrollY), button: document.querySelector('[data-week-button] .week-label')?.textContent ?? null, on: document.querySelector('.ad-offer.on')?.id ?? null, depth: window.history.state?.payoffDepth ?? 0 }));
+    const home = async () => { await page.keyboard.press('Escape'); if (!(await r.$('#tab-home[aria-pressed="true"]'))) await r.click('#tab-home'); await page.waitForTimeout(700); };
+    const seen = {};
+    await home(); await r.click('[data-week-button]'); await page.waitForTimeout(700); seen.button = await at();
+    await r.click('#tab-card'); await page.waitForTimeout(700); seen.card = await at(); await r.click('[data-week-button]'); await page.waitForTimeout(700); seen.fromCard = await at();
+    await home(); await page.evaluate(() => { document.getElementById('call-open-broadcast').scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(100);
+    const from = await at();
+    await r.click('#call-open-broadcast'); await page.waitForTimeout(700); seen.row = await at();
+    const other = await page.evaluate(() => document.querySelector('.ad-offer:not(.on) button')?.id);
+    await r.click(`#${other}`); await page.waitForTimeout(700); const chosen = await at();
+    await page.goBack().catch(() => {}); await page.waitForTimeout(500); const back = await at();
+    if (back.home) { await r.click('#call-open-broadcast'); await page.waitForTimeout(700); }
+    const again = await at();
+    // From the Card tab, which was under the panel before, Back goes to the Card; before I543's fix it left the game.
+    await r.click('#tab-card'); await page.waitForTimeout(700); await r.click('[data-week-button]'); await page.waitForTimeout(700); await page.goBack().catch(() => {}); await page.waitForTimeout(500); const card = await at();
+    const page1 = (x) => x.air && !x.over && !x.home && x.tab === 'tab-card' && x.focus === 'desk-title' && x.y === 0 && x.button === 'Put it on the air';
+    check(page1(seen.button) && page1(seen.fromCard) && !seen.card.air && page1(seen.row) && chosen.on !== seen.row.on && back.home && !back.over && back.focus === 'call-open-broadcast' && Math.abs(back.y - from.y) <= 2 && again.on === chosen.on && !card.air && !card.home && card.tab === 'tab-card' && card.focus === 'week-answer' && errors.length === 0,
+      `the broadcast opens as its own page, and Back goes to its door (${touch ? 'phone' : 'desk'}: ${JSON.stringify({ seen, from, chosen, back, again, card, errors })})`);
+    await ctx.close();
+  }
+  // 2181. The week button on the broadcast's page puts the open choice on the air (I543), and the game stands on Home with
+  // the week to run and no step left behind in the browser's history. A double-click on Home's button never sends a pick
+  // nobody has read.
+  {
+    const { ctx, page, errors } = await fresh(browser), r = page.raw;
+    await toBroadcast(page);
+    await page.keyboard.press('Escape'); if (!(await r.$('#tab-home[aria-pressed="true"]'))) await r.click('#tab-home'); await page.waitForTimeout(700);
+    const depth = await page.evaluate(() => window.history.state?.payoffDepth ?? 0);
+    await ctx.pages()[0].dblclick('[data-week-button]'); await page.waitForTimeout(500);
+    const twice = { page: !!(await r.$('#view-air')), sent: !!(await careerNow(page)).answers.air };
+    const other = await page.evaluate(() => [...document.querySelectorAll('.ad-offer:not(.on)')].at(-1)?.id.replace('air-', ''));
+    await page.waitForTimeout(700); await r.click(`#air-pick-${other}`); await page.waitForTimeout(700);
+    const label = await page.evaluate(() => document.querySelector('[data-week-button] .week-label')?.textContent);
+    await r.click('[data-week-button]'); await page.waitForTimeout(900);
+    const after = await page.evaluate(() => ({ home: !!document.querySelector('#home'), air: !!document.querySelector('#view-air'), over: !!document.querySelector('dialog[open]'), button: document.querySelector('[data-week-button] .week-label')?.textContent, depth: window.history.state?.payoffDepth ?? 0 }));
+    const sent = (await careerNow(page)).answers.air?.reason;
+    check(twice.page && !twice.sent && label === 'Put it on the air' && after.home && !after.air && !after.over && /^Run week/.test(after.button) && after.depth === depth && sent === other && errors.length === 0,
+      `the week button airs the open choice and goes Home (${JSON.stringify({ twice, other, label, after, depth, sent, errors })})`);
+    await ctx.close();
+  }
+  // 2182. A live call comes up on the page the pick was made on (I543): never Home first, nothing over it, the focus on the
+  // question. The week button leads to the question and answers nothing. On a phone the station's caption keeps off the two
+  // answers. Answered, the game stands on Home with the week to run.
+  {
+    const { ctx, page, errors } = await fresh(browser), r = page.raw;
+    await toBroadcast(page, { seed: 4 }); await airWeek(page, 'star'); await nextAir(page);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(700);
+    await page.evaluate(() => { window.__home = 0; new window.MutationObserver(() => { if (document.querySelector('#home')) window.__home += 1; }).observe(document.body, { childList: true, subtree: true }); });
+    await r.click('#broadcast-air'); await page.raw.waitForSelector('#moment-head'); await page.waitForTimeout(700);
+    const at = () => page.evaluate(() => ({ air: !!document.querySelector('#view-air #moment'), over: !!document.querySelector('dialog[open]'), home: window.__home, focus: document.activeElement?.id ?? null, button: document.querySelector('[data-week-button] .week-label')?.textContent }));
+    const asked = await at();
+    const caption = await page.evaluate(() => { const c = document.getElementById('on-air') ?? Object.assign(document.createElement('p'), { id: 'on-air', popover: 'manual', textContent: 'Good evening, everybody. It’s half an hour of wrestling, and we’ll do our best to keep them out of the front row.' });
+      if (!c.isConnected) document.body.append(c); if (!c.matches(':popover-open')) c.showPopover(); window.scrollTo(0, 0); const k = c.getBoundingClientRect(); return { h: Math.round(k.height), over: ['moment-bold', 'moment-safe'].filter((id) => { const b = document.getElementById(id).getBoundingClientRect(); return b.top < k.bottom && k.top < b.bottom; }) }; });
+    await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(700);
+    await r.click('[data-week-button]'); await page.waitForTimeout(500); const pressed = await at();
+    await page.waitForTimeout(700); await r.click('#moment-safe'); await page.waitForTimeout(900);
+    const done = await page.evaluate(() => ({ home: !!document.querySelector('#home'), air: !!document.querySelector('#view-air'), button: document.querySelector('[data-week-button] .week-label')?.textContent }));
+    check(asked.air && !asked.over && asked.home === 0 && asked.focus === 'moment-head' && asked.button === 'Answer the live call' && caption.h > 20 && !caption.over.length && pressed.air && pressed.focus === 'moment-head' && done.home && !done.air && /^Run week/.test(done.button) && errors.length === 0,
+      `a live call stays on the broadcast's page (${JSON.stringify({ asked, caption, pressed, done, errors })})`);
+    await ctx.close();
+  }
+  // 2183. The broadcast's page fits (I543). A window as large as a laptop's shows all of it without scrolling. At every
+  // width and at the largest text the page never runs sideways, no words on a choice meet other words on it, nothing under
+  // the set covers the button, and the painting fills its frame, for the pick and for a live call.
+  {
+    const { ctx, page, errors } = await fresh(browser), r = page.raw, bad = [];
+    let read = 0;
+    await toBroadcast(page, { seed: 4 }); await airWeek(page, 'star'); await nextAir(page);
+    const look = async (what) => {
+      for (const [w, h] of [[2000, 1100], [1656, 930], [1440, 789], [1280, 719], [1100, 760], [820, 1180], [844, 390], [390, 844], [320, 568]]) for (const text of ['standard', 'largest']) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate((x) => { document.documentElement.dataset.text = x; }, text); await page.waitForTimeout(500);
+        const m = await page.evaluate(() => {
+          const words = (el) => { const out = [], walk = document.createTreeWalker(el, 4); for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.data.trim() || !n.parentElement.checkVisibility() || n.parentElement.closest('.visually-hidden')) continue; const q = document.createRange(); q.selectNodeContents(n); for (const b of q.getClientRects()) if (b.width > 1) out.push({ b, n, t: n.data.trim().slice(0, 24) }); } return out; };
+          const meets = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 3 && b.top < a.bottom - 3;
+          const hits = [];
+          for (const o of document.querySelectorAll('.ad-offer')) { const t = words(o); for (let i = 0; i < t.length; i++) { for (let j = i + 1; j < t.length; j++) if (t[i].n !== t[j].n && meets(t[i].b, t[j].b)) hits.push([t[i].t, t[j].t]); const k = o.getBoundingClientRect(); if (t[i].b.right > k.right + 1 || t[i].b.bottom > k.bottom + 1) hits.push(['out', t[i].t]); } }
+          const go = document.getElementById('broadcast-air')?.getBoundingClientRect(), does = document.getElementById('broadcast-does');
+          if (go && does?.checkVisibility()) for (const t of words(does)) if (meets(t.b, go)) hits.push(['button', t.t]);
+          const room = document.querySelector('.ad-room').getBoundingClientRect(), art = document.querySelector('.ad-picture').getBoundingClientRect();
+          return { hits, n: document.querySelectorAll('.ad-offer, .ad-answer').length, side: document.documentElement.scrollWidth - window.innerWidth, tall: document.documentElement.scrollHeight - window.innerHeight,
+            gap: Math.round(Math.max(art.top - room.top, room.bottom - art.bottom, art.left - room.left, room.right - art.right) - 2) };
+        });
+        read += m.n;
+        const wide = w >= 1212;
+        if (m.hits.length || m.side > 0 || (wide && m.gap > 0) || (w === 1656 && text === 'standard' && m.tall > 0)) bad.push([what, w, text, m]);
+      }
+      await page.evaluate(() => { document.documentElement.dataset.text = 'standard'; });
+    };
+    await look('pick'); await page.setViewportSize({ width: 1656, height: 930 }); await page.waitForTimeout(500);
+    await r.click('#broadcast-air'); await page.raw.waitForSelector('#moment-head'); await page.waitForTimeout(500);
+    await look('live');
+    const page1 = !!(await r.$('#view-air'));
+    check(page1 && read >= 9 * 2 * 4 && !bad.length && errors.length === 0, `the broadcast's page fits at nine sizes (${JSON.stringify({ page1, read, bad: bad.length, first: bad.slice(0, 4), errors })})`);
+    await ctx.close();
+  }
+  // 2184. Every word on the broadcast's page reads at 4.5 to 1 or better, in both themes and at every level (I543), and a
+  // Champion still sees what each choice is for without a number.
+  {
+    const bad = [], levels = [];
+    for (const level of ['standard', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await toBroadcast(page, { level });
+      for (const [w, h] of [[1656, 930], [390, 844]]) for (const theme of ['dark', 'light']) {
+        await page.setViewportSize({ width: w, height: h }); await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await page.evaluate(() => { for (const d of document.querySelectorAll('#view-air details')) d.open = true; }); await page.waitForTimeout(400);
+        const low = await lowContrast(page, '#view-air :is(h2, h4, p, li, b, span, small, button, summary):not(.ad-room *)');
+        if (low.length) bad.push([level, w, theme, low.slice(0, 3)]);
+      }
+      levels.push(await page.evaluate(() => ({ page: !!document.querySelector('#view-air'), offers: document.querySelectorAll('.ad-offer').length, figures: [...document.querySelectorAll('.ad-main b')].filter((b) => /\d/.test(b.textContent)).length })));
+      if (errors.length) bad.push(errors[0]);
+      await ctx.close();
+    }
+    check(levels.every((x) => x.page && x.offers >= 3) && levels[0].figures >= 3 && levels[1].figures === 0 && !bad.length, `the broadcast's page can be read (${JSON.stringify({ levels, bad: bad.slice(0, 4) })})`);
+  }
+  // 2185. A network's hour in Television Bids is on the same page (I543): the bouts, who talks and the second bout stand
+  // side by side in a wide window, the last two in a narrower one, and one under another on a phone, never running sideways.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game'); await page.click('#scenario-tv-bids'); await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 }); if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#bids-challenger'); await page.click('#confirm-owner');
+    for (let k = 0; k < 40; k++) {
+      await page.waitForSelector('#broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 60000 });
+      if (await page.raw.$('#broadcast-second')) break;
+      if (await page.raw.$('#broadcast-air')) await page.click('#broadcast-air');
+      else if (await page.raw.$('#run-week')) await page.click('#run-week');
+      else if (await page.raw.$('#results-continue')) { await page.click('#results-continue'); await page.waitForSelector('#confirm-owner'); await takeRenewals(page); await page.click('#confirm-owner'); }
+      else await runCards(page);
+    }
+    const seen = [];
+    for (const [w, h, rows] of [[1656, 930, 1], [1100, 760, 2], [390, 844, 3]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600);
+      seen.push(await page.evaluate((n) => { const at = ['broadcast-options', 'broadcast-speakers', 'broadcast-second'].map((id) => document.getElementById(id).getBoundingClientRect());
+        return { want: n, rows: new Set(at.map((b) => Math.round(b.top / 12))).size, page: !!document.querySelector('#view-air #broadcast-air'), over: !!document.querySelector('dialog[open]'), side: document.documentElement.scrollWidth - window.innerWidth }; }, rows));
+    }
+    check(seen.length === 3 && seen.every((x) => x.rows === x.want && x.page && !x.over && x.side <= 0) && errors.length === 0, `a network's hour stands on the page, its lists side by side where there's room (${JSON.stringify({ seen, errors })})`);
+    await ctx.close();
+  }
+  // 2150. The Inbox is a painted desk (I540): every piece on it, every open paper and everything beside it wears a picture
+  // from the site's own desk folder, and all of them arrive. A phone is sent the small ones and never asks for the large.
+  {
+    const seen = {};
+    for (const touch of [false, true]) {
+      const { ctx, page, errors } = await fresh(browser, null, touch ? { touch: true } : {}), raw = ctx.pages()[0], got = new Map(), bare = [];
+      raw.on('response', (q) => { const f = /\/desk\/([\w-]+)\.\w{8}\.webp$/.exec(q.url()); if (f) got.set(f[1], q.status()); });
+      if (!touch) await page.setViewportSize({ width: 1656, height: 930 });
+      await fullMail(page);
+      const kinds = new Set();
+      await eachPaper(page, async (name) => {
+        const r = await page.evaluate(() => {
+          const pic = (e, p) => { const s = getComputedStyle(e, p); return /\/desk\//.test(`${s.backgroundImage} ${s.borderImageSource} ${s.maskImage}`); };
+          const all = [...document.querySelectorAll('.ib-plate, .ib-cal, .ib-folder, .ib-front, .ib-needle, #inbox-rows > button:not([hidden]) .ib-obj > *, #inbox-paper > :not([hidden])')].filter((e) => e.checkVisibility());
+          return { n: all.length, bare: all.filter((e) => !['::after', '::before', null].some((p) => pic(e, p))).map((e) => e.className), kinds: all.map((e) => /paper-\w+/.exec(e.className)?.[0]).filter(Boolean), wood: pic(document.querySelector('.ib-room'), null), felt: [null, '::before', '::after'].some((p) => pic(document.querySelector('.ib-blotter'), p)) };
+        });
+        r.kinds.forEach((k) => kinds.add(k));
+        if (r.bare.length || !r.wood || !r.felt || r.n < 5) bare.push([name, r]);
+      });
+      await page.waitForTimeout(500);
+      const files = [...got.keys()].sort();
+      seen[touch ? 'phone' : 'desk'] = { files: files.length, kinds: kinds.size, bare: bare.slice(0, 2), lost: [...got].filter(([, s]) => s !== 200), wide: files.filter((f) => ['walnut', 'felt', 'letter', 'coffee', 'tickets', 'phone', 'ashtray'].includes(f)), narrow: files.filter((f) => f.endsWith('-narrow')), errors };
+      await ctx.close();
+    }
+    const { desk, phone } = seen;
+    check([desk, phone].every((x) => x.kinds === 6 && !x.bare.length && !x.lost.length && !x.errors.length) && desk.files === 20 && desk.wide.length === 7 && !desk.narrow.length && phone.files === 16 && phone.narrow.length === 3 && !phone.wide.length,
+      `every piece on the Inbox desk is painted, and a phone is sent the small pictures only (${JSON.stringify(seen)})`);
+  }
+  // 2151. The painted desk can be read (I540): on the desk, on every kind of paper, on the spike and in an open drawer, each
+  // word stands out at 4.5 to 1 or better from the paint it lies on. It does with no pictures at all, too, on each piece's
+  // own flat color.
+  {
+    const out = [];
+    for (const [w, h, lost, theme, text] of [[1656, 930, false, 'dark', 'standard'], [390, 844, false, 'light', 'largest'], [1656, 930, true, 'light', 'standard'], [900, 900, false, 'dark', 'large']]) {
+      const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], bad = [];
+      if (lost) await raw.route('**/desk/*', (r) => r.abort());
+      await fullMail(page);
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate(([a, b]) => { document.documentElement.dataset.theme = a; document.documentElement.dataset.text = b; }, [theme, text]);
+      let n = 0;
+      const look = async (name) => { const r = await inkOnPaint(page, raw, '.ib-room'); n += r.n; bad.push(...r.bad.map((x) => [name, ...x])); };
+      await eachPaper(page, look);
+      for (const id of ['zz-slip', 'zz-wire']) { await page.evaluate((x) => { document.getElementById(`inbox-row-${x}`).click(); }, id); await page.waitForTimeout(500); await page.evaluate((x) => { document.getElementById(`ib-file-${x}`).click(); }, id); await page.waitForTimeout(900); }
+      await page.evaluate(() => { document.querySelector('.ib-front').click(); }); await page.waitForTimeout(300);
+      await look('filed');
+      out.push({ w, lost, text, n, painted: await page.evaluate(() => document.documentElement.classList.contains('painted')), bad: bad.slice(0, 4), errors });
+      await ctx.close();
+    }
+    check(out.every((x) => x.painted && x.n > 400 && !x.bad.length && !x.errors.length), `every word on the painted desk can be read, with its pictures and without (${JSON.stringify(out)})`);
+  }
+  // 2152. The painted desk fits (I540): from 320 to 1656 wide and at every text size nothing goes off the side, no name in the
+  // letter about pay breaks inside a word, the drawer's date stays inside its brass frame, and the telephone is on the
+  // desk whole or not at all. A desk with little on it fits a laptop's window.
+  {
+    const { ctx, page, errors } = await fresh(browser), bad = [];
+    await fullMail(page);
+    // His renewal a month off, so the letter about pay has figures, boxes and its longest note.
+    const g = await saved(page), star = Object.values(g.world.wrestlers).filter((x) => x.status === 'active' && x.deal).sort((a, b) => a.id.localeCompare(b.id))[0];
+    star.deal.endsWeek = g.world.week + 4; star.weeksShort = 3; star.deal.guarantee = 4000; delete star.deal.traded; g.draft = null; g.answers = {};
+    await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+    await page.reload(); await continueRun(page); await page.raw.waitForSelector('#home');
+    let read = 0, rang = 0;
+    for (const text of ['standard', 'largest']) for (const [w, h] of [[1656, 930], [1280, 720], [1180, 760], [1100, 760], [900, 900], [820, 1000], [700, 900], [667, 375], [390, 844], [320, 640]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate((t) => { document.documentElement.dataset.text = t; document.querySelector('#tab-inbox').click(); }, text); await page.waitForTimeout(500);
+      const desk = await page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect(), label = document.querySelector('.ib-label'), front = box(document.querySelector('.ib-front')), phone = document.querySelector('.ib-phone');
+        const r = document.createRange(); r.selectNodeContents(label); const l = r.getBoundingClientRect(), room = box(document.querySelector('.ib-room'));
+        const tel = phone?.checkVisibility() ? parseFloat(getComputedStyle(phone, '::before').height) : 0, p = phone ? box(phone) : room;
+        return { side: document.documentElement.scrollWidth - window.innerWidth, label: +(l.width / front.width).toFixed(3), tel, whole: tel === 0 || (tel >= 184 && p.top + 6 + tel + 12 <= room.bottom - 40) };
+      });
+      if (desk.tel) rang++;
+      if (desk.side > 0 || desk.label > .4 || !desk.whole) bad.push([text, w, desk]);
+      await page.evaluate(() => { document.getElementById('inbox-row-underpaid').click(); }); await page.waitForTimeout(450);
+      const letter = await page.evaluate(() => {
+        const paper = document.querySelector('#inbox-paper > :not([hidden])'), at = paper.getBoundingClientRect(), hits = []; let n = 0;
+        for (const e of paper.querySelectorAll('.ib-raise b, .ib-raise small, .ib-raise .note, .ib-raise .num')) for (const t of e.childNodes) {
+          if (t.nodeType !== 3) continue;
+          for (const m of t.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); n++; if (new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1) hits.push(m[0]); const b = r.getBoundingClientRect(); if (b.right > at.right || b.left < at.left) hits.push(`off: ${m[0]}`); }
+        }
+        return { n, hits: hits.slice(0, 4), side: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      read += letter.n;
+      if (letter.hits.length || letter.side > 0) bad.push([text, w, letter]);
+      await page.evaluate(() => { document.querySelector('#inbox-paper > :not([hidden]) [id^="ib-back-"]')?.click(); });
+    }
+    await ctx.close();
+    const quiet = await fresh(browser);
+    await scratchRun(quiet.page, { seed: 3 });
+    await quiet.page.click('#delegate-run'); await quiet.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await quiet.page.setViewportSize({ width: 1656, height: 930 });
+    await quiet.page.evaluate(() => { document.querySelector('#tab-inbox').click(); }); await quiet.page.waitForTimeout(600);
+    const tall = await quiet.page.evaluate(() => ({ painted: document.documentElement.classList.contains('painted'), over: document.documentElement.scrollHeight - window.innerHeight }));
+    await quiet.ctx.close();
+    check(read > 300 && rang > 0 && !bad.length && tall.painted && tall.over <= 0 && !errors.length && !quiet.errors.length, `the painted desk fits every window and text size (${JSON.stringify({ read, rang, bad: bad.slice(0, 4), tall, errors })})`);
+  }
+  // 2153. The fold in a letter lies between what he wrote and your reply, never through a line of words (I540). A letter with
+  // a card to tear off has its dotted line there and no fold.
+  {
+    const { ctx, page, errors } = await fresh(browser), seen = [];
+    await fullMail(page);
+    for (const [w, h] of [[1656, 930], [1100, 760], [390, 844], [320, 640]]) for (const text of ['standard', 'largest']) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate((t) => { document.documentElement.dataset.text = t; document.querySelector('#tab-inbox').click(); }, text); await page.waitForTimeout(350);
+      for (const id of ['underpaid', 'tv-offer']) {
+        await page.evaluate((x) => { document.getElementById(`inbox-row-${x}`).click(); }, id); await page.waitForTimeout(400);
+        seen.push([id, w, text, await page.evaluate(() => {
+          const paper = document.querySelector('#inbox-paper > :not([hidden])'), slip = paper.querySelector('.reply-slip'), s = getComputedStyle(slip, '::before');
+          if (s.content === 'none' || !/desk\/fold/.test(s.backgroundImage)) return null;
+          const top = slip.getBoundingClientRect().top + parseFloat(s.marginTop), foot = top + parseFloat(s.height), hits = [], walk = document.createTreeWalker(paper, window.NodeFilter.SHOW_TEXT);
+          for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.data.trim() || !n.parentElement.checkVisibility()) continue; const r = document.createRange(); r.selectNodeContents(n); for (const b of r.getClientRects()) if (b.height > 3 && b.top + b.height * .2 < foot - 6 && b.bottom - b.height * .2 > top + 6) hits.push(n.data.trim().slice(0, 20)); }
+          return { tall: Math.round(foot - top), hits };
+        })]);
+        await page.evaluate(() => { document.querySelector('#inbox-paper > :not([hidden]) [id^="ib-back-"]')?.click(); }); await page.waitForTimeout(150);
+      }
+    }
+    const pay = seen.filter(([id]) => id === 'underpaid'), station = seen.filter(([id]) => id === 'tv-offer');
+    check(pay.length === 8 && pay.every(([, , , f]) => f && f.tall > 20 && !f.hits.length) && station.every(([, , , f]) => f === null) && !errors.length, `the fold in a letter crosses no words, and a card to tear off has none (${JSON.stringify({ pay, station: station.map((x) => x[3]), errors })})`);
+    await ctx.close();
+  }
+  // 2154. The things lying about on the painted desk are only scenery (I540): a reader never hears of them, Tab never lands on
+  // them and a press on one does nothing. The single-file copy has no pictures beside it: it keeps the drawn desk, asks
+  // for nothing and reports no fault.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await fullMail(page);
+    await page.setViewportSize({ width: 1656, height: 930 });
+    await page.evaluate(() => { document.querySelector('#tab-inbox').click(); }); await page.waitForTimeout(500);
+    const there = await page.evaluate(() => {
+      const tel = document.querySelector('.ib-phone'), b = tel.getBoundingClientRect(), head = document.querySelector('.ib-head').getBoundingClientRect();
+      tel.scrollIntoView({ block: 'center' });
+      const c = tel.getBoundingClientRect(), under = document.elementFromPoint(c.left + c.width / 2, Math.min(c.top + 90, window.innerHeight - 5));
+      const shown = [['.ib-head', '::before'], ['.ib-head', '::after'], ['.ib-grid', '::before'], ['.ib-phone', '::before']].filter(([s, p]) => { const q = getComputedStyle(document.querySelector(s), p); return q.content !== 'none' && q.display !== 'none' && /\/desk\//.test(q.backgroundImage) && q.pointerEvents === 'none'; }).length;
+      return { shown, hidden: tel.getAttribute('aria-hidden'), tab: tel.tabIndex, words: tel.textContent, press: under?.closest('button, a')?.id ?? null, wide: b.width > 100, head: head.height > 50 };
+    });
+    await ctx.close();
+    let lite = null;
+    await withLitePage(browser, async (p, faults) => {
+      const asked = []; p.on('request', (q) => { if (/\/desk\//.test(q.url())) asked.push(q.url()); });
+      await scratchRun(p, { seed: 3 });
+      await p.evaluate(() => { document.querySelector('#tab-inbox').click(); }); await p.waitForTimeout(600);
+      lite = { ...(await p.evaluate(() => ({ painted: document.documentElement.classList.contains('painted'), desk: !!document.querySelector('.ib-room')?.checkVisibility(), wood: getComputedStyle(document.querySelector('.ib-room')).backgroundImage !== 'none', phone: document.querySelector('.ib-phone')?.checkVisibility() ?? false }))), asked: asked.length, faults: [...faults] };
+    });
+    check(there.shown === 4 && there.hidden === 'true' && there.tab === -1 && there.words === '' && there.press === null && there.wide && !errors.length && lite && !lite.painted && lite.desk && lite.wood && !lite.phone && lite.asked === 0 && !lite.faults.length,
+      `the things on the desk are scenery, and the single-file copy keeps the drawn one (${JSON.stringify({ there, lite, errors })})`);
+  }
+  // 2210. A feud's end gets one clipping of its own (I546): the desk prints it with nothing left to fill in, and it isn't the
+  // one about what the feud was sold on. Three feuds end in the spring's third big show (territory 3), so three run.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 18 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    const g = await careerNow(page), r = g.reports.at(-1), clips = r.items.filter((x) => x.id?.startsWith(`ended-${r.week}-`));
+    const old = r.items.filter((x) => x.id?.startsWith(`premise-${r.week}-`));
+    await page.click('#tab-inbox');
+    await raw.waitForSelector('#inbox-rows');
+    const printed = [];
+    for (const x of clips) {
+      const key = x.id.replace(/[^\w-]/g, '_');
+      if (!await page.raw.$(`#inbox-row-${key}`)) { printed.push(null); continue; }
+      await raw.evaluate((id) => document.getElementById(id).click(), `inbox-row-${key}`);
+      await raw.waitForTimeout(700);
+      printed.push(await raw.evaluate((id) => document.getElementById(id)?.textContent ?? null, `inbox-${key}`));
+      await raw.evaluate((id) => document.getElementById(id)?.click(), `ib-back-${key}`);
+      await raw.waitForTimeout(700);
+    }
+    const bare = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    check(r.feudsEnded.length === 3 && clips.length === 3 && !old.length && new Set(r.feudsEnded.map((f) => f.clip)).size === 3 && r.feudsEnded.every((f) => f.clip > 0)
+      && clips.every((x, k) => printed[k] && bare(printed[k]).includes(bare(x.body)) && !/[{}]/.test(printed[k])) && !errors.length,
+      `three feuds end and three different clippings about it are on the desk (${JSON.stringify([r.feudsEnded.map((f) => f.clip), clips.map((x) => x.headline), old.length, printed.map((t) => t?.length ?? null), errors])})`);
+    await ctx.close();
+  }
+  // 2211. Every note at ringside has a plain line under it saying which town did what, about whom (I546), and no note comes
+  // back within eight weeks.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 10 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    await page.click('#tab-home');
+    await raw.waitForTimeout(700);
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const seen = await raw.evaluate(() => [...document.querySelectorAll('#results-screen .crowd-bout')].map((e) => ({ over: e.firstElementChild.textContent, note: e.querySelector('.crowd-reaction').textContent, why: e.querySelector('.crowd-why')?.textContent ?? '' })));
+    const g = await careerNow(page), ran = new Map(), close = [];
+    for (const r of g.reports) for (const n of r.notes ?? []) { if (ran.has(n) && r.week - ran.get(n) < 8) close.push([n, ran.get(n), r.week]); ran.set(n, r.week); }
+    check(seen.length > 0 && ran.size >= 8 && !close.length && seen.every((x) => { const m = /^(.+?) (?:warmed to|cooled on) .+\.$/.exec(x.why); return m && x.over.includes(m[1].split(/, | and /)[0]) && x.note !== x.why && !/[{}]/.test(x.note + x.why); }) && !errors.length,
+      `the note is the paper's and the line under it is plain (${JSON.stringify([seen, [...ran], close, errors])})`);
+    await ctx.close();
+  }
+  // 2212. The notes and their plain lines fit and can be read: a small phone with the largest text, a tablet and the owner's
+  // window, in both themes (I546).
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], bad = [];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 10 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    await page.click('#tab-home');
+    await raw.waitForTimeout(700);
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    let lines = 0;
+    for (const [w, h, text] of [[320, 568, 'largest'], [390, 844, ''], [820, 1180, 'largest'], [1656, 930, '']]) {
+      await raw.setViewportSize({ width: w, height: h });
+      for (const theme of ['light', 'dark']) {
+        await raw.evaluate(([t, x]) => { document.documentElement.dataset.theme = t; if (x) document.documentElement.dataset.text = x; else delete document.documentElement.dataset.text; }, [theme, text]);
+        await raw.waitForTimeout(600);
+        const r = await raw.evaluate(() => {
+          const box = document.querySelector('.crowd-notes'), edge = box.getBoundingClientRect(), out = [], whys = [...box.querySelectorAll('.crowd-why')].filter((e) => e.checkVisibility());
+          for (const e of box.querySelectorAll('p')) { const s = document.createRange(); s.selectNodeContents(e); for (const q of s.getClientRects()) if (q.right > edge.right + 1 || q.left < edge.left - 1) out.push(e.textContent.slice(0, 40)); }
+          return { n: whys.length, out, side: document.documentElement.scrollWidth - window.innerWidth, small: Math.min(...whys.map((e) => parseFloat(getComputedStyle(e).fontSize))) };
+        });
+        lines += r.n;
+        const faint = await lowContrast(page, '.crowd-notes');
+        if (!r.n || r.out.length || r.side > 0 || r.small < 11 || faint.length) bad.push([w, theme, text, r, faint]);
+      }
+    }
+    check(lines >= 8 && !bad.length && !errors.length, `the notes fit and read at four sizes in both themes (${JSON.stringify([lines, bad, errors])})`);
+    await ctx.close();
+  }
+  // 2213. The paper remembers across careers (I546, with I534): the same three weeks in a second career run notes this
+  // browser hasn't shown.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], ran = [];
+    for (let k = 0; k < 2; k++) {
+      if (k) await page.reload();
+      await scratchRun(page, { seed: 3 });
+      const notes = [];
+      for (let i = 0; i < 3; i++) {
+        await playOfficeWeek(page);
+        await page.click('#see-results').catch(() => {});
+        await page.raw.waitForSelector('#front-page');
+        notes.push(...((await careerNow(page)).reports.at(-1).notes ?? []));
+        await page.click('#tab-home');
+        await raw.waitForTimeout(700);
+      }
+      ran.push(notes);
+    }
+    const again = ran[1].filter((n) => ran[0].includes(n));
+    check(ran[0].length >= 3 && ran[1].length === ran[0].length && !again.length && !errors.length, `a second career's notes are new to this reader (${JSON.stringify([ran, again, errors])})`);
+    await ctx.close();
+  }
+
+  // 1470. A title match and the full card are the same from both files after Play ahead and a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await crownNight(page);
+    await page.waitForSelector('#week-review');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page), winner = g.world.promotion.title.holder;
+    const night = g.reports.at(-1).nights.find(n => n.matches.some(m => m.belt));
+    const title = night.matches.find(m => m.belt);
+    const other = title.ids.find(id => id !== winner);
+    await page.click('#tab-roster');
+    const records = [];
+    for (const [id, opponent] of [[other, winner], [winner, other]]) {
+      await page.click('#roster-board button.name[data-wrestler="' + id + '"]');
+      await page.raw.waitForSelector('#card-career', { timeout: 3000 });
+      await page.locator('#card-career select[aria-label="Head to head"]').selectOption(opponent);
+      const pair = page.locator('#card-pair');
+      const sides = await pair.locator('[data-corner]').evaluateAll(nodes => nodes.map(el =>
+        [el.dataset.corner, el.innerText, !!el.querySelector('img, svg, .fo-ground')]));
+      const bout = pair.locator('.tf-row.big').first();
+      await bout.locator('.tf-when').first().click();
+      await bout.locator('strong').waitFor();
+      records.push({ left: sides[0]?.[0], scores: sides.sort(), card: await bout.locator('.tf-card').innerText(),
+        dates: await pair.locator('.tf-meetings').innerText(), ratings: await pair.locator('.tf-history').innerText() });
+      if (id !== winner) await page.keyboard.press('Escape');
+    }
+    const [a, b] = records;
+    check(a.left === other && b.left === winner && a.scores.length === 2 && a.scores.every(x => x[2])
+      && JSON.stringify(a.scores) === JSON.stringify(b.scores) && a.dates === b.dates && a.ratings === b.ratings
+      && a.card === b.card && a.card.includes(night.matches[0].a) && a.card.includes(title.winner)
+      && /clean/.test(JSON.stringify(a.scores)) && /Official/.test(a.ratings) && /Critic/.test(a.ratings),
+      'Each file leads with its own wrestler and shows the same figures, finishes and whole title card ' + JSON.stringify({ records, errors }));
+    const reign = page.locator('#card-reigns');
+    await reign.locator(':scope > details > summary').first().click();
+    await reign.locator('details[open] > div').first().waitFor();
+    check((await reign.innerText()).includes(title.winner) && /still champion/.test(await reign.locator('summary').first().innerText()),
+      'The current champion’s reign opens on the win');
+    await reign.locator('button').click();
+    await page.waitForSelector('#lineage-table');
+    check(!await page.$('#file-dialog[open]') && !errors.length, 'The championship leads to its lineage in the Books ' + errors);
+    await ctx.close();
+  }
+
+  // 1471. Old weeks on file by year and in full, at all three phone widths with the largest text.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.click('#load-game');
+    await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures', 'promo-w415.json'));
+    await page.waitForSelector('#load-notice', { timeout: 120000 });
+    const slot = await pickSave(page, /promo-w415|Port Quinlan/);
+    await page.click('#load-' + slot);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-roster');
+    await page.locator('#roster-board .phone-row.pickable .pr-line').first().tap();
+    await page.click('#talent-open-file');
+    const file = page.locator('#card-career');
+    const season = file.locator('[aria-label="Season"]');
+    const full = await file.innerText();
+    const years = await season.locator('option').allTextContents();
+    const total = async () => Number((await file.innerText()).match(/([\d,]+) bouts?\b/)?.[1].replaceAll(',', '') ?? 0);
+    check(/1,949 bouts/.test(full) && /1,073\s+won\s+778\s+lost\s+98\s+drawn/.test(full)
+      && !/\b0 (title matches|at 5★|no contests)|\d\.\d\d★/.test(full),
+      'The full file leads with the record, uses commas and leaves out empty figures ' + full);
+    const all = await total();
+    let sum = 0;
+    for (let i = 1; i <= 8; i++) {
+      await season.selectOption(String(i));
+      sum += await total();
+    }
+    await season.selectOption('');
+    check(all === 1949 && sum === all && full === await file.innerText() && years[1] === '1959' && years.at(-1) === '1952',
+      'Eight seasons add back to the full record ' + JSON.stringify({ years, all, sum }));
+    const crowd = file.locator('summary').filter({ hasText: 'Biggest crowd' });
+    await crowd.tap();
+    await file.locator('.tf-card strong').first().waitFor();
+    check(/4,000/.test(await crowd.innerText()), 'The biggest house names the crowd and opens its full card');
+    await crowd.tap();
+    const recent = page.locator('#card-results');
+    const top = recent.locator('.tf-row').first();
+    check(/5 wins/.test(await top.innerText()) && /all clean/.test(await top.innerText()) && /2–2¾★/.test(await top.innerText())
+      && await recent.locator('#card-all-results .tf-row').count() === 0, 'The loop keeps its words and quarter stars. Older rows wait.');
+    await top.locator('.tf-when').first().tap();
+    await top.locator('.tf-nights summary').first().tap();
+    await top.locator('strong').waitFor();
+    await file.locator('[aria-label="Head to head"]').selectOption({ label: 'Russ Jansen' });
+    const loop = file.locator('#card-pair .tf-row:has(.tf-nights)').first();
+    await loop.locator('.tf-when').first().tap();
+    await loop.locator('.tf-nights summary').first().tap();
+    await loop.locator('strong').waitFor();
+    check(await loop.locator('.tf-nights li').count() === 5 && /1959/.test(await file.locator('#card-pair .tf-year').first().innerText())
+      && await top.locator('.tf-card').innerText() === await loop.locator('.tf-card').innerText(),
+      'A year groups the five nights and each night opens its card');
+    const failures = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+      if (!await loop.locator('strong').isVisible()) {
+        await file.locator('[aria-label="Head to head"]').selectOption({ label: 'Russ Jansen' });
+        await loop.locator('.tf-when').first().tap();
+        await loop.locator('.tf-nights summary').first().tap();
+      }
+      await loop.locator('strong').waitFor();
+      const clips = await file.evaluate(section => {
+        const dlg = section.closest('dialog');
+        return [dlg, ...dlg.querySelectorAll('#card-results li,#card-career :is(li,select,summary,[data-corner])')].filter(x =>
+          x.clientWidth && (x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > window.innerWidth + 1))
+          .map(x => [x.tagName, x.clientWidth, x.scrollWidth]).slice(0, 4);
+      });
+      if (clips.length) failures.push({ width, clips });
+    }
+    check(!failures.length && !errors.length, 'The record and a full card fit on the phone ' + JSON.stringify({ failures, errors }));
+    await ctx.close();
+  }
+
+  // 1472. Two reigns in the same file, with a defense by draw, a vacancy and an intervening non-title date.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await crownNight(page);
+    await page.waitForSelector('#week-review');
+    const g = await saved(page), t = g.world.promotion.title;
+    const win = g.reports.at(-1).nights.find(n => n.matches.some(m => m.belt));
+    const m = win.matches.find(m => m.belt);
+    // Keep Saturday's second win. Put the same pair on earlier Saturdays and leave all loop results alone.
+    const opening = { ...m, critic: 5, official: null };
+    const defense = { ...m, winner: null, finish: 'draw', critic: null, official: 4, belt: { ...m.belt, from: t.holder, first: false } };
+    delete defense.winnerId;
+    delete defense.scene;
+    // These extra nights have no forecasts.
+    delete g.reports[0].forecast;
+    delete g.reports[1].forecast;
+    g.reports[0].nights.push({ ...win, matches: [opening] });
+    g.reports[1].nights.push({ ...win, matches: [defense] });
+    t.lineage.unshift({ ...t.lineage[0], won: 1, defenses: 1, ended: 3, endedBy: 'released' });
+    m.belt = { ...m.belt, first: false };
+    await page.evaluate(s => localStorage.setItem('payoff-road-to-december', JSON.stringify(s)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-roster');
+    await page.click('#roster-board button.name[data-wrestler="' + t.holder + '"]');
+    const book = page.locator('#card-reigns');
+    const rows = book.locator(':scope > details');
+    await rows.first().locator('summary').click();
+    await rows.nth(1).locator('summary').click();
+    await rows.nth(1).locator('div').first().waitFor();
+    const text = await book.innerText();
+    const first = await rows.first().innerText();
+    check(await rows.count() === 2 && /Held twice, for 2 weeks in all\./.test(text)
+      && /^Won Jan\. 5, 1952 · 2 weeks · 1 defense · vacant after he was released/.test(first) && /draw/.test(first) && /still champion/.test(first)
+      && await rows.first().locator('details').count() === 2 && await rows.nth(1).locator('details').count() === 1
+      && /still champion/.test(await rows.nth(1).locator('summary').first().innerText()) && !/unrated|\. ·/.test(text) && (text.match(/2 rated/g) ?? []).length === 2 && !errors.length,
+      'Each reign keeps its own win, defense and end. The title ratings exclude missing scores ' + JSON.stringify({ text, errors }));
+    const narrow = [];
+    for (const width of [1656, 760, 390, 320]) {
+      await page.setViewportSize({ width, height: 930 });
+      await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+      const fit = await page.locator('#card-career').evaluate(section => {
+        const pick = section.querySelector('select').getBoundingClientRect();
+        const heading = section.querySelector('h4').getBoundingClientRect();
+        const wide = window.innerWidth > 700;
+        const controls = [...section.querySelectorAll('select')].every(x =>
+          wide ? x.offsetWidth < section.clientWidth : x.offsetWidth === section.clientWidth);
+        const row = document.querySelector('#card-results .tf-row.big');
+        return controls && (!wide || (pick.top <= heading.top && pick.bottom >= heading.bottom))
+          && ['.tf-when', '.tf-opp'].every(sel => row.querySelector(sel).offsetWidth >= 80);
+      });
+      if (!fit) narrow.push(width);
+    }
+    check(!narrow.length, 'The season sits beside the heading on a desk. Title details leave room for the date and opponent ' + narrow);
+    await ctx.close();
+  }
+  // 2220. A big show remembers the ones before it (Version 413, backlog 242): a man whose last show told his match this way gets another telling, and the night's results are the same.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { show: true });
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 12 ', '#recap');
+    const g = await careerNow(page);
+    const bigOf = (r) => r.nights.find((n) => Array.isArray(n.matches) && n.kind !== 'loop'); // older weeks are packed
+    /** The week's big show from this career: the pictures each match below the main event was told with, in order, and what happened. */
+    const showOf = async (career) => {
+      await saveTradeState(page, career);
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.evaluate(() => {
+        window.__told = [];
+        new window.MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'ms-canvas') window.__told.push([document.querySelector('#ms-bout')?.textContent ?? '', m.target.getAttribute('data-frame')]); })
+          .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-frame'] });
+      });
+      await page.click('#delegate-run');
+      await page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 60000 });
+      await page.raw.click('#ms-speed');
+      await page.waitForFunction(() => /^Main event/.test(document.querySelector('#ms-bout')?.textContent ?? ''), undefined, { timeout: 90000 });
+      const told = await page.evaluate(() => window.__told);
+      await page.raw.click('#ms-skip');
+      const night = bigOf((await careerNow(page)).reports.at(-1)), by = new Map();
+      for (const [bout, frame] of told) if (/^Bout/.test(bout)) by.set(bout, [...(by.get(bout) ?? []), frame]);
+      return { told: [...by.values()].map((x) => x.join(' ')), night };
+    };
+    const old = g.reports.filter((r) => bigOf(r));
+    const blank = globalThis.structuredClone(g), again = globalThis.structuredClone(g);
+    for (const r of blank.reports) if (bigOf(r)) { for (const m of bigOf(r).matches) delete m.ids; delete r.forecast?.causes; }
+    const first = await showOf(blank);
+    // the same night, after shows in which the same men had the same matches
+    for (const r of again.reports) if (bigOf(r)) { bigOf(r).matches = globalThis.structuredClone(first.night.matches); delete r.forecast?.causes; }
+    const second = await showOf(again);
+    const outcome = (n) => JSON.stringify(n.matches.map((m) => [m.a, m.b, m.winner, m.finish, m.minutes, m.critic, m.official]));
+    const changed = first.told.filter((x, i) => x !== second.told[i]).length;
+    check(old.length === 2 && first.told.length >= 4 && first.told.length === second.told.length, `two shows behind it, and every match below the main event seen twice (${old.length}; ${first.told.length}, ${second.told.length})`);
+    check(changed > 0, `at least one of them is told another way after a show that told it so (${changed} of ${first.told.length}: ${JSON.stringify(first.told)} then ${JSON.stringify(second.told)})`);
+    check(outcome(first.night) === outcome(second.night), 'what happened that night is the same');
+    check(errors.length === 0, `no errors (${errors.slice(0, 2).join(' | ')})`);
     await ctx.close();
   }
 

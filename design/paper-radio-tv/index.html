@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The paper, the radio and Channel 6</title>
+<meta name="claude:search" content="A drawing for the wrestling game Payoff: who the Port Quinlan Courier, radio station WQNL and Channel 6 are, how each talks about the same week, what each thinks of the player, and what changes its mind.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <p class="kicker">A drawing. Nothing here is in the game yet.</p>
+  <h1>The paper, the radio and Channel 6</h1>
+  <p class="lede">You read one, hear one and watch one. Each has people you’d know, something it cares about, and an opinion of you that moves with what you do.</p>
+</header>
+
+<section class="switch" aria-label="How they feel about you">
+  <div class="switch-in">
+    <p id="feel-label">The same week, by how they feel about you. Press one.</p>
+    <div class="seg" role="group" aria-labelledby="feel-label">
+      <button type="button" data-feel="3" aria-pressed="true">As it was</button>
+      <button type="button" data-feel="0" aria-pressed="false">Cool on you</button>
+      <button type="button" data-feel="1" aria-pressed="false">Used to you</button>
+      <button type="button" data-feel="2" aria-pressed="false">On your side</button>
+    </div>
+    <p class="week"><b>November 17–22, 1952, a real week from a test career.</b> “Flying” Jim Conley was thrown out against Floyd Boyle in all five towns, Memorial Hall was full at 4,000, and Tuesday’s program had the station’s best audience since August.</p>
+    <p class="mood" data-say="mood" aria-live="polite"></p>
+  </div>
+</section>
+
+<main class="three">
+  <article class="paper" id="courier">
+    <div class="mast"><span class="mast-name">The Port Quinlan Courier</span><span class="mast-sub">Sunday, November 23, 1952<b data-say="page"></b></span></div>
+    <h2>Boyle takes all five</h2>
+    <p class="by">By Everett Sill</p>
+    <p>Last week “Flying” Jim Conley beat Floyd Boyle in all five towns. This week Conley was thrown out in every one, so Boyle took all five. He got the whole week back without actually having to beat him.</p>
+    <p class="aside" data-say="paper"></p>
+    <div class="stars"><b>★★★¼</b><span>Adele Voss, our critic</span></div>
+    <div class="ring"><b>From the third row</b><p>A lady in Cedar Falls swore she wasn’t coming back until somebody stopped Farrell at thirteen straight. Then she asked at the window when he’s on again.</p><span>Dot Amory</span></div>
+    <dl class="calls"><dt>He calls you</dt><dd data-say="paperName"></dd></dl>
+  </article>
+
+  <article class="radio" id="wqnl">
+    <div class="set" aria-hidden="true">
+      <div class="dial"><i></i><span>55</span><span>70</span><span>90</span><span>110</span><span>134</span><span>160</span></div>
+      <div class="call">WQNL</div><div class="freq">1340 on the dial</div>
+    </div>
+    <h2 class="vh">WQNL, 1340 on the dial</h2>
+    <p class="spk">Len Harbison, the night man</p>
+    <p class="said">“That was the house band. Memorial Hall let out tonight right under my window. Four thousand people, and nobody waved.”</p>
+    <p class="said" data-say="radio"></p>
+    <p class="spk">Mrs. Loomis, with the notices</p>
+    <p class="said">“Found in the lobby at Memorial Hall: one brown hat, one black glove, and a set of teeth. Call the station.”</p>
+    <dl class="calls"><dt>He calls you</dt><dd data-say="radioName"></dd></dl>
+  </article>
+
+  <article class="tv" id="whcv">
+    <div class="card" aria-hidden="true"><div class="six">6</div><div class="card-t"><b>WHCV</b><span>Port Quinlan</span></div><div class="spon">Brought to you by Marsh Radio &amp; Appliance, Main Street</div></div>
+    <h2 class="vh">WHCV, Channel 6</h2>
+    <div class="letter">
+      <p class="open" data-say="open"></p>
+      <p>Tuesday’s program got 30.9. We’d asked for 20.5. The switchboard was lit until we signed off, and at least two of the calls weren’t my mother.</p>
+      <p data-say="tv"></p>
+      <p class="sign">Station Manager, WHCV</p>
+    </div>
+    <dl class="calls"><dt>He signs off</dt><dd data-say="tvName"></dd></dl>
+  </article>
+</main>
+
+<section class="body">
+  <h2>Who’s there</h2>
+  <div class="who">
+    <div><h3>The Courier</h3>
+      <p><b>Everett Sill</b> covers wrestling because nobody else at the paper will. He wants an honest finish. He won’t own a television.</p>
+      <p><b>Adele Voss</b> gives the stars. She also covers the symphony, where nobody gets thrown out.</p>
+      <p><b>Dot Amory</b> sits in the third row and writes down what she hears. The <i>At ringside</i> notes are hers.</p></div>
+    <div><h3>WQNL</h3>
+      <p><b>Len Harbison</b> has the late shift. He’s never seen a match, because he works nights. All he knows is what people tell him and what walks past the window.</p>
+      <p><b>Mrs. Loomis</b> reads the notices: tickets, lost property, small craft. She has never once laughed.</p>
+      <p><b>The house band</b> takes requests, but would rather not.</p></div>
+    <div><h3>Channel 6</h3>
+      <p><b>The station manager</b> already signs the letters, under a different name in each career. He counts telephone calls.</p>
+      <p><b>Mr. Marsh</b> sponsors the program. Marsh Radio &amp; Appliance already advertises on the back of your picture cards. His store window is where people watch who don’t own a set.</p>
+      <p><b>Your own announcer</b> does the talking on the air, as he does now.</p></div>
+  </div>
+
+  <h2>They know each other</h2>
+  <ul class="talk">
+    <li><b class="k k1">Sill on Channel 6</b> I don’t own a set. I watch at Marsh’s window with everybody else, and so far nobody’s given up the chair.</li>
+    <li><b class="k k2">Len on the Courier</b> “‘Millbrook sells out.’ That’s the headline in the Courier. I’d have thought Millbrook would hold out for more.”</li>
+    <li><b class="k k3">The manager on the Courier</b> The paper gave us two inches, under the tide tables. My mother cut it out anyway.</li>
+    <li><b class="k k2">Len on Channel 6</b> “Channel 6 has the wrestling on Tuesday. If your picture goes out, we’ll still be here. We never had one.”</li>
+    <li><b class="k k1">Sill on WQNL</b> The man on the radio says he’s never been to the wrestling. He’s described it to me twice.</li>
+  </ul>
+
+  <h2>What changes their minds</h2>
+  <p>I ran these rules over sixteen careers, two years each, to see whether an opinion would really move.</p>
+  <div class="wide"><table>
+    <thead><tr><th scope="col"></th><th scope="col">What he’s watching</th><th scope="col">Cool on you</th><th scope="col">On your side</th><th scope="col">Changes of mind in two years</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">The Courier</th><td>How your last six big shows ended</td><td data-l="Cool on you">Three or fewer ended fair</td><td data-l="On your side">All six did</td><td data-l="Changes in two years">1 to 6, usually about 3</td></tr>
+      <tr><th scope="row">WQNL</th><td>How full the road was, the last four weeks</td><td data-l="Cool on you">Under 70% of the seats sold</td><td data-l="On your side">85% or more</td><td data-l="Changes in two years">5 to 15, usually 10 or 11</td></tr>
+      <tr><th scope="row">Channel 6</th><td>The last six audiences, against the 20.5 it wants</td><td data-l="Cool on you">Averaging under 18.5</td><td data-l="On your side">Averaging 20.5 or more</td><td data-l="Changes in two years">3 to 20, usually 7 or 8</td></tr>
+    </tbody></table></div>
+  <div class="who said3"><p>Sill makes up his mind at each big show. The other two need two weeks in a row, so one good night doesn’t win them over. No page ever shows you a score. You’d notice it in what they call you, where the story runs and how the letter opens.</p>
+  <p>They can disagree about you, and they should. That week three of your last six big shows had ended without a fair winner, so Sill had just cooled on you. The station had its best audience since August and still wasn’t sure, because the six weeks before it were poor. A week later it came around.</p>
+  <p><b>What they think never changes a ticket, a rating or a result.</b> It’s how the town talks about what you’ve already done.</p></div>
+
+  <h2>Where you’d meet them</h2>
+  <div class="who">
+    <div><h3>The Courier</h3><p>The week’s front page, with names on the column, the stars and the notes. A line about your office when his mind changes. The clippings on your desk.</p></div>
+    <div><h3>WQNL</h3><p>Between tunes, as now. A small lit dial shows while somebody’s talking, with the words beside it. Settings can turn it off, as now.</p></div>
+    <div><h3>Channel 6</h3><p>The broadcast desk, the station’s letters, the morning after, and the studio you’ve approved.</p></div>
+  </div>
+
+  <h2>How I’d build it</h2>
+  <ol class="who">
+    <li><b>Now: the names, the marks and the opinions.</b> No new recordings. The paper and the station say everything here in print. The radio keeps its ten recorded lines.</li>
+    <li><b>January: the voices.</b> Len and Mrs. Loomis get a voice each when the announcer is recorded again, with enough lines for each opinion. A recording can’t say a wrestler’s name, so Len reads only the headlines that don’t have one.</li>
+    <li><b>Later, if you want it: a newsroom and a radio booth to visit,</b> like the studio. Those need new paintings.</li>
+  </ol>
+</section>
+<script src="app.js"></script>
+</body>
+</html>

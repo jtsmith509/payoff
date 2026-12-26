@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlashId } from '../src/flash-index';
 import type { MatchLine, NightLine } from '../src/report';
-import { COVER, FINISH_MS, GAP_MS, HELD_MS, INSERT_MS, NOTE_MS, OPEN_MS, RESULT_MS, WIDE_MS, planShow, showTimeline, type ShowFrame, type ShowInput } from '../src/show-plan';
+import { COVER, FINISH_MS, GAP_MS, HELD_MS, INSERT_MS, NOTE_MS, OPEN_MS, RESULT_MS, WIDE_MS, planShow, showTimeline, showsBefore, type ShowFrame, type ShowInput, type ShowPlan } from '../src/show-plan';
 
 const WIDE: FlashId[] = ['lockup', 'strike', 'hold', 'nearfall', 'comeback', 'cheat'];
 const ALL: FlashId[] = [...WIDE, 'bell', 'chop', 'mat', 'count', 'crowd'];
@@ -558,4 +558,70 @@ it('keeps the count at two without awarding a fall when a falls bout breaks down
   expect(sounds).not.toContain('count');
   expect(sounds).toContain('count-2');
   expect(b.slip).toBeNull();
+});
+
+describe('what a wrestler did in his last shows (backlog 242)', () => {
+  /** The big pictures of one man's match, each with whether he is the one doing it. */
+  const route = (p: ShowPlan, id: string) => {
+    const b = p.bouts.find((x) => x.ids.includes(id));
+    return b ? b.frames.filter((f) => WIDE.includes(f.frame)).map((f) => `${f.a === id ? 'he' : 'other'}:${f.frame}`).join(' ') : null;
+  };
+  // the playtest's case: he loses the opener to one man, and later to another
+  const opener = (foe: string, week: number, o: Partial<MatchLine> = {}): ShowInput => {
+    const n = night(); n.matches[0] = bout(0, { a: 'Foe', b: 'Heel', winner: 'Foe', winnerId: foe, ids: [foe, 'heel'], minutes: 14, fall: 'slam_and_press', ...o });
+    return input({ night: n, week });
+  };
+  const draw = (i: ShowInput, seen?: readonly ShowPlan[]) => planShow(seen ? { ...i, seen } : i, sounds, (m) => `result ${m.id}`);
+  it('is told another way when it would be his last show over again', () => {
+    let met = 0;
+    for (let week = 5; week <= 60; week++) {
+      const before = draw(opener('first', week - 4)), alone = draw(opener('second', week)), now = draw(opener('second', week), [before]);
+      if (route(alone, 'heel') !== route(before, 'heel')) { expect(now.bouts[0]).toEqual(alone.bouts[0]); continue; }
+      met++;
+      expect(route(now, 'heel')).not.toBe(route(before, 'heel'));
+    }
+    expect(met).toBeGreaterThan(5);
+  });
+  it('looks back two shows, and minds the last one more', () => {
+    for (let week = 9; week <= 60; week++) {
+      const older = draw(opener('first', week - 8)), last = draw(opener('third', week - 4), [older]), now = draw(opener('second', week), [last, older]);
+      expect([route(last, 'heel'), route(older, 'heel')]).not.toContain(route(now, 'heel'));
+    }
+  });
+  it('has another answer for a draw', () => {
+    const even: Partial<MatchLine> = { winner: null, winnerId: undefined, finish: 'draw', fall: undefined, minutes: 20 };
+    for (let week = 9; week <= 60; week++) {
+      const older = draw(opener('first', week - 8, even)), last = draw(opener('third', week - 4, even), [older]), now = draw(opener('second', week, even), [last, older]);
+      expect([route(last, 'heel'), route(older, 'heel')]).not.toContain(route(now, 'heel'));
+      expect(now.bouts[0]!.frames.at(-1)!.frame).toBe('crowd');
+    }
+  });
+  it('minds the other man too', () => {
+    for (let week = 5; week <= 60; week++) {
+      const n = opener('first', week - 4), before = draw(n);
+      const m = night(); m.matches[1] = bout(1, { a: 'Foe', b: 'New', winner: 'Foe', winnerId: 'first', ids: ['first', 'new'], minutes: 14, fall: 'slam_and_press' });
+      expect(route(draw(input({ night: m, week }), [before]), 'first')).not.toBe(route(before, 'first'));
+    }
+  });
+  it('changes the pictures and nothing about what happened', () => {
+    for (let week = 5; week <= 40; week++) {
+      const before = draw(opener('first', week - 4)), alone = draw(opener('second', week)), now = draw(opener('second', week), [before]);
+      const told = (p: ShowPlan) => p.bouts.map((b) => [b.index, b.ids, b.title, b.result, b.ending, b.caption, b.captionAtBell, b.calls, b.big, b.slip]);
+      expect(told(now)).toEqual(told(alone));
+      for (const b of now.bouts) { const w = b.frames.find((f) => WIDE.includes(f.frame)); if (b.index === 0) expect(w?.a).toBe('heel'); }
+    }
+  });
+  it('still tells the match when every way of telling it has been used', () => {
+    const dq: Partial<MatchLine> = { finish: 'dq', scene: 'break-1', fall: undefined, minutes: 6 };
+    const before = draw(opener('first', 1, dq)), older = draw(opener('first', 2, dq)), now = draw(opener('second', 9, dq), [before, older]);
+    expect(now.bouts[0]!.frames.length).toBeGreaterThan(1);
+    expect(now.bouts[0]!.frames.at(-1)).toMatchObject({ frame: 'hold', a: 'heel' });
+  });
+  it('plans the shows before in order, each knowing the ones before it, newest first', () => {
+    const shows = [1, 5, 9].map((week) => opener(`foe-${week}`, week));
+    const a = draw(shows[0]!), b = draw(shows[1]!, [a]), c = draw(shows[2]!, [b, a]);
+    const got = showsBefore(shows, sounds);
+    expect(got.map((p) => p.bouts.map((x) => x.frames))).toEqual([c, b, a].map((p) => p.bouts.map((x) => x.frames)));
+    expect(showsBefore([], sounds)).toEqual([]);
+  });
 });

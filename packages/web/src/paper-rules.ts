@@ -113,8 +113,11 @@ export function storiesFor(x: PaperWeek): Fit[] {
       // Last week's loser wins them all back
       if (last.length >= 4 && met.length >= 4 && last.every((r) => r.w === b) && met.every((r) => r.w === a) && townsIn(met) === allTowns && townsIn(last) === townsIn(M.nights(week - 1)) && last.every(beat)) {
         const v = { ...ab, n: townsIn(last), m: townsIn(met) }, dirty = wins(met, a, 'dirty'), clean = wins(met, a, 'clean');
-        if (dirty && clean && dirty + clean === townsIn(met)) say(127, { ...v, x: dirty, y: clean }, met.at(-1));
-        if (dirty === met.length) say(128, v, met.at(-1));
+        // The first he's ever won off him isn't getting even (I546): they lead with that instead.
+        const first = whole && was.length >= 8 && !wonOld && met.every(beat);
+        if (first) say(175, { ...ab, ...on(met[0]!), n: was.length, m: townsIn(met), k: dirty }, met[0]);
+        if (!first && dirty && clean && dirty + clean === townsIn(met)) say(127, { ...v, x: dirty, y: clean }, met.at(-1));
+        if (!first && dirty === met.length) say(128, v, met.at(-1));
         if (wins(met, a, 'dq') === met.length) say(129, v, met.at(-1));
       }
       // Saturday breaks the tie

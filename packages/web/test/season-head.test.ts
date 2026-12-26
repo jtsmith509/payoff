@@ -10,8 +10,8 @@ describe('Road’s season headline', () => {
     const judged = bestPayoff([{ ...bout, a: 'West', official: 3, critic: 5 }, bout, { ...bout, a: 'Hale', blowoff: false, official: 5 }]);
     expect(seasonHead({ ...all, judged })).toBe('Reed and Bell settled it at the Classic.');
   });
-  it('keeps the first official tie and never promotes a non-payoff or an unrated bout', () => {
-    expect(bestPayoff([bout, { ...bout, a: 'Ward' }])).toEqual(bout);
+  it('gives an official tie to the bout higher on the card and never promotes a non-payoff or an unrated bout', () => {
+    expect(bestPayoff([bout, { ...bout, a: 'Ward' }])?.a).toBe('Ward');
     expect(bestPayoff([{ ...bout, official: null }, bout])).toEqual(bout);
     expect(bestPayoff([{ ...bout, blowoff: false }])).toBeUndefined();
   });

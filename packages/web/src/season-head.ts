@@ -5,7 +5,7 @@ interface Payoff { a: string; b: string; blowoff: boolean; official: number | nu
 
 export function bestPayoff<T extends Payoff>(bouts: readonly T[]): T | undefined {
   return bouts.reduce<T | undefined>((best, m) =>
-    m.blowoff && (!best || (m.official ?? -1) > (best.official ?? -1)) ? m : best, undefined);
+    m.blowoff && (!best || (m.official ?? -1) >= (best.official ?? -1)) ? m : best, undefined);
 }
 
 export interface SeasonFacts {

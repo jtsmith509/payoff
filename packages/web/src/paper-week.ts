@@ -1,18 +1,21 @@
 /** The paper on a week just played (I522): what its rules may know, and the story it runs. */
-import { pronounsOf, type TickResult } from '@payoff/engine';
+import { pronounsOf, type TickResult, type World } from '@payoff/engine';
 import { bigShowOf, chooseStory, isTold, mustLead, type Editions, type Told } from './paper-choice';
-import { storiesFor, type Fit } from './paper-rules';
+import { storiesFor, type Cast, type Fit } from './paper-rules';
 import { nameIn, type WeekReport } from './report';
 import { titleOf } from './title';
+
+/** The company as the week left it. */
+export const castOf = (w: World, week: number): Cast => ({
+  name: (id) => nameIn(w, id), woman: (id) => pronounsOf(w.characters[id]).he !== 'he',
+  side: (id) => { const x = w.wrestlers[id]; return !x || x.turnedWeek === week ? null : x.alignment; },
+});
 
 export function truths(rep: WeekReport, earlier: readonly WeekReport[], { world: w, events }: Pick<TickResult, 'world' | 'events'>, classic: string): Fit[] {
   const news = events.find((e) => e.type === 'market_stretch'), lineage = titleOf(w)?.lineage;
   return storiesFor({
     rep, earlier, classic, ...(lineage ? { lineage } : {}), ...(news ? { office: news.payload as { kind: string; cause: string; office: string } } : {}),
-    cast: {
-      name: (id) => nameIn(w, id), woman: (id) => pronounsOf(w.characters[id]).he !== 'he',
-      side: (id) => { const x = w.wrestlers[id]; return !x || x.turnedWeek === rep.week ? null : x.alignment; },
-    },
+    cast: castOf(w, rep.week),
   });
 }
 

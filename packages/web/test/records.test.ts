@@ -2,13 +2,14 @@
  * The record book's facts (D162 part 1): occurrence keys that survive repeat loop bouts, compaction, packing and a
  * reload; wrestler and town IDs kept in archived weeks; Star Power peaks per season; and the run record.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { calendarWeek, DEFAULT_HOOKS, ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, stepWeek, takeProposal, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { weekReport, type WeekReport } from '../src/report';
+import { weekReport, type WeekReport, type MatchLine } from '../src/report';
 import { archiveWeek, compactReports, packWeek, recordWeek, unpackReports, unpackWeek } from '../src/year';
 import { checkSave, saveText } from '../src/save';
-import { allTimePeaks, bestMatches, biggestCrowds, boutKey, boutsOf, newRecords, occurrenceOf, peakStars, RECORD_AFTER, RECORD_RULES, recordSeasons, runWeek, sampleStars, startRun, validRunRecord, validStarBook, type StarBook } from '../src/records';
+import { allTimePeaks, bestMatches, biggestCrowds, boutKey, boutsOf, fileBouts, newRecords, occurrenceOf, pairFeuds, peakStars, ratings, RECORD_AFTER, RECORD_RULES, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, tally, validRunRecord, validStarBook, type StarBook, reignLine, reignsLine } from '../src/records';
 
 const C = loadPinnedConstants();
 const ident = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) });
@@ -220,3 +221,127 @@ describe('the boards (D162 part 2)', () => {
   });
 });
 const calendarYear = (week: number) => calendarWeek(week).year;
+
+describe('the career record on file', () => {
+  // The long career includes people who have left, returns and eight calendar years. Supplement
+  // the fixture (which predates saved title decisions) with known results, packed the same way.
+  const g = JSON.parse(readFileSync(new URL('../test-browser/fixtures/promo-w415.json', import.meta.url), 'utf8'));
+  const reports = unpackReports(g.reports) as WeekReport[];
+  const people = [...new Set(reports.flatMap(r => r.nights.flatMap(n => n.matches.flatMap(m => m.ids!))))].slice(0, 20);
+  const a = people[0]!, b = people[1]!, sub = people[2]!;
+  const base = reports[0]!.nights[0]!;
+  const tour = (week: number, finish: string, from?: string | null, to?: string | null): WeekReport => {
+    const nights = (from === undefined ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] : ['Sat']).map((day, i) => {
+      const x = i === 2 ? sub : a, win = finish === 'draw' || finish === 'no_contest' ? null : finish === 'dq' || to === b ? b : x;
+      const m: MatchLine = { id: 'same-bill', a: 'Ace', b: 'Bell', ids: [x, b], winner: win ? win === b ? 'Bell' : 'Ace' : null,
+        winnerId: win ?? undefined, finish, slot: 'main', minutes: 16, critic: i === 0 ? null : 5, official: i === 1 ? null : 4.25,
+        broken: false, blowoff: false, ...(finish === 'clean' ? { stip: 'falls', falls: '2-1' } : {}),
+        ...(from !== undefined ? { belt: { id: 't', title: 'Town title', from, to: to!, holder: to === b ? 'Bell' : 'Ace', first: !from } } : {}) };
+      return { ...base, kind: m.belt ? 'big' : 'loop', crew: 1 as const, day, matches: [m], attendance: base.capacity };
+    });
+    return { ...rep, week, nights, feudsEnded: [] };
+  };
+  const extra = [tour(417, 'clean'), tour(418, 'draw'), tour(419, 'clean', null, a), tour(420, 'dq', a, a),
+    tour(421, 'no_contest', a, a), tour(422, 'dirty', a, b)];
+  const saved = [...reports, ...extra.map(r => unpackWeek(JSON.parse(JSON.stringify(packWeek(archiveWeek(r))))))];
+
+  it('counts the five performances, a stand-in and two of three falls by actual identity', () => {
+    const loop = saved.slice(-6, -5);
+    expect([a, sub, b].map(id => fileBouts(loop, id).length)).toEqual([4, 1, 5]);
+    expect(fileBouts(loop, b).every(x => x.m.falls === '2-1')).toBe(true);
+    const unknown = structuredClone(loop);
+    delete unknown[0]!.nights[0]!.matches[0]!.ids;
+    expect(fileBouts(unknown, a)).toHaveLength(3);
+    const namesakes = unknown[0]!.nights[1]!.matches[0]!;
+    namesakes.b = namesakes.a;
+    expect(fileBouts(unknown, b)[0]!.winner).toBe(a);
+    delete namesakes.winnerId;
+    expect(fileBouts(unknown, b)[0]!.winner).toBeUndefined();
+  });
+
+  it('recounts every figure directly from the saved nights in twenty files, all time and by season', () => {
+    expect(people).toHaveLength(20);
+    for (const id of people) {
+      const file = fileBouts(saved, id);
+      for (let year = 0; year <= 9; year++) {
+        const results = file.filter(x => !year || seasonOfWeek(x.week) === year);
+        const actual = tally(results, id);
+        const lines: MatchLine[] = [];
+        let house = 0, sold = 0, high = 0;
+        for (const r of saved) {
+          if (year && calendarWeek(r.week).year !== year) continue;
+          for (const n of r.nights) for (const m of n.matches) {
+            if (m.ids?.[0] !== id && m.ids?.[1] !== id) continue;
+            lines.push(m);
+            high = Math.max(high, n.attendance);
+            if (m.slot !== 'main') continue;
+            house = Math.max(house, n.attendance);
+            if (n.attendance === n.capacity) sold++;
+          }
+        }
+        const winners = lines.filter(m => m.winnerId ? m.winnerId === id : m.winner === (m.ids![0] === id ? m.a : m.b));
+        const titles = lines.filter(m => m.belt);
+        const draws = lines.filter(m => m.finish === 'draw').length;
+        const nc = lines.filter(m => m.finish === 'no_contest').length;
+        const times = lines.map(m => m.minutes);
+        expect(results).toHaveLength(lines.length);
+        expect(actual.challenges - actual.reigns).toBe(titles.filter(m => m.belt!.from !== id && m.belt!.to !== id).length);
+        if (times.length) expect(actual.minutes / results.length).toBe(times.reduce((sum, minutes) => sum + minutes) / times.length);
+        expect(results.map(x => x.m)).toEqual(lines);
+        expect(actual).toMatchObject({
+          wins: winners.length, losses: lines.length - draws - nc - winners.length, draws, nc,
+          clean: winners.filter(m => m.finish === 'clean').length, dirty: winners.filter(m => m.finish === 'dirty').length,
+          dq: winners.filter(m => m.finish === 'dq').length, disqualified: lines.filter(m => m.finish === 'dq' && !winners.includes(m)).length,
+          main: lines.filter(m => m.slot === 'main').length, sold, house, high,
+          titles: titles.length, defenses: titles.filter(m => m.belt!.from === id && m.belt!.to === id).length,
+          challenges: titles.filter(m => m.belt!.from !== id).length, reigns: titles.filter(m => m.belt!.from !== id && m.belt!.to === id).length,
+          longest: Math.max(0, ...times), minutes: times.reduce((sum, n) => sum + n, 0),
+        });
+        for (const by of ['official', 'critic'] as const) {
+          const scores = lines.map(m => m[by]).filter(x => x !== null);
+          const top = lines.find(m => m[by] === Math.max(...scores));
+          const rating = ratings(results, by);
+          expect(rating.best?.m).toBe(top);
+          expect([rating.count, rating.average, rating.four, rating.five]).toEqual([scores.length,
+            scores.length ? scores.reduce((sum, x) => sum + x, 0) / scores.length : null,
+            scores.filter(x => x >= 4).length, scores.filter(x => x === 5).length]);
+        }
+        const sample = Object.entries(g.stars.seasons as StarBook['seasons']).filter(([k]) => !year || Number(k) === year)
+          .flatMap(([, map]) => map[id] ?? []).sort((x, y) => y.sp - x.sp || x.week - y.week)[0];
+        const peak = peakStars(g.stars, year ? { season: year } : 'all', Infinity).find(p => p.id === id);
+        expect([peak?.sp, peak?.week]).toEqual([sample?.sp, sample?.week]);
+      }
+    }
+  });
+});
+
+it('keeps two feuds apart and leaves the intervening meeting in the full series', () => {
+  const match = rep.nights[0]!.matches[0]!, [a, b] = match.ids!;
+  const reports = [1, 2, 3, 4, 5].map(week => ({
+    ...rep, week, nights: [{ ...rep.nights[0]!, matches: [match] }],
+    feudsEnded: week === 2 ? [{ a: match.b, b: match.a, how: 'blowoff' as const }] : [],
+    premises: week === 1 ? [{ a: match.a, b: match.b, ids: match.ids!, kind: 'size' as const, opened: true as const, verdict: 'stall' as const }] : [],
+  }));
+  for (const [id, other] of [[a, b], [b, a]] as const) {
+    const bouts = fileBouts(reports, id).filter(x => x.opp === other);
+    expect(bouts).toHaveLength(5);
+    const feuds = pairFeuds({ reports }, bouts, 4);
+    expect(feuds.map(f => f.bouts.map(x => x.week))).toEqual([[1, 2], [4, 5]]);
+  }
+});
+
+describe('a championship on a wrestler\'s file', () => {
+  it('counts the reigns in words, and names the longest only when it adds something', () => {
+    expect(reignsLine([0])).toBe('Held once, for less than a week.');
+    expect(reignsLine([1])).toBe('Held once, for 1 week.');
+    expect(reignsLine([2, 0])).toBe('Held twice, for 2 weeks in all.');
+    expect(reignsLine([12, 22, 6])).toBe('Held 3 times, for 40 weeks in all. The longest reign ran 22 weeks.');
+  });
+  it('says how each reign ended', () => {
+    const row = { weeks: 2, defenses: 1 };
+    expect(reignLine('Jan. 5, 1952', { ...row, end: 'released' }, 'he')).toBe('Won Jan. 5, 1952 · 2 weeks · 1 defense · vacant after he was released');
+    expect(reignLine('Jan. 5, 1952', { ...row, defenses: 0, end: 'lost', to: 'Bob Tully' }, 'he')).toBe('Won Jan. 5, 1952 · 2 weeks · no defenses · lost to Bob Tully');
+    expect(reignLine('Jan. 5, 1952', { ...row, end: 'retired' }, 'she')).toBe('Won Jan. 5, 1952 · 2 weeks · 1 defense · vacant after she retired');
+    expect(reignLine('Jan. 26, 1952', { weeks: 0, defenses: 0 }, 'he')).toBe('Won Jan. 26, 1952 · less than a week · no defenses · still champion');
+  });
+});

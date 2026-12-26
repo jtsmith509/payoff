@@ -123,7 +123,10 @@ export function newestFirst<T extends { paper: { date: string } }>(mail: readonl
 export interface WeekReport {
   returnNews?: string;
   /** At most two reasons. The first town to give a repeated response owns the date and bout link. */
-  crowd?: { day: Weekday; matchId: string; line: string }[];
+  /** What the crowds did, as printed; `why` says it plainly under a note (I546). */
+  crowd?: { day: Weekday; matchId: string; line: string; why?: string }[];
+  /** The crowd notes it ran, by number, kept when the words go. */
+  notes?: number[];
   /** Dated personnel notices for the private Talent File. Earlier reports may have no notices. */
   rosterEvents?: ReturnType<typeof rosterEvents>;
   /** Public injury in the ring serious enough to interrupt the run. Older papers have no such record. */
@@ -135,7 +138,7 @@ export interface WeekReport {
   /** The writers of each pay letter as grouped on the desk and the raises actually made. Inbox only. */
   payLetters?: Array<Array<{ id: string; name: string; raised: boolean; /** Told no, or left on his old deal, under salary talks (D257). */ no?: true }>>;
   /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
-  feudsEnded: Array<{ a: string; b: string; how: FeudEndHow; /** The premise it was sold on (D178), and whether its blowoff was the payoff the crowd wanted. */ premise?: PremiseKind; paidOff?: boolean }>;
+  feudsEnded: Array<{ a: string; b: string; how: FeudEndHow; /** The premise it was sold on (D178), and whether its blowoff was the payoff the crowd wanted. */ premise?: PremiseKind; paidOff?: boolean; /** The clipping it ran, by number (I546). */ clip?: number }>;
   /** The week's premise feuds (D178): how each week went against its premise, by name. */
   premises?: PremiseLine[];
   /** The forecasts the player saw before the week ran (D125 E5), kept to set the results against. */
@@ -178,7 +181,8 @@ export interface WeekReport {
 export interface TitleChange { matchId: string; day: string; to: string; from: string | null; finish: string; title: string }
 
 /** A premise feud's week (D178): the pair by name and ID, its premise, and whether the week kept it on its route. */
-export interface PremiseLine { a: string; b: string; ids: [string, string]; kind: PremiseKind; verdict: PremiseVerdict; opened?: true; paidOff?: boolean }
+export interface PremiseLine { a: string; b: string; ids: [string, string]; kind: PremiseKind; verdict: PremiseVerdict; opened?: true; paidOff?: boolean;
+  /** The wording its clipping ran under (I546), so the paper can rest it. */ said?: string }
 
 /** A week's television (D166): the station, its episode (the rundown) and its judgement, by name. */
 export interface WeekTv {
@@ -510,13 +514,14 @@ function nightBuzz(before: World, week: WeekSummary, n: NightSummary, results: r
   return { trend, finishes: townFinishCost(finishes, dc, before.style ? town.smart : undefined, crowd.constants) < 0 };
 }
 
-const townList = (xs: readonly string[]): string | undefined => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0];
+export const townList = (xs: readonly string[]): string | undefined => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0];
 
 /** Choose by size as before, then tell each story once in show order. A sharp move
  * without a crowd response belongs only to its own bout. Keep distinct upsets and classics apart. */
-function crowdLines(reactions: readonly Reaction[], nights: readonly NightLine[]) {
+export function crowdLines(reactions: readonly Reaction[], nights: readonly NightLine[]) {
   const printed = new Set<Reaction>();
-  const lines: NonNullable<WeekReport['crowd']> = [];
+  /** Each line, whose reaction it is, whether it's the two of them, and every town that joined in (I546). */
+  const lines: { day: Weekday; matchId: string; line: string; of: Reaction; both: boolean; towns: string[] }[] = [];
   // Only the paper needs a cause. The historical measures include unexplained swings.
   // Nor does a hall go quiet because the match was good or the town was home (I516): that night has no reason to print.
   const explained = reactions.filter(r => r.swing?.reason !== 'luck' && !(r.tail === 'cold' && ['classic', 'upset', 'home', 'signature', 'wins'].includes(r.swing?.reason ?? '')));
@@ -534,13 +539,13 @@ function crowdLines(reactions: readonly Reaction[], nights: readonly NightLine[]
     if (bout) {
       for (const x of reactions) if (x.id === pick.opponent && x.opponent === pick.id && x.tail === 'hot' && x.swing?.reason === 'classic') printed.add(x);
       const cheered = [...new Set(nights.filter(n => both.some(r => r.day === n.day)).map(n => n.town))];
-      lines.push({ day: both[0]!.day, matchId: both[0]!.matchId, line: `${townList(cheered)} cheered ${bout.a} and ${bout.b} after their bout beat the booker’s forecast.` });
+      lines.push({ day: both[0]!.day, matchId: both[0]!.matchId, line: `${townList(cheered)} cheered ${bout.a} and ${bout.b} after their bout beat the booker’s forecast.`, of: both[0]!, both: true, towns: cheered });
       continue;
     }
     const towns = new Set(nights.filter(n => same.some(r => r.day === n.day)).map(n => n.town));
     const list = townList([...towns].slice(1));
     const line = first.swing!.line + (list ? ` So did ${list}.` : '');
-    lines.push({ day: first.day, matchId: first.matchId, line });
+    lines.push({ day: first.day, matchId: first.matchId, line, of: first, both: false, towns: [...towns] });
   }
   return lines;
 }
@@ -653,7 +658,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     }),
   } : undefined;
   const tv = tvOf(after, r.events, mode, before);
-  const reactions = crowdLines(r.summary.reactions ?? [], nights);
+  const reactions = crowdLines(r.summary.reactions ?? [], nights).map(({ day, matchId, line }) => ({ day, matchId, line }));
   const changes = rosterEvents(r.events);
   // Only the name goes to print. A minor knock or a change of opponents alone is no injury story.
   const injury = r.events.find(e => e.type === 'injury' && e.participants[0] && e.payload.unavailableRestOfWeek === true);
@@ -704,8 +709,10 @@ export function premisesOf(before: World, events: readonly SimEvent[], after: Wo
     // Three wordings, and the next one along when two feuds of a kind end the same week (I516).
     const sort = `${kind}/${early ? 'early' : paidOff ?? 'stall'}`, again = told.get(sort) ?? 0;
     told.set(sort, again + 1);
+    const turn = pickIndex(`clipping/${e.week}/${sort}`, 3) + again;
+    lines.at(-1)!.said = `${sort}/${turn % (paidOff === undefined && !early ? 2 : 3)}`;
     const text = premiseHeadline({ kind, favoured }, a, b, early ? 'early' : paidOff === undefined ? 'stall' : { paidOff, winner }, (id) => nameIn(after, id), {
-      town: after.towns.find((t) => t.id === last?.payload.townId)?.name ?? masthead, minutes: Number(last?.payload.minutes ?? 0), wins: beaten.length, variant: pickIndex(`clipping/${e.week}/${sort}`, 3) + again });
+      town: after.towns.find((t) => t.id === last?.payload.townId)?.name ?? masthead, minutes: Number(last?.payload.minutes ?? 0), wins: beaten.length, variant: turn });
     const read = mentions([nameIn(after, a), nameIn(after, b)]);
     text.headline = read(text.headline); text.body = read(text.body);
     clips.push(asMail(`premise-${e.week}-${k}`, 'sports_page', [a, b], { kind: 'clipping', date: dateFull(morningAfter(e.week)), subject: text.headline, from: masthead, paper: masthead, headline: text.headline, story: [text.body] }));

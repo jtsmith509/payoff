@@ -153,7 +153,7 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 **Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
 
-**Status:** Steps 1 to 4 of the writing plan are live: all 174 stories, told only when they're true (Version 388, I522, on 2026-12-25; [the proof](writing/PROOF-REPORT.md)). Next: the owner reads eight weeks in a row, then a skeptical reader does. Still repeating: the clippings when a feud ends, and the lines At ringside ([the brief](writing/LAST-LINES-BRIEF.md)). Earlier: step 1 went live in Version 320 (I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first 55 stories](writing/STORIES.md) are written and edited. The owner picked Gemini in [the blind trial](writing/FEUD-TRIAL-RESULT.md) (D246), and [the brief for the next 84](writing/REST-BRIEF.md) went to the owner on 2026-12-24. All of its answers are in and edited: [the next stories](writing/STORIES-2.md) run from 56 to 174, the belt and television included. **Next:** the paper's memory in code, so each story runs in a week it's true of, then the proof (VOICE-PLAN step 5). Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating. [The last brief](writing/BELTS-BRIEF.md) covered the belt and television.
+**Status:** Steps 1 to 4 of the writing plan are live: all 174 stories, told only when they're true (Version 388, I522, on 2026-12-25; [the proof](writing/PROOF-REPORT.md)). The last of it, thirty clippings for a feud's end and eighty-four notes At ringside, went live in Version 412 (I546) on 2026-12-26. Next: the owner reads eight weeks in a row, then a skeptical reader does. Earlier: step 1 went live in Version 320 (I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first 55 stories](writing/STORIES.md) are written and edited. The owner picked Gemini in [the blind trial](writing/FEUD-TRIAL-RESULT.md) (D246), and [the brief for the next 84](writing/REST-BRIEF.md) went to the owner on 2026-12-24. All of its answers are in and edited: [the next stories](writing/STORIES-2.md) run from 56 to 174, the belt and television included. **Next:** the paper's memory in code, so each story runs in a week it's true of, then the proof (VOICE-PLAN step 5). Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating. [The last brief](writing/BELTS-BRIEF.md) covered the belt and television.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -179,7 +179,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **From the forum scan** (2026-12-24): players name the same voice everywhere and lines that repeat as signs of a machine. Ringside still repeats. In the reading test one cheer came back 636 times. Give the crowd’s lines the same rest the booker’s have.
 
-**From the second Safari playtest** (2026-12-26, [Q130](queue/reports/play-392.md)): the paper's memory ends with the career, so a returning player reads the same column again. "Five Draws" and "Gets Even" ran word for word in two careers. "Gets Even" also fits a man with fifteen wins as well as a man who had never won, and that difference was the story. Remember across careers on the same computer, and split the challenger's first win from his latest.
+**From the second Safari playtest** (2026-12-26, [Q130](queue/reports/play-392.md)): the paper's memory ends with the career, so a returning player reads the same column again. "Five Draws" and "Gets Even" ran word for word in two careers. "Gets Even" also fits a man with fifteen wins as well as a man who had never won, and that difference was the story. Remember across careers on the same computer (it does, since Version 400), and split the challenger's first win from his latest (Version 412).
 
 ### 135. Pick a reason, on other screens (raised 2026-12-23)
 
@@ -608,7 +608,7 @@ Each town has one painted street, so Millbrook has snow in June and Fairview has
 
 ### 223. Sounds that belong to the place (raised 2026-12-25)
 
-**Status:** filed. Next: a short list of sounds, then the owner's word on it.
+**Status:** the list is written: [what each place could sound like](PAGE-SOUNDS.md), with four recordings we already have and nine to make, each with its prompt. Next: the owner's word on it.
 
 The owner: *"Could the game use background sound effects during page or screen transitions or movement? The music is great, but it feels like of one dimensional."*
 
@@ -655,21 +655,6 @@ The owner: *"The voiceovers "This match is scheduled for one fall" sound very ro
 - **First:** two or three voices reading the same line, for the owner to choose from by ear.
 - **With them:** the radio and Channel 6 (233), recorded in December as placeholders.
 
-### 230. The promoter's desk, painted (raised 2026-12-25)
-
-**Status:** the painted sample is in ([Q122](queue/reports/Q122.md), [the two desks side by side](../design/painted-desk/README.md)), reviewed and accepted, and the owner said yes on 2026-12-26 (D260). To be built as Version 406 (I540, checks 2150–2159), with the letter's fold moved off the text. It adds about 320 KB of pictures beside the page on a desktop and 125 KB on a phone, none of it inside the page.
-
-The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
-
-The layout stays (387): the blotter, the open paper, the spike, the folder, the drawers. What makes it look that way is that every object is a flat shape the browser draws, while the halls and the ring are paintings.
-
-- **The wood** is upright streaks that repeat. It should be one painted desk top with grain that runs along it, worn at the front edge, and never the same streak twice.
-- **The blotter** is flat green with a grid of dots and four plain triangles. It wants felt, ink stains, and leather corners with stitching and thickness.
-- **The nameplate, calendar, spike, folder and drawer** each have their own light and their own kind of shadow. One lamp should light the whole desk from one side.
-- **The paper** is one flat cream. It wants a little tooth, a fold or a curl where it was mailed, and an edge. The words on it stay real text, dark on light and as readable as now.
-- **The empty places** under the drawers and beside an open letter can hold what a promoter has lying around: an ashtray, a telephone, a coffee ring, a ticket roll. Nothing there looks like a button.
-- **It still has to work:** 320 px to a wide window, the largest text, both themes, and pictures that arrive late or not at all. The art loads beside the page, never inside it.
-
 ### 232. Your card, as the town sees it (raised 2026-12-25)
 
 **Status:** **approved as drawn** (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 405 (I539, checks 2140–2149), written up for Codex as [Q133](queue/Q133-home-as-posters.md).
@@ -687,7 +672,7 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 
 ### 237. The paper, the radio and Channel 6 as places with people in them (raised 2026-12-25)
 
-**Status:** the owner: *"We need to make sure the local TV, radio station and newspaper feel like they have an identity."* One design covering all three, for the owner's yes before anything is built.
+**Status:** the owner: *"We need to make sure the local TV, radio station and newspaper feel like they have an identity."* One design covering all three, for the owner's yes before anything is built. **Drawn on 2026-12-26** (`design/paper-radio-tv/`): names, marks, how each talks about the same week, and what moves each opinion, measured over sixteen careers. Waiting for the yes.
 
 **Today:** the Courier's editor has a written voice (VOICES.md, 129) and no name or face. Channel 6's manager counts telephone calls and worries about the sponsor. The radio has a few lines between songs and nothing else.
 
@@ -703,23 +688,6 @@ Seen in the live check of Version 403. The show now opens on a drawn hall and cu
 
 One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUINLAN · 4,000 / 4,000" breaks before the last number. Keep the house on one line.
 
-### 241. What the second Safari playtest found (raised 2026-12-26)
-
-**Status:** next free fixes, Version 408. The [report](queue/reports/play-392.md) (Q130) covers three careers in Safari's engine, WebKit 26.6 on Linux. Each point below was read against the code or its picture before it was filed.
-
-- **Two calls for one finish.** The booker's pick says 15 minutes, and further down the same page he calls for two out of three falls at 20. The number box says 15 under a slider that starts at 20. One call, everywhere on the page.
-- **The Office jumps** back to the road's ticket when a phone player changes Saturday's price.
-- **"Fresh now" beside a repeat penalty.** The feud's age and the match's repeat cost read as a contradiction. Say which is which.
-- **Names broken inside a word** when choosing the Classic's headliner at the Largest text size.
-- **The big-nights setting can't be read** in light mode: cream letters on a white box, about 1.09 to 1. Safari on a Mac draws the box itself too, so it's likely there as well.
-- **One tune goes silent for 7.5 seconds** before its last chord (measured, 2:03 to 2:10 of the file). Close the gap.
-- **The win screen names the wrong feud.** With two payoffs at four stars the headline took the opener, and the main event the player had built for ten weeks was folded under "Other". On a tie, the main event leads.
-- **Two voices at once.** Channel 6's manager was still talking when the hall announcer began. The caption also stayed on the paper after the show was skipped. Seen once.
-
-### 242. Two openers, one show (raised 2026-12-26)
-
-**Status:** open. From the same playtest (Q130). A heel lost the opener in October and again in December, to two different men, and the match show drew the same punch, the same comeback from one knee and the same raised hand both times. *"I'd like the second one to win by doing something Crane couldn't."* Remember what each wrestler's last shows used, and don't repeat a sequence for the same man while another fits.
-
 ### 243. A raise letter from each wrestler (raised 2026-12-26)
 
 **Status:** waiting for the owner's yes. The owner, on a letter from *The dressing room* that asked for two men's raises at once: *"Is there any reason why these should be combined?"*
@@ -727,16 +695,6 @@ One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUIN
 There was one. When the letter was built (Version 244, I377) it asked a single question, pay them all or don't, and one sheet kept a busy desk short. Since Version 389 each man has his own answer: pay, offer, turn him down or leave it. Two men's talks on one sheet of paper is now the harder way to read it.
 
 **Proposed:** one letter for each wrestler, signed by him, in his own words. Answering one opens the next by itself, so three letters take no longer than one did. What each answer does stays exactly as it is. Letters already on a saved desk stay as they were sent.
-
-### 244. The Broadcast Pick is a page (raised 2026-12-26)
-
-**Status:** in hand, Version 409 (I543, checks 2180–2189).
-
-The owner, with Channel 6's offers sliding over the Card tab: *"This needs to be a full page, not a slide out page."*
-
-The Office was the same and became a page in Version 390 (I524), and this follows it. It opens from every door as a page of its own, Back returns to the door with your choices kept, the week button names the next thing to do, and a phone works the same way. What the station offers and what each offer does don't change.
-
-**Left as slide-outs** after this: the call, the headliner, plans, goals and a broken finish. Whether any of those should be pages too is a question for the owner.
 
 ## Long term
 
@@ -1502,7 +1460,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Partly shipped at [Version 267](https://github.com/jtsmith509/payoff/tree/1780670d12b2ff435e0a7822f1e158d9be3dcbdf). Keep all 42 decisions numbered 00–40 and 35A. [Reviews 00–07](#117-booking-review-the-reviews-that-shipped) shipped in Versions 250–257 (I383–I390). Version 256 (I389) closed A–D with save recovery, booking controls, archived names and campaign verdicts. The opening and Goals handoffs are closed too. All 14 phone findings are covered in 259, 261 and 263 (I392, I395, I396). See the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) for checks and branch evidence.
 
-[The Circuit Report](queue/reports/Q95.md) (Review 24) shipped in Version 341 (I474). [When a pairing wears thin](queue/reports/Q96.md) (Review 19) shipped in Version 342 (I475) on 2026-12-25. **Queued:** [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
+[The Circuit Report](queue/reports/Q95.md) (Review 24) shipped in Version 341 (I474). [When a pairing wears thin](queue/reports/Q96.md) (Review 19) shipped in Version 342 (I475) on 2026-12-25. [Compare two periods](queue/Q97-compare-two-periods.md) (30) shipped in Version 343 (I476). [A wrestler's career record](queue/reports/Q98.md) (34) shipped in Version 344 (I477) on 2026-12-26.
 
 **Open:** The [remaining work from these assignments](BOOKING-REVIEW-STATUS.md) covers physical-device and player trials (35), transfers (35A), broader recovery (36), the optional campaign review and attempt comparisons (31) and the rest of the design work (40). E (historical records) and F (Millbrook and the five towns) remain unassigned. Follow the [integration gates](INTEGRATION-PLAN.md#gates-between-the-tracks) and [reservations](INTEGRATION-PLAN.md#reservations). Apply 35 and 40 to visible changes. Public discovery under 39 remains a separate decision.
 
@@ -2092,7 +2050,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 34. Improve wrestler history and statistical records
 
-**Status:** Accepted. Extend the Talent File and Territory Record Book with career statistics, searchable results, comparisons, earnings, career timelines, alumni and linked historical records. Implementation is pending. See 9, 35, 42, 106, 118, D162, I200, I221 and I380. Coordinate with Reviews 07, 10, 14, 15, 23–30 and 32–35 and the [wrestler card design](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#3-the-wrestler-card).
+**Status:** Partly shipped: Version 344 ([Q98](queue/reports/Q98.md), I477), on 2026-12-26. The Talent File now has a career record for all seasons or any one year, a head-to-head record with the two wrestlers facing each other, and each championship reign with its defenses and ending (points 1, 3 and 4). Recent results and the meetings in each year open to the individual nights and their full cards. See the [file before and after the review](../design/career-record/README.md). See 9, 35, 42, 106, 118, D162, I200, I221 and I380. Coordinate with Reviews 07, 10, 14, 15, 23–30 and 32–35 and the [wrestler card design](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#3-the-wrestler-card).
 
 1. **Add Career Record to the Talent File.** Keep recent results handy. Offer this season, previous seasons, a date range and the full recorded career. Show bouts, wins, losses, draws, no contests, main events, title challenges, reigns, defences, average and longest duration, biggest crowd headlined, sellouts headlined and peak Star Power with its date. Keep official and critic averages, best matches, four-star-or-better counts and five-star counts separate. Show the denominator for each rate, exclude unrated bouts from rating calculations and distinguish verified career history from the first appearance on the promotion's books.
 2. **Extend the searchable match ledger.** Sort and filter by date, event, town, venue, opponent, card position, match type, stipulation, title stakes, winner, finish, duration, each rating, attendance and rivalry. Group tour dates into an expandable row and preserve every individual result. Count a five-night tour as five bouts for a wrestler who worked all five. Credit substitutes with the nights actually worked. A multiple-fall bout counts once. Use the existing run, week, night and card position to distinguish performances even when a booking ID repeats. Preserve names as billed and link by wrestler ID where known.
@@ -2110,7 +2068,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Delivery order.** Start with reliable individual results, identities, payment retention and a searchable ledger. Add career summaries, head-to-head records, reigns and location comparisons. Then connect the timeline, honours, alumni, side-by-side comparisons and leaderboards. Leave booking, scoring and salary rules unchanged.
 
-**Open:** Trace a five-night tour with one replacement from both opponents' files. Verify four appearances for the original wrestler, one for the substitute and five for their opponent. Reconcile two distinct feuds and an intervening bout. Test a draw, no contest, disqualification, multiple falls, missing rating, shared rank, vacancy, name change, namesakes, departure and return. Compare earnings with settled checks beyond eight weeks and confirm a saved souvenir adds nothing twice. Recheck links, totals, filters and private information after Play Ahead, compaction, export, reload, career closure and an older save with gaps.
+**Open:** Custom dates, the searchable ledger, opponent and town comparisons, streaks, earnings, the timeline, side-by-side files, leaderboards, alumni and the wider Record Book links remain. Retain opening dates and pair IDs for every ended feud through packing. Older weeks can have the ending alone. Check shared ranks, name changes, namesakes, departures and returns across the wider archive. Compare earnings with settled checks beyond eight weeks and confirm a saved souvenir adds nothing twice. Recheck links, totals, filters and private information after Play Ahead, compaction, export, reload, career closure and an older save with gaps.
 
 #### Review 35. Review mobile usability throughout the game
 
@@ -4009,6 +3967,21 @@ Today the only limit is the game's own 75 points (one point is 1% of the gate on
 
 From the paper's own table: in the last week of *Road to December* the lead was Cassidy's four disqualifications on the road, above the Classic he won clean that decided the season.
 
+### 230. The promoter's desk, painted (raised 2026-12-25)
+
+**Shipped:** in Version 406 (I540), on 2026-12-26.
+
+The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
+
+The layout stays (387): the blotter, the open paper, the spike, the folder, the drawers. What makes it look that way is that every object is a flat shape the browser draws, while the halls and the ring are paintings.
+
+- **The wood** is upright streaks that repeat. It should be one painted desk top with grain that runs along it, worn at the front edge, and never the same streak twice.
+- **The blotter** is flat green with a grid of dots and four plain triangles. It wants felt, ink stains, and leather corners with stitching and thickness.
+- **The nameplate, calendar, spike, folder and drawer** each have their own light and their own kind of shadow. One lamp should light the whole desk from one side.
+- **The paper** is one flat cream. It wants a little tooth, a fold or a curl where it was mailed, and an edge. The words on it stay real text, dark on light and as readable as now.
+- **The empty places** under the drawers and beside an open letter can hold what a promoter has lying around: an ashtray, a telephone, a coffee ring, a ticket roll. Nothing there looks like a button.
+- **It still has to work:** 320 px to a wide window, the largest text, both themes, and pictures that arrive late or not at all. The art loads beside the page, never inside it.
+
 ### 231. More office tunes (raised 2026-12-25)
 
 **Shipped:** in Version 401 (I535), on 2026-12-25.
@@ -4041,7 +4014,7 @@ The empty hall was redrawn in ink on 23 December (I421), but the people laid ove
 
 **The fix needs no new painting.** The match drawings already have the same hall drawn empty, with a full house, a thin house, the front rows on their feet and the ropes. The show opens on that: the same ink, size and light as the first match. A thin night looks thin and a sellout stands up.
 
-Home's big-night panel and Load Game keep the older painting behind their words, where it's dim and small. A wider view of the same hall would be a painting job, if the owner wants one.
+Home's big-night panel and Load Game kept the older painting. The owner saw it on Home on 2026-12-26: "This looks like older animation." Version 408 (I542) puts the match drawings' hall there too, so nothing had to be painted.
 
 ### 235. The referee looks like he's from another picture (raised 2026-12-25)
 
@@ -4070,3 +4043,34 @@ The page may be no bigger than 3 MiB, and the salary talks put it 12,438 bytes o
 **Shipped:** in Version 407 (I541), on 2026-12-26.
 
 Picking a later date on the heat curve could take an earlier one's button away. Found in the live check of Version 395.
+
+### 241. What the second Safari playtest found (raised 2026-12-26)
+
+**Shipped:** in Version 408 (I542), on 2026-12-26.
+
+- **Two calls for one finish.** The booker's pick says 15 minutes, and further down the same page he calls for two out of three falls at 20. The number box says 15 under a slider that starts at 20. One call, everywhere on the page.
+- **The Office jumps** back to the road's ticket when a phone player changes Saturday's price.
+- **"Fresh now" beside a repeat penalty.** The feud's age and the match's repeat cost read as a contradiction. Say which is which.
+- **Names broken inside a word** when choosing the Classic's headliner at the Largest text size.
+- **The big-nights setting can't be read** in light mode: cream letters on a white box, about 1.09 to 1. Safari on a Mac draws the box itself too, so it's likely there as well.
+- **One tune goes silent for 7.5 seconds** before its last chord (measured, 2:03 to 2:10 of the file). Close the gap.
+- **The win screen names the wrong feud.** With two payoffs at four stars the headline took the opener, and the main event the player had built for ten weeks was folded under "Other". On a tie, the main event leads.
+- **Two voices at once.** Channel 6's manager was still talking when the hall announcer began. The caption also stayed on the paper after the show was skipped. Seen once.
+- **A cut headline** (the owner's picture of the Inbox, week 9): a new champion's clipping lost the ends of its longest words.
+- **Home's arena** (the owner, 2026-12-26): "This looks like older animation." The matches' own hall goes there and on Load Game.
+
+Left for a clean-up: the older arena painting, its layers and its drawing code are now used only by the `?arena` preview and checks 96, 506 and 729.
+
+### 242. Two openers, one show (raised 2026-12-26)
+
+**Shipped:** in Version 413 (I547), on 2026-12-26.
+
+### 244. The Broadcast Pick is a page (raised 2026-12-26)
+
+**Shipped:** in Version 409 (I543), on 2026-12-26.
+
+The owner, with Channel 6's offers sliding over the Card tab: *"This needs to be a full page, not a slide out page."*
+
+The Office was the same and became a page in Version 390 (I524), and this follows it. It opens from every door as a page of its own, Back returns to the door with your choices kept, the week button names the next thing to do, and a phone works the same way. What the station offers and what each offer does don't change.
+
+**Left as slide-outs** after this: the call, the headliner, plans, goals and a broken finish. Whether any of those should be pages too is a question for the owner.

@@ -15,6 +15,7 @@ import { readRosterHistory, type RosterHistory } from './roster-history';
 import { yearName } from './civil';
 import { validShowBill, type ShowBill } from './bill';
 import { validCard, type PictureCard } from './cards';
+import { CLIPPINGS, NOTES } from './last-line-list';
 import { FEUD_END_HOWS, validPlans, validScripts, type FeudScript, type Plan } from './plans';
 import { validDesk, type PremiseDesk } from './premise';
 import { validFeudDesk, type FeudDesk } from './feud-table';
@@ -268,7 +269,9 @@ function comparable(f: Record<string, unknown>): boolean {
 function checkReport(r: unknown, k: number): void {
   const bad = (what: string) => new Error(`week report ${k + 1} is damaged (${what})`);
   if (!isObj(r)) throw bad('not a report');
-  if (r.crowd !== undefined && (!isArr(r.crowd) || !r.crowd.every(x => isObj(x) && isStr(x.day) && isStr(x.matchId) && isStr(x.line)))) throw bad('crowd');
+  if (r.crowd !== undefined && (!isArr(r.crowd) || !r.crowd.every(x => isObj(x) && isStr(x.day) && isStr(x.matchId) && isStr(x.line) && (x.why === undefined || isStr(x.why))))) throw bad('crowd');
+  // The lines a week's paper ran, by number (I546): the next one may not print them again too soon.
+  if (r.notes !== undefined && !(isArr(r.notes) && r.notes.every((n) => NOTES[Number(n) - 1] !== undefined && typeof n === 'number'))) throw bad('the crowd notes');
   if (r.plans !== undefined && (!isArr(r.plans) || !r.plans.every(x => isObj(x) && isStr(x.text) && typeof x.met === 'boolean' && isStr(x.why)))) throw bad('plans');
   if (r.decisions !== undefined && (!isArr(r.decisions) || !r.decisions.every(x => isObj(x) && isStr(x.text)
     && oneOf(x.go, 'books', 'inbox') && oneOf(x.kind, 'call', 'booker', 'money', 'territory') && (x.bout === undefined || isStr(x.bout))))) throw bad('decisions');
@@ -316,11 +319,13 @@ function checkReport(r: unknown, k: number): void {
     || (it.channel !== undefined && it.channel !== 'tv_letter' && (!isStr(it.channel) || !channels.has(it.channel)))
     || (it.subjects !== undefined && (!isArr(it.subjects) || !it.subjects.every(isStr))) || (it.paper !== undefined && !isPaper(it.paper))) throw bad('an inbox item');
   for (const c of r.cancelled as unknown[]) if (!isStr(c)) throw bad('a cancelled show');
-  for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || !FEUD_END_HOWS.includes(f.how as never)) throw bad('an ended feud');
+  for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || !FEUD_END_HOWS.includes(f.how as never)
+    || (f.clip !== undefined && (typeof f.clip !== 'number' || CLIPPINGS[f.clip - 1] === undefined))) throw bad('an ended feud');
   const kinds: readonly unknown[] = PREMISE_KINDS;
   for (const f of (r.feudsEnded ?? []) as Array<Record<string, unknown>>) if ((f.premise !== undefined && !kinds.includes(f.premise)) || (f.paidOff !== undefined && typeof f.paidOff !== 'boolean')) throw bad('an ended feud\'s premise');
   if (r.premises !== undefined && !(isArr(r.premises) && r.premises.every((x) => isObj(x) && isStr(x.a) && isStr(x.b) && isArr(x.ids) && x.ids.length === 2 && x.ids.every(isStr)
-    && kinds.includes(x.kind) && (x.verdict === 'route' || x.verdict === 'stall' || x.verdict === 'neither') && (x.opened === undefined || x.opened === true) && (x.paidOff === undefined || typeof x.paidOff === 'boolean')))) throw bad('the week\'s premises');
+    && kinds.includes(x.kind) && (x.verdict === 'route' || x.verdict === 'stall' || x.verdict === 'neither') && (x.opened === undefined || x.opened === true) && (x.paidOff === undefined || typeof x.paidOff === 'boolean')
+    && (x.said === undefined || isStr(x.said))))) throw bad('the week\'s premises');
   if (r.title !== undefined && !(isArr(r.title) && r.title.every(isStr))) throw bad('the championship\'s lines');
   if (r.injured !== undefined && !isStr(r.injured)) throw bad('the injury report');
   const c = r.champ;

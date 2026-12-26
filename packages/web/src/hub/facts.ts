@@ -3,7 +3,8 @@ import type { UnderpayFix } from '../underpay-copy';
 import type { RoadCrowd } from '../crowd-scope';
 import type { NewsLine } from '../big-news';
 
-export type View = 'home' | 'card' | 'roster' | 'feuds' | 'circuit' | 'books' | 'inbox' | 'office';
+/** `air` is the broadcast's page (I543): it has no tab, and the Card's is lit while it's open. */
+export type View = 'home' | 'card' | 'roster' | 'feuds' | 'circuit' | 'books' | 'inbox' | 'office' | 'air';
 /** What a panel hosts: the current step's desk, the call, the Office as answered, or a standalone section. */
 export type PanelKey = 'step' | 'call' | 'office' | 'headliner' | 'plans' | 'goals';
 export type StepKind = 'renewal' | 'recovery' | 'owner' | 'cards' | 'broadcast' | 'refusal' | 'run';
@@ -14,6 +15,7 @@ export interface WeekFacts {
   step: StepKind;
   office: OfficeReason | null;          // non-null only when the Office is owed now
   officeShown?: boolean;                // its page is open and nothing on it still needs an answer (I524)
+  airShown?: boolean;                   // the broadcast's page is open on its offers (I543)
   who: string | null;                   // the renewal's or refusal's wrestler, by name
   /** The main event at the cards step and after it; 'mine' = the player's own card (a draft or answer that differs from the proposal, or bouts of their own) without a call. */
   call: 'open' | 'building' | 'called' | 'mine' | 'booker';
@@ -65,7 +67,7 @@ export interface NextAction {
   label: string;
   /** The second line: what pressing does, or where it stops. */
   sub: string | null;
-  id: 'week-answer' | 'week-confirm' | 'week-call' | 'week-card' | 'approve-run' | 'run-week' | 'results-continue' | 'review-continue';
+  id: 'week-answer' | 'week-confirm' | 'week-air' | 'week-call' | 'week-card' | 'approve-run' | 'run-week' | 'results-continue' | 'review-continue';
   act: 'panel' | 'card' | 'approve' | 'run' | 'continue' | 'review' | 'letter';
   panel?: PanelKey;
   /** The Inbox letter it opens (act 'letter'). */
