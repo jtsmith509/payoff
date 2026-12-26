@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { farewell, money } from '../src/farewell';
 import type { Save } from '../src/save';
-import { packWeek, unpackWeek, reviewClippings, type YearReview } from '../src/year';
+import { packWeek, unpackWeek, recordWeek, reviewClippings, type YearReview } from '../src/year';
 import type { WeekReport } from '../src/report';
 
 const bill = (year: number): WeekReport => ({
@@ -47,7 +47,8 @@ describe('the last edition', () => {
     const { world } = career([bill(0)]);
     const closing = { ...world, promotion: { ...world.promotion!, roster: ['b'] },
       wrestlers: { b: { name: 'Quinn' } as typeof world.wrestlers[string] } };
-    const review = { first: 1, last: 51, improved: { name: 'Quinn', to: 58, bouts: 21 }, growthTrue: { b: [41.5, 1] } } as YearReview;
+    const review: YearReview = { ...recordWeek(undefined, bill(0)), profit: null, prestige: null,
+      improved: { name: 'Quinn', to: 58, bouts: 21 }, growthTrue: { b: [41.5, 1] } };
     expect(reviewClippings(review, closing, [], () => 50, () => [])).toEqual([
       ['Most improved · before and after', 'Quinn · 41.5 → 50.0'],
     ]);
@@ -56,7 +57,8 @@ describe('the last edition', () => {
   it('takes the December clipping and lineage from this year and ignores the obsolete estimated start', () => {
     const r = { ...bill(0), champ: { kind: 'new' as const, name: 'Quinn', title: 'Belt' } };
     const g = career([r]);
-    const review = { first: 1, last: 51, improved: { name: 'Quinn', from: 2, to: 4, bouts: 21 } } as YearReview;
+    const review: YearReview = { ...recordWeek(undefined, bill(0)), profit: null, prestige: null,
+      improved: { name: 'Quinn', from: 2, to: 4, bouts: 21 } };
     const clipping = reviewClippings(review, g.world, [r, bill(1)], () => 99, x => ['The bill for ' + x.week]);
     expect(clipping).toEqual([['The title', 'Dec. 20 · Quinn'], ['December’s clipping', 'The bill for 51']]);
   });
