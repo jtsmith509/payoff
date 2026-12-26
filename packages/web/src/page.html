@@ -1498,9 +1498,21 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   #roster-board:has(.outlook) .outlook { max-width: 9em; }
   #roster-board:has(.outlook) .roster-style { max-width: 8em; }
 }
-@container (width < 620px) {
-  #roster-board .outlook, #roster-board .roster-style { display: none; }
+@container (width < 720px) {
+  :root[data-text=largest] #roster-board .outlook, #roster-board:has(#roster-board-sort-division) .outlook { display: none; }
+}
+@container (width < 680px) {
+  #roster-board:has(.outlook) :is(.outlook,.roster-style,.th-word) { display: none; }
   #roster-board:has(.outlook) .icw { display: inline-flex; }
+}
+@container (width < 560px) {
+  #roster-board:has(.outlook) :is(table,thead,tbody) { display: block; }
+  #roster-board:has(.outlook) tr { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); align-items: center; border-bottom: 1px solid var(--line); }
+  #roster-board:has(.outlook) tr > * { text-align: center; padding: 1px 0; border: 0; }
+  #roster-board:has(.outlook) tr > :first-child { grid-column: 1 / 5; text-align: left; min-width: 0; }
+  #roster-board:has(.outlook) tr > .tick-cell { grid-area: 1 / 5; justify-self: center; }
+  #roster-board:has(.outlook) tr > :nth-child(3):not(.drawing-power) { grid-column: 1 / -1; text-align: left; }
+  #roster-board:has(.outlook) .tw-cell { flex-wrap: wrap !important; }
 }
 @media (min-width: 1420px) {
   .talent-split:has(.deal-year) { grid-template-columns: minmax(0,1fr) 372px; }
@@ -1549,7 +1561,7 @@ aside.talent-side:has(.roster-overview) { background: none; border: 0; padding: 
   .roster-shape { gap: 4px; }
   .roster-shape .pt svg { width: 26px; height: 26px; }
   .compare-photo { height: 80px; }
-  .talent .pr-title .tw-cell { flex-wrap: wrap !important; }
+  #roster-board .pr-title .tw-cell { flex-wrap: wrap !important; }
 }
 .talent-table { min-width: 0; }
 .talent-side { display: grid; gap: 10px; align-content: start; }

@@ -147,7 +147,7 @@ export function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArr
           onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && list && !list.hidden) { e.preventDefault(); e.stopPropagation(); closeRowMenus(null, true); return; } pickable?.onkeydown(e); } },
           h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
           list,
-          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, /^(Ring|Talk|Look|Pot|Grade|Face|Heel) /.test(b.text) ? gradeWords(b.text) : b.text, b.crowd ? [' ', powerMark(b.crowd)] : null)])) : null,
+          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, (id === 'roster-board' || id === 'free-agents') && /^(Ring|Talk|Look|Pot|Grade|Face|Heel) /.test(b.text) ? gradeWords(b.text) : b.text, b.crowd ? [' ', powerMark(b.crowd)] : null)])) : null,
           ((n) => (n === null || n === undefined || n === '' ? null : h('div', { class: 'pr-note' }, n)))(phone.note?.(r)),
           opts.fold?.(r) ?? null);
       })));

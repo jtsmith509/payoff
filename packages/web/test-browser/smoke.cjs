@@ -39476,7 +39476,7 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await fresh(browser), bad = [];
     await scratchRun(page, { seed: 3 });
     await page.click('#tab-roster');
-    for (const [w, h] of [[320,568],[390,844],[430,880],[640,360],[700,900],[820,1000],[1100,900],[1656,930]]) {
+    for (const [w, h] of [[320,568],[390,844],[430,880],[640,360],[700,900],[820,1000],[1024,800],[1100,900],[1656,930]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(120);
       for (const theme of ['light', 'dark']) for (const text of ['standard', 'largest']) {
@@ -39487,6 +39487,13 @@ async function webkitOffice(browser) {
             const wrong = [...document.querySelectorAll('.deal-year, .roster-overview, .compare-heads b, #roster-board .scroll, .tw-ring button, .roster-tick, .roster-shape')].filter(e =>
               e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > window.innerWidth + 1).map(e => e.className);
             if (document.documentElement.scrollWidth > window.innerWidth || !document.querySelector(n ? '.compare-heads' : '.roster-shape')) wrong.push('page');
+            const compare = document.getElementById('roster-board-view-compare');
+            if (compare) {
+              compare.click();
+              const wrap = document.querySelector('#roster-board .scroll');
+              if (!wrap || wrap.scrollWidth > wrap.clientWidth + 1 || document.documentElement.scrollWidth > window.innerWidth) wrong.push('Compare');
+              document.getElementById('roster-board-view-rows').click();
+            }
             document.getElementById('compare-clear')?.click();
             return wrong;
           }, n);

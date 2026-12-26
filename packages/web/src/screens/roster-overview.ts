@@ -46,23 +46,28 @@ function leaders(rows: RosterRow[]) {
   }));
 }
 
+function dealDate(week: number) {
+  const date = saturdayOf(week);
+  return date.getUTCFullYear() === saturdayOf(board.game!.world.week + 1).getUTCFullYear() ? dateShort(date) : dateLong(date);
+}
+
 function dealYear(ranked: RosterRow[]) {
   const deals = ranked.filter(x => x.r.deal).sort((a, b) => a.r.deal!.endsWeek - b.r.deal!.endsWeek);
   if (!deals.length) return null;
   const now = board.game!.world.week + 1, first = deals[0]!.r.deal!.endsWeek;
   const start = Math.min(now, first), end = Math.max(start + 51, deals.at(-1)!.r.deal!.endsWeek);
-  const date = (w: number) => saturdayOf(w).getUTCFullYear() === saturdayOf(now).getUTCFullYear() ? dateShort(saturdayOf(w)) : dateLong(saturdayOf(w));
   const next = deals.filter(x => x.r.deal!.endsWeek === first);
-  const due = listNames(next.map(x => x.name)) + (next.length === 1 ? ' comes' : ' come') + ' up for renewal on ' + date(first);
+  const due = listNames(next.map(x => x.name)) + (next.length === 1 ? ' comes' : ' come') + ' up for renewal on ' + dealDate(first);
   const big = deals.find(x => ranked.indexOf(x) < 3 && calendarWeek(x.r.deal!.endsWeek).isBigShowWeek);
-  const note = calendarWeek(first).isBigShowWeek ? ', the day of a big show' : big ? `, and ${big.name} on a big show date, ${date(big.r.deal!.endsWeek)}` : '';
+  const note = calendarWeek(first).isBigShowWeek ? ', the day of a big show' : big ? `, and ${big.name} on a big show date, ${dealDate(big.r.deal!.endsWeek)}` : '';
   const summary = due + note + '.';
   const caption = h('span', { id: 'next-deal', 'aria-live': 'polite' }, summary);
   const count = Math.min(3, ranked.length);
   const months = [];
   for (let w = start; w <= end; w++) {
     const m = saturdayOf(w).getUTCMonth();
-    if (w === start || m !== saturdayOf(w - 1).getUTCMonth()) {
+    // A short first month would put two labels on top of each other.
+    if (w === start ? m === saturdayOf(w + 2).getUTCMonth() : m !== saturdayOf(w - 1).getUTCMonth()) {
       const name = MONTH_NAMES[m]!;
       months.push(h('span', { style: `grid-column:${w - start + 1}`, title: name }, name[0], h('span', {}, name.slice(1, 3))));
     }
@@ -110,7 +115,7 @@ function comparison(picks: RosterRow[], clear: () => void) {
       Object.entries(skills).map(([label, key]) => line(label, r => bandIndex(r.est[key]), r => coloredGrade(r.est[key]))),
       line('Age', r => r.age, r => r.age ?? '—', true),
       line('Weekly guarantee', r => r.deal && Math.round(r.deal.guarantee / 100), r => r.deal ? dollars(r.deal.guarantee) : '—', true),
-      line('Deal ends', r => r.deal?.endsWeek, r => r.deal ? (saturdayOf(r.deal.endsWeek).getUTCFullYear() === saturdayOf(board.game!.world.week + 1).getUTCFullYear() ? dateShort : dateLong)(saturdayOf(r.deal.endsWeek)) : '—')),
+      line('Deal ends', r => r.deal?.endsWeek, r => r.deal ? dealDate(r.deal.endsWeek) : '—')),
     h('button', { class: 'secondary', id: 'compare-clear', onclick: clear }, 'Put them back'));
 }
 
