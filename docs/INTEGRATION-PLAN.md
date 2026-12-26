@@ -256,7 +256,9 @@ The release owner edits this table. Everyone else reads it.
 | Streets in the right season (BACKLOG 220) | 411 | I545 | 2200–2209 |
 | The paper's last lines (129) · **shipped** | 412 | I546 | 2210–2219 |
 | The show remembers (242) · **shipped** | 413 | I547 | 2220–2229 |
-| Next free | 414 | I548 | 2230 onward |
+| What a skeptic said about the paper (BACKLOG 245) | 414 | I548 | 2230–2239 |
+| The paper, the radio and Channel 6 (BACKLOG 237) | 415 | I549 | 2240–2249 |
+| Next free | 416 | I550 | 2250 onward |
 
 ## Shared files
 

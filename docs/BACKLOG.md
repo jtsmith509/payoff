@@ -672,7 +672,7 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 
 ### 237. The paper, the radio and Channel 6 as places with people in them (raised 2026-12-25)
 
-**Status:** the owner: *"We need to make sure the local TV, radio station and newspaper feel like they have an identity."* One design covering all three, for the owner's yes before anything is built. **Drawn on 2026-12-26** (`design/paper-radio-tv/`): names, marks, how each talks about the same week, and what moves each opinion, measured over sixteen careers. Waiting for the yes.
+**Status:** the owner: *"We need to make sure the local TV, radio station and newspaper feel like they have an identity."* One design covering all three. **Drawn on 2026-12-26** (`design/paper-radio-tv/`): names, marks, how each talks about the same week, and what moves each opinion, measured over sixteen careers. **The owner said yes the same day:** keep all the people, opinions change only how they talk, and build now with the voices recorded in January (229). In hand as Version 415 (I549); the owner sees pictures before it goes live.
 
 **Today:** the Courier's editor has a written voice (VOICES.md, 129) and no name or face. Channel 6's manager counts telephone calls and worries about the sponsor. The radio has a few lines between songs and nothing else.
 
@@ -695,6 +695,24 @@ One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUIN
 There was one. When the letter was built (Version 244, I377) it asked a single question, pay them all or don't, and one sheet kept a busy desk short. Since Version 389 each man has his own answer: pay, offer, turn him down or leave it. Two men's talks on one sheet of paper is now the harder way to read it.
 
 **Proposed:** one letter for each wrestler, signed by him, in his own words. Answering one opens the next by itself, so three letters take no longer than one did. What each answer does stays exactly as it is. Letters already on a saved desk stay as they were sent.
+
+### 245. What a skeptic said about the paper (raised 2026-12-26)
+
+**Status:** in hand as Version 414 (I548). The owner sees the reworded lines before it goes live. The owner had Gemini read twelve weeks of the Courier as somebody who dislikes AI-coded games.
+
+Each complaint was counted over sixteen careers of two years before anything was changed.
+
+**Right, and common:**
+- Crowd notes said nobody knew a man who had headlined that same hall within eight weeks: 223 of 2,060.
+- One clipping in five (112 of 562) was about the same two people as that week's front page.
+- 367 notes about a winning or losing run gave no cause in the plain line under them.
+- The same joke came back within eight weeks 132 times, because stories, clippings and notes each kept their own memory.
+- A quarter of the notes had the same shape, a crowd busy with something else until he came out.
+- A few lines didn't hold up: people in their seats arguing about parking, a ticket taker who didn't know who was on.
+
+**Wrong:** the win counts it doubted are right. The paper never mentioned the draws, so they didn't seem to add up. It will now.
+
+**Staying as it is:** the approved voice (VOICES.md), short front pages and dry endings, and the critic's stars, which are the game's own measure. They'll be written in words, and Version 415 gives the critic a name.
 
 ## Long term
 
