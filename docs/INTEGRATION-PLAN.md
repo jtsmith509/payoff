@@ -249,7 +249,8 @@ The release owner edits this table. Everyone else reads it.
 | The game's code travels squeezed (BACKLOG 238) · **shipped** | 404 | I538 | 2130–2139 |
 | Your card, as the town sees it (BACKLOG 232) | 405 | I539 | 2140–2149 |
 | The promoter's desk, painted (BACKLOG 230) | 406 | I540 | 2150–2159 |
-| Next free | 407 | I541 | 2160 onward |
+| Every date on Start a feud (BACKLOG 240) · **shipped** | 407 | I541 | 2160–2169 |
+| Next free | 408 | I542 | 2170 onward |
 
 ## Shared files
 

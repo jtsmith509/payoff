@@ -3629,12 +3629,19 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .nf-week { position: absolute; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; }
 .nf-heat { position: absolute; font: 900 26px/1 var(--display); transform: translate(calc(-100% - 12px), -100%); text-shadow: 0 0 5px var(--surface), 0 0 5px var(--surface), 0 0 8px var(--surface); }
 .nf-heat::after { content: ''; position: absolute; left: calc(100% + 4px); top: calc(100% - 8px); width: 16px; height: 16px; border: 3px solid var(--surface); border-radius: 50%; background: var(--accent); box-sizing: border-box; }
+.nf-heat.falling { transform: translate(12px, -100%); } .nf-heat.falling::after { left: -20px; }
+.nf-curve { container: curve / inline-size; }
 .nf-dates { position: relative; height: calc(52px * var(--type-scale, 1)); margin: 6px 40px 0 26px; }
 .nf-dates.plain { display: flex; flex-wrap: wrap; gap: 8px; height: auto; margin: 0; }
 .nf-date { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 76px; min-height: 44px; padding: 3px 8px; border: 1px solid transparent; border-radius: 0; background: none; color: var(--muted); font: 14px/1.2 var(--body); white-space: nowrap; box-shadow: none; }
 .nf-dates:not(.plain) .nf-date { position: absolute; top: 0; transform: translateX(-50%); }
 .nf-date b { font-weight: 700; } button.nf-date { border-color: var(--line-2); color: var(--ink-2); } button.nf-date:hover { border-color: var(--accent); }
 .nf button.nf-date[aria-pressed="true"] { border-color: var(--accent); background: #2c2413; color: var(--accent-text); box-shadow: none; }
+@container curve (max-width: 600px) {
+  .nf-dates.tight { display: flex; flex-wrap: wrap; gap: 8px; height: auto; margin: 8px 0 0; }
+  .nf-dates.tight .nf-date { position: static; transform: none; }
+}
+.nf-plot + .nf-dates.plain { margin-top: 8px; }
 .nf-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; background: #121a33; }
 .nf-start p { flex: 1 1 260px; font: 17px/1.4 var(--serif); } .nf-start p b { font: 700 15px/1.4 var(--body); }
 .nf-start .primary { flex: none; min-height: 48px; padding: 8px 18px; font: 900 20px/1.1 var(--display); text-transform: uppercase; }
