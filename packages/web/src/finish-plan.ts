@@ -23,7 +23,13 @@ export interface Painting {
 }
 export interface Head { file: string; src: Rect; chin: [number, number]; crown: [number, number]; skin: string; mask?: string; side?: 'a' | 'b'; /** The skin tone an inked head was painted in. */ tone?: string }
 /** Each side has its own drawing. Keep the portrait's skin and mask swatches on either side. */
-export const inkHead = (head: Head, ink: FlashHead, side: 'a' | 'b'): Head => ({ ...head, ...ink, src: ink.src[side], side });
+export const inkHead = (head: Head, { strain, ...ink }: FlashHead, side: 'a' | 'b', straining = false): Head =>
+  ({ ...head, ...ink, ...(straining && strain ? { file: strain } : {}), src: ink.src[side], side });
+/**
+ * Who strains in a drawing (I536): the one in trouble or beaten, who is always `b`, and both in a tie-up or a bout called
+ * off. A portrait that smiles would otherwise grin in a chokehold. The man on top keeps his own face.
+ */
+export const strains = (id: string, side: 'a' | 'b'): boolean => side === 'b' || /^(lockup|called_off)/.test(id);
 export interface FinishIndex { version: 1; size: [720, 432]; paintings: Record<string, Painting | { same: string; hit: number }>; heads: Record<string, Head> }
 
 export interface Fighter { id: string; build: Build; head: string /* portrait stem */; trunks: string /* hex */ }
@@ -94,7 +100,7 @@ function paint(r: Resolved, input: FinishInput, who: { a: Dressed; b: Dressed },
     if (f.skin) { steps.push({ op: 'layer', layer: f.skin }); steps.push({ op: 'tint', layer: f.skin, colour: d.head.skin, skin: true }); }
     if (f.trunks) { steps.push({ op: 'layer', layer: f.trunks }); steps.push({ op: 'tint', layer: f.trunks, colour: d.trunks }); }
     steps.push({ op: 'head', place: f.head, ...(d.strip
-      ? { head: inkHead(d.head, d.strip, s), inkRotate: inkTurn(p.id, s, d.fighter.build, f.head.rotate), fallback: d.head }
+      ? { head: inkHead(d.head, d.strip, s, strains(p.id, s)), inkRotate: inkTurn(p.id, s, d.fighter.build, f.head.rotate), fallback: d.head }
       : { head: d.head }) });
     if (f.over) steps.push({ op: 'layer', layer: f.over });
     if (f.overSkin) { steps.push({ op: 'layer', layer: f.overSkin }); steps.push({ op: 'tint', layer: f.overSkin, colour: tone.head.skin, skin: true }); }
@@ -118,7 +124,6 @@ export function planFinish(input: FinishInput, index: FinishIndex, ink?: FlashIn
     const head = index.heads[f.head];
     if (!head) return `no head for ${f.head}`;
     const strip = ink?.[f.head];
-    if (strip) strips.set(strip.file, head.file);
     return { fighter: f, head, trunks: head.mask ?? f.trunks, ...(strip ? { strip } : {}) };
   };
   const a = dress(input.a);
@@ -137,7 +142,10 @@ export function planFinish(input: FinishInput, index: FinishIndex, ink?: FlashIn
     plans.push(plan);
   }
   const files = new Set<string>();
-  for (const p of plans) filesOf(p.steps, files);
+  for (const p of plans) {
+    filesOf(p.steps, files);
+    for (const s of p.steps) if (s.op === 'head' && s.fallback) strips.set(s.head.file, s.fallback.file);
+  }
   return { ok: true, files: [...files], strips: Array.from(strips, ([file, fallback]) => ({ file, fallback })), moment: plans[0]!, result: plans[1]! };
 }
 

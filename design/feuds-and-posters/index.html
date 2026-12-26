@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payoff: feuds and posters, drawn</title>
+<meta name="claude:search" content="A clickable sketch of two pages of Payoff, a 1950s wrestling-promotion game: the Feuds tab with each feud as a face-off, a brass heat gauge and its road to the last match; and Home with the finished card as a wall poster, window cards for the road towns and the promoter's own notes.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<nav class="steps" aria-label="What to look at">
+  <b>Feuds</b><button data-v="feuds:14">Three running</button><button data-v="feuds:8">Five running</button><button data-v="feuds:none">Nobody</button>
+  <b>Home</b><button data-v="home:8">Big show week</button><button data-v="home:14">Road week</button>
+  <span class="lvs" role="group" aria-label="Level"><button data-lv="veteran">Veteran</button><button data-lv="champion">Champion</button></span>
+</nav>
+<main>
+  <section class="view" id="v-feuds" aria-label="Feuds"></section>
+  <section class="view" id="v-home" aria-label="Home"></section>
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="feuds.js"></script>
+<script src="home.js"></script>
+</body>
+</html>
