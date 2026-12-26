@@ -593,7 +593,7 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 204. The television studio (raised 2026-12-24)
 
-**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): a place you visit, with the cameras still going to the halls. Version 397 (I531, checks 2060–2069).
+**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): a place you visit, with the cameras still going to the halls. Version 397 (I531, checks 2060–2069), written up for Codex as [Q132](queue/Q132-the-television-studio.md).
 
 **What's wrong today:** a broadcast is a choice at a desk and a letter from the station. The only picture is a couple at home watching a set. Nobody sees a camera, the lights, the man in the booth, or a wrestler finding out the red light is on.
 
@@ -611,7 +611,7 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 
 ### 208. What a loss does to Drawing Power (raised 2026-12-24)
 
-**Status:** studied, and the proposal is **approved** (D254): Version 380 (I514, checks 1830–1839). The owner: "Does it make sense that Drawing Power is always an inverse relationship between winner and loser? … In real life, it seems like most matches will increase the drawing power of the loser, even at least a little. … There are circumstances, like a monster heel getting beaten cleanly by a low ranked face, that should result in lower star power. But it needs to be dynamic across a range of variables."
+**Status:** studied, and the proposal is **approved** (D254): Version 380 (I514, checks 1830–1839), written up for Codex as [Q135](queue/Q135-what-a-loss-does.md). The owner: "Does it make sense that Drawing Power is always an inverse relationship between winner and loser? … In real life, it seems like most matches will increase the drawing power of the loser, even at least a little. … There are circumstances, like a monster heel getting beaten cleanly by a low ranked face, that should result in lower star power. But it needs to be dynamic across a range of variables."
 
 **What happens now** (24 careers, two years each, 52,605 losses):
 
@@ -635,7 +635,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 220. Streets in the right season (raised 2026-12-25)
 
-**Status:** the art is in (2026-12-26): [three streets, with Channel 6's building](../design/seasons-and-a-station/README.md), painted as [Q126](queue/reports/Q126.md). The month still has to pick the street. What Version 384 (215) left.
+**Status:** the art is in (2026-12-26): [three streets, with Channel 6's building](../design/seasons-and-a-station/README.md), painted as [Q126](queue/reports/Q126.md). The month still has to pick the street: Version 411 (I545, checks 2200–2209), written up for Codex as [Q134](queue/Q134-streets-in-season.md). What Version 384 (215) left.
 
 For the build: the new streets have blank signs, while today's five carry painted lettering, so the page sets the type itself on the new ones. The closer pictures of the halls keep the weather they were painted in, so the Armory has snow in every month; a street in June above a hall in snow would be a new fault, and both need the same season. The station's cut-out and its place on the map are for Version 393, and its wide view for 397; both are measured in the design's README.
 
@@ -650,21 +650,6 @@ The owner: *"Could the game use background sound effects during page or screen t
 - Short and quiet, and from the place you're in: a drawer opening on the Books, a letter sliding out in the Inbox, a rubber stamp when you sign somebody, tires on the road between towns, a low room tone under the music.
 - Two or three takes of each, so none of them wears thin. As easy to turn off as the music.
 - Some can be cut from the recordings we have; the others need a short recording prompt for the owner.
-
-### 225. The Feuds tab, in pictures (raised 2026-12-25)
-
-**Status:** **approved as drawn** (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 398 (I532, checks 2070–2079). The owner, with a screenshot of the tab in week three: "Are we planning a UI/UX/visuals upgrade on the Feuds tab? If not, we need to. It's another example of the spreadsheet type style I want to move away from." *Start a feud* (201) is the other half of this tab and is approved, so the two should look like one place.
-
-**What's wrong today** (week three, four feuds, a wide window):
-
-- The feuds are the best stories in the game, and the page is a table of eight columns. The faces are two overlapping circles about the size of a thumbnail.
-- It never says what a feud is about. One row names its story (*Cut Him Down to Size*); the other three say only who labelled them: *The booker's*, *Grown*.
-- Two columns say the same thing on every row: *First eligible Feb. 23* and *Stale by December*. A column that can't tell two feuds apart isn't helping anybody choose.
-- *Built* is a bar with a green tick and a red tick that nothing on the page explains.
-- *Book this feud* is on every row, including the two that are already on this week's card.
-- The bottom half of the page is empty.
-
-**To draw:** each feud as a face-off with both portraits large; one line for what it's about and one for what happened last; the heat as something you can feel rising or cooling; where it is on the road from its first match to its payoff, with the dates; and the one thing worth doing about it this week. The hottest feud leads. The table stays one press away, for a career with a dozen of them, with its search and filters. On Champion it must show no forecast.
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
@@ -733,7 +718,7 @@ The layout stays (387): the blotter, the open paper, the spike, the folder, the 
 
 ### 232. Your card, as the town sees it (raised 2026-12-25)
 
-**Status:** **approved as drawn** (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 405 (I539, checks 2140–2149).
+**Status:** **approved as drawn** (D258, [design/feuds-and-posters](../design/feuds-and-posters/README.md)), as Version 405 (I539, checks 2140–2149), written up for Codex as [Q133](queue/Q133-home-as-posters.md).
 
 The owner, on Home in a big-show week with the card set and not yet run: *"Shouldn't we be using in universe artifacts like posters, announcements, etc. here?"*
 
@@ -780,6 +765,24 @@ One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUIN
 ### 242. Two openers, one show (raised 2026-12-26)
 
 **Status:** open. From the same playtest (Q130). A heel lost the opener in October and again in December, to two different men, and the match show drew the same punch, the same comeback from one knee and the same raised hand both times. *"I'd like the second one to win by doing something Crane couldn't."* Remember what each wrestler's last shows used, and don't repeat a sequence for the same man while another fits.
+
+### 243. A raise letter from each wrestler (raised 2026-12-26)
+
+**Status:** waiting for the owner's yes. The owner, on a letter from *The dressing room* that asked for two men's raises at once: *"Is there any reason why these should be combined?"*
+
+There was one. When the letter was built (Version 244, I377) it asked a single question, pay them all or don't, and one sheet kept a busy desk short. Since Version 389 each man has his own answer: pay, offer, turn him down or leave it. Two men's talks on one sheet of paper is now the harder way to read it.
+
+**Proposed:** one letter for each wrestler, signed by him, in his own words. Answering one opens the next by itself, so three letters take no longer than one did. What each answer does stays exactly as it is. Letters already on a saved desk stay as they were sent.
+
+### 244. The Broadcast Pick is a page (raised 2026-12-26)
+
+**Status:** in hand, Version 409 (I543, checks 2180–2189).
+
+The owner, with Channel 6's offers sliding over the Card tab: *"This needs to be a full page, not a slide out page."*
+
+The Office was the same and became a page in Version 390 (I524), and this follows it. It opens from every door as a page of its own, Back returns to the door with your choices kept, the week button names the next thing to do, and a phone works the same way. What the station offers and what each offer does don't change.
+
+**Left as slide-outs** after this: the call, the headliner, plans, goals and a broken finish. Whether any of those should be pages too is a question for the owner.
 
 ## Long term
 
@@ -3982,6 +3985,21 @@ Today the only limit is the game's own 75 points (one point is 1% of the gate on
 - **A cap set below what's already promised** cancels nobody's deal. The screens say how far over it is, and nothing more can be promised until it's back under.
 - **The booker keeps to it** when he runs the Office for you or plays ahead.
 - It never looks at revenue or profit, and it doesn't cover weekly guarantees, which are dollars and not a share of the gate.
+
+### 225. The Feuds tab, in pictures (raised 2026-12-25)
+
+**Shipped:** in Version 398 (I532), on 2026-12-26.
+
+**What's wrong today** (week three, four feuds, a wide window):
+
+- The feuds are the best stories in the game, and the page is a table of eight columns. The faces are two overlapping circles about the size of a thumbnail.
+- It never says what a feud is about. One row names its story (*Cut Him Down to Size*); the other three say only who labelled them: *The booker's*, *Grown*.
+- Two columns say the same thing on every row: *First eligible Feb. 23* and *Stale by December*. A column that can't tell two feuds apart isn't helping anybody choose.
+- *Built* is a bar with a green tick and a red tick that nothing on the page explains.
+- *Book this feud* is on every row, including the two that are already on this week's card.
+- The bottom half of the page is empty.
+
+**To draw:** each feud as a face-off with both portraits large; one line for what it's about and one for what happened last; the heat as something you can feel rising or cooling; where it is on the road from its first match to its payoff, with the dates; and the one thing worth doing about it this week. The hottest feud leads. The table stays one press away, for a career with a dozen of them, with its search and filters. On Champion it must show no forecast.
 
 ### 228. What the Safari playtest found (raised 2026-12-25)
 
