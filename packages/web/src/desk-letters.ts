@@ -4,8 +4,8 @@
  */
 import type { Paper } from '@payoff/media';
 import type { DealTerms, RefusalResponse, RenewalAnswer, StoryWindow } from '@payoff/engine';
+import { WEASEL } from './raise-letters';
 import { raiseStamp, type RaiseSaid } from './raise-desk';
-import { fewWords } from './saturday-lead';
 
 export type LetterKind = 'renewal' | 'refusal' | 'underpaid' | 'prices' | 'belt' | 'proposal' | 'station';
 
@@ -40,9 +40,9 @@ export interface DeskInput {
     /** Salary talks (D253): the last price named on this letter, and the stamp that says how they ended. */
     last?: { pay: string; points: string }; stamp?: string }>;
   refusals: ReadonlyArray<{ key: string; name: string; answer: RefusalResponse | null; pending: boolean }>;
-  /** `sent`: the letter went back signed this week, whoever was left out of it. */
-  underpaid: ReadonlyArray<{ key: string; sent?: boolean; names: ReadonlyArray<{ id: string; name: string; raisable: boolean; raised: boolean; said?: RaiseFacts;
-    /** Salary talks (D257): how his own answer stands, with the deal when he signed for less than he asked. */ answer?: RaiseSaid; signed?: DealTerms }> }>;
+  /** A letter from each wrestler who wants a raise (I544), in his own `words`. */
+  underpaid: ReadonlyArray<{ key: string; id: string; name: string; raisable: boolean; raised: boolean; words?: string;
+    /** Salary talks (D257): how his answer stands, with the deal when he signed for less than he asked. */ answer?: RaiseSaid; signed?: DealTerms }>;
   prices: { key: 'prices'; was: string; now: string; kept: boolean; changed: boolean } | null;
 }
 
@@ -97,18 +97,9 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
     out.push({ key: r.key, kind: 'refusal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
   }
   for (const u of x.underpaid) {
-    const paper = complaintPaper(x.date, u.names.map((n) => n.name), u.names[0]?.said);
-    const own = u.names.filter((n) => n.raisable && n.answer !== undefined);
-    if (own.length) {
-      // Each man has an answer of his own: nothing goes on the spike while one of them is still waiting to hear.
-      const said = own.filter((n) => n.answer).length, open = own.some((n) => n.answer === 'named' || (n.answer === null && !(u.sent && said))), usd = money ?? ((c: number) => `$${Math.round(c / 100)}`);
-      out.push({ key: u.key, kind: 'underpaid', paper, waiting: open, owed: false, stamp: open ? null : raiseStamp(own.map((n) => n.answer ?? null), usd, own.length === 1 ? own[0]!.signed : undefined) });
-      continue;
-    }
-    const raised = u.names.filter((n) => n.raised).length;
-    const waiting = u.names.some((n) => n.raisable && !n.raised) && !(u.sent && raised > 0);
-    const stamp = waiting || !raised ? null : raised === u.names.length ? replyStamp('underpaid', 'raised') : `${raised} RAISED`;
-    out.push({ key: u.key, kind: 'underpaid', paper, waiting, owed: false, stamp });
+    // Under salary talks he can be told four things; without them the raise is given or it isn't.
+    const stamp = !u.raisable ? null : u.answer !== undefined ? raiseStamp(u.answer, money ?? ((c) => `$${Math.round(c / 100)}`), u.signed) : u.raised ? replyStamp('underpaid', 'raised') : null;
+    out.push({ key: u.key, kind: 'underpaid', paper: complaintPaper(x.date, [u.name], u.words), waiting: u.raisable && !stamp, owed: false, stamp });
   }
   if (x.prices) {
     const p = x.prices;
@@ -119,25 +110,15 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
   return out;
 }
 
-/** What somebody asking for more can point to (I516): the belt, their last four weeks here, and the month the pay fell behind ('' when it's recent). */
-export interface RaiseFacts { champ: boolean; mains: number; nights: number; since: string }
-const RAISE = { MAINS: 4, NIGHTS: 8 };
-function raiseReason(x: RaiseFacts | undefined): string {
-  if (!x) return 'I want a raise.';
-  const why = x.champ ? "I carry the belt, and I'm paid like I carry the bags."
-    : x.mains >= RAISE.MAINS ? `I've been in your main event ${fewWords(x.mains)} nights in the last four weeks. I want to be paid for it.`
-    : x.nights >= RAISE.NIGHTS ? `I worked ${fewWords(x.nights)} nights for you in the last four weeks. I want a raise.` : 'I want a raise.';
-  return x.since ? `${why} I've been waiting on one since ${x.since}.` : why;
-}
-
-/** The words on the dated paper do not change when the reply goes in. */
-export function complaintPaper(date: string, names: readonly string[], said?: RaiseFacts): Paper {
+/** What every wrestler's raise letter is about. */
+export const ABOUT_PAY = 'About my pay';
+/** The words on the dated paper do not change when the reply goes in. More than one name: a letter sent before each wrote his own (I544). */
+export function complaintPaper(date: string, names: readonly string[], said = names[0] === 'The Weasel' ? WEASEL : 'I want a raise.'): Paper {
   const many = names.length > 1;
   const from = many ? 'The dressing room' : names[0]!;
-  const body = many ? `${listOf(names)} are working below the going rate.`
-    : from === 'The Weasel' ? 'You know what I draw. I want a raise.' : raiseReason(said);
+  const body = many ? `${listOf(names)} are working below the going rate.` : said;
   return {
-    kind: 'letter', date, subject: many ? 'About our pay' : 'About my pay', from,
+    kind: 'letter', date, subject: many ? 'About our pay' : ABOUT_PAY, from,
     letterhead: { name: '', sub: '', address: '' }, inside: [], salutation: many ? '' : 'Boss,',
     paragraphs: [body], close: '', signature: from, signer: '', title: '', initials: '',
   };

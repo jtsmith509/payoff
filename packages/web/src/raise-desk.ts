@@ -6,6 +6,7 @@
 import { raiseProblem, under, type Cents, type DealTerms, type RaiseAnswer, type RaiseTalk } from '@payoff/engine';
 import { pickIndex } from '@payoff/media';
 import type { HelpSection } from './help-copy';
+import { fewWords } from './saturday-lead';
 
 interface Moves { readonly raises?: readonly string[]; readonly raiseTalks?: readonly RaiseAnswer[] }
 interface Pronouns { readonly he: string; readonly him: string; readonly his: string; readonly He: string; readonly His: string }
@@ -47,15 +48,11 @@ export function takenBack(o: Moves, ids: readonly string[]): { raises: string[];
 }
 export const withoutRelease = (talks: readonly RaiseAnswer[] | undefined, released: readonly string[]): RaiseAnswer[] => (talks ?? []).filter((a) => !released.includes(a.id));
 
-/** The stamp once every answer that's in is in. Null while nothing has been said. */
-export function raiseStamp(said: readonly RaiseSaid[], dollars: Money, deal?: DealTerms): string | null {
-  if (said.length === 1) {
-    const [s] = said;
-    return s === 'paid' ? 'RAISED' : s === 'signed' ? `SIGNED${deal ? ` · ${dollars(deal.guarantee)}` : ''}` : s === 'no' ? 'NO RAISE' : s === 'torn' ? 'TURNED DOWN' : null;
-  }
-  const up = said.filter((s) => s === 'paid' || s === 'signed').length, no = said.filter((s) => s === 'no' || s === 'torn').length;
-  return up || no ? [up ? `${up} RAISED` : '', no ? `${no} NO` : ''].filter(Boolean).join(' · ') : null;
-}
+/** Everybody's raises at once, by how many there are. */
+export const everyRaise = (n: number): string => (n === 2 ? 'both' : `all ${fewWords(n)}`);
+/** The stamp his letter goes back with. Null while he's waiting to hear, or waiting on you with a last price. */
+export const raiseStamp = (s: RaiseSaid, dollars: Money, deal?: DealTerms): string | null =>
+  s === 'paid' ? 'RAISED' : s === 'signed' ? `SIGNED${deal ? ` · ${dollars(deal.guarantee)}` : ''}` : s === 'no' ? 'NO RAISE' : s === 'torn' ? 'TURNED DOWN' : null;
 
 export interface RaiseFigures { /** His pay now, printed. */ readonly now: string; /** When his deal ends, printed. */ readonly until: string; /** When he'd ask again after a no; null when his deal is up first. */ readonly again: string | null; /** What he has gone without while the money was there, in cents. */ readonly owed: number; /** The last month's houses wouldn't carry the raise, so he doesn't count this week. */ readonly tight?: boolean }
 /** What an answer costs, said before it goes. */

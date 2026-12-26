@@ -1,4 +1,5 @@
 import { cardsBefore } from '../civil';
+import { orderAsking } from '../raise-letters';
 import { fixLine } from '../underpay-copy';
 import type { Call, OfficeReason, WeekFacts } from './facts';
 
@@ -18,19 +19,8 @@ const countWord = (n: number) => WORDS[n] ?? String(n);
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 type Short = WeekFacts['underpaid'][number];
-/**
- * The underpaid as the week's list and the Inbox group them (the 0.66.0 playtest: six identical calls by week 28): each
- * champion on their own, then one wrestler on their own, or the rest together under `underpaid`.
- */
-export function underpaidGroups<T extends Pick<Short, 'id' | 'champ'>>(people: readonly T[]): Array<{ key: string; people: T[] }> {
-  const champ = people.filter((p) => p.champ), rest = people.filter((p) => !p.champ);
-  const out = champ.map((p) => ({ key: `underpaid:${p.id}`, people: [p] }));
-  if (rest.length === 1) out.push({ key: `underpaid:${rest[0]!.id}`, people: [rest[0]!] });
-  else if (rest.length > 1) out.push({ key: 'underpaid', people: rest });
-  return out;
-}
-
-/** One notice never says a whole group was raised when only some were. */
+/** Where a wrestler's raise letter lies (I544: each writes his own). */
+export const raiseKey = (id: string): string => `underpaid:${id}`;
 function groupPayLine(people: readonly Short[]): string {
   const raised = people.filter((x) => x.state === 'raised').length;
   if (raised === people.length) return fixLine('raised');
@@ -97,26 +87,20 @@ export function callsFor(f: WeekFacts): Call[] {
       line: !more.length ? news.brief : more.length === 1 ? `And ${more[0]!.head}` : `And ${countWord(more.length)} more stories in the paper`,
       act: more.length ? 'Read the paper' : news.id ? 'Open file' : news.letter ? 'Read letter' : 'Read the paper' });
   }
-  // The underpaid (the 0.66.0 playtest: six identical calls by week 28): the champion's own call, then one wrestler's
-  // own, or the rest as one call to the Office's list. Each row says what can be done now (copy audit §1, Version 231: a
-  // "Review pay" opened a complaint that had to wait for the renewal), and a row with nothing to do is left off.
-  for (const grp of underpaidGroups(f.underpaid)) {
-    // Preserve the key of the dated letter even when a release leaves just one eligible name on a group notice.
-    const rest = grp.people.filter((x) => x.state !== 'none');
-    const [p] = rest;
+  // The underpaid (the 0.66.0 playtest: six identical calls by week 28): each writes a letter of his own (I544), and the
+  // list keeps a row for the champion's and one for all the rest. Each row says what can be done now (copy audit §1,
+  // Version 231: a "Review pay" opened a complaint that had to wait for the renewal), and opens the first letter that can
+  // be answered. A row with nothing to do is left off.
+  const asking = orderAsking(f.underpaid).filter((x) => x.state !== 'none'), state = (x: Short) => x.state ?? 'raise';
+  for (const group of [...asking.filter((x) => x.champ).map((x) => [x]), asking.filter((x) => !x.champ)]) {
+    const p = group.find((x) => state(x) === 'raise') ?? group[0];
     if (!p) continue;
-    const state = (x: Short) => x.state ?? 'raise';
-    if (rest.length === 1) {
-      const st = state(p);
-      if (st === 'none') continue;
-      const line = st !== 'raise' ? fixLine(st, p.renewalWeek) : p.named ? 'Named a last price'
+    const letter = raiseKey(p.id), can = state(p) === 'raise', row = { kind: 'underpaid' as const, stamp: 'optional' as const, panel: 'office' as const, letter };
+    if (group.length === 1) {
+      const st = state(p), line = st !== 'raise' && st !== 'none' ? fixLine(st, p.renewalWeek) : p.named ? 'Named a last price'
         : p.champ ? (p.sore ? 'The champion is sore about the pay' : 'The champion is short on pay') : p.sore ? 'Sore about the pay' : 'Short on pay';
-      const title = st === 'raised' || st === 'answered' ? p.name : grp.people.length === 1 ? `${p.name} wants a raise` : `${p.name} · Below market rate`;
-      optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title, line, panel: 'office', who: p.name, letter: grp.key, act: st === 'raise' ? (p.talks ? 'Answer letter' : 'Offer raise') : 'Read letter' });
-      continue;
-    }
-    const line = groupPayLine(rest);
-    optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title: `${cap(countWord(rest.length))} wrestlers below market rate`, line, panel: 'office', letter: grp.key, act: rest.some((x) => state(x) === 'raise') ? (p.talks ? 'Answer letter' : 'Offer raises') : 'Read letter' });
+      optional.push({ ...row, key: letter, title: st === 'raised' || st === 'answered' ? p.name : `${p.name} wants a raise`, line, who: p.name, act: can ? (p.talks ? 'Answer letter' : 'Offer raise') : 'Read letter' });
+    } else optional.push({ ...row, key: 'underpaid', title: `${cap(countWord(group.length))} wrestlers below market rate`, line: groupPayLine(group), act: can ? (p.talks ? 'Answer letters' : 'Offer raises') : 'Read letters' });
   }
   if (f.pricesDiffer && !f.pricesKept) {
     optional.push({ key: 'prices', kind: 'prices', stamp: 'optional', title: 'Ticket prices', line: `${f.bookerName} suggests a different price`, panel: 'office', letter: 'prices' });

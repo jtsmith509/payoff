@@ -10,6 +10,7 @@ import { nightLine } from '../src/night-words';
 import { formOf, premiseHeadline, premiseTaglines } from '../src/premise';
 import { paperPicks } from '../src/recap-notes';
 import { packRating, premisesOf, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
+import { raiseLetters, type AskFacts } from '../src/raise-letters';
 import { saturdayLead } from '../src/saturday-lead';
 import { NEW_GAME, PROMOTION } from '../src/scenarios';
 
@@ -63,12 +64,15 @@ describe('the mail', () => {
     expect(l.paper).toMatchObject({ date: 'January 7, 1952' });
   });
   it('gives each raise request its own reason, and none it can\'t show', () => {
-    const body = (x?: Parameters<typeof complaintPaper>[2]) => (complaintPaper('d', ['Herb Baker'], x) as unknown as { paragraphs: string[] }).paragraphs[0]!;
+    const body = (x?: string) => (complaintPaper('d', ['Herb Baker'], x) as unknown as { paragraphs: string[] }).paragraphs[0]!;
+    const said = (facts: Partial<AskFacts>) => body(raiseLetters([{ id: 'C0018', name: 'Herb Baker', facts: { champ: false, mains: 0, nights: 0, thrown: 0, since: '', ...facts } }], 10).get('C0018'));
     expect(body()).toBe('I want a raise.');
-    expect(body({ champ: true, mains: 9, nights: 20, since: '' })).toBe("I carry the belt, and I'm paid like I carry the bags.");
-    expect(body({ champ: false, mains: 9, nights: 20, since: '' })).toBe("I've been in your main event nine nights in the last four weeks. I want to be paid for it.");
-    expect(body({ champ: false, mains: 1, nights: 20, since: '' })).toBe('I worked 20 nights for you in the last four weeks. I want a raise.');
-    expect(body({ champ: false, mains: 0, nights: 1, since: 'March' })).toBe("I want a raise. I've been waiting on one since March.");
+    expect(said({ champ: true, mains: 9, nights: 20 })).toMatch(/belt|The champion/);
+    expect(said({ mains: 9, nights: 20 })).toMatch(/nine nights/);
+    expect(said({ mains: 1, nights: 20 })).toMatch(/twenty nights/i);
+    const plain = said({ nights: 1, since: 'March' });
+    expect(plain).toMatch(/since March\.$/);
+    expect(plain).not.toMatch(/night|main event|belt|won|lost/);
     expect(complaintPaper('d', ['The Weasel'])).toMatchObject({ paragraphs: ['You know what I draw. I want a raise.'] });
   });
   it('writes up two payoffs in one week in different words, with the town and the time', () => {

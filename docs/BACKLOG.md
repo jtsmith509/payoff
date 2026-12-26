@@ -690,7 +690,7 @@ One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUIN
 
 ### 243. A raise letter from each wrestler (raised 2026-12-26)
 
-**Status:** waiting for the owner's yes. The owner, on a letter from *The dressing room* that asked for two men's raises at once: *"Is there any reason why these should be combined?"*
+**Status:** built as Version 410 (I544). The owner chose it (D262) and sees pictures before it goes live. The owner, on a letter from *The dressing room* that asked for two men's raises at once: *"Is there any reason why these should be combined?"*
 
 There was one. When the letter was built (Version 244, I377) it asked a single question, pay them all or don't, and one sheet kept a busy desk short. Since Version 389 each man has his own answer: pay, offer, turn him down or leave it. Two men's talks on one sheet of paper is now the harder way to read it.
 

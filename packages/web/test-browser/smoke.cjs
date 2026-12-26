@@ -1154,14 +1154,27 @@ async function mailRows(page) {
 }
 /** Opens one piece as a player would, its drawer first. The paper is `#inbox-paper > :not([hidden])`. */
 async function openMail(page, id) {
+  // A raise letter tied with others is reached by his face (I544).
+  if (/^inbox-row-underpaid_/.test(id) && !(await page.raw.$(`#${id}`))) {
+    await openMail(page, 'inbox-row-underpaid');
+    const face = `#raise-face-${id.replace('inbox-row-underpaid_', '')}`;
+    if (!(await page.raw.$(`${face}[aria-current]`))) await page.raw.click(face);
+    return;
+  }
   const at = await page.evaluate((x) => { const e = document.getElementById(x), shut = e?.closest('ul[hidden]'); return { drawer: shut ? shut.id.replace('ib-in-', 'ib-drawer-') : null, lying: !!e?.hidden }; }, id);
   if (at.drawer) await page.raw.click(`#${at.drawer}`);
   if (!at.lying) await page.raw.click(`#${id}`);
 }
 /** Each piece opened in turn, with what `fn` reads off its paper. */
+/** The letters a piece on the desk holds: itself, or each one tied in the bundle (I544). */
+async function tiedIn(page, id) {
+  if (id !== 'inbox-row-underpaid') return [id];
+  await openMail(page, id);
+  return page.$$eval('#inbox-paper > :not([hidden]) .rt-face', (bs) => bs.map((b) => b.id.replace('raise-face-', 'inbox-row-underpaid_')));
+}
 async function readMail(page, fn = (a) => a.textContent, want = () => true) {
   const out = [];
-  for (const r of (await mailRows(page)).filter(want)) { await openMail(page, r.id); out.push({ ...r, paper: await page.$eval('#inbox-paper > :not([hidden])', fn) }); }
+  for (const r of (await mailRows(page)).filter(want)) for (const id of await tiedIn(page, r.id)) { await openMail(page, id); out.push({ ...r, id, paper: await page.$eval('#inbox-paper > :not([hidden])', fn) }); }
   return out;
 }
 /** Every paper in the Inbox in one string, for a check that only asks what the mail says. */
@@ -1260,6 +1273,8 @@ async function fullDesk(page, difficulty = 'standard') {
   const g = await saved(page), w = g.world, men = Object.values(w.wrestlers).filter((x) => x.status === 'active' && x.deal).sort((a, b) => a.id.localeCompare(b.id));
   men[0].deal.endsWeek = w.week + 1;
   for (const x of men.slice(1, 4)) { x.weeksShort = 3; x.deal.guarantee = 4000; delete x.deal.traded; }
+  // A letter already settled, for the drawer: the men still asking have theirs on the desk.
+  g.reports.at(-2).payLetters = [[{ id: men[5].id, name: men[5].ringName ?? men[5].name, raised: true }]];
   const station = { name: 'Channel 6', callSign: 'WHCV', reach: { 'T-A': 1, 'T-B': 0.55, 'T-C': 0.3 } };
   w.tvMarket = { station, production: 60000, pilotFee: 40000, fee: 90000, next: 12 };
   w.tv = { ...w.tvMarket, offered: w.week + 1, from: w.week + 3, review: w.week + 9, decide: w.week + 15, until: w.week + 28, status: 'offered', rolling: true, episodes: [], reviews: [], recognition: {} };
@@ -1360,8 +1375,9 @@ const raiseTicked = async (page, who) => (await openLetterWith(page, `#pay-pick-
 /** Opens, in the Inbox, the letter holding `sel` (audit pass 2), so a check can read or press it. */
 async function openLetterWith(page, sel) {
   const lies = () => page.evaluate((s) => !!document.querySelector('#inbox-paper > :not([hidden])')?.querySelector(s) || !!document.querySelector('#inbox-paper > :not([hidden])')?.matches(s) || !!document.querySelector('#inbox-paper > :not([hidden])')?.id && document.querySelector('#inbox-paper > :not([hidden])') === document.querySelector(s)?.closest('article.paper'), sel);
-  for (const r of [null, ...(await mailRows(page))]) {
-    if (r) await openMail(page, r.id);
+  if (await lies()) return true;
+  for (const r of await mailRows(page)) for (const id of await tiedIn(page, r.id)) {
+    await openMail(page, id);
     if (await lies()) return true;
   }
   return false;
@@ -23896,9 +23912,9 @@ async function webkitOffice(browser) {
     check(!silent && ready > 0 && !errors.length, `A muted big night loads no audio until Sound on, then reaches the paper (${silent} then ${ready}, ${errors})`);
     await ctx.close();
   }
-  // 350. Several raises on one letter (I521): a box to tick beside each name, the week's cost under them, and the letter goes
-  // back signed. Nothing reaches the Office before that; sent, it holds just those names with the price untouched; the
-  // raises can be taken back on the letter; and no box is offered to a wrestler being released or up for renewal.
+  // 350. Many raise letters in a week lie tied together (I544; one shared letter before): each man's is a press on his face
+  // away, with his own box and cost, and one press gives all of them their raises. Nothing reaches the Office before a
+  // letter goes back. A raise given can be taken back, and a man being released or up for renewal has no box.
   // Set as in the March 31 playtest (114): three guarantees against the Version 245 Week 14 market, a fourth up for renewal.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -23928,61 +23944,75 @@ async function webkitOffice(browser) {
     await page.click('#confirm-owner');
     await page.raw.waitForSelector('[data-week-button]');
     const closed = await saved(page);
-    const openPay = async () => { await mailRows(page); await openMail(page, 'inbox-row-underpaid'); };
+    const openPay = async (id) => { await mailRows(page); await openMail(page, id ? `inbox-row-underpaid_${id}` : 'inbox-row-underpaid'); };
+    const pays = (await mailRows(page)).filter((r) => /underpaid/.test(r.id));
     await openPay();
-    const ready = !!(await page.raw.$('#pay-all'));
-    check(ready, 'The dressing room can tick several raises before reopening the Office');
-    if (ready) {
+    const tied = await page.evaluate(() => ({ faces: [...document.querySelectorAll('.rt-face')].map((b) => b.getAttribute('aria-label')), all: document.getElementById('pay-all')?.closest('p').innerText ?? null }));
+    check(pays.length === 1 && pays[0].title === 'Four letters about pay' && pays[0].due === 'When you’re ready' && tied.faces.length === 4 && /The Phantom Terror’s letter/.test(tied.faces.join())
+      && /^Give all three their raises \+\$87 a week$/.test(tied.all), `Four raise letters are one bundle, each a press away, with one press for all the raises (${JSON.stringify([pays, tied])})`);
+    if (tied.faces.length) {
       const total = () => page.textContent('#pay-total');
-      const inspect = () => page.evaluate(() => {
-        const letter = document.querySelector('#inbox-underpaid');
-        const targets = [...letter.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).filter((r) => r.width);
-        return { fits: document.documentElement.scrollWidth <= window.innerWidth && letter.scrollWidth <= letter.clientWidth, taps: targets.every((r) => r.width >= 44 && r.height >= 44) };
-      });
       const samples = [];
       for (const [width, scheme] of [[1280, 'dark'], [320, 'light'], [390, 'dark'], [430, 'light']]) {
         await page.setViewportSize({ width, height: 680 });
         await page.emulateMedia({ colorScheme: scheme });
-        if (width !== 1280) await page.raw.click('#pay-pick-C0018');
-        const all = width === 1280 ? (await page.raw.click('#pay-all'), await total()) : await total();
-        await page.locator('#pay-pick-C0018').focus();
-        await page.keyboard.press('Space');
-        const two = await total(), on = await page.$$eval('[id^="pay-pick-"][aria-checked="true"]', (bs) => bs.map((b) => b.id.replace('pay-pick-', '')));
-        samples.push({ width, all, two, on, focus: await page.evaluate(() => document.activeElement.id), send: await page.isDisabled('#pay-apply'), ...await inspect() });
+        const costs = [];
+        for (const id of ['C0016', 'C0018', 'C0024']) {
+          await openPay(id);
+          await page.locator(`#pay-pick-${id}`).focus();
+          await page.keyboard.press('Space');
+          if ((await page.getAttribute(`#pay-pick-${id}`, 'aria-checked')) !== 'true') await page.keyboard.press('Space');
+          costs.push(Number(/^One raise, for one year: \+\$(\d+) a week on the payroll\./.exec(await total())?.[1]));
+          samples.push(await page.evaluate((x) => {
+            const letter = document.querySelector('#inbox-paper > :not([hidden])'), targets = [...letter.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).filter((r) => r.width);
+            return { focus: document.activeElement.id === `pay-pick-${x}`, send: document.getElementById('pay-apply').disabled, signed: letter.querySelector('.signature').textContent, others: [...document.querySelectorAll('[id^="pay-pick-"]')].length,
+              fits: document.documentElement.scrollWidth <= window.innerWidth && letter.scrollWidth <= letter.clientWidth, taps: targets.every((r) => r.width >= 44 && r.height >= 44) };
+          }, id));
+        }
+        samples.push(costs.reduce((n, x) => n + x, 0));
       }
-      const untouched = await saved(page);
-      check(samples.every((x) => /^Three raises, for one year: \+\$87 a week on the payroll\./.test(x.all) && /^Two raises, for one year: \+\$67 a week on the payroll\./.test(x.two)
-        && x.on.join() === 'C0016,C0024' && x.focus === 'pay-pick-C0018' && !x.send && x.fits && x.taps)
-        && /Renewal in Week 17 · Mon\. April 21/.test(await page.textContent('#inbox-underpaid'))
+      await openPay('C0015');
+      const untouched = await saved(page), renewal = await page.evaluate(() => ({ text: document.querySelector('#inbox-paper > :not([hidden])').textContent, box: !!document.querySelector('[id^="pay-pick-"]') }));
+      check(samples.every((x) => (typeof x === 'number' ? x === 87 : x.focus && !x.send && x.others === 1 && x.fits && x.taps)) && ['The Phantom Terror', 'Sailor Elmer Tully', 'Sergeant Stan Yates'].every((n, k) => samples[k].signed === n)
+        && /Renewal in Week 17 · Mon\. April 21/.test(renewal.text) && !renewal.box
         && closed.answers.owner && JSON.stringify(untouched.answers) === JSON.stringify(closed.answers),
-      `Three raises cost $87, clearing a box leaves $67, and nothing reaches the Office before the letter goes back (${JSON.stringify(samples)})`);
-      await page.raw.click('#pay-apply');
-      const edited = await saved(page);
-      const spiked = (await mailRows(page)).find((r) => r.id === 'inbox-row-underpaid');
-      const due = await page.textContent('#owner-commit-line');
-      check(edited.draft.key === 'owner' && edited.draft.value.raises.join() === 'C0016,C0024' && !edited.answers.owner
-        && edited.draft.value.price === closed.answers.owner.ticketPrice && /Phantom Terror/.test(due) && /Sergeant Stan Yates/.test(due) && !/Elmer Tully/.test(due)
-        && spiked?.where === 'spike' && spiked.stamp === '2 raised',
-      `The letter brings just the two names to Office confirmation with the ticket price intact, and goes on the spike (${due}, ${JSON.stringify(spiked)})`);
+      `Each letter is one man's, the three come to $87, a man up for renewal has no box, and nothing reaches the Office before a letter goes back (${JSON.stringify([samples, renewal])})`);
       await page.setViewportSize({ width: 1280, height: 800 });
+      await openPay('C0016');
+      if ((await page.getAttribute('#pay-pick-C0016', 'aria-checked')) !== 'true') await page.raw.click('#pay-pick-C0016');
+      await page.raw.click('#pay-apply');
+      const then = await page.evaluate(() => ({ open: document.querySelector('#inbox-paper > :not([hidden])')?.id ?? null, focus: document.activeElement?.id, desk: document.querySelector('#inbox-row-underpaid .ib-cap b')?.textContent }));
+      await openPay('C0024');
+      if ((await page.getAttribute('#pay-pick-C0024', 'aria-checked')) !== 'true') await page.raw.click('#pay-pick-C0024');
+      await page.raw.click('#pay-apply');
+      const edited = await saved(page), rows = await mailRows(page), of = (id) => rows.find((r) => r.id === `inbox-row-underpaid_${id}`);
+      const due = await page.textContent('#owner-commit-line');
+      check(/^inbox-underpaid_C00(18|24)$/.test(then.open ?? '') && then.focus === then.open && then.desk === 'Three letters about pay'
+        && edited.draft.key === 'owner' && edited.draft.value.raises.join() === 'C0016,C0024' && !edited.answers.owner
+        && edited.draft.value.price === closed.answers.owner.ticketPrice && /Phantom Terror/.test(due) && /Sergeant Stan Yates/.test(due) && !/Elmer Tully/.test(due)
+        && ['C0016', 'C0024'].every((id) => of(id)?.where === 'spike' && of(id).stamp === 'Raised'),
+      `A letter sent back opens the next, and the two raises reach the Office with the ticket price intact (${due}, ${JSON.stringify([then, rows.filter((r) => /underpaid/.test(r.id))])})`);
       await toWeek(page);
-      await openPay();
+      await openPay('C0016');
       const pending = await total();
-      await page.raw.click('#pay-all');
-      await page.raw.click('#pay-all');
+      await page.raw.click('#pay-pick-C0016');
       const withdrawn = { words: await total(), send: await page.textContent('#pay-apply') };
       await page.raw.click('#pay-apply');
       const cleared = await saved(page), waits = (await mailRows(page)).find((r) => r.id === 'inbox-row-underpaid');
-      check(/^Two raises.*\+\$67 a week/.test(pending) && /goes back unsigned/.test(withdrawn.words) && withdrawn.send === 'Take the raises back'
-        && cleared.draft.key === 'owner' && !cleared.draft.value.raises?.length && waits?.where === 'desk' && waits.due === 'When you’re ready',
-      `Clearing every box takes the raises back together, and the letter waits on the desk again (${pending}, ${JSON.stringify(withdrawn)}, ${JSON.stringify(waits)})`);
+      check(/^One raise.*\+\$\d+ a week/.test(pending) && /goes back unsigned/.test(withdrawn.words) && withdrawn.send === 'Take the raise back'
+        && cleared.draft.key === 'owner' && cleared.draft.value.raises?.join() === 'C0024' && waits?.where === 'desk' && waits.title === 'Three letters about pay' && waits.due === 'When you’re ready',
+      `A raise is taken back on his letter, which waits with the others again (${pending}, ${JSON.stringify(withdrawn)}, ${JSON.stringify(waits)})`);
+      await openPay('C0018');
+      await page.raw.click('#pay-all');
+      const every = await saved(page), left = (await mailRows(page)).filter((r) => /underpaid/.test(r.id));
+      check(every.draft.value.raises.join() === 'C0016,C0018,C0024' && left.filter((r) => r.where === 'spike' && r.stamp === 'Raised').length === 3 && left.filter((r) => r.where === 'desk').map((r) => r.id).join() === 'inbox-row-underpaid_C0015',
+        `One press gives the rest their raises, and the one letter that has to wait lies loose (${JSON.stringify(left)})`);
       for (const difficulty of ['standard', 'hard']) {
         await load(closed, difficulty);
-        await openPay();
+        await openPay('C0016');
         await page.raw.click('#pay-pick-C0016');
-        await page.raw.click('#pay-pick-C0024');
-        const amount = await total(), letter = await page.textContent('#inbox-underpaid');
-        check(/^Two raises, for one year/.test(amount) && (difficulty === 'hard' ? !/\$/.test(letter) : /\+\$32–\$102 a week/.test(amount)), `The letter respects ${difficulty} (${amount})`);
+        const amount = await total(), letter = await page.textContent('#inbox-underpaid_C0016');
+        check(/^One raise, for one year/.test(amount) && /Give all three their raises/.test(letter) && (difficulty === 'hard' ? !/\$/.test(letter) : /\+\$\d+–\$\d+ a week/.test(amount)), `The letter respects ${difficulty} (${amount})`);
       }
       const long = JSON.parse(JSON.stringify(closed));
       long.answers.owner.release = 'C0016';
@@ -23993,19 +24023,17 @@ async function webkitOffice(browser) {
       }
       await load(long, 'easy');
       await page.setViewportSize({ width: 320, height: 620 });
-      await openPay();
-      await page.raw.click('#pay-all');
-      const list = await page.textContent('#underpaid-list'), sum = await total(), picks = await page.$$eval('[id^="pay-pick-"]', (bs) => bs.map((b) => b.id));
-      const names = await page.$$eval('[id^="pay-pick-"]', (bs) => bs.map((b) => b.textContent).join(' '));
-      const focus = [];
-      for (let i = 0; i < 9; i++) {
-        await page.keyboard.press('Tab');
+      await openPay('C0016');
+      const gone = await page.evaluate(() => ({ text: document.querySelector('#underpaid-list').textContent, box: !!document.querySelector('[id^="pay-pick-"]'), all: document.getElementById('pay-all')?.textContent }));
+      const focus = [], faces = await page.$$eval('.rt-face', (bs) => bs.length);
+      await page.locator('.rt-face').first().focus();
+      for (let i = 0; i < faces; i++) {
         focus.push(await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { id: a.id, clear: r.top >= document.querySelector('header.topbar').getBoundingClientRect().bottom - 1 && r.bottom <= document.querySelector('.week-dock').getBoundingClientRect().top + 1 }; }));
+        await page.keyboard.press('Tab');
       }
-      check(/Being released this week/.test(list) && !/Phantom Terror|Midnight Condor/.test(names) && picks.length === 9 && /^Nine raises/.test(sum)
-        && focus.every((x) => x.clear && x.id.startsWith('pay-pick-')),
-      `Tick every box skips releases and renewals, and keyboard focus stays clear of the week button on a long letter (${sum}, ${JSON.stringify(focus)})`);
-      check(!errors.length, `A pay letter runs without page errors (${errors})`);
+      check(/Being released this week/.test(gone.text) && !gone.box && gone.all === 'Give all nine their raises' && faces === 11 && focus.every((x) => x.clear && x.id.startsWith('raise-face-')),
+        `One press for all skips a release and a renewal, and keyboard focus stays clear of the week button through eleven letters (${JSON.stringify([gone, faces, focus])})`);
+      check(!errors.length, `The pay letters run without page errors (${errors})`);
     }
     await ctx.close();
   }
@@ -38490,11 +38518,11 @@ async function webkitOffice(browser) {
     await openMail(page, 'inbox-row-tv-offer');
     const before = await page.isDisabled('#station-send');
     await raw.click('#station-no'); await raw.click('#station-yes');
-    await openMail(page, 'inbox-row-underpaid');
+    await openMail(page, `inbox-row-underpaid_${short[1]}`);
     await raw.click(`#pay-pick-${short[1]}`);
     const quiet = await office();
     await raw.click('#tab-books'); await raw.click('#tab-inbox');
-    await openMail(page, 'inbox-row-underpaid');
+    await openMail(page, `inbox-row-underpaid_${short[1]}`);
     const ticks = await page.$$eval('[id^="pay-pick-"][aria-checked="true"]', (bs) => bs.map((b) => b.id));
     await openMail(page, 'inbox-row-tv-offer');
     const crossed = await page.$$eval('#station-yes, #station-no', (bs) => bs.map((b) => `${b.getAttribute('aria-checked')} ${b.querySelectorAll('svg').length}`));
@@ -38508,12 +38536,12 @@ async function webkitOffice(browser) {
     await raw.click('#station-no'); await raw.click('#station-send');
     const no = { office: (await office())?.television, row: await row('inbox-row-tv-offer') };
     check(yes.office === 'accept' && yes.row?.stamp === 'Accepted' && !again.office && again.row?.where === 'desk' && no.office === 'decline' && no.row?.stamp === 'Declined', `the card mailed says what was crossed, and can be taken back (${JSON.stringify({ yes, again, no })})`);
-    await openMail(page, 'inbox-row-underpaid');
+    await openMail(page, `inbox-row-underpaid_${short[1]}`);
     await raw.click('#pay-apply');
-    const raised = { office: (await office())?.raises, row: await row('inbox-row-underpaid') };
-    await raw.click('#ib-undo-underpaid');
+    const raised = { office: (await office())?.raises, row: await row(`inbox-row-underpaid_${short[1]}`) };
+    await raw.click(`#ib-undo-underpaid_${short[1]}`);
     const none = { office: (await office())?.raises, row: await row('inbox-row-underpaid') };
-    check(raised.office?.join() === short[1] && raised.row?.stamp === '1 raised' && !none.office?.length && none.row?.where === 'desk', `the pay letter gives the raise ticked, and takes it back (${JSON.stringify({ raised, none })})`);
+    check(raised.office?.join() === short[1] && raised.row?.stamp === 'Raised' && !none.office?.length && none.row?.where === 'desk', `the pay letter gives the raise ticked, and takes it back (${JSON.stringify({ raised, none })})`);
     // The booker's price memo, with the Office closed on a price of his own.
     await page.click('#confirm-owner');
     await page.waitForTimeout(400);
@@ -38595,10 +38623,10 @@ async function webkitOffice(browser) {
   // gone after; with reduced motion there's none at all. The estimates on a paper follow the level: Champion sees no figure.
   {
     const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
-    const { contract: row } = await fullDesk(page, 'hard'), slip = row.replace('inbox-row-', '');
+    const { contract: row, short } = await fullDesk(page, 'hard'), slip = row.replace('inbox-row-', '');
     const ghosts = () => page.evaluate(() => [...document.querySelectorAll('.ib-ghost')].map((g) => ({ how: g.className, off: g.inert && g.getAttribute('aria-hidden') === 'true', ids: g.querySelectorAll('[id]').length })));
     const flies = [];
-    await openMail(page, 'inbox-row-underpaid');
+    await openMail(page, `inbox-row-underpaid_${short[0]}`);
     const letter = await wordsAt(page, '#inbox-paper > :not([hidden]) .reply-slip');
     await openMail(page, row);
     const pay = Number(await page.inputValue('#counter-guarantee'));
@@ -39039,9 +39067,9 @@ async function webkitOffice(browser) {
     for (const x of men) { const w = g.world.wrestlers[x]; w.weeksShort = 3; w.deal.guarantee = 2000; w.deal.points = Math.round(100 * (w.deal.points - 1)) / 100; w.deal.endsWeek = 60; delete w.deal.traded; }
     const cap = Math.ceil(sum - men.length); g.world.promotion.pointsCap = cap; g.draft = null; g.answers = {};
     await promotionRun(page, g);
-    await openLetterWith(page, '#pay-all');
-    const look = () => page.evaluate(() => ({ total: document.getElementById('pay-total').innerText.replace(/\s+/g, ' '), held: document.getElementById('pay-apply').disabled, ticked: document.querySelectorAll('[id^="pay-pick-"][aria-checked="true"]').length }));
-    await page.raw.click('#pay-all');
+    await openLetterWith(page, `#pay-pick-${men[0]}`);
+    const look = () => page.evaluate(() => ({ total: document.getElementById('pay-total').innerText.replace(/\s+/g, ' '), held: document.getElementById('pay-apply').disabled, ticked: document.querySelectorAll('[id^="pay-pick-"][aria-checked="true"]').length, all: document.querySelector('.rt-all')?.textContent }));
+    await page.raw.click(`#pay-pick-${men[0]}`);
     const over = await look();
     await page.raw.click('#pay-total #cap-raise');
     const raised = await look(), focus = await page.evaluate(() => document.activeElement.id);
@@ -39049,8 +39077,8 @@ async function webkitOffice(browser) {
     await openOffice(page);
     const bar = await page.evaluate(() => ({ text: document.getElementById('office-promised').innerText.replace(/\s+/g, ' '), held: document.getElementById('confirm-owner').disabled }));
     const now = (await saved(page)).world.promotion.pointsCap;
-    check(over.held && over.ticked === men.length && /points over your cap\. Give fewer raises, or make room on the roster\. Raise your cap to \d+$/.test(over.total), `1994. Raises past the cap are held, with the ways out (${JSON.stringify({ cap, over })})`);
-    check(!raised.held && raised.ticked === men.length && focus === 'pay-apply' && now === Number(/to (\d+)$/.exec(over.total)?.[1]) && !bar.held && new RegExp(`your cap: ${now}¢`).test(bar.text) && !errors.length, `1994. Raised on the letter, the ticks stay and it goes back (${JSON.stringify({ raised, focus, now, bar, errors })})`);
+    check(over.held && over.ticked === 1 && /points? over your cap\. Offer less, or make room on the roster\. Raise your cap to \d+$/.test(over.total) && /^All four raises together: .+ over your cap\.$/.test(over.all ?? ''), `1994. A raise past the cap is held, with the ways out, and four together aren’t offered (${JSON.stringify({ cap, over })})`);
+    check(!raised.held && raised.ticked === 1 && focus === 'pay-apply' && now === Number(/to (\d+)$/.exec(over.total)?.[1]) && !bar.held && new RegExp(`your cap: ${now}¢`).test(bar.text) && !errors.length, `1994. Raised on the letter, the cross stays and it goes back (${JSON.stringify({ raised, focus, now, bar, errors })})`);
     await ctx.close();
   }
   // 1995. The cap reads at every width and text size, on the draft and the Roster, with none, one that fits and one that's passed: nothing cut, off the page or under a finger's size, and every word at 4.5 to 1 (I525).
@@ -39957,32 +39985,35 @@ async function webkitOffice(browser) {
       'Paid, his last price is the stamp, a year’s deal and the booker’s memo ' + JSON.stringify([stamps, deal, memo, errors]));
     await ctx.close();
   }
-  // 1968. Three men on one letter: an answer each, nothing in the way of another's, and a last price left open counts as a no.
+  // 1968. Three men, three letters (I544): an answer each, the next one opening by itself, and a last price left open counts as a no.
   {
     const { ctx, page, r, men, errors } = await raisesDue(browser, { n: 3 }), [a, b, c] = men;
-    const covered = await page.evaluate(() => [...document.querySelectorAll('.rt-picks button')].filter((e) => {
+    const open = () => page.evaluate(() => { const p = document.querySelector('#inbox-paper > :not([hidden])'); return p && [p.id.replace('inbox-underpaid_', ''), p.querySelector('.signature')?.textContent, document.activeElement === p]; });
+    const covered = await page.evaluate(() => [...document.querySelectorAll('.rt-tell button')].filter((e) => {
       e.scrollIntoView({ block: 'center' }); const q = e.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
       return !(hit === e || e.contains(hit));
     }).map((e) => e.id));
-    const picks = await page.$$eval('.rt-picks button', (bs) => bs.length);
-    await r.click(`#raise-offer-${a}`); await page.waitForTimeout(700); await r.click(`#raise-make-${a}`); await page.waitForTimeout(700);
-    await r.click(`#pay-pick-${b}`); await r.click(`#raise-no-${c}`); await page.waitForTimeout(700);
+    const picks = await page.$$eval('.rt-tell button', (bs) => bs.length), lying = (await mailRows(page)).filter((x) => /underpaid/.test(x.id)).map((x) => x.id).sort(), at = [];
+    await openLetterWith(page, `#raise-offer-${a}`); await r.click(`#raise-offer-${a}`); await page.waitForTimeout(700); await r.click(`#raise-make-${a}`); await page.waitForTimeout(700); at.push(await open());
+    await openLetterWith(page, `#pay-pick-${b}`); await r.click(`#pay-pick-${b}`); await page.waitForTimeout(700);
     const total = await page.textContent('#pay-total');
-    await r.click('#pay-apply'); await page.waitForTimeout(900);
+    await r.click('#pay-apply'); await page.waitForTimeout(900); at.push(await open());
+    await openLetterWith(page, `#raise-no-${c}`); await r.click(`#raise-no-${c}`); await page.waitForTimeout(700); await r.click('#pay-apply'); await page.waitForTimeout(900); at.push(await open());
     const waits = await page.evaluate(() => document.querySelector('#inbox-title')?.textContent), draft = (await careerNow(page)).draft.value;
     const was = (await careerNow(page)).world.wrestlers;
     await playOfficeWeek(page);
     const now = (await careerNow(page)).world, w = now.wrestlers;
-    check(picks === 12 && !covered.length && /^One raise for a year: \+\$\d+ a week, from when the week runs\. One no\.$/.test(total) && /One needs your answer/i.test(waits)
+    check(picks === 3 && !covered.length && lying.join() === men.map((x) => `inbox-row-underpaid_${x}`).sort().join() && at[0][0] === a && at[1][0] !== b && men.includes(at[1][0]) && at[1][2] && at[2][0] === a && at[2][2]
+      && /^A raise for a year: \+\$\d+ a week, from when the week runs\.$/.test(total) && /One needs your answer/i.test(waits)
       && draft.raises.join() === b && draft.raiseTalks.map((x) => x.id + x.say).join() === [`${a}offer`, `${c}no`].sort().join(),
-    'Each man on a shared letter gets his own answer, and it waits while a last price is open ' + JSON.stringify([picks, covered, total, waits, draft.raises, draft.raiseTalks]));
+    'Each man has a letter of his own, answering one opens the next, and a last price still open keeps his waiting ' + JSON.stringify([picks, covered, lying, at, total, waits, draft.raises, draft.raiseTalks]));
     check(w[b].deal.guarantee > was[b].deal.guarantee && w[a].deal.guarantee === was[a].deal.guarantee && w[a].saidNo === now.week && w[c].saidNo === now.week && w[b].saidNo === undefined && !errors.length,
       'The week pays the one, and leaves the other two on their deals, told no ' + JSON.stringify([men.map((i) => [was[i].deal.guarantee, w[i].deal.guarantee, w[i].saidNo ?? null]), errors]));
     await ctx.close();
   }
-  // 1969. The raise letter fits: every size, both text sizes, both skins; three men, an offer open, a last price and a mark each.
+  // 1969. The raise letter fits: every size, both text sizes, both skins; tied with four others, an offer open, then a last price.
   {
-    const { ctx, page, r, men, errors } = await raisesDue(browser, { n: 3 }), [a, b, c] = men, bad = [];
+    const { ctx, page, r, men, errors } = await raisesDue(browser, { n: 5 }), [a] = men, bad = [];
     const look = async (state) => {
       for (const [w, h] of [[320, 568], [390, 844], [768, 1024], [1100, 800], [1656, 930]]) for (const text of ['standard', 'largest']) for (const theme of ['light', 'dark']) {
         await page.setViewportSize({ width: w, height: h });
@@ -39991,7 +40022,7 @@ async function webkitOffice(browser) {
         const found = await page.evaluate(() => {
           const paper = document.querySelector('.rt').closest('article'), box = paper.getBoundingClientRect(), out = [];
           if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('page scrolls sideways');
-          const parts = [...paper.querySelectorAll('.ib-raise b, .ib-raise small, .ib-raise > .num, .rt-now, .rt .note, .ib-says p, .ib-terms :is(th, td), .rt button')].filter((e) => e.checkVisibility() && e.textContent.trim() && !e.closest('.help') && !e.parentElement.closest('.ib-terms :is(th, td)'));
+          const parts = [...paper.querySelectorAll('.ib-raise b, .ib-raise small, .ib-raise > .num, .rt-tied .note, .rt-all, .rt .note, .ib-says p, .ib-terms :is(th, td), .rt button')].filter((e) => e.checkVisibility() && e.textContent.trim() && !e.closest('.help') && !e.parentElement.closest('.ib-terms :is(th, td)'));
           const marks = parts.map((e) => { const range = document.createRange(); range.selectNodeContents(e); return [e.textContent.trim().slice(0, 24), e.querySelector('input') ? e.querySelector('input').getBoundingClientRect() : range.getBoundingClientRect(), e]; });
           for (const [t, q] of marks) if (q.right > box.right - 3 || q.left < box.left + 3) out.push('off the paper: ' + t);
           for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
@@ -40001,16 +40032,16 @@ async function webkitOffice(browser) {
           }
           for (const f of paper.querySelectorAll('input[type="number"]')) if (f.scrollWidth > f.clientWidth + 1 || f.getBoundingClientRect().height < 43.5) out.push('field cut: ' + f.value);
           for (const e of paper.querySelectorAll('.rt button')) { const q = e.getBoundingClientRect(); if (e.checkVisibility() && window.innerWidth <= 760 && q.height < 43.5 && !e.closest('.help')) out.push('small: ' + e.textContent.slice(0, 20)); }
-          return { parts: parts.length, out };
+          return { parts: parts.length, out, faces: paper.querySelectorAll('.rt-face').length };
         });
-        if (found.parts < 20 || found.out.length) bad.push([state, w, text, theme, found.parts, found.out.slice(0, 4)]);
+        if (found.parts < 12 || found.faces !== 5 || found.out.length) bad.push([state, w, text, theme, found.parts, found.faces, found.out.slice(0, 4)]);
       }
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.evaluate(() => { delete document.documentElement.dataset.theme; delete document.documentElement.dataset.text; });
       await page.waitForTimeout(400);
-      await openLetterWith(page, '.rt');
+      await openLetterWith(page, `#raise-row-${a}`);
     };
-    await r.click(`#raise-offer-${a}`); await r.click(`#pay-pick-${b}`); await r.click(`#raise-no-${c}`);
+    await openLetterWith(page, `#raise-offer-${a}`); await r.click(`#raise-offer-${a}`);
     await look('an offer open');
     await page.waitForTimeout(700);
     if (!await page.$(`#raise-make-${a}`)) await r.click(`#raise-offer-${a}`);
@@ -41199,7 +41230,7 @@ async function webkitOffice(browser) {
       await eachPaper(page, async (name) => {
         const r = await page.evaluate(() => {
           const pic = (e, p) => { const s = getComputedStyle(e, p); return /\/desk\//.test(`${s.backgroundImage} ${s.borderImageSource} ${s.maskImage}`); };
-          const all = [...document.querySelectorAll('.ib-plate, .ib-cal, .ib-folder, .ib-front, .ib-needle, #inbox-rows > button:not([hidden]) .ib-obj > *, #inbox-paper > :not([hidden])')].filter((e) => e.checkVisibility());
+          const all = [...document.querySelectorAll('.ib-plate, .ib-cal, .ib-folder, .ib-front, .ib-needle, #inbox-rows > button:not([hidden]) .ib-obj > :not(.ib-tied), .ib-tied > .ib-env, #inbox-paper > :not([hidden])')].filter((e) => e.checkVisibility());
           return { n: all.length, bare: all.filter((e) => !['::after', '::before', null].some((p) => pic(e, p))).map((e) => e.className), kinds: all.map((e) => /paper-\w+/.exec(e.className)?.[0]).filter(Boolean), wood: pic(document.querySelector('.ib-room'), null), felt: [null, '::before', '::after'].some((p) => pic(document.querySelector('.ib-blotter'), p)) };
         });
         r.kinds.forEach((k) => kinds.add(k));
@@ -41247,19 +41278,20 @@ async function webkitOffice(browser) {
     star.deal.endsWeek = g.world.week + 4; star.weeksShort = 3; star.deal.guarantee = 4000; delete star.deal.traded; g.draft = null; g.answers = {};
     await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
     await page.reload(); await continueRun(page); await page.raw.waitForSelector('#home');
-    let read = 0, rang = 0;
+    const deskAt = (p) => p.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect(), label = document.querySelector('.ib-label'), front = document.querySelector('.ib-front'), phone = document.querySelector('.ib-phone');
+      // A desk in its first weeks has no drawer yet.
+      const r = document.createRange(); if (label) r.selectNodeContents(label); const l = r.getBoundingClientRect(), room = box(document.querySelector('.ib-room'));
+      const tel = phone?.checkVisibility() ? parseFloat(getComputedStyle(phone, '::before').height) : 0, p = phone ? box(phone) : room;
+      return { side: document.documentElement.scrollWidth - window.innerWidth, label: front ? +(l.width / box(front).width).toFixed(3) : 0, tel, whole: tel === 0 || (tel >= 184 && p.top + 6 + tel + 12 <= room.bottom - 40) };
+    });
+    let read = 0;
     for (const text of ['standard', 'largest']) for (const [w, h] of [[1656, 930], [1280, 720], [1180, 760], [1100, 760], [900, 900], [820, 1000], [700, 900], [667, 375], [390, 844], [320, 640]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.evaluate((t) => { document.documentElement.dataset.text = t; document.querySelector('#tab-inbox').click(); }, text); await page.waitForTimeout(500);
-      const desk = await page.evaluate(() => {
-        const box = (e) => e.getBoundingClientRect(), label = document.querySelector('.ib-label'), front = box(document.querySelector('.ib-front')), phone = document.querySelector('.ib-phone');
-        const r = document.createRange(); r.selectNodeContents(label); const l = r.getBoundingClientRect(), room = box(document.querySelector('.ib-room'));
-        const tel = phone?.checkVisibility() ? parseFloat(getComputedStyle(phone, '::before').height) : 0, p = phone ? box(phone) : room;
-        return { side: document.documentElement.scrollWidth - window.innerWidth, label: +(l.width / front.width).toFixed(3), tel, whole: tel === 0 || (tel >= 184 && p.top + 6 + tel + 12 <= room.bottom - 40) };
-      });
-      if (desk.tel) rang++;
+      const desk = await deskAt(page);
       if (desk.side > 0 || desk.label > .4 || !desk.whole) bad.push([text, w, desk]);
-      await page.evaluate(() => { document.getElementById('inbox-row-underpaid').click(); }); await page.waitForTimeout(450);
+      await page.evaluate((id) => { document.getElementById('inbox-row-underpaid').click(); document.getElementById(`raise-face-${id}`).click(); }, star.id); await page.waitForTimeout(450);
       const letter = await page.evaluate(() => {
         const paper = document.querySelector('#inbox-paper > :not([hidden])'), at = paper.getBoundingClientRect(), hits = []; let n = 0;
         for (const e of paper.querySelectorAll('.ib-raise b, .ib-raise small, .ib-raise .note, .ib-raise .num')) for (const t of e.childNodes) {
@@ -41278,9 +41310,9 @@ async function webkitOffice(browser) {
     await quiet.page.click('#delegate-run'); await quiet.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await quiet.page.setViewportSize({ width: 1656, height: 930 });
     await quiet.page.evaluate(() => { document.querySelector('#tab-inbox').click(); }); await quiet.page.waitForTimeout(600);
-    const tall = await quiet.page.evaluate(() => ({ painted: document.documentElement.classList.contains('painted'), over: document.documentElement.scrollHeight - window.innerHeight }));
+    const tall = await quiet.page.evaluate(() => ({ painted: document.documentElement.classList.contains('painted'), over: document.documentElement.scrollHeight - window.innerHeight })), rang = await deskAt(quiet.page);
     await quiet.ctx.close();
-    check(read > 300 && rang > 0 && !bad.length && tall.painted && tall.over <= 0 && !errors.length && !quiet.errors.length, `the painted desk fits every window and text size (${JSON.stringify({ read, rang, bad: bad.slice(0, 4), tall, errors })})`);
+    check(read > 200 && rang.tel >= 184 && rang.whole && !bad.length && tall.painted && tall.over <= 0 && !errors.length && !quiet.errors.length, `the painted desk fits every window and text size (${JSON.stringify({ read, rang, bad: bad.slice(0, 4), tall, errors })})`);
   }
   // 2153. The fold in a letter lies between what he wrote and your reply, never through a line of words (I540). A letter with
   // a card to tear off has its dotted line there and no fold.
@@ -41644,6 +41676,75 @@ async function webkitOffice(browser) {
     check(changed > 0, `at least one of them is told another way after a show that told it so (${changed} of ${first.told.length}: ${JSON.stringify(first.told)} then ${JSON.stringify(second.told)})`);
     check(outcome(first.night) === outcome(second.night), 'what happened that night is the same');
     check(errors.length === 0, `no errors (${errors.slice(0, 2).join(' | ')})`);
+    await ctx.close();
+  }
+  // 2190. Each wrestler writes his own raise letter (I544): signed by him, in words no other man uses that week, all behind Home's
+  // one row. Once the week has run, the drawer keeps the letters answered as they were written, with what you said.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser, { n: 3 }), [a, b, c] = men;
+    const read = (want) => readMail(page, (p) => ({ from: p.querySelector('.signature')?.textContent, says: p.querySelector('.body')?.textContent }), want);
+    const wrote = await read((x) => /^inbox-row-underpaid/.test(x.id)), names = (await careerNow(page)).world.wrestlers, billed = men.map((id) => names[id].ringName ?? names[id].name).sort();
+    await r.click('#tab-home'); await page.waitForTimeout(700);
+    const row = await page.evaluate(() => [...document.querySelectorAll('#business [data-kind="underpaid"]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+    await r.click('#business [data-kind="underpaid"]'); await page.waitForTimeout(700);
+    const opened = await page.evaluate(() => document.querySelector('#inbox-paper > :not([hidden])')?.id);
+    check(wrote.length === 3 && new Set(wrote.map((x) => x.paper.says)).size === 3 && wrote.every((x) => x.paper.from && x.paper.says.length > 20 && !/null|undefined|NaN/.test(x.paper.says)) && new Set(wrote.map((x) => x.paper.from)).size === 3
+      && row.length === 1 && /^Three wrestlers below market rate/i.test(row[0]) && /Answer letters/i.test(row[0]) && opened === wrote[0].id.replace('row-', ''),
+    'Three men send three letters, each his own, behind one row at Home that opens the first ' + JSON.stringify([wrote.map((x) => x.paper), billed, row, opened]));
+    await openLetterWith(page, `#pay-pick-${a}`); await r.click(`#pay-pick-${a}`); await page.waitForTimeout(700); await r.click('#pay-apply'); await page.waitForTimeout(900);
+    await openLetterWith(page, `#raise-no-${b}`); await r.click(`#raise-no-${b}`); await page.waitForTimeout(700); await r.click('#pay-apply'); await page.waitForTimeout(900);
+    await playOfficeWeek(page);
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner');
+    const all = await readMail(page, (p) => ({ from: p.querySelector('.signature')?.textContent, says: p.querySelector('.body')?.textContent, stamp: p.querySelector('.reply-stamp')?.textContent ?? null }), (x) => /underpaid/.test(x.id));
+    const of = (id) => wrote.find((x) => x.id.endsWith(id)).paper, kept = (id) => all.filter((x) => x.where !== 'desk' && x.paper.from === of(id).from).map((x) => x.paper);
+    check(kept(a).length === 1 && kept(a)[0].says === of(a).says && /^raised$/i.test(kept(a)[0].stamp) && kept(b).length === 1 && kept(b)[0].says === of(b).says && /^no raise$/i.test(kept(b)[0].stamp)
+      && all.filter((x) => x.where === 'desk').map((x) => x.paper.from).join() === of(c).from && !errors.length,
+    'The next week the drawer holds both letters word for word, and the man you left waiting writes again ' + JSON.stringify([all, errors]));
+    await ctx.close();
+  }
+  // 2191. Five raise letters come as one bundle (I544): one press gives all five their raises, each still comes back off the spike by
+  // itself, and a man who takes your offer has the next letter's button under what he said.
+  {
+    const { ctx, page, r, men, errors } = await raisesDue(browser, { n: 5 }), raw = ctx.pages()[0];
+    const pay = async () => (await mailRows(page)).filter((x) => /underpaid/.test(x.id));
+    const five = await pay(), faces = await page.$$eval('.rt-face', (bs) => bs.length), all = await page.evaluate(() => document.getElementById('pay-all')?.closest('p').innerText ?? '');
+    const asks = await page.evaluate(() => [...document.querySelectorAll('.ib-raise .num')].map((e) => e.textContent));
+    await r.click('#pay-all'); await page.waitForTimeout(900);
+    const given = await pay(), draft = (await careerNow(page)).draft?.value?.raises ?? [];
+    check(five.length === 1 && five[0].id === 'inbox-row-underpaid' && five[0].title === 'Five letters about pay' && /^Letters tied together: /.test(five[0].name) && faces === 5 && asks.length === 1 && /^Give all five their raises \+\$[\d,]+ a week$/.test(all)
+      && draft.join() === [...men].sort().join() && given.length === 5 && given.every((x) => x.where === 'spike' && /^raised$/i.test(x.stamp)),
+    'Five letters lie tied, and one press gives every man his raise ' + JSON.stringify([five, faces, all, draft, given.map((x) => [x.id, x.where, x.stamp])]));
+    const [a, b] = men;
+    await r.click(`#ib-undo-underpaid_${a}`); await page.waitForTimeout(700);
+    const one = (await pay()).filter((x) => x.where === 'desk').map((x) => x.id);
+    await r.click(`#ib-undo-underpaid_${b}`); await page.waitForTimeout(700);
+    const two = (await pay()).filter((x) => x.where === 'desk').map((x) => [x.id, x.title]);
+    check(one.join() === `inbox-row-underpaid_${a}` && two.length === 1 && two[0][1] === 'Two letters about pay', 'Taken back, one letter lies loose and two are tied again ' + JSON.stringify([one, two]));
+    // A dollar under what he asks: he takes it.
+    await openMail(page, `inbox-row-underpaid_${a}`); await page.waitForTimeout(700);
+    await r.click(`#raise-offer-${a}`); await page.waitForTimeout(700);
+    const ask = await page.evaluate(() => { const tr = document.querySelectorAll('.ib-terms.talks tbody tr')[1]; return [...tr.querySelectorAll('td')].map((e) => Number(e.textContent.replace(/[$,]/g, ''))); });
+    await raw.fill(`#raise-pay-${a}`, String(ask[0] - 1)); await raw.fill(`#raise-points-${a}`, String(ask[1]));
+    await r.click(`#raise-make-${a}`); await page.waitForTimeout(900);
+    const took = await page.evaluate(() => { const p = document.querySelector('#inbox-paper > :not([hidden])'); return { id: p?.id, says: p?.querySelector('.ib-says p')?.textContent, stamp: p?.querySelector('.reply-stamp')?.textContent, next: p?.querySelector('#raise-next')?.textContent ?? null }; });
+    if (took.next) await r.click('#raise-next'); await page.waitForTimeout(900);
+    const then = await page.evaluate(() => { const p = document.querySelector('#inbox-paper > :not([hidden])'); return { id: p?.id, focus: document.activeElement?.id, faces: p?.querySelectorAll('.rt-face').length }; });
+    check(took.id === `inbox-underpaid_${a}` && !!took.says && /^SIGNED/i.test(took.stamp ?? '') && /^Next letter: \S/.test(took.next ?? '') && then.id === `inbox-underpaid_${b}` && then.focus === then.id && then.faces === 0 && !errors.length,
+      'He answers on his own letter, and the next man’s is one press away ' + JSON.stringify([ask, took, then, errors]));
+    await ctx.close();
+  }
+  // 2192. A letter the dressing room sent together before each wrestler wrote his own (I544) stays in its drawer as it was sent.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const g = await careerNow(page), w = g.world.wrestlers, men = g.world.promotion.roster.slice(0, 3);
+    g.reports.at(-1).payLetters = [men.map((id, k) => ({ id, name: w[id].ringName ?? id, raised: k === 0 }))];
+    await saveTradeState(page, g); await continueRun(page);
+    const kept = await readMail(page, (p) => ({ from: p.querySelector('.signature')?.textContent, says: p.querySelector('.body')?.textContent, stamp: p.querySelector('.reply-stamp')?.textContent ?? null }), (x) => /underpaid-old/.test(x.id));
+    check(kept.length === 1 && kept[0].paper.from === 'The dressing room' && /^\S.*, .* and .* are working below the going rate\.$/.test(kept[0].paper.says) && /^Raised · \S/i.test(kept[0].paper.stamp ?? '') && !errors.length,
+      'An older letter from three men reads as it did ' + JSON.stringify([kept, errors]));
     await ctx.close();
   }
 

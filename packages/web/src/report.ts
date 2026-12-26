@@ -136,7 +136,7 @@ export interface WeekReport {
   /** The inbox items delivered this week; `id` (from 0.15.0 saves on) lets a broken finish's evidence link to its item. */
   items: MailItem[];
   /** The writers of each pay letter as grouped on the desk and the raises actually made. Inbox only. */
-  payLetters?: Array<Array<{ id: string; name: string; raised: boolean; /** Told no, or left on his old deal, under salary talks (D257). */ no?: true }>>;
+  payLetters?: Array<Array<{ id: string; name: string; raised: boolean; /** What he wrote (I544); a letter from before then hasn't kept its words. */ said?: string; /** Told no, or left on his old deal, under salary talks (D257). */ no?: true }>>;
   /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
   feudsEnded: Array<{ a: string; b: string; how: FeudEndHow; /** The premise it was sold on (D178), and whether its blowoff was the payoff the crowd wanted. */ premise?: PremiseKind; paidOff?: boolean; /** The clipping it ran, by number (I546). */ clip?: number }>;
   /** The week's premise feuds (D178): how each week went against its premise, by name. */

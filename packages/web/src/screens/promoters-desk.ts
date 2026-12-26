@@ -4,7 +4,7 @@
  */
 import type { Paper } from '@payoff/media';
 import { h, type Child } from '../dom';
-import { dueWords, lookOf, pieceName, pieceTitle, postmarkOf, shortDate, type Look, type Placed } from '../inbox-desk';
+import { captionOf, dueWords, lookOf, pieceName, postmarkOf, shortDate, type Look, type Placed } from '../inbox-desk';
 import { board as page } from './board-page';
 
 const svg = (markup: string, cls: string) => { const s = page.raw(markup, cls); s.setAttribute('aria-hidden', 'true'); return s; };
@@ -14,6 +14,9 @@ const PEN = {
   ring: '<svg viewBox="0 0 200 60" preserveAspectRatio="none"><path d="M30 12C80-2 168 2 188 22s-30 34-92 35S4 48 8 28 60 6 120 5"/></svg>',
 };
 const SIGNED = '<svg viewBox="0 0 120 30"><path d="M4 22c6-14 10-17 12-12s-4 14 2 9 8-15 12-13-3 13 3 10 6-9 9-8 1 7 5 6 5-6 8-6 0 6 4 5 7-8 11-7-1 8 5 6c5-2 9-7 14-8 4 0 2 5 8 3s9-5 14-5"/></svg>';
+/** The string round a bundle, over the edges and tied in a bow: its shade under its own color. */
+const KNOT = 'M2 99c90-5 246 5 336 0M268 2c-3 62 4 132 0 192M268 99c-30-31-54-23-51-8s32 17 51 8c20-32 50-30 50-12s-31 20-50 12c-6 17-17 27-30 37M268 99c8 19 17 28 31 34';
+const STRING = `<svg viewBox="0 0 340 196"><path class="u" d="${KNOT}"/><path class="o" d="${KNOT}"/></svg>`;
 /** A mark made with the pen: a tick, a cross, or the red ring round a choice. */
 export const pen = (k: keyof typeof PEN): HTMLElement => svg(PEN[k], `ib-pen ${k}`);
 
@@ -37,6 +40,7 @@ const widest = (text: string): number => Math.max(1, ...text.split(/\s+/).map((w
 
 /** The thing itself, as it lies there closed. */
 function drawn(look: Look, p: Paper, party?: Party): Child {
+  if (look === 'tied') return h('span', { class: 'ib-tied' }, h('i', { class: 'ib-env by-hand' }), h('i', { class: 'ib-env by-hand' }), drawn('hand', p), svg(STRING, 'ib-string'));
   if (look === 'contract') return h('span', { class: 'ib-deal' }, h('i', { class: 'ib-clip' }), words('span', 'ib-tag hand', `This week. ${party?.from.charAt(0) ?? ''}.`), h('b', {}, 'Agreement'),
     h('em', {}, party?.office, h('br'), 'and', h('br'), party ? party.legal === party.billed ? party.legal : `${party.legal}, “${party.billed}”` : ''));
   switch (p.kind) {
@@ -51,10 +55,10 @@ function drawn(look: Look, p: Paper, party?: Party): Child {
 }
 /** A piece on the desk: the thing, its caption, and by when an answer is wanted. A button, named in full. */
 export function deskPiece(x: Placed, o: { id: string; controls: string; party?: Party; onclick: () => void; onkeydown: (e: KeyboardEvent) => void }): HTMLElement {
-  const look = lookOf(x), due = dueWords(x.letter);
+  const look = lookOf(x), due = dueWords(x.letter), [title, by] = captionOf(x);
   return h('button', { class: `ib-piece k-${look}`, id: o.id, 'aria-controls': o.controls, 'aria-label': pieceName(x), onclick: o.onclick, onkeydown: o.onkeydown },
     h('span', { class: 'ib-obj', 'aria-hidden': 'true' }, drawn(look, x.paper, o.party)),
-    h('span', { class: 'ib-cap', 'aria-hidden': 'true' }, h('b', {}, pieceTitle(x)), h('span', {}, `${x.paper.from || 'The office'} · ${shortDate(x.paper.date)}`), due ? h('em', { class: due === 'This week' ? 'hot' : undefined }, due) : null));
+    h('span', { class: 'ib-cap', 'aria-hidden': 'true' }, h('b', {}, title), h('span', {}, `${by} · ${shortDate(x.paper.date)}`), due ? h('em', { class: due === 'This week' ? 'hot' : undefined }, due) : null));
 }
 /** One of the things a paper offers, picked with the pen: radio buttons, moved through with the arrow keys. */
 export function penChoice<T extends string>(label: string, cls: string, options: ReadonlyArray<{ value: T; id: string; body: Child; suggested?: boolean }>, mark: 'cross' | 'ring', picked: T | null, onpick: (v: T) => void): HTMLElement {

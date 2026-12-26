@@ -252,7 +252,7 @@ The release owner edits this table. Everyone else reads it.
 | Every date on Start a feud (BACKLOG 240) · **shipped** | 407 | I541 | 2160–2169 |
 | What the second Safari playtest found (BACKLOG 241) · **shipped** | 408 | I542 | 2170–2179 |
 | The Broadcast Pick as a page of its own (BACKLOG 244) · **shipped** | 409 | I543 | 2180–2189 |
-| A raise letter from each wrestler (BACKLOG 243), if the owner says yes | 410 | I544 | 2190–2199 |
+| A raise letter from each wrestler (BACKLOG 243) | 410 | I544 | 2190–2199 |
 | Streets in the right season (BACKLOG 220) | 411 | I545 | 2200–2209 |
 | The paper's last lines (129) · **shipped** | 412 | I546 | 2210–2219 |
 | The show remembers (242) · **shipped** | 413 | I547 | 2220–2229 |

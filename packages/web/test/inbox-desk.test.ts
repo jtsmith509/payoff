@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Paper } from '@payoff/media';
 import type { DeskLetter } from '../src/desk-letters';
-import { deskTitle, dueWords, lookOf, pieceName, pieceTitle, postmarkOf, sortDesk, spikeWord, type DeskMail } from '../src/inbox-desk';
+import { TIED, captionOf, deskTitle, dueWords, lookOf, nextAsking, pieceName, pieceOf, pieceTitle, postmarkOf, sortDesk, spikeWord, tieLetters, type DeskMail } from '../src/inbox-desk';
 
 const letter = (x: Partial<Extract<Paper, { kind: 'letter' }>> = {}): Paper => ({ kind: 'letter', date: 'October 27, 1952', subject: 'About our pay', from: 'The dressing room',
   letterhead: { name: '', sub: '', address: '' }, inside: [], salutation: '', paragraphs: ['Short.'], close: '', signature: '', signer: '', title: '', initials: '', ...x });
@@ -82,5 +82,42 @@ describe('what each paper looks like and is called', () => {
   });
   it('says on the spike what was answered, in the player\'s words', () => {
     expect([spikeWord('KEPT', false), spikeWord('OFFERED $182 · 1.91 points', false), spikeWord(null, true), spikeWord('RENEWED · Nov. 3', false)]).toEqual(['Kept', 'Offered $182 · 1.91 points', 'Filed', 'Renewed · Nov. 3']);
+  });
+});
+
+describe('a week with many raise letters (I544)', () => {
+  const pay = (id: string, from: string, more: Partial<DeskLetter> = {}): DeskLetter => ({ key: `underpaid:${id}`, kind: 'underpaid', paper: { ...letter(), from, subject: 'About my pay' } as DeskLetter['paper'], waiting: true, owed: false, stamp: null, ...more });
+  const men = ['Norm Brandt', 'Rex Flynn', 'Sam Wade', 'Vic Decker', 'Al Vance'], lying = (letters: DeskLetter[], filed: string[] = []) => tieLetters(sortDesk({ letters, mail: [], week: 9, filed }).desk, letters);
+  it('puts the name on a letter of his own first, and still reads it out by its subject', () => {
+    const x = lying([pay('0', 'Norm Brandt')])[0]!;
+    expect(captionOf(x)).toEqual(['Norm Brandt', 'About my pay']);
+    expect(pieceName(x)).toMatch(/^Letter, delivered by hand: About my pay, from Norm Brandt, /);
+    // One the dressing room sent together, and any other paper, keep their subject first.
+    expect(captionOf({ paper: letter() })).toEqual(['About our pay', 'The dressing room']);
+  });
+  it('leaves up to three lying loose', () => {
+    expect(lying(men.slice(0, 3).map((x, k) => pay(`${k}`, x))).map((x) => x.key)).toEqual(['underpaid:0', 'underpaid:1', 'underpaid:2']);
+  });
+  it('ties more than three together, where the first of them would lie', () => {
+    const memoLetter = asked('prices', { kind: 'prices' }), out = lying([...men.map((x, k) => pay(`${k}`, x)), memoLetter]);
+    expect(out.map((x) => x.key)).toEqual([TIED, 'prices']);
+    expect(out[0]!.tied!.map((x) => x.key)).toEqual(['underpaid:0', 'underpaid:1', 'underpaid:2', 'underpaid:3', 'underpaid:4']);
+    expect(lookOf(out[0]!)).toBe('tied');
+    expect(captionOf(out[0]!)).toEqual(['Five letters about pay', 'Norm Brandt, Rex Flynn and three more']);
+    expect(pieceName(out[0]!)).toMatch(/^Letters tied together: Five letters about pay, from Norm Brandt, Rex Flynn and three more, .*\. Needs your answer: when you’re ready\.$/);
+  });
+  it('stays tied while its letters are answered, and the last one lies loose', () => {
+    const stamped = { waiting: false, stamp: 'RAISED' }, some = men.map((x, k) => pay(`${k}`, x, k < 3 ? stamped : {}));
+    expect(lying(some).map((x) => [x.key, x.tied?.length])).toEqual([[TIED, 2]]);
+    expect(lying(men.map((x, k) => pay(`${k}`, x, k < 4 ? stamped : {}))).map((x) => x.key)).toEqual(['underpaid:4']);
+  });
+  it('finds the piece a letter lies in, and the letter to open next', () => {
+    const all = men.map((x, k) => pay(`${k}`, x)), desk = lying(all);
+    expect(pieceOf('underpaid:3', desk)).toBe(TIED);
+    expect(pieceOf('prices', desk)).toBe('prices');
+    const said = all.map((l, k) => (k === 1 || k === 3 ? { ...l, waiting: false, stamp: 'RAISED' } : l));
+    expect(nextAsking('underpaid:1', said)).toBe('underpaid:2');
+    expect(nextAsking('underpaid:4', said)).toBe('underpaid:0');
+    expect(nextAsking('underpaid:0', [said[0]!, said[1]!])).toBeNull();
   });
 });

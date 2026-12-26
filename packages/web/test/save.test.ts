@@ -191,6 +191,11 @@ describe('checking a save', () => {
     const r = whole();
     r.reports[0].payLetters = [[{ id: 'w', name: 'The Weasel', raised: true }]];
     expect(typeof checkSave(r, id)).not.toBe('string');
+    r.reports[0].payLetters[0][0].said = 'You know what I draw.';
+    expect(typeof checkSave(r, id)).not.toBe('string');
+    r.reports[0].payLetters[0][0].said = 7;
+    expect(checkSave(r, id)).toMatch(/pay letter/);
+    delete r.reports[0].payLetters[0][0].said;
     r.reports[0].payLetters[0][0].name = null;
     expect(checkSave(r, id)).toMatch(/pay letter/);
   });

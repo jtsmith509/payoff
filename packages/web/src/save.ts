@@ -314,7 +314,7 @@ function checkReport(r: unknown, k: number): void {
   if (r.forecast !== undefined && !comparable(r.forecast)) throw bad('the forecast');
   // An item's paper (Parking lot 73) is optional (older reports have only the text) but must be whole when present.
   if (r.payLetters !== undefined && !(isArr(r.payLetters) && r.payLetters.every((group) => isArr(group) && group.length
-    && group.every((p) => isObj(p) && isStr(p.id) && isStr(p.name) && typeof p.raised === 'boolean' && (p.no === undefined || p.no === true))))) throw bad('a pay letter');
+    && group.every((p) => isObj(p) && isStr(p.id) && isStr(p.name) && typeof p.raised === 'boolean' && (p.no === undefined || p.no === true) && (p.said === undefined || isStr(p.said)))))) throw bad('a pay letter');
   for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body) || (it.id !== undefined && !isStr(it.id))
     || (it.channel !== undefined && it.channel !== 'tv_letter' && (!isStr(it.channel) || !channels.has(it.channel)))
     || (it.subjects !== undefined && (!isArr(it.subjects) || !it.subjects.every(isStr))) || (it.paper !== undefined && !isPaper(it.paper))) throw bad('an inbox item');

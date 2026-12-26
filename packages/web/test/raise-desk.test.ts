@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TALKS, cents, type RaiseAnswer, type RaiseTalk } from '@payoff/engine';
-import { answerRaises, raiseCosts, raiseRead, raiseSaid, raiseStamp, raiseWords, settled, signedRaises, takenBack, withoutRelease, type RaiseMark } from '../src/raise-desk';
+import { answerRaises, everyRaise, raiseCosts, raiseRead, raiseSaid, raiseStamp, raiseWords, settled, signedRaises, takenBack, withoutRelease, type RaiseMark } from '../src/raise-desk';
 
 const usd = (c: number) => `$${Math.round(c / 100)}`, pts = (p: number) => p.toFixed(2);
 const him = { he: 'he', him: 'him', his: 'his', He: 'He', His: 'His' };
@@ -32,13 +32,16 @@ describe('how a raise letter stands', () => {
   it('drops the answers of a man being released', () => {
     expect(withoutRelease([named, { id: 'C', say: 'no' }], ['B'])).toEqual([{ id: 'C', say: 'no' }]);
   });
-  it('stamps one man\'s letter with his answer, and the dressing room\'s with a count of each', () => {
-    expect(raiseStamp(['paid'], usd)).toBe('RAISED');
-    expect(raiseStamp(['no'], usd)).toBe('NO RAISE');
-    expect(raiseStamp(['torn'], usd)).toBe('TURNED DOWN');
-    expect(raiseStamp(['signed'], usd, last)).toBe('SIGNED · $260');
-    expect(raiseStamp(['paid', 'signed', 'no', null], usd)).toBe('2 RAISED · 1 NO');
-    expect(raiseStamp([null, 'named'], usd)).toBeNull();
+  it('stamps his letter with his answer', () => {
+    expect(raiseStamp('paid', usd)).toBe('RAISED');
+    expect(raiseStamp('no', usd)).toBe('NO RAISE');
+    expect(raiseStamp('torn', usd)).toBe('TURNED DOWN');
+    expect(raiseStamp('signed', usd, last)).toBe('SIGNED · $260');
+    expect(raiseStamp(null, usd)).toBeNull();
+    expect(raiseStamp('named', usd)).toBeNull();
+  });
+  it('says both for two raises, and counts from three', () => {
+    expect([2, 3, 11].map(everyRaise)).toEqual(['both', 'all three', 'all 11']);
   });
 });
 

@@ -132,10 +132,12 @@ describe('callsFor', () => {
     const p = (id: string, state: 'raise' | 'renewal' | 'raised' | 'none') => ({ id, name: id.toUpperCase(), sore: false, champ: false, state, renewalWeek: '45 · Mon. Nov. 3' });
     const grp = (...ps: ReturnType<typeof p>[]) => callsFor(f({ step: 'run', call: 'called', underpaid: ps })).filter((x) => x.kind === 'underpaid');
     expect(grp(p('a', 'raise'), p('b', 'renewal')).map((x) => [x.key, callAction(x)])).toEqual([['underpaid', 'Offer raises']]);
-    expect(grp(p('a', 'renewal'), p('b', 'renewal')).map((x) => [x.key, callAction(x)])).toEqual([['underpaid', 'Read letter']]);
+    expect(grp(p('a', 'renewal'), p('b', 'renewal')).map((x) => [x.key, callAction(x)])).toEqual([['underpaid', 'Read letters']]);
     expect(grp(p('a', 'renewal'), p('b', 'renewal'))[0]!.line).toBe('Renewal in Week 45 · Mon. Nov. 3');
     expect(grp(p('a', 'raised'), p('b', 'raise'))[0]!.line).toBe('One raise approved');
-    expect(grp(p('a', 'none'), p('b', 'raise'))[0]).toMatchObject({ title: 'B · Below market rate', act: 'Offer raise', letter: 'underpaid' });
+    expect(grp(p('a', 'none'), p('b', 'raise'))[0]).toMatchObject({ key: 'underpaid:b', title: 'B wants a raise', act: 'Offer raise', letter: 'underpaid:b' });
+    // The row opens the first letter that can be answered: the sore ones lie on top.
+    expect(grp(p('a', 'renewal'), p('b', 'raise'), { ...p('c', 'raise'), sore: true })[0]).toMatchObject({ key: 'underpaid', letter: 'underpaid:c' });
     expect(grp(p('a', 'none'), p('b', 'none'))).toEqual([]);
   });
   it('optional cards show only while their condition holds', () => {
@@ -250,7 +252,7 @@ describe('callsFor', () => {
     const p = (id: string, champ = false) => ({ id, name: id.toUpperCase(), sore: false, champ });
     const c = callsFor(f({ step: 'run', call: 'called', pricesDiffer: true, underpaid: [p('a'), p('b'), p('g', true)] }));
     expect(c.filter((x) => x.kind === 'underpaid' || x.kind === 'prices').map((x) => [x.key, x.letter])).toEqual([
-      ['underpaid:g', 'underpaid:g'], ['underpaid', 'underpaid'], ['prices', 'prices'],
+      ['underpaid:g', 'underpaid:g'], ['underpaid', 'underpaid:a'], ['prices', 'prices'],
     ]);
     const one = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a')] }));
     expect(one.find((x) => x.kind === 'underpaid')).toMatchObject({ letter: 'underpaid:a' });

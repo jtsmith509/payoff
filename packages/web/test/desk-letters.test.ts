@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Paper } from '@payoff/media';
 import { FIRST_CHAMPION_WINDOW } from '@payoff/engine';
-import { beltLetter, deskLetters, emptyDeskLine, letterSeen, replyStamp, type DeskInput } from '../src/desk-letters';
+import { beltLetter, complaintPaper, deskLetters, emptyDeskLine, letterSeen, replyStamp, type DeskInput } from '../src/desk-letters';
 
 const base: DeskInput = {
   date: 'March 3, 1952', stampDate: 'Mar. 3', booker: 'Stan Colter', promoter: 'The promoter', office: 'Port Quinlan Wrestling',
@@ -75,51 +75,45 @@ describe('deskLetters', () => {
   });
 
   it('gives the Weasel a dated personal letter with one signature and no invented demand in dollars', () => {
-    const [l] = deskLetters(x({ underpaid: [{ key: 'underpaid:w1', names: [{ id: 'w1', name: 'The Weasel', raisable: true, raised: false }] }] }));
+    const [l] = deskLetters(x({ underpaid: [{ key: 'underpaid:w1', id: 'w1', name: 'The Weasel', raisable: true, raised: false, words: 'You know what I draw. I want a raise.' }] }));
     expect(l!.paper).toMatchObject({ kind: 'letter', date: base.date, salutation: 'Boss,', paragraphs: ['You know what I draw. I want a raise.'],
       signature: 'The Weasel', signer: '', close: '', inside: [], letterhead: { name: '' } });
     expect(words(l!.paper)).not.toMatch(/\$/);
   });
 
-  it('underpaid optional: waiting until every raisable name is raised', () => {
-    const one = (raised: boolean) => deskLetters(x({ underpaid: [{ key: 'underpaid:w1', names: [{ id: 'w1', name: 'Al Vance', raisable: true, raised }] }] }))[0]!;
+  it('underpaid optional: waiting until the raise is given', () => {
+    const one = (raised: boolean) => deskLetters(x({ underpaid: [{ key: 'underpaid:w1', id: 'w1', name: 'Al Vance', raisable: true, raised }] }))[0]!;
     expect(one(false)).toMatchObject({ kind: 'underpaid', waiting: true, owed: false, stamp: null });
     expect(one(true)).toMatchObject({ waiting: false, stamp: 'RAISED' });
   });
 
-  it('no raisable name: straight to Earlier, unstamped', () => {
-    const [l] = deskLetters(x({ underpaid: [{ key: 'underpaid:w1', names: [{ id: 'w1', name: 'Al Vance', raisable: false, raised: false }] }] }));
+  it('nothing to answer: straight to Earlier, unstamped', () => {
+    const [l] = deskLetters(x({ underpaid: [{ key: 'underpaid:w1', id: 'w1', name: 'Al Vance', raisable: false, raised: false }] }));
     expect(l).toMatchObject({ waiting: false, stamp: null });
   });
 
   it('a raise letter with an answer of its own says which (D257)', () => {
-    const letter = (...said: Array<'paid' | 'signed' | 'named' | 'no' | 'torn' | null>) => deskLetters(x({ underpaid: [{ key: 'underpaid', names: said.map((answer, i) => ({ id: `w${i}`, name: `Man ${i}`, raisable: true, raised: answer === 'paid' || answer === 'signed', answer })) }] }))[0]!;
+    const letter = (answer: 'paid' | 'signed' | 'named' | 'no' | 'torn' | null) => deskLetters(x({ underpaid: [{ key: 'underpaid:w1', id: 'w1', name: 'Al Vance', raisable: true, raised: answer === 'paid' || answer === 'signed', answer }] }))[0]!;
+    expect(letter('paid')).toMatchObject({ waiting: false, stamp: 'RAISED' });
     expect(letter('no')).toMatchObject({ waiting: false, stamp: 'NO RAISE' });
     expect(letter('torn')).toMatchObject({ waiting: false, stamp: 'TURNED DOWN' });
     // A last price on the table is still a question.
     expect(letter('named')).toMatchObject({ waiting: true, stamp: null });
-    expect(letter('paid', 'no')).toMatchObject({ waiting: false, stamp: '1 RAISED · 1 NO' });
-    expect(letter('paid', null)).toMatchObject({ waiting: true, stamp: null });
-    // Sent back with somebody left for now: it goes on the spike with what was said.
-    expect(deskLetters(x({ underpaid: [{ key: 'underpaid', sent: true, names: [{ id: 'a', name: 'A', raisable: true, raised: true, answer: 'paid' }, { id: 'b', name: 'B', raisable: true, raised: false, answer: null }] }] }))[0]).toMatchObject({ waiting: false, stamp: '1 RAISED' });
+    expect(letter(null)).toMatchObject({ waiting: true, stamp: null });
   });
-  it('grouped underpaid: one letter from the dressing room', () => {
-    const names = ['A', 'B', 'C'].map((n) => ({ id: n, name: n, raisable: true, raised: false }));
-    const [l] = deskLetters(x({ underpaid: [{ key: 'underpaid', names }] }));
-    expect(l!.paper).toMatchObject({ kind: 'letter', from: 'The dressing room', subject: 'About our pay', paragraphs: ['A, B and C are working below the going rate.'] });
-    const [s] = deskLetters(x({ underpaid: [{ key: 'underpaid:A', names: names.slice(0, 1) }] }));
-    expect(s!.paper).toMatchObject({ kind: 'letter', from: 'A', subject: 'About my pay', paragraphs: ['I want a raise.'] });
+  it('each wrestler writes a letter of his own, in his own words (I544)', () => {
+    const ls = deskLetters(x({ underpaid: ['A', 'B', 'C'].map((n) => ({ key: `underpaid:${n}`, id: n, name: n, raisable: true, raised: false, words: `I am ${n}.` })) }));
+    expect(ls.map((l) => [l.key, (l.paper as { from: string }).from, l.paper.subject])).toEqual([['underpaid:A', 'A', 'About my pay'], ['underpaid:B', 'B', 'About my pay'], ['underpaid:C', 'C', 'About my pay']]);
+    expect(ls.map((l) => (l.paper as unknown as { paragraphs: string[] }).paragraphs)).toEqual([['I am A.'], ['I am B.'], ['I am C.']]);
+  });
+  it('an older letter the dressing room sent together still reads as it was sent', () => {
+    expect(complaintPaper('May 5, 1952', ['A', 'B', 'C'])).toMatchObject({ from: 'The dressing room', subject: 'About our pay', paragraphs: ['A, B and C are working below the going rate.'] });
   });
 
-  it('stamps only the number raised when another member must wait for a renewal', () => {
-    const names = [{ id: 'a', name: 'Ann', raisable: true, raised: true }, { id: 'b', name: 'Bea', raisable: false, raised: false }];
-    const [l] = deskLetters(x({ underpaid: [{ key: 'underpaid', names }] }));
-    expect(l).toMatchObject({ waiting: false, stamp: '1 RAISED' });
-    names[1]!.raisable = true;
-    const [waiting] = deskLetters(x({ underpaid: [{ key: 'underpaid', names }] }));
-    expect(waiting).toMatchObject({ waiting: true, stamp: null });
+  it('a letter saved before the men wrote their own keeps the words it was sent with', () => {
+    const said = (name: string) => (complaintPaper('May 5, 1952', [name]) as unknown as { paragraphs: string[] }).paragraphs;
+    expect([said('Al Vance'), said('The Weasel')]).toEqual([['I want a raise.'], ['You know what I draw. I want a raise.']]);
   });
-
   it('prices: Stan says what he changed; kept and changed stamp it', () => {
     const p = (o: { kept?: boolean; changed?: boolean }) => deskLetters(x({ prices: { key: 'prices', was: '$1.50', now: '$1.75', kept: !!o.kept, changed: !!o.changed } }))[0]!;
     expect(p({})).toMatchObject({ kind: 'prices', waiting: true, owed: false, stamp: null });
@@ -132,7 +126,7 @@ describe('deskLetters', () => {
     const ls = deskLetters(x({
       renewals: [{ key: 'renewal:k1', name: 'Sid Tully', answer: null, pending: true }],
       refusals: [{ key: 'refusal:r1', name: 'Rocky Oakes', answer: null, pending: true }],
-      underpaid: [{ key: 'underpaid:w1', names: [{ id: 'w1', name: 'Al Vance', raisable: true, raised: false }] }, { key: 'underpaid', names: [{ id: 'b', name: 'B', raisable: true, raised: false }, { id: 'c', name: 'C', raisable: false, raised: false }] }],
+      underpaid: [{ key: 'underpaid:w1', id: 'w1', name: 'Al Vance', raisable: true, raised: false }],
     }));
     for (const l of ls) expect(words(l.paper)).not.toMatch(/\b(his|her|He|She|him)\b/);
   });

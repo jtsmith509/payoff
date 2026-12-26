@@ -167,7 +167,7 @@ import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { isTheAsk, payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { answerWords, askWords, comesTo, lastWords, offerRead, talkAdvice, talkHelp, talkStamp } from './talk-copy';
 import { fixLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
-import { answerRaises, raiseCosts, raiseRead, raiseSaid, raiseTalkHelp, raiseWords, settled as raiseSettled, signedRaises, takenBack, withoutRelease, type RaiseMark, type RaiseSaid } from './raise-desk';
+import { answerRaises, everyRaise, raiseCosts, raiseRead, raiseSaid, raiseTalkHelp, raiseWords, settled as raiseSettled, signedRaises, takenBack, withoutRelease, type RaiseMark, type RaiseSaid } from './raise-desk';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, capOf, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
 import { afterShow, appetite, appetiteNote, crowdFrom, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, suiting, boutReaction, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
@@ -214,12 +214,13 @@ import { showGoals } from './ui/Panel';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
-import { callsFor, underpaidGroups } from './hub/calls';
+import { callsFor, raiseKey } from './hub/calls';
+import { factsOf, letterNight, orderAsking, raiseLetters, type AskNight } from './raise-letters';
 import { crowningChoices, proposalDue, proposalLetter, SUGGESTED_CROWNING } from './belt-proposal';
 import { addWarning, noticeShown, type Notice } from './notice';
-import { deskTitle as paperCount, pieceName, pieceTitle, shortDate, sortDesk, spikeWord, type DeskMail, type Placed } from './inbox-desk';
+import { captionOf, deskTitle as paperCount, nextAsking, pieceName, pieceOf, shortDate, sortDesk, spikeWord, tieLetters, type DeskMail, type Placed } from './inbox-desk';
 import { deskPiece, pen, penChoice, sendOff, type Party } from './screens/promoters-desk';
-import { beltLetter, complaintPaper, deskLetters, emptyDeskLine, letterSeen, type DeskInput, type DeskLetter, type RaiseFacts } from './desk-letters';
+import { beltLetter, complaintPaper, deskLetters, emptyDeskLine, letterSeen, type DeskInput, type DeskLetter } from './desk-letters';
 import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
 import { groupChoices, type LedgerRow as ListRow } from './books-ledger';
@@ -3475,7 +3476,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
   }));
   if (rep.tv?.offer) rep.tv = { ...rep.tv, offer: airReport(rep.tv.offer, g.world, result.world) };
   // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.
-  const letters = underpaidGroups(payWriters(rep.week)).map(({ people }) => people.map(({ id, name }) => ({ id, name, ...((s) => ({ raised: s === 'paid' || s === 'signed', ...(s && s !== 'paid' && s !== 'signed' ? { no: true as const } : {}) }))(raiseSaid(used.owner, id)) })));
+  const letters = lettersFor(rep.week).map(({ id, name, words }) => { const s = raiseSaid(used.owner, id); return [{ id, name, said: words, raised: s === 'paid' || s === 'signed', ...(s && s !== 'paid' && s !== 'signed' ? { no: true as const } : {}) }]; });
   if (letters.length) rep.payLetters = letters;
   // Delegate and Play ahead just saw the proposal. Recover it once for a manual week or a rebuild.
   if (!office) {
@@ -5642,9 +5643,19 @@ function weekFacts(): WeekFacts {
 /** Only complaints from this week's desk. A stale view after the run must not create another letter. */
 function payWriters(wk: number) {
   const roster = lastOwnerView?.calendar.week === wk ? lastOwnerView.roster : [];
-  return roster.filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no' && !toldNo(r.deal))
-    .map((r) => ({ r, id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id }));
+  return orderAsking(roster.filter((r) => r.status === 'active' && !r.leaving && r.deal && shortOf(r.deal) !== 'no' && !toldNo(r.deal))
+    .map((r) => ({ r, id: r.id, name: r.name ?? nameOf(r.id), sore: shortOf(r.deal!) === 'sore', champ: game!.world.promotion?.title?.holder === r.id })));
 }
+type Asking = ReturnType<typeof payWriters>[number];
+/** What he has written in the letters still kept, the latest first. */
+const wrote = (id: string, wk: number): string[] => [...game!.reports].reverse().filter((r) => r.week < wk).flatMap((r) => (r.payLetters ?? []).flat().filter((p) => p.id === id).flatMap((p) => p.said ?? []));
+/** The writers with what each of them wrote (I544): the same words all week, however many have been answered. */
+function lettersFor(wk: number): Array<Asking & { words: string }> {
+  const men = payWriters(wk), said = raiseLetters(men.map((p) => ({ id: p.id, name: p.name, facts: raiseFacts(p, wk), before: wrote(p.id, wk) })), wk);
+  return men.map((p) => ({ ...p, words: said.get(p.id)! }));
+}
+/** The man whose letter this is, while he's still asking. */
+const askingBy = (key: string): Asking | undefined => payWriters(game!.world.week + 1).find((p) => raiseKey(p.id) === key);
 
 /** Salary talks (D253, D257): every new Promotion career has them. */
 const talksOn = (): boolean => !!game?.world.economy?.talks;
@@ -8755,6 +8766,8 @@ interface InboxMail extends DeskMail { it?: MailItem; payStamp?: string }
 type OnDesk = Placed<InboxMail>;
 /** What lies on the desk, on the spike and in the drawers, as last drawn; and the drawer standing open. */
 let onDesk = new Map<string, OnDesk>();
+/** The pieces on the blotter: many raise letters are one, tied together (I544). */
+let pieces: OnDesk[] = [];
 let drawerOpen: string | null = null;
 /** What the player put on the spike this week: mail read and filed, and a pay letter sent back. Kept for this browser, like the price's stamp. */
 interface Filed { run: string; week: number; keys: string[] }
@@ -8794,6 +8807,7 @@ function inboxMail(): InboxMail[] {
 function inboxFile(): HTMLElement {
   const g = game!, mail = inboxMail(), letters = deskLettersNow(mail), written = new Set(letters.map((l) => l.key));
   const { desk, spike, drawers } = sortDesk({ letters, mail: mail.filter((m) => !written.has(m.key)), week: g.world.week, filed: mailFiled() });
+  pieces = tieLetters(desk, letters);
   onDesk = new Map([...desk, ...spike, ...drawers.flatMap((d) => d.items)].map((x) => [x.key, x]));
   if (inboxOpen !== null && !onDesk.has(inboxOpen)) inboxOpen = null;
   drawerOpen = drawers.find((d) => d.items.some((x) => x.key === inboxOpen))?.id ?? drawerOpen;
@@ -8805,7 +8819,7 @@ function inboxFile(): HTMLElement {
     e.preventDefault();
     all[Math.min(all.length - 1, Math.max(0, k + by))]?.focus();
   };
-  const listed = (x: OnDesk, ...kids: Child[]) => h('li', {}, h('button', { class: 'ib-listed', id: rowId(x), 'aria-label': pieceName(x), onclick: () => openPaper(x.key) }, h('b', {}, pieceTitle(x)), ' ', h('span', {}, `${x.paper.from || 'The office'} · ${shortDate(x.paper.date)}`)), kids);
+  const listed = (x: OnDesk, ...kids: Child[]) => h('li', {}, h('button', { class: 'ib-listed', id: rowId(x), 'aria-label': pieceName(x), onclick: () => openPaper(x.key) }, h('b', {}, captionOf(x)[0]), ' ', h('span', {}, `${captionOf(x)[1]} · ${shortDate(x.paper.date)}`)), kids);
   const waiting = desk.filter((x) => x.letter?.waiting && !x.letter.invite).length, sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
   const promo = g.world.promotion;
   const el = h('div', { class: 'ib-room' }, inboxMasthead(), h('div', { class: 'ib-grid' },
@@ -8816,7 +8830,7 @@ function inboxFile(): HTMLElement {
     } },
       h('i', { class: 'ib-corners', 'aria-hidden': 'true' }), h('span', { class: 'ib-dry hand', 'aria-hidden': 'true' }, bookerName()), promo ? h('span', { class: 'ib-dry b hand', 'aria-hidden': 'true' }, price(promo.ticketPrice)) : null,
       h('h2', { id: 'inbox-title', tabindex: -1 }, paperCount(waiting, desk.length)),
-      h('div', { class: `ib-lay n${Math.min(desk.length, 4)}`, id: 'inbox-rows' }, desk.map((x) => deskPiece(x, { id: rowId(x), controls: 'inbox-paper', ...(x.letter?.kind === 'renewal' ? { party: partyTo(x.letter) } : {}), onclick: () => openPaper(x.key), onkeydown: step }))),
+      h('div', { class: `ib-lay n${Math.min(pieces.length, 4)}`, id: 'inbox-rows' }, pieces.map((x) => deskPiece(x, { id: rowId(x), controls: 'inbox-paper', ...(x.letter?.kind === 'renewal' ? { party: partyTo(x.letter) } : {}), onclick: () => openPaper(x.tied ? x.tied.find((y) => y.letter!.waiting)?.key ?? x.tied[0]!.key : x.key), onkeydown: step }))),
       desk.length ? null : h('p', { class: 'ib-clear', id: 'inbox-empty' }, emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null)),
       h('div', { class: 'ib-open', id: 'inbox-paper' })),
     h('aside', { class: 'ib-rail', 'aria-label': 'Files' },
@@ -8838,9 +8852,11 @@ function inboxFile(): HTMLElement {
 /** Lay one paper on the blotter and push the rest aside, or put it back; a paper is made the first time it's opened. */
 function layPaper(root: ParentNode, key: string | null): HTMLElement | null {
   const x = key === null ? undefined : onDesk.get(key), at = root.querySelector('#inbox-paper')!, id = x ? `inbox-${domId(x.key)}` : '';
+  // One raise letter is laid out at a time: they share their buttons' names, and a mark not yet sent is kept apart from the paper.
+  if (x?.letter?.kind === 'underpaid') for (const a of [...at.children]) if (a.id !== id && a.id.startsWith(`inbox-${domId(raiseKey(''))}`)) a.remove();
   if (x && !at.querySelector(`#${id}`)) at.append(deskPaper(x, id));
   for (const a of at.children) (a as HTMLElement).hidden = a.id !== id;
-  for (const p of root.querySelector('#inbox-rows')!.children) (p as HTMLElement).hidden = !!x && p.id === `inbox-row-${domId(x.key)}`;
+  for (const p of root.querySelector('#inbox-rows')!.children) (p as HTMLElement).hidden = !!x && p.id === `inbox-row-${domId(pieceOf(x.key, pieces))}`;
   root.querySelector('#inbox-desk')!.classList.toggle('reading', !!x);
   // The belt letter lying open is seen (Ringside A04): Home's envelope tile goes.
   if (key === 'belt') markBeltSeen(false);
@@ -8853,13 +8869,15 @@ function openPaper(key: string | null): void {
   const paper = layPaper(document, key);
   if (paper) {
     if (paper.classList.contains('paper-wire')) uiSound('wire-desk');
+    paper.classList.remove('rise');
+    paper.focus({ preventScroll: true });
+    // Brought into view where it will lie, before it rises: measured on its way up, it could end under the bar.
+    showPaper(paper);
     // Only a paper being opened rises: one drawn again with its page lies still.
     paper.classList.add('rise');
-    paper.focus({ preventScroll: true });
-    showPaper(paper);
     return;
   }
-  const back = document.getElementById(was === null ? 'inbox-title' : `inbox-row-${domId(was)}`) ?? document.getElementById('inbox-title');
+  const back = document.getElementById(was === null ? 'inbox-title' : `inbox-row-${domId(pieceOf(was, pieces))}`) ?? document.getElementById('inbox-title');
   back?.focus({ preventScroll: true });
   back?.scrollIntoView({ block: 'nearest' });
 }
@@ -8871,13 +8889,18 @@ function showPaper(paper: HTMLElement): void {
 /** The next letter the week waits for. */
 const nextOwed = () => deskLettersNow().find((l) => l.waiting && l.owed);
 /** Where the focus goes once a paper has left the blotter: the next piece that wants an answer, else the desk's heading. */
-const nextOnDesk = (gone: string): string => ((l) => (l ? `inbox-row-${domId(l.key)}` : 'inbox-title'))(deskLettersNow().find((l) => l.waiting && l.key !== gone));
+const nextOnDesk = (gone: string): string => ((l) => (l ? rowOf(l.key) : 'inbox-title'))(deskLettersNow().find((l) => l.waiting && l.key !== gone));
+/** The piece a letter lies in as the desk stands now: its own, or the bundle it's tied in. */
+function rowOf(key: string): string {
+  const letters = deskLettersNow();
+  return `inbox-row-${domId(pieceOf(key, tieLetters(sortDesk<InboxMail>({ letters, mail: [], week: game!.world.week, filed: mailFiled() }).desk, letters)))}`;
+}
 /** A piece read and put on the spike, or taken off it again. */
 function filePiece(key: string, on: boolean): void {
   if (on) sendOff(document.getElementById(`inbox-${domId(key)}`), 'sent');
   fileMail(key, on);
   inboxOpen = null;
-  focusAfter = on ? nextOnDesk(key) : `inbox-row-${domId(key)}`;
+  focusAfter = on ? nextOnDesk(key) : rowOf(key);
   render();
 }
 /** The foot of a paper: what sends it, and the way to put it down unanswered. */
@@ -8902,11 +8925,11 @@ function takeBack(x: OnDesk): HTMLElement | null {
   const l = x.letter, key = x.key, go = x.filed ? () => filePiece(key, false)
     : l?.kind === 'renewal' ? ((how) => (how && !talkSettled(key) ? () => reviseRenewal(key, how) : null))(canRevise())
     : l?.kind === 'refusal' ? (step?.kind === 'decision' || step?.kind === 'done' ? () => changeAnswer(key) : null)
-    : l?.kind === 'underpaid' ? (talksOn() ? raiseTakeBack(key) : () => sendRaises(key, new Set()))
+    : l?.kind === 'underpaid' ? (talksOn() ? raiseTakeBack(key) : () => sendRaise(key, false))
     : l?.kind === 'station' ? () => { if (officeFromDesk(() => ({ television: null }))) { focusAfter = `inbox-row-${domId(key)}`; render(); } }
     // A price put back is the Office's to set again; one that was kept is only a stamp.
     : l?.kind === 'prices' && pricesAnswer()?.kept ? () => { clearPricesAnswer(); focusAfter = 'inbox-row-prices'; render(); } : null;
-  return go ? h('button', { class: 'link', id: `ib-undo-${domId(key)}`, onclick: () => { inboxOpen = null; go(); } }, 'Take it back', h('span', { class: 'visually-hidden' }, ` · ${pieceTitle(x)}`)) : null;
+  return go ? h('button', { class: 'link', id: `ib-undo-${domId(key)}`, onclick: () => { inboxOpen = null; go(); } }, 'Take it back', h('span', { class: 'visually-hidden' }, ` · ${captionOf(x)[0]}`)) : null;
 }
 /** Answer at the Office from the desk: on its own draft, the Office opened again if it was confirmed. The player stays at the Inbox. */
 function officeFromDesk(change: (o: OwnerDraft) => Partial<OwnerDraft>): boolean {
@@ -9135,15 +9158,14 @@ function clearPricesAnswer(): void {
 /** A complaint that is no longer current goes in its month's drawer, once, with its date and the answer actually given. */
 function earlierPayLetters(reports: WeekReport[]): InboxMail[] {
   const keyOf = (names: readonly { id: string }[]) => JSON.stringify(names.map((p) => p.id).sort());
-  const current = screen === 'play' && step ? underpaidGroups(payWriters(game!.world.week + 1)) : [];
-  const seen = new Set(current.map((grp) => keyOf(grp.people)));
+  const seen = new Set((screen === 'play' && step ? payWriters(game!.world.week + 1) : []).map((p) => keyOf([p])));
   const out: InboxMail[] = [];
   for (const r of [...reports].reverse()) {
     for (const [index, group] of (r.payLetters ?? []).entries()) {
       const key = keyOf(group);
       if (seen.has(key)) continue;
       seen.add(key);
-      const paper = complaintPaper(dateFull(openDate(r.week)), group.map((p) => p.name));
+      const paper = complaintPaper(dateFull(openDate(r.week)), group.map((p) => p.name), group.length === 1 ? group[0]!.said : undefined);
       const raised = group.filter((p) => p.raised);
       const payStamp = !raised.length ? (group.some((p) => p.no) ? 'NO RAISE' : undefined) : raised.length === group.length ? 'RAISED' : `Raised · ${listNames(raised.map((p) => p.name))}`;
       // It lay on the desk the week it was written, so it came with the post before.
@@ -9177,12 +9199,17 @@ function talkedTo(id: string): { left: boolean; deal?: { guarantee: number; poin
   const r = lastOwnerView?.calendar.week === game!.world.week + 1 ? lastOwnerView.roster.find((x) => x.id === id) : undefined;
   return { left: !!r?.leaving, deal: r?.deal };
 }
-/** What a raise letter can point to (I516): the belt, the last four weeks here, and the month the pay fell behind once it's two months old. */
-function raiseFacts(id: string, champ: boolean, wk: number): RaiseFacts {
-  const ran = (game?.reports ?? []).filter((r) => r.week >= wk - 4 && r.week < wk).flatMap((r) => r.nights.flatMap((n) => n.matches.filter((m) => m.ids?.includes(id))));
-  const short = lastOwnerView?.roster.find((r) => r.id === id)?.deal?.weeksShort ?? 0;
-  return { champ, mains: ran.filter((m) => m.slot === 'main').length, nights: ran.length,
-    since: short >= 8 && short <= 44 && short < wk ? MONTH_NAMES[nightDate(wk - short, 'Mon').getUTCMonth()]! : '' };
+/** What a raise letter can point to (I516, I544): the belt, his matches of the last four weeks, and the month the pay fell behind once it's two months old. */
+function raiseFacts({ id, r, champ }: Asking, wk: number): ReturnType<typeof factsOf> {
+  const g = game!, short = r.deal!.weeksShort, worked = g.reports.filter((x) => x.week >= wk - 4 && x.week < wk).flatMap((x) => x.nights.flatMap((n) => n.matches.filter((m) => m.ids?.includes(id)).map((m): AskNight => {
+    const k = m.ids![0] === id ? 0 : 1, won = m.winnerId === id, lost = !!m.winnerId && !won, on = nightDate(x.week, n.day as Weekday);
+    return { week: x.week, when: letterNight(dayName(on), `${MONTH_NAMES[on.getUTCMonth()]} ${on.getUTCDate()}`, wk - x.week), town: n.town, attendance: n.attendance, capacity: n.capacity, main: m.slot === 'main', minutes: m.minutes,
+      won, lost, thrown: lost && m.finish === 'dq', foe: { id: m.ids![1 - k]!, name: plainName(k ? m.a : m.b) } };
+  })));
+  // The nights of the last eight weeks are kept in full.
+  const before = g.reports.some((x) => x.week >= wk - 8 && x.week < wk - 4 && x.nights.some((n) => Array.isArray(n.matches) && n.matches.some((m) => m.ids?.includes(id))));
+  return factsOf(worked, { champ, before, pay: r.deal!.guarantee, payOf: (foe) => g.world.wrestlers[foe]?.deal?.guarantee ?? 0,
+    since: short >= 8 && short <= 44 && short < wk ? MONTH_NAMES[nightDate(wk - short, 'Mon').getUTCMonth()]! : '' });
 }
 /** This week's letters (audit pass 2), made from the owed calls and the answers already given. Nothing is saved. */
 function deskLettersNow(mail: readonly InboxMail[] = inboxMail()): DeskLetter[] {
@@ -9201,10 +9228,8 @@ function deskLettersNow(mail: readonly InboxMail[] = inboxMail()): DeskLetter[] 
   const refusals: DeskInput['refusals'][number][] = Object.entries(a.refusals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.split(':')[2] ?? ''), answer, pending: false }));
   if (d?.kind === 'refusal' && !refusals.some((r) => r.key === d.key)) refusals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
   const wf = weekFacts();
-  const filed = mailFiled(), underpaid = underpaidGroups(wf.underpaid).map(({ key, people }) => ({ key, sent: filed.includes(key), names: people.map((p) => ({
-    id: p.id, name: p.name, raisable: p.state === 'raise' || p.state === 'raised' || p.state === 'answered', raised: p.state === 'raised', said: raiseFacts(p.id, p.champ, wk),
-    ...(talksOn() ? { answer: raiseSaid(officeNow(), p.id), ...((d) => (d ? { signed: d } : {}))(signedRaises(officeNow())[p.id]) } : {}),
-  })) }));
+  const underpaid = lettersFor(wk).map(({ id, name, words, r }) => { const { state } = underpaidNow(r, wk), signed = signedRaises(officeNow())[id];
+    return { key: raiseKey(id), id, name, words, raisable: state === 'raise' || state === 'raised' || state === 'answered', raised: state === 'raised', ...(talksOn() ? { answer: raiseSaid(officeNow(), id), ...(signed ? { signed } : {}) } : {}) }; });
   const pa = pricesAnswer(), promo = g.world.promotion;
   const prices = wf.pricesDiffer && promo && a.owner ? { key: 'prices' as const, was: price(promo.ticketPrice), now: price(a.owner.ticketPrice), kept: !!pa?.kept, changed: false }
     : pa?.changed ? { key: 'prices' as const, was: price(pa.changed.was), now: price(pa.changed.now), kept: false, changed: true } : null;
@@ -9459,220 +9484,206 @@ function replySlip(l: DeskLetter): HTMLElement | null {
 }
 /** The week's own step, answered on its paper, keeps the week's Delegate… beside the reply: handing the week to the office stays a tap away. */
 const letterMenu = (key: string) => h('div', { class: 'reply-delegate' }, delegateMenu(`${game!.world.week}:${key}`));
+/** The wrestlers a raise can still be given to this week, whose letters are waiting: what they're paid, and what a raise adds. */
+const unanswered = (): Asking[] => { const wk = game!.world.week + 1, wait = new Set(deskLettersNow().filter((l) => l.kind === 'underpaid' && l.waiting).map((l) => l.key)), o = officeNow();
+  return payWriters(wk).filter((p) => wait.has(raiseKey(p.id)) && underpaidNow(p.r, wk).state === 'raise' && raiseSaid(o, p.id) === null); };
+/** The letters tied with this one, by face: a press lays another man's on the blotter. */
+function tiedStrip(key: string): HTMLElement | null {
+  const tied = pieces.find((x) => x.tied?.some((y) => y.key === key))?.tied;
+  if (!tied) return null;
+  return h('nav', { class: 'rt-tied', id: 'raise-tied', 'aria-label': 'The letters tied with this one' }, h('p', { class: 'note' }, `Letter ${tied.findIndex((x) => x.key === key) + 1} of ${tied.length}`),
+    h('ul', {}, tied.map((x) => { const id = x.key.slice(raiseKey('').length), here = x.key === key; return h('li', {}, h('button', { type: 'button', class: 'rt-face', id: `raise-face-${id}`, title: nameOf(id), 'aria-label': `${nameOf(id)}’s letter`, 'aria-current': here ? 'true' : undefined, onclick: () => { if (!here) openPaper(x.key); } }, face(id, 40))); })));
+}
+/** What the foot of a raise letter adds while other men are waiting: the next letter once this one is settled, and one press that gives them all their raises. */
+function otherLetters(l: DeskLetter): { next: HTMLElement | null; all: HTMLElement | null } {
+  const next = l.waiting ? null : nextAsking(l.key, deskLettersNow()), men = unanswered(), o = officeNow(), office = officeStep()?.view ?? lastOwnerView, ids = men.map((p) => p.id);
+  const figures = office?.pointLimit && o ? rosterFigures(office, { ...o, raises: [...(o.raises ?? []), ...ids].sort() }) : null;
+  const more = talksOn() ? `+${dollars(men.reduce((s, p) => s + (raiseTalk(game!.world, C, p.id)?.ask.guarantee ?? p.r.deal!.guarantee) - p.r.deal!.guarantee, 0))} a week` : weeklyRaiseCost(level(), men.map((p) => p.r.deal!), dollars);
+  return { next: next ? h('button', { class: 'primary', id: 'raise-next', onclick: () => openPaper(next) }, `Next letter: ${nameOf(next.slice(raiseKey('').length))}`) : null,
+    all: men.length < 2 ? null : figures?.stopped ? h('p', { class: 'rt-all' }, `${Cap(everyRaise(men.length))} raises together: ${figures.room}.`) : h('p', { class: 'rt-all' }, h('button', { class: 'link', id: 'pay-all', onclick: () => raiseThemAll(l.key, ids) }, `Give ${everyRaise(men.length)} their raises`), more ? h('span', { class: 'num' }, ` ${more}`) : null) };
+}
+/** A letter has gone back: the next man's is laid out by itself, and with nobody left waiting the desk is. */
+function afterLetter(key: string): void {
+  const next = nextAsking(key, deskLettersNow());
+  marked?.on.delete(key);
+  inboxOpen = next;
+  focusAfter = next ? `inbox-${domId(next)}` : nextOnDesk(key);
+  render();
+  const paper = next ? document.getElementById(`inbox-${domId(next)}`) : null;
+  paper?.classList.add('rise');
+  if (paper) showPaper(paper);
+}
+function raiseThemAll(key: string, ids: readonly string[]): void {
+  sendOff(document.getElementById(`inbox-${domId(key)}`), 'sent');
+  if (!officeFromDesk((o) => (talksOn() ? answerRaises(o, ids, new Map(ids.map((id) => [id, 'pay' as const]))) : { raises: replaceRaises(o.raises ?? [], [...ids], new Set(ids)) }))) return;
+  marked = null;
+  inboxOpen = null;
+  focusAfter = nextOnDesk(key);
+  render();
+}
+const fileIt = (l: DeskLetter) => (l.waiting || l.stamp ? null : h('button', { class: 'primary', id: `ib-file-${domId(l.key)}`, onclick: () => filePiece(l.key, true) }, 'File it'));
+const lateLine = (p: Asking) => { const deal = p.r.deal!; return h('small', {}, p.sore ? h('b', { class: 'error' }, 'Sore. ') : null, `Behind for ${deal.weeksShort} ${deal.weeksShort === 1 ? 'week' : 'weeks'}.`, tradeCredit(deal) ? ` ${tradeCredit(deal)}` : ''); };
+/** Why there's nothing to answer on this one. */
+const noRaise = (id: string, { state, renewalWeek }: ReturnType<typeof underpaidNow>) => (state === 'none' ? namesFor(officeNow(), 'release').includes(id) ? 'Being released this week' : 'No raise due'
+  : state === 'before-office' && step?.kind === 'decision' && step.decision.kind === 'renewal' ? 'After the contract' : state === 'raise' || state === 'raised' || state === 'answered' ? 'No raise due' : fixLine(state, renewalWeek));
 /**
- * The pay letter (I521): a box to tick beside each name, whatever they're short by, and the letter goes back signed. The
- * raises go on the Office's own list, so the Roster and the Office show the same ones.
+ * The pay letter (I521): a box to tick, and the letter goes back signed. The raise goes on the Office's own list, so the
+ * Roster and the Office show the same one.
  */
 function paySlipFor(l: DeskLetter): HTMLElement | null {
-  const people = underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.key === l.key)?.people;
-  if (!people) return null;
-  if (talksOn()) return raiseSlip(l, people);
-  const week = game!.world.week + 1, many = people.length > 1;
-  const rows = people.map(({ id, r, name, sore }) => ({ id, name, sore, r, deal: r.deal!, ...underpaidNow(r, week) }));
-  const eligible = rows.filter((x) => x.state === 'raise' || x.state === 'raised'), given = new Set(eligible.filter((x) => x.state === 'raised').map((x) => x.id)), ticked = markOn(`${l.key}|${[...given].join()}`, () => new Set(given)).v;
-  const cost = (picks: typeof rows) => weeklyRaiseCost(level(), picks.map((x) => x.deal), dollars);
-  const total = h('p', { id: 'pay-total', class: 'num', role: 'status', 'aria-atomic': 'true' });
-  const send = h('button', { id: 'pay-apply', class: 'primary', onclick: () => sendRaises(l.key, ticked) }, 'Send it back signed') as HTMLButtonElement;
-  const boxes = new Map<string, HTMLElement>();
-  const all = h('button', { id: 'pay-all', class: 'link', onclick: () => {
-    const on = ticked.size < eligible.length;
-    for (const x of eligible) if (on) ticked.add(x.id); else ticked.delete(x.id);
-    update();
-  } });
-  const list = h('ul', { id: 'underpaid-list' }, rows.map(({ id, name, deal, r, sore, state, renewalWeek }) => {
-    const late = h('small', {}, sore ? h('b', { class: 'error' }, 'Sore. ') : null, `Behind for ${deal.weeksShort} ${deal.weeksShort === 1 ? 'week' : 'weeks'}.`, tradeCredit(deal) ? ` ${tradeCredit(deal)}` : '');
-    if (state !== 'raise' && state !== 'raised') return h('li', { class: 'ib-raise', 'data-id': id }, face(id, 40), h('span', {}, h('b', {}, name), late), h('span', { class: 'note' }, state === 'none' ? namesFor(officeNow(), 'release').includes(r.id) ? 'Being released this week' : 'No raise due' : state === 'before-office' && step?.kind === 'decision' && step.decision.kind === 'renewal' ? 'After the contract' : fixLine(state, renewalWeek)));
-    const box = h('button', { type: 'button', role: 'checkbox', class: 'ib-raise', id: `pay-pick-${id}`, onclick: () => { if (ticked.has(id)) ticked.delete(id); else ticked.add(id); update(); } },
-      face(id, 40), h('span', {}, h('b', {}, name), late), h('span', { class: 'num' }, cost([rows.find((x) => x.id === id)!]) || 'More a week'), h('i', { class: 'ib-box', 'aria-hidden': 'true' }));
-    boxes.set(id, box);
-    return h('li', { 'data-id': id }, box);
-  }));
+  const p = askingBy(l.key);
+  if (!p) return null;
+  if (talksOn()) return raiseSlip(l, p);
+  const { id, r, name } = p, now = underpaidNow(r, game!.world.week + 1), can = now.state === 'raise' || now.state === 'raised', given = now.state === 'raised', tick = markOn(l.key, () => given), others = otherLetters(l);
+  const cost = weeklyRaiseCost(level(), [r.deal!], dollars), total = h('p', { id: 'pay-total', class: 'num', role: 'status', 'aria-atomic': 'true' });
+  const send = h('button', { id: 'pay-apply', class: 'primary', onclick: () => sendRaise(l.key, tick.v) }, 'Send it back signed') as HTMLButtonElement;
+  const mark = h('i', { class: 'ib-box', 'aria-hidden': 'true' }), who = [face(id, 40), h('span', {}, h('b', {}, name), lateLine(p))];
+  const box = can ? h('button', { type: 'button', role: 'checkbox', class: 'ib-raise', id: `pay-pick-${id}`, onclick: () => { tick.v = !tick.v; update(); } }, who, h('span', { class: 'num' }, cost || 'More a week'), mark)
+    : h('div', { class: 'ib-raise' }, who, h('span', { class: 'note' }, noRaise(id, now)));
   function update(): void {
-    for (const [id, box] of boxes) {
-      const on = ticked.has(id), i = box.querySelector('.ib-box')!;
-      box.setAttribute('aria-checked', String(on));
-      if (on && !i.firstChild) i.append(pen('tick')); else if (!on) i.replaceChildren();
-    }
-    all.textContent = ticked.size === eligible.length ? 'Clear every box' : 'Tick every box';
-    const office = officeStep()?.view ?? lastOwnerView, o = officeNow();
-    const figures = office?.pointLimit && o ? rosterFigures(office, { ...o, raises: replaceRaises(o.raises ?? [], eligible.map((x) => x.id), ticked) }) : null;
-    const over = !!figures?.stopped, n = ticked.size, sum = cost(eligible.filter((x) => ticked.has(x.id)));
+    const on = tick.v, office = officeStep()?.view ?? lastOwnerView, o = officeNow();
+    box.setAttribute('aria-checked', String(on));
+    if (on && !mark.firstChild) mark.append(pen('tick')); else if (!on) mark.replaceChildren();
+    const figures = office?.pointLimit && o ? rosterFigures(office, { ...o, raises: replaceRaises(o.raises ?? [], [id], new Set(on ? [id] : [])) }) : null, over = on && !!figures?.stopped;
     total.className = over ? 'num error' : 'num';
-    if (over) total.replaceChildren(`${figures!.room}. Clear a box, or make room on the roster. `, capWay(figures!.raiseTo, office!.pointLimit!, setPointsCap, 'pay-apply') ?? '');
-    else total.textContent = n ? `${Cap(fewWords(n))} ${n === 1 ? 'raise' : 'raises'}, for one year${sum ? `: ${sum} on the payroll` : ''}. They start when the week runs.`
-      : given.size ? 'No raise after all: the letter goes back unsigned.' : many ? 'Tick a box to give the raise.' : 'Tick the box to give the raise.';
-    send.textContent = n ? 'Send it back signed' : given.size ? 'Take the raises back' : 'Send it back signed';
-    send.disabled = over || !eligible.some((x) => ticked.has(x.id) !== given.has(x.id));
+    if (over) total.replaceChildren(`${figures!.room}. Clear the box, or make room on the roster. `, capWay(figures!.raiseTo, office!.pointLimit!, setPointsCap, 'pay-apply') ?? '');
+    else total.textContent = on ? `One raise, for one year${cost ? `: ${cost} on the payroll` : ''}. It starts when the week runs.` : given ? 'No raise after all: the letter goes back unsigned.' : 'Tick the box to give the raise.';
+    send.textContent = !on && given ? 'Take the raise back' : 'Send it back signed';
+    send.disabled = over || on === given;
   }
-  update();
-  return h('div', { class: 'ib-raises' }, h('div', { class: 'ib-legend' }, h('h4', {}, 'Raises for one year'), eligible.length > 1 ? all : null), list, eligible.length ? total : null,
-    paperFoot(l.key, eligible.length ? send : l.waiting || l.stamp ? null : h('button', { class: 'primary', id: `ib-file-${domId(l.key)}`, onclick: () => filePiece(l.key, true) }, 'File it'), l.stamp ? 'Put it back on the spike' : 'Leave it for now'));
+  if (can) update();
+  return h('div', { class: 'ib-raises' }, tiedStrip(l.key), h('div', { class: 'ib-legend' }, h('h4', {}, 'A raise for one year')), h('ul', { id: 'underpaid-list' }, h('li', { 'data-id': id }, box)), can ? total : null,
+    paperFoot(l.key, [can ? send : fileIt(l), others.next], l.stamp ? 'Put it back on the spike' : 'Leave it for now'), others.all);
 }
 /**
- * The raise letter under salary talks (the owner, 2026-12-25: "add "reject" and "counter" as options"; D257, I523). Each
- * man gets his raise, an offer under it, a no, or nothing yet. An offer is answered on the spot, on the letter.
+ * The raise letter under salary talks (the owner, 2026-12-25: "add "reject" and "counter" as options"; D257, I523): his
+ * raise, an offer under it, a no, or nothing yet. An offer is answered on the spot, on the letter. Each man writes his own
+ * (the owner, 2026-12-26: "Separate letters"; I544).
  */
-function raiseSlip(l: DeskLetter, people: ReturnType<typeof payWriters>): HTMLElement {
-  const g = game!, week = g.world.week + 1, many = people.length > 1, office = (officeStep()?.view ?? lastOwnerView)!, o = officeNow();
-  const men = people.map((p) => {
-    const deal = p.r.deal!, now = underpaidNow(p.r, week), can = ['raise', 'raised', 'answered'].includes(now.state);
-    return { ...p, ...now, deal, x: pro(p.id), said: raiseSaid(o, p.id), answer: o?.raiseTalks?.find((a) => a.id === p.id), talk: can ? raiseTalk(g.world, C, p.id) : null, room: renewalRoom(office, p.id) };
-  });
-  type Man = (typeof men)[number];
-  // Whoever can still be told something here: anybody but the man an offer has gone to.
-  const open = men.filter((m) => m.talk && m.answer?.say !== 'offer'), ids = open.map((m) => m.id);
-  const given = new Map(open.flatMap((m): Array<[string, RaiseMark]> => (m.said === 'paid' ? [[m.id, 'pay']] : m.said === 'no' ? [[m.id, 'no']] : [])));
-  const marks = markOn(`${l.key}|${[...given].join()}`, () => new Map<string, RaiseMark | 'offer'>(given)).v;
-  const toSend = () => new Map([...marks].filter((e): e is [string, RaiseMark] => e[1] !== 'offer'));
-  const total = h('p', { id: 'pay-total', class: 'num', role: 'status', 'aria-atomic': 'true' });
-  const send = h('button', { id: 'pay-apply', class: 'primary', onclick: () => sendRaiseAnswers(l.key, ids, toSend()) }, 'Send it back signed') as HTMLButtonElement;
-  const all = open.length > 1 ? h('button', { id: 'pay-all', class: 'link', onclick: () => { for (const id of ids) marks.set(id, 'pay'); focusAfter = 'pay-all'; render(); } }, 'Raise them all') : null;
-  const line = (m: Man, label: string, t: { guarantee: number; points: number }, cls?: string) => h('tr', { class: cls }, h('th', { scope: 'row' }, label), h('td', { class: 'num' }, dollars(t.guarantee)), h('td', { class: 'num' }, pointsText(t.points)), h('td', { class: 'num worth' }, dollars(comesTo(t, m.talk!.ask.perPoint))));
-  const table = (m: Man, ...more: Child[]) => h('table', { class: 'ib-terms talks' }, h('thead', {}, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, 'A week'), h('th', { scope: 'col' }, 'Points'), h('th', { scope: 'col' }, 'Comes to'))),
-    h('tbody', {}, line(m, `${m.x.His} deal now`, m.deal), line(m, `What ${m.x.he} asks`, m.talk!.ask), more));
-  const says = (m: Man, how: 'took' | 'torn' | 'named', price: { guarantee: number; points: number }) => h('blockquote', { class: 'ib-says' }, h('p', {}, `“${raiseWords(how, `${m.deal.endsWeek}/${m.id}`, price as never, dollars, pointsText)}”`), h('cite', {}, shortName(m.id)));
-  const facts = (m: Man) => {
-    const again = week + TALKS[1].NO_WEEKS;
-    return { now: `${dollars(m.deal.guarantee)} a week`, until: `${MONTH_NAMES[nightDate(m.deal.endsWeek, 'Sat').getUTCMonth()]} ${nightDate(m.deal.endsWeek, 'Sat').getUTCFullYear()}`, again: again + 4 < m.deal.endsWeek ? MONTH_NAMES[nightDate(again, 'Mon').getUTCMonth()]! : null, owed: m.deal.owed ?? 0, tight: !canCarry(g.world.history, m.talk!.ask.guarantee - m.deal.guarantee, payrollOf(g.world.economy!, C)) };
-  };
-  const costs = (m: Man, say: 'pay' | 'offer' | 'no' | 'leave') => raiseCosts(say, m.x, facts(m), dollars);
-  const more = (m: Man) => `+${dollars(m.talk!.ask.guarantee - m.deal.guarantee)} a week`;
+function raiseSlip(l: DeskLetter, p: Asking): HTMLElement {
+  const g = game!, week = g.world.week + 1, office = (officeStep()?.view ?? lastOwnerView)!, o = officeNow(), { id, name } = p, deal = p.r.deal!, now = underpaidNow(p.r, week), x = pro(id);
+  const said = raiseSaid(o, id), answer = o?.raiseTalks?.find((a) => a.id === id), talk = ['raise', 'raised', 'answered'].includes(now.state) ? raiseTalk(g.world, C, id) : null, room = renewalRoom(office, id), others = otherLetters(l);
+  const head = (note: Child) => h('div', { class: 'ib-raise' }, face(id, 40), h('span', {}, h('b', {}, name), lateLine(p)), note);
+  const letter = (heading: string, row: Child[], under: Child[] = []) => h('div', { class: 'ib-raises rt' }, tiedStrip(l.key), h('div', { class: 'ib-legend' }, h('h4', {}, heading)), h('ul', { id: 'underpaid-list', class: 'rt-list' }, h('li', { 'data-id': id, id: `raise-row-${id}`, tabindex: -1 }, row)), under);
+  const foot = (send: Child) => paperFoot(l.key, [send, others.next], l.stamp ? 'Put it back on the spike' : 'Leave it for now', helpCard('raise-help', 'How raises work', raiseTalkHelp(TALKS[1].NO_WEEKS)));
+  if (!talk) return letter('His pay'.replace('His', x.His), [head(h('span', { class: 'note' }, noRaise(id, now)))], [foot(fileIt(l)), others.all]);
 
+  const ask = talk.ask, top = head(h('span', { class: 'num' }, `+${dollars(ask.guarantee - deal.guarantee)} a week`));
+  const line = (label: string, t: { guarantee: number; points: number }, cls?: string) => h('tr', { class: cls }, h('th', { scope: 'row' }, label), h('td', { class: 'num' }, dollars(t.guarantee)), h('td', { class: 'num' }, pointsText(t.points)), h('td', { class: 'num worth' }, dollars(comesTo(t, ask.perPoint))));
+  const table = (...more: Child[]) => h('table', { class: 'ib-terms talks' }, h('thead', {}, h('tr', {}, h('td', {}), h('th', { scope: 'col' }, 'A week'), h('th', { scope: 'col' }, 'Points'), h('th', { scope: 'col' }, 'Comes to'))),
+    h('tbody', {}, line(`${x.His} deal now`, deal), line(`What ${x.he} asks`, ask), more));
+  const again = week + TALKS[1].NO_WEEKS, facts = { now: `${dollars(deal.guarantee)} a week`, until: `${MONTH_NAMES[nightDate(deal.endsWeek, 'Sat').getUTCMonth()]} ${nightDate(deal.endsWeek, 'Sat').getUTCFullYear()}`,
+    again: again + 4 < deal.endsWeek ? MONTH_NAMES[nightDate(again, 'Mon').getUTCMonth()]! : null, owed: deal.owed ?? 0, tight: !canCarry(g.world.history, ask.guarantee - deal.guarantee, payrollOf(g.world.economy!, C)) };
+  const costs = (say: 'pay' | 'offer' | 'no' | 'leave') => raiseCosts(say, x, facts, dollars);
+
+  /** An offer has gone to him: what he said, and his last price while that's still open. */
+  if (answer?.say === 'offer') {
+    const a = answer, last = talk.last(room), how = a.torn ? 'torn' as const : a.deal && !a.last ? 'took' as const : 'named' as const, price = how === 'took' ? a.deal! : last;
+    const put = (word: 'pay' | 'leave') => putRaise(l.key, { id: a.id, say: 'offer', guarantee: a.guarantee, points: a.points, last: word, ...(word === 'pay' ? { deal: { guarantee: last.guarantee, points: last.points } } : {}) }, true);
+    return letter('Your answer', [top,
+      h('blockquote', { class: 'ib-says' }, h('p', {}, `“${raiseWords(how, `${deal.endsWeek}/${id}`, price as never, dollars, pointsText)}”`), h('cite', {}, shortName(id))),
+      table(line(how === 'took' ? `What ${x.he} signed for` : 'What you offered', a, how === 'took' ? 'you' : undefined), how === 'named' ? line(`${x.His} last price`, last, 'you last') : null),
+      how === 'took' ? h('p', {}, 'A new deal for a year. It starts when the week runs.')
+      : how === 'torn' ? h('p', {}, `${x.He} works on for what ${x.he} has, thinks less of you, and wants more when ${x.his} deal is up.`)
+      : a.last === 'pay' ? h('p', {}, `You’ll pay it: ${dollars(last.guarantee)} a week and ${pointsText(last.points)} points for a year, from when the week runs.`)
+      : a.last === 'leave' ? h('p', {}, `You left it on the table. ${x.He} counts that as a no.`)
+      : [h('p', { class: 'note' }, `Run the week without an answer and ${x.he} counts it as a no. ${costs('no')}`),
+        h('div', { class: 'rt-act' }, h('button', { class: 'primary', id: `raise-last-${id}`, onclick: () => put('pay') }, `Pay ${dollars(last.guarantee)}`), h('button', { class: 'link red', id: `raise-refuse-${id}`, onclick: () => put('leave') }, `Leave ${x.him} on ${x.his} old deal`))]], [foot(null), others.all]);
+  }
+
+  const given: RaiseMark | null = said === 'paid' ? 'pay' : said === 'no' ? 'no' : null, mark = markOn<RaiseMark | 'offer' | null>(l.key, () => given);
+  const total = h('p', { id: 'pay-total', class: 'num', role: 'status', 'aria-atomic': 'true' }), under = h('div', { class: 'rt-under' }), after = h('div', { class: 'rt-under' });
+  const toSend = () => new Map<string, RaiseMark>(mark.v === 'pay' || mark.v === 'no' ? [[id, mark.v]] : []);
+  const send = h('button', { id: 'pay-apply', class: 'primary', onclick: () => sendRaiseAnswer(l.key, id, toSend()) }, 'Send it back signed') as HTMLButtonElement;
   /** The offer's own lines: two figures, what he'd make of them, and the button that puts it to him. */
-  const offerBlock = (m: Man): { table: HTMLElement; ask: HTMLElement[] } => {
-    const talk = m.talk!, ask = { guarantee: talk.ask.guarantee, points: offerablePoints(talk.ask.points) };
-    const held = markOn(`offer|${l.key}|${m.id}`, () => ({ guarantee: Math.ceil((m.deal.guarantee + ask.guarantee) / 200), points: Math.min(ask.points, m.room > 0 ? offerablePoints(m.room) : ask.points) }));
-    const said = h('p', { id: `raise-line-${m.id}`, 'aria-live': 'polite' }), worth = h('span', {});
-    const terms = () => ({ guarantee: Math.round(held.v.guarantee * 100), points: held.v.points });
-    const make = h('button', { class: 'primary', id: `raise-make-${m.id}`, 'aria-describedby': said.id, onclick: () => {
+  const offerBlock = (): { table: HTMLElement; ask: HTMLElement[] } => {
+    const points = offerablePoints(ask.points), held = markOn(`offer|${l.key}`, () => ({ guarantee: Math.ceil((deal.guarantee + ask.guarantee) / 200), points: Math.min(points, room > 0 ? offerablePoints(room) : points) }));
+    const told = h('p', { id: `raise-line-${id}`, 'aria-live': 'polite' }), worth = h('span', {}), terms = () => ({ guarantee: Math.round(held.v.guarantee * 100), points: held.v.points });
+    const make = h('button', { class: 'primary', id: `raise-make-${id}`, 'aria-describedby': told.id, onclick: () => {
       const t = terms(), offer = { guarantee: t.guarantee as Cents, points: t.points };
-      if (raiseRead(talk, offer, m.room, m.x, dollars).problem) return;
-      const reply = raiseReply(talk, offer, m.room);
-      putRaise(l.key, { id: m.id, say: 'offer', ...offer, ...(reply.says === 'takes' ? { deal: offer } : reply.says === 'no' ? { torn: true as const } : {}) });
+      if (raiseRead(talk, offer, room, x, dollars).problem) return;
+      const reply = raiseReply(talk, offer, room);
+      putRaise(l.key, { id, say: 'offer', ...offer, ...(reply.says === 'takes' ? { deal: offer } : reply.says === 'no' ? { torn: true as const } : {}) });
     } }, 'Make the offer') as HTMLButtonElement;
     const patch = () => {
-      const t = terms(), a = raiseRead(talk, t, m.room, m.x, dollars);
-      said.className = a.problem ? 'error' : '';
-      said.replaceChildren(a.problem ? `${Cap(a.problem)}.` : a.line!, a.risk ? ' ' : '', a.risk ? h('b', { class: 'warn' }, a.risk) : '');
+      const t = terms(), a = raiseRead(talk, t, room, x, dollars);
+      told.className = a.problem ? 'error' : '';
+      told.replaceChildren(a.problem ? `${Cap(a.problem)}.` : a.line!, a.risk ? ' ' : '', a.risk ? h('b', { class: 'warn' }, a.risk) : '');
       make.disabled = a.problem !== null;
-      worth.textContent = Number.isFinite(t.guarantee) && Number.isFinite(t.points) ? dollars(comesTo(t, talk.ask.perPoint)) : '';
+      worth.textContent = Number.isFinite(t.guarantee) && Number.isFinite(t.points) ? dollars(comesTo(t, ask.perPoint)) : '';
     };
-    const field = (id: string, label: string, key: 'guarantee' | 'points', by: number) => h('label', {}, h('span', { class: 'visually-hidden' }, `${label} for ${m.name}`), key === 'guarantee' ? '$' : null,
-      h('input', { type: 'number', id, min: by, step: by, value: String(held.v[key]), 'aria-describedby': said.id, oninput: (e: Event) => { held.v = { ...held.v, [key]: Number((e.target as HTMLInputElement).value) }; patch(); } }));
+    const field = (at: string, label: string, key: 'guarantee' | 'points', by: number) => h('label', {}, h('span', { class: 'visually-hidden' }, `${label} for ${name}`), key === 'guarantee' ? '$' : null,
+      h('input', { type: 'number', id: at, min: by, step: by, value: String(held.v[key]), 'aria-describedby': told.id, oninput: (e: Event) => { held.v = { ...held.v, [key]: Number((e.target as HTMLInputElement).value) }; patch(); } }));
     patch();
-    return { table: table(m, h('tr', { class: 'you' }, h('th', { scope: 'row' }, 'What you’ll pay'), h('td', { class: 'num' }, field(`raise-pay-${m.id}`, 'Dollars a week', 'guarantee', 1)), h('td', { class: 'num' }, field(`raise-points-${m.id}`, 'Points', 'points', 0.01)), h('td', { class: 'num worth' }, worth))),
-      ask: [said, h('div', { class: 'rt-act' }, make)] };
+    return { table: table(h('tr', { class: 'you' }, h('th', { scope: 'row' }, 'What you’ll pay'), h('td', { class: 'num' }, field(`raise-pay-${id}`, 'Dollars a week', 'guarantee', 1)), h('td', { class: 'num' }, field(`raise-points-${id}`, 'Points', 'points', 0.01)), h('td', { class: 'num worth' }, worth))),
+      ask: [told, h('div', { class: 'rt-act' }, make)] };
   };
-  /** An offer has gone to him: what he said, and his last price while that's still open. */
-  const answered = (m: Man, a: Extract<RaiseAnswer, { say: 'offer' }>): Child[] => {
-    const last = m.talk!.last(m.room), how = a.torn ? 'torn' as const : a.deal && !a.last ? 'took' as const : 'named' as const;
-    const put = (word: 'pay' | 'leave') => putRaise(l.key, { id: a.id, say: 'offer', guarantee: a.guarantee, points: a.points, last: word, ...(word === 'pay' ? { deal: { guarantee: last.guarantee, points: last.points } } : {}) }, true);
-    return [says(m, how, how === 'took' ? a.deal! : last), table(m, line(m, how === 'took' ? 'What he signed for'.replace('he', m.x.he) : 'What you offered', a, how === 'took' ? 'you' : undefined), how === 'named' ? line(m, `${m.x.His} last price`, last, 'you last') : null),
-      how === 'took' ? h('p', {}, 'A new deal for a year. It starts when the week runs.')
-      : how === 'torn' ? h('p', {}, `${m.x.He} works on for what ${m.x.he} has, thinks less of you, and wants more when ${m.x.his} deal is up.`)
-      : a.last === 'pay' ? h('p', {}, `You’ll pay it: ${dollars(last.guarantee)} a week and ${pointsText(last.points)} points for a year, from when the week runs.`)
-      : a.last === 'leave' ? h('p', {}, `You left it on the table. ${m.x.He} counts that as a no.`)
-      : [h('p', { class: 'note' }, `Run the week without an answer and ${m.x.he} counts it as a no. ${costs(m, 'no')}`),
-        h('div', { class: 'rt-act' }, h('button', { class: 'primary', id: `raise-last-${m.id}`, onclick: () => put('pay') }, `Pay ${dollars(last.guarantee)}`), h('button', { class: 'link red', id: `raise-refuse-${m.id}`, onclick: () => put('leave') }, `Leave ${m.x.him} on ${m.x.his} old deal`))]];
+  // His terms, your three choices, then the offer's own button where the letter is signed.
+  const show = () => {
+    const offer = mark.v === 'offer' ? offerBlock() : null;
+    under.replaceChildren(offer?.table ?? table());
+    after.replaceChildren(...(offer?.ask ?? []));
   };
-  const row = (m: Man): HTMLElement => {
-    const { id, name, deal, x, state, renewalWeek } = m;
-    const late = h('small', {}, m.sore ? h('b', { class: 'error' }, 'Sore. ') : null, `Behind for ${deal.weeksShort} ${deal.weeksShort === 1 ? 'week' : 'weeks'}.`, tradeCredit(deal) ? ` ${tradeCredit(deal)}` : '');
-    const head = (note: Child) => h('div', { class: 'ib-raise' }, face(id, 40), h('span', {}, h('b', {}, name), late), note);
-    if (!m.talk) return h('li', { 'data-id': id }, head(h('span', { class: 'note' }, state === 'none' ? namesFor(officeNow(), 'release').includes(id) ? 'Being released this week' : 'No raise due' : state === 'before-office' && step?.kind === 'decision' && step.decision.kind === 'renewal' ? 'After the contract' : state === 'raise' || state === 'raised' || state === 'answered' ? 'No raise due' : fixLine(state, renewalWeek))));
-    const item = (...kids: Child[]) => h('li', { 'data-id': id, id: `raise-row-${id}`, tabindex: -1 }, head(h('span', { class: 'num' }, more(m))), kids);
-    if (m.answer?.say === 'offer') return item(answered(m, m.answer));
-    // One man: the terms, his three choices, then the offer's own button where the letter is signed. A group keeps each man's together.
-    const under = h('div', { class: 'rt-under' }), after = h('div', { class: 'rt-under' });
-    const show = () => {
-      const say = marks.get(id), offer = say === 'offer' ? offerBlock(m) : null;
-      if (many) { under.replaceChildren(...(offer ? [offer.table, ...offer.ask] : [h('p', { class: 'note' }, costs(m, say === 'pay' || say === 'no' ? say : 'leave'))])); return; }
-      under.replaceChildren(offer?.table ?? table(m));
-      after.replaceChildren(...(offer?.ask ?? []));
-    };
-    const pick = (v: RaiseMark | 'offer' | 'leave') => { if (v === 'leave') marks.delete(id); else marks.set(id, v); show(); update(); };
-    show();
-    const ask = m.talk.ask, now = `${dollars(deal.guarantee)} and ${pointsText(deal.points)} points now. ${x.He} asks ${dollars(ask.guarantee)} and ${pointsText(ask.points)}.`;
-    if (many) return item(h('p', { class: 'num rt-now' }, now), penChoice(`Your answer to ${name}`, 'ib-rings rt-picks', [
-      { value: 'pay' as const, id: `pay-pick-${id}`, body: 'Give it' }, { value: 'offer' as const, id: `raise-offer-${id}`, body: 'Offer less' }, { value: 'no' as const, id: `raise-no-${id}`, body: `Say no` }, { value: 'leave' as const, id: `raise-leave-${id}`, body: 'Leave it' },
-    ], 'ring', marks.get(id) ?? 'leave', pick), under);
-    const told = (title: string, say: 'pay' | 'offer' | 'no') => h('span', {}, h('b', {}, title), h('small', {}, costs(m, say)));
-    return item(under, penChoice(`Your answer to ${name}`, 'ib-tell rt-tell', [
-      { value: 'pay' as const, id: `pay-pick-${id}`, body: told(`Give ${x.him} the raise`, 'pay') }, { value: 'offer' as const, id: `raise-offer-${id}`, body: told('Offer less', 'offer') }, { value: 'no' as const, id: `raise-no-${id}`, body: told('Say no', 'no') },
-    ], 'cross', marks.get(id) ?? null, pick), after);
-  };
-  const list = h('ul', { id: 'underpaid-list', class: 'rt-list' }, men.map(row));
   function update(): void {
-    const say = toSend(), up = open.filter((m) => say.get(m.id) === 'pay'), no = open.filter((m) => say.get(m.id) === 'no').length, n = up.length;
-    const figures = office.pointLimit && o ? rosterFigures(office, { ...o, ...answerRaises(o, ids, say) }) : null, over = !!figures?.stopped && n > 0;
-    const sum = up.reduce((s, m) => s + m.talk!.ask.guarantee - m.deal.guarantee, 0), changed = ids.some((id) => say.get(id) !== given.get(id));
+    const v = mark.v, figures = office.pointLimit && o ? rosterFigures(office, { ...o, ...answerRaises(o, [id], toSend()) }) : null, over = !!figures?.stopped && v === 'pay';
     total.className = over ? 'num error' : 'num';
-    if (over) total.replaceChildren(`${figures!.room}. Give fewer raises, or make room on the roster. `, capWay(figures!.raiseTo, office.pointLimit!, setPointsCap, 'pay-apply') ?? '');
-    else total.textContent = [n ? `${Cap(fewWords(n))} ${n === 1 ? 'raise' : 'raises'} for a year: +${dollars(sum)} a week, from when the week runs.` : '', no ? `${Cap(fewWords(no))} ${no === 1 ? 'no' : 'noes'}.` : '',
-      !n && !no && given.size ? 'Nothing after all: the letter goes back unanswered.' : ''].filter(Boolean).join(' ');
+    if (over) total.replaceChildren(`${figures!.room}. Offer less, or make room on the roster. `, capWay(figures!.raiseTo, office.pointLimit!, setPointsCap, 'pay-apply') ?? '');
+    else total.textContent = v === 'pay' ? `A raise for a year: +${dollars(ask.guarantee - deal.guarantee)} a week, from when the week runs.` : v === null && given ? 'Nothing after all: the letter goes back unanswered.' : '';
     total.hidden = !over && !total.textContent;
-    send.textContent = !n && !no && given.size ? 'Take it all back' : 'Send it back signed';
-    send.disabled = over || !changed;
-    // One man, one offer on the table: its own button sends it.
-    send.hidden = !many && marks.get(open[0]?.id ?? '') === 'offer';
+    send.textContent = v === null && given ? 'Take it back' : 'Send it back signed';
+    send.disabled = over || v === given;
+    // An offer on the table: its own button sends it.
+    send.hidden = v === 'offer';
   }
+  const told = (title: string, say: 'pay' | 'offer' | 'no') => h('span', {}, h('b', {}, title), h('small', {}, costs(say)));
+  show();
   update();
-  const file = l.waiting || l.stamp ? null : h('button', { class: 'primary', id: `ib-file-${domId(l.key)}`, onclick: () => filePiece(l.key, true) }, 'File it'), solo = !many && open[0] && !given.size ? open[0] : null;
-  return h('div', { class: 'ib-raises rt' }, h('div', { class: 'ib-legend' }, h('h4', {}, many ? 'An answer for each of them' : 'Your answer'), all), list, open.length ? total : null,
-    paperFoot(l.key, open.length ? send : file, l.stamp ? 'Put it back on the spike' : 'Leave it for now', helpCard('raise-help', 'How raises work', raiseTalkHelp(TALKS[1].NO_WEEKS))),
-    solo ? h('p', { class: 'note', id: 'raise-wait' }, costs(solo, 'leave')) : null);
+  return letter('Your answer', [top, under, penChoice(`Your answer to ${name}`, 'ib-tell rt-tell', [
+    { value: 'pay' as const, id: `pay-pick-${id}`, body: told(`Give ${x.him} the raise`, 'pay') }, { value: 'offer' as const, id: `raise-offer-${id}`, body: told('Offer less', 'offer') }, { value: 'no' as const, id: `raise-no-${id}`, body: told('Say no', 'no') },
+  ], 'cross', mark.v, (v: RaiseMark | 'offer') => { mark.v = v; show(); update(); }), after], [total, foot(send), given ? null : h('p', { class: 'note', id: 'raise-wait' }, costs('leave')), others.all]);
 }
 /** The letter a man's raise is asked in, opened from his row on the Roster; null when he hasn't one this week. */
 function openRaiseLetter(id: string): (() => void) | null {
-  if (!talksOn()) return null;
-  const key = underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.people.some((p) => p.id === id))?.key;
-  return key ? () => { view = 'inbox'; inboxOpen = key; dropPanel(); dialogFor = null; focusAfter = `inbox-${domId(key)}`; render(); } : null;
+  const key = raiseKey(id);
+  return talksOn() && askingBy(key) ? () => { view = 'inbox'; inboxOpen = key; dropPanel(); dialogFor = null; focusAfter = `inbox-${domId(key)}`; render(); } : null;
 }
-/** One man's answer goes on the Office's list, and the letter stays open for what he says. */
+/** His answer goes on the Office's list. The letter stays open for what he says to an offer; once he's settled, the next one opens. */
 function putRaise(key: string, a: RaiseAnswer, done = false): void {
   if (done) sendOff(document.getElementById(`inbox-${domId(key)}`), 'signed');
   if (!officeFromDesk((o) => ({ raises: (o.raises ?? []).filter((id) => id !== a.id), raiseTalks: [...(o.raiseTalks ?? []).filter((x) => x.id !== a.id), a].sort((p, q) => (p.id < q.id ? -1 : 1)) }))) return;
-  const l = deskLettersNow().find((x) => x.key === key), stay = !done || !!l?.waiting;
-  inboxOpen = stay ? key : null;
-  focusAfter = stay ? `raise-row-${a.id}` : nextOnDesk(key);
+  if (done) { afterLetter(key); return; }
+  inboxOpen = key;
+  focusAfter = `raise-row-${a.id}`;
   render();
 }
-/** The letter goes back with a raise or a no beside each name that has one. */
-function sendRaiseAnswers(key: string, ids: readonly string[], marks: ReadonlyMap<string, RaiseMark>): void {
+/** The letter goes back with a raise or a no; with neither, the answer comes off it and it lies on the desk again. */
+function sendRaiseAnswer(key: string, id: string, marks: ReadonlyMap<string, RaiseMark>): void {
   if (marks.size) sendOff(document.getElementById(`inbox-${domId(key)}`), 'sent');
-  if (!officeFromDesk((o) => answerRaises(o, ids, marks))) return;
-  marked = null;
-  fileMail(key, marks.size > 0);
-  const waits = !!deskLettersNow().find((x) => x.key === key)?.waiting && marks.size > 0;
-  inboxOpen = waits ? key : null;
-  focusAfter = waits ? `inbox-${domId(key)}` : marks.size ? nextOnDesk(key) : `inbox-row-${domId(key)}`;
+  if (!officeFromDesk((o) => answerRaises(o, [id], marks))) return;
+  if (marks.size) { afterLetter(key); return; }
+  backOnDesk(key);
+}
+function backOnDesk(key: string): void {
+  wipeMarks(key);
+  inboxOpen = null;
+  focusAfter = rowOf(key);
   render();
 }
-/** Take a raise letter's answers back off the spike, where any of them can still be changed. */
+/** Take his answer back off the spike, where it can still be changed. */
 function raiseTakeBack(key: string): (() => void) | null {
-  const ids = (underpaidGroups(payWriters(game!.world.week + 1)).find((grp) => grp.key === key)?.people ?? []).map((p) => p.id), o = officeNow();
-  if (!ids.some((id) => raiseSaid(o, id) && !raiseSettled(o?.raiseTalks?.find((a) => a.id === id)))) return null;
-  return () => {
-    if (!officeFromDesk((d) => takenBack(d, ids))) return;
-    marked = null;
-    fileMail(key, false);
-    focusAfter = `inbox-row-${domId(key)}`;
-    render();
-  };
+  const id = askingBy(key)?.id, o = officeNow();
+  if (!id || !raiseSaid(o, id) || raiseSettled(o?.raiseTalks?.find((a) => a.id === id))) return null;
+  return () => { if (officeFromDesk((d) => takenBack(d, [id]))) backOnDesk(key); };
 }
 /** The Office as it stands: its draft while it's open, else its answer. */
 const officeNow = (): OwnerDraft | OwnerDecisions | undefined => ((d) => (d ? weekOfficeDraft(d) : game!.answers.owner))(officeStep());
-/** The letter goes back: the ticked raises on the Office's list, the others off it. */
-function sendRaises(key: string, ticked: ReadonlySet<string>): void {
-  const week = game!.world.week + 1, people = underpaidGroups(payWriters(week)).find((grp) => grp.key === key)?.people ?? [];
-  const eligible = people.filter(({ r }) => ['raise', 'raised'].includes(underpaidNow(r, week).state)).map((x) => x.id), paper = document.getElementById(`inbox-${domId(key)}`);
-  if (ticked.size) sendOff(paper, 'sent');
-  if (!officeFromDesk((o) => ({ raises: replaceRaises(o.raises ?? [], eligible, ticked) }))) return;
-  marked = null;
-  fileMail(key, ticked.size > 0);
-  inboxOpen = null;
-  focusAfter = ticked.size ? nextOnDesk(key) : `inbox-row-${domId(key)}`;
-  render();
+/** The ticked letter goes back, and the raise on the Office's list; or the raise comes off it. */
+function sendRaise(key: string, on: boolean): void {
+  const id = askingBy(key)?.id;
+  if (!id) return;
+  if (on) sendOff(document.getElementById(`inbox-${domId(key)}`), 'sent');
+  if (!officeFromDesk((o) => ({ raises: replaceRaises(o.raises ?? [], [id], new Set(on ? [id] : [])) }))) return;
+  if (on) afterLetter(key); else backOnDesk(key);
 }
 /** The price memo: ring the price you want, and it goes back to the booker. Last week's price opens the Office with it drafted. */
 function pricesSlip(l: DeskLetter): HTMLElement | null {

@@ -508,6 +508,10 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D262. Each wrestler writes his own raise letter** (the owner, 2026-12-26: "Separate letters", after asking of a letter two men had sent
+together: "Is there any reason why these should be combined?"). Answering one opens the next. BACKLOG 243, Version 410. The owner sees pictures
+of it before it goes live.
+
 **D261. The Classic's money rule goes ahead, one Jobber win past the limit** (the owner, 2026-12-26: "I accept four fewer Jobber wins in 40, and Codex should build the Classic rule with that price warning"). On territories 201–240 the Classic
 decided the money ending in 29 Jobber, 29 Veteran and 26 Champion runs of 40, where the goal was 20. Wins went from 30, 29 and 25 to 26, 26 and 23, where the limit was three fewer. D259's two figures stay as they are.
 One thing is added: when even a full house at the price set can't bring in the gate the ending needs, the page says so and names the lowest price that can. In territory 235 the office's $2.00 filled 4,000 seats for $8,000 against $8,500 needed. Version 399 (Q124, backlog 226).
@@ -6653,6 +6657,32 @@ A station review with no counting shows is an early look. In the deciding week t
 - One clock holds the time left on each drawing, cue and result. A pause stops the mixer. Double speed is silent. A return to 1× resumes the house without catching up on missed sounds. The buttons stay in view in two rows on phones and one on a wide screen.
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
+
+**I544 (2026-12-26). A LETTER FROM EACH WRESTLER (Version 410, backlog 243).** Page only. The owner, on a letter from *The dressing room* that asked for two
+men's raises at once: *"Is there any reason why these should be combined?"* One sheet made sense when the only answer was yes or no to all of them (I377).
+Since I523 each man has an answer of his own.
+
+- **One letter, one man.** Each is signed by the wrestler and holds only his own figures and his own answers: the raise, less, no, or leave it. What each
+  answer does is unchanged.
+- **His own case.** The letter points to something from his last four weeks: the belt, a hall sold out with him on top, a run of wins or losses, the same
+  opponent night after night, a long match, being thrown out, main events, or the nights he worked. A fact he hasn't got is never written, and two letters in
+  one week don't make the same case while either has another. The words are kept with the week, so the drawer shows what he wrote. A man left waiting
+  doesn't send the same letter again while he has another: five men ignored for eight weeks sent no letter twice. A run that began before the four weeks isn't
+  given a number.
+- **Answering one opens the next** that still waits. When the last is answered the desk comes back.
+- **More than three are tied together.** Twelve careers of two years: with every letter answered, nobody asks in 57–59% of weeks and one or two men do in most of
+  the rest, six at most. Left alone, up to twelve ask at once. So up to three lie loose on the blotter, and more come as one tied bundle that counts as one
+  thing on the desk. Inside, a row of faces says whose letter is open and goes to any other.
+- **All of them at once** is still one press: *Give all five their raises*, with what it comes to a week. Each comes back off the spike by itself.
+- **On the desk** a letter about pay carries its writer's name first, since they all have one subject. Four pieces or more lie three to a row on a wide desk, so
+  three letters and a memo show whole in a 1656 × 930 window.
+- **Home** keeps one row for several men, as I377 asked. The champion has his own.
+- **Letters already sent stay as they were**, from the dressing room, with everybody's name. One still waiting for its answer is written again, man by man.
+
+**Checks:** 2190–2192; 350, 1920, 1922, 1924, 1968, 1969, 1994, 2150 and 2152 follow the new letters. `raise-letters.test.ts` (15), `inbox-desk.test.ts` (5 new), `raise-desk.test.ts` (1 new); `what-happened.test.ts` reads each reason from the new letters.
+
+**Fixed on the way:** a paper's place was measured while it was still sliding up, so a short one could open five pixels under the top bar; and *September 1952*,
+the longest month, crowded its brass frame.
 
 **I547 (2026-12-26). THE SHOW REMEMBERS (Version 413, backlog 242).** Page only. The playtest of Version 392 watched one heel lose the opener in October and
 again in December, to two different men, with the same punch, the same comeback and the same raised hand: *"I'd like the second one to win by doing something
