@@ -4877,6 +4877,12 @@ table.price-halls .num { text-align: right; white-space: nowrap; }
 .road-dates small { color: var(--muted); }
 .road-dates button:hover { text-decoration: underline; }
 .road-dates .road-stat { display: none; }
+/* Keep the whole road above the fold on a short laptop without shrinking the targets. */
+@media (min-width: 1200px) and (max-height: 789px) {
+  .road-side, .road-keys { gap: 5px; }
+  .road-side h3 { font-size: 28px; }
+  .road-dates > b { margin: 4px 0; }
+}
 @container (max-width: 825px) {
   #circuit-card .road-map button { width: 22%; display: grid; align-items: start; }
   .road-plate { padding: 3px 1px; border-width: 1px; }

@@ -8866,7 +8866,7 @@ async function webkitOffice(browser) {
   // Biggest Crowds and Peak Star Power, five each, ranked (a tie shares its rank), with no switch in a one-season run; a
   // show opens its night in the week's report and closing comes back to it; a name opens the talent file; a building
   // opens its booking sheet at the report's capacity. The crest opens the promotion's letterhead (1946, its history,
-  // what it's known for); the circuit's itinerary lists the five stops Monday to Friday with their seats; each building's
+  // five painted stops). The circuit's list gives their seats in road order. Each building's
   // sheet has its picture, capacity, next show and houses; a night in the week's report opens its building. A sandbox's
   // letterhead is a company opened that year, with no past.
   {
@@ -30953,12 +30953,15 @@ async function webkitOffice(browser) {
           if (!clipX && !clipY) continue;
           // The background of a caption and the enlarged tap area of a link can
           // extend past the letters. Measure each actual line, including nested spans.
-          const box = el.getBoundingClientRect();
+          const bounds = el.getBoundingClientRect();
           const nodes = document.createTreeWalker(el, window.NodeFilter.SHOW_TEXT);
           const range = document.createRange();
           while (nodes.nextNode()) {
             const node = nodes.currentNode;
             if (!node.textContent.trim() || node.parentElement.closest('svg, .visually-hidden, .sr-only, .sr:not(.so-k)') || !node.parentElement.checkVisibility({ visibilityProperty: true })) continue;
+            // The painted stop number sits on the road, above the button's plate. Its circle bounds that digit.
+            const pin = node.parentElement.closest('.road-pin');
+            const box = pin ? pin.getBoundingClientRect() : bounds;
             range.selectNodeContents(node);
             if ([...range.getClientRects()].some(b => b.width && ((clipX && (b.left < box.left - 1 || b.right > box.right + 1)) ||
               (clipY && (b.top < box.top - 2 || b.bottom > box.bottom + 2))))) {
