@@ -7568,7 +7568,7 @@ async function webkitOffice(browser) {
     const sc = (await saved(page)).scenario;
     await page.click('#tab-roster');
     const heads = await page.$$eval('#roster-board th', (ths) => ths.map((t) => t.textContent.trim()));
-    const styles = await page.$$eval('#roster-board .style-cell', (xs) => xs.map((x) => x.textContent));
+    const styles = await page.$$eval('#roster-board td.roster-style', (xs) => xs.map((x) => x.textContent));
     const card = async (sel) => {
       await page.click(sel);
       await page.waitForSelector('#file-dialog[open]');
@@ -7585,7 +7585,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-roster');
     const again = await card(`#roster-board button.name[data-wrestler="${sc.specialist}"]`);
-    check(heads.includes('Style') && styles.length > 8 && styles.every((x) => /^(Technical|Brawler|Power|Aerial|All-rounder)( · Giant)?$/.test(x))
+    check(heads.includes('Style') && styles.length > 8 && styles.every((x) => /^(Technical|Brawler|Power|Aerial|All-rounder)( · Giant)?, (face|heel)$/.test(x))
       && talker.label === 'PQW · Talent File' && /^(Technical|Brawler|Power|Aerial|All-rounder) · (Giant|Heavyweight|Light Heavyweight)Talker$/.test(talker.style) && talker.role === 'Talker'
       && /^[A-Z][^·]+ · \d′\d+″ · \d{3} lb$/.test(talker.billing) && /Port Quinlan/.test(talker.program) && talker.file
       && spectre && /^Parts Unknown · /.test(spectre.billing) && spectre.role === null && JSON.stringify(again) === JSON.stringify(talker) && errors.length === 0,
