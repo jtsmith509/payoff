@@ -8,7 +8,7 @@ import { weekCardsNow, payoffDate, feudRows, plannerView, rosterRows } from './s
 import { fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, clearBlockers, officeEnds, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard } from './screens/feuds';
 import { signedDollars, weekMoneySummary } from './week-money';
 import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
-import { restoreRosterPlace, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
+import { restoreRosterPlace, keepRosterFocus, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
 import { draftFiles, wrestlerFile, draftPayLine, decidingFinish, counted, presenceLine } from './screens/talent-file';
 import { pickWrestlers, type PairPicker } from './screens/pick-wrestlers';
 import { matchups } from './screens/matchups';
@@ -3724,6 +3724,12 @@ window.addEventListener('popstate', () => {
   if (returning) {
     returning = false;
     syncDialogHistory();
+    // The browser restores the position from before the sheet after popstate. A release may have
+    // added the review bar in the meantime, so keep the row that regained focus above it.
+    const row = document.activeElement;
+    if (row instanceof HTMLElement && row.matches('#roster-board .pickable')) requestAnimationFrame(() => {
+      if (document.activeElement === row) keepRosterFocus(row);
+    });
     return;
   }
   const open = layers();
