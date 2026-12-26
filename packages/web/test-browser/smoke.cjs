@@ -1659,7 +1659,9 @@ const townPage = async (page, id, act) => {
   await page.click('#mast-crest');
   await page.raw.click('#promo-circuit');
   await page.raw.waitForSelector('#circuit-card');
-  const line = await wordsAt(page, `#circuit-${id}-taste`), old = await page.raw.$(`#circuit-${id}-crowd`);
+  const like = await page.raw.$('#road-like');
+  if (like) await like.click();
+  const line = like ? await wordsAt(page, `#circuit-${id}-venue .road-stat`) : null, old = await page.raw.$(`#circuit-${id}-crowd`);
   await page.raw.click(`#circuit-${id}-venue`);
   await page.raw.waitForSelector('#venue-card');
   const read = { line, old: !!old, mood: await wordsAt(page, '#venue-mood'), taste: await wordsAt(page, '#venue-taste'), more: await wordsAt(page, '#venue-more'), wait: await wordsAt(page, '#win-over-wait'), name: await wordsAt(page, '#win-over') };
@@ -8985,7 +8987,7 @@ async function webkitOffice(browser) {
   // Biggest Crowds and Peak Star Power, five each, ranked (a tie shares its rank), with no switch in a one-season run; a
   // show opens its night in the week's report and closing comes back to it; a name opens the talent file; a building
   // opens its booking sheet at the report's capacity. The crest opens the promotion's letterhead (1946, its history,
-  // what it's known for); the circuit's itinerary lists the five stops Monday to Friday with their seats; each building's
+  // five painted stops). The circuit's list gives their seats in road order. Each building's
   // sheet has its picture, capacity, next show and houses; a night in the week's report opens its building. A sandbox's
   // letterhead is a company opened that year, with no past.
   {
@@ -9020,12 +9022,14 @@ async function webkitOffice(browser) {
     // the world cards
     await page.click('#mast-crest');
     await page.waitForSelector('#promotion-card');
-    const promo = await page.evaluate(() => ({ tab: document.querySelector('#card-tab').textContent, founded: document.querySelector('#promo-founded').textContent, known: document.querySelector('#promo-known-1').textContent,
+    const promo = await page.evaluate(() => ({ tab: document.querySelector('#card-tab').textContent, founded: document.querySelector('#promo-founded').textContent, stops: document.querySelectorAll('.road-company button').length,
       history: document.querySelector('#promo-history').textContent, best: document.querySelector('#promo-best')?.textContent ?? '' }));
     await page.click('#promo-circuit');
     await page.waitForSelector('#circuit-card');
+    await page.click('#road-list');
     const route = await page.$$eval('.wc-stop', (ss) => ss.map((s) => [s.querySelector('.wc-day').textContent, s.querySelector('.wc-town').textContent, s.querySelector('.wc-seats').firstChild.textContent]));
     const towns = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.towns.map((t) => [t.id, t.name, t.capacity]));
+    await page.click('#road-list');
     const sheets = [];
     for (const [id] of towns) {
       await page.click(`#circuit-${id}-venue`);
@@ -9048,7 +9052,7 @@ async function webkitOffice(browser) {
     const reportSheet = await page.textContent('#dialog-title');
     await page.click('#dialog-close');
     const DAYS = ['Home office, Mondays and big Saturdays.', 'Tuesdays on the National Guard drill floor.', 'Wednesdays at the Route 9 roller rink.', "Thursdays at the veterans' post on Main.", 'Fridays, the smallest room on the circuit.'];
-    check(/PQW · Letterhead/.test(promo.tab) && promo.founded === '1946' && /Long-running grudges/.test(promo.known) && /Lamplight Classic/.test(promo.history) && / vs /.test(promo.best)
+    check(/PQW · Letterhead/.test(promo.tab) && promo.founded === '1946' && promo.stops === 5 && /Lamplight Classic/.test(promo.history) && / vs /.test(promo.best)
       && route.length === 5 && route.every(([d, n, s], k) => d === DAYS[k] && n.split(towns[k][1]).length === 2 && s === `${towns[k][2].toLocaleString('en-US')} seats`)
       && sheets.every((x, k) => x.cap === towns[k][2] && x.art && /: (Loop card|Big show|.*Classic)/.test(x.next) && x.shows > 0 && /Booking Sheet/.test(x.tab)) && crestBack === 'mast-crest'
       && !!fromReport && reportSheet === fromReport && errors.length === 0,
@@ -9066,9 +9070,9 @@ async function webkitOffice(browser) {
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#mast-crest');
     await page.waitForSelector('#promotion-card');
-    const card = await page.evaluate(() => ({ founded: document.querySelector('#promo-founded').textContent, history: document.querySelector('#promo-history').textContent, known: document.querySelector('#promo-known-1').textContent, weeks: document.querySelector('#promo-weeks').textContent, records: !!document.querySelector('#promo-records') }));
+    const card = await page.evaluate(() => ({ founded: document.querySelector('#promo-founded').textContent, history: document.querySelector('#promo-history').textContent, stops: document.querySelectorAll('.road-company button').length, weeks: document.querySelector('#promo-weeks').textContent, records: !!document.querySelector('#promo-records') }));
     await ctx.close();
-    check(card.founded === '1952' && /opened in 1952/.test(card.history) && !/1946/.test(card.history) && /Nothing yet/.test(card.known) && /Nothing run yet/.test(card.weeks) && !card.records && errors.length === 0,
+    check(card.founded === '1952' && /opened in 1952/.test(card.history) && !/1946/.test(card.history) && card.stops === 5 && /Nothing run yet/.test(card.weeks) && !card.records && errors.length === 0,
       `a sandbox's letterhead is a company opened that year, with no past (${JSON.stringify({ card, errors })})`);
   }
   // 105. Play ahead answers the station in its stop (the channel-6 review): at the offer's stop, Accept the trial and
@@ -9533,6 +9537,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#promotion-card');
       await page.click('#promo-circuit');
       await page.waitForSelector('#circuit-card');
+      await page.click('#road-list');
       const fields = {};
       for (const id of ['T-A', 'T-B', 'T-C']) {
         fields[id] = await page.textContent(`#circuit-${id}-crowd`);
@@ -9596,6 +9601,7 @@ async function webkitOffice(browser) {
       if (feature === 'ring') {
         await t.page.click('#mast-crest');
         await t.page.click('#promo-circuit');
+        await t.page.click('#road-list');
         out.fields = {};
         for (const id of ['T-A', 'T-B', 'T-C']) {
           out.fields[id] = await t.page.textContent(`#circuit-${id}-crowd`);
@@ -10941,10 +10947,13 @@ async function webkitOffice(browser) {
     const harbor = start.towns[0];
     const breakEven = (p) => Math.ceil((Math.round(0.27 * harbor[1]) * 100) / p);
     await pickPrice(page, '#price', String(p0));
-    // The letterhead's territory.
+    // The letterhead opens the circuit. Rents are in its figures.
     await page.click('#mast-crest');
     await page.waitForSelector('#promotion-card');
-    const territory = await page.$$eval('#promo-territory-table tbody tr', (rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
+    await page.click('#promo-circuit');
+    await page.click('#road-list');
+    const territory = await page.$$eval('.wc-stop', rs => rs.map(r => [r.querySelector('.wc-town').textContent,
+      r.querySelector('.wc-seats').firstChild.textContent.replace(/ seats$/, ''), r.querySelector('.road-rent').textContent]));
     const territoryNote = (await page.textContent('#promo-territory-note')) ?? '';
     await page.click('#dialog-close');
     // A week on the booker's cards, as the Television Bids' check plays one: a refusal takes his advice.
@@ -11009,6 +11018,8 @@ async function webkitOffice(browser) {
     const oldLine = !!(await page.$('#price-halls'));
     await page.click('#mast-crest');
     await page.waitForSelector('#promotion-card');
+    await page.click('#promo-circuit');
+    await page.click('#road-list');
     const oldNote = (await page.textContent('#promo-territory-note')) ?? '';
     await page.click('#dialog-close');
     await playWeek();
@@ -11018,7 +11029,7 @@ async function webkitOffice(browser) {
     await ctx.close();
     check(start.halls?.version === 1 && start.halls.perSeat === 0.27 && start.halls.gateShare === 0 && start.cash === 5_000_000
       && need(line0, harbor[0]) === breakEven(p0) && need(line1, harbor[0]) === breakEven(p1) && p1 > p0 && need(line1, harbor[0]) < need(line0, harbor[0]) && line0.length > 0 && line0.every((r) => r.length === 4) && unclipped
-      && territory.length === start.towns.length && territory.every(([n, seats, r], k) => n === start.towns[k][0] && seats === start.towns[k][1].toLocaleString('en-US') && r === usd(Math.round(0.27 * start.towns[k][1]) * 100))
+      && territory.length === start.towns.length && territory.every(([n, seats, r], k) => n.startsWith(start.towns[k][0]) && seats === start.towns[k][1].toLocaleString('en-US') && r === usd(Math.round(0.27 * start.towns[k][1]) * 100))
       && /\$0\.27 a seat a show/.test(territoryNote) && nightsOk && lossShown
       && !!box && typeof box.net === 'number' && ((f) => box.night === signedBy(f, box.net) && box.rent === `−${f(Math.round(0.27 * harbor[1]) * 100)}` && box.gate === f(box.gateC) && !!bigShow && box.after.replace(/^−/, '') === f(Math.abs(bigShow.gate - bigShow.rent)))(usdOf(box.gateC, Math.round(0.27 * harbor[1]) * 100, box.net)) && box.after.startsWith('−') === (bigShow.gate < bigShow.rent)
       && !oldLine && /Every hall rents for \$250 a show and 10% of the gate/.test(oldNote) && !old.world.halls && oldRents.every((d) => Math.abs(d) <= 1) && oldShown === 0 && errors.length === 0,
@@ -11849,7 +11860,7 @@ async function webkitOffice(browser) {
       return { terms: t?.textContent ?? '', samePanel: !!t && !!b && !!t.closest('.panel') && t.closest('.panel') === b.closest('.panel'), endings: document.querySelectorAll('#intro-endings li').length, intro: document.querySelector('#intro')?.textContent ?? '' }; });
     await sat.page.click('#mast-crest');
     await sat.page.waitForSelector('#promo-history');
-    const history = ((await sat.page.textContent('#promo-history .tf-blurb').catch(() => '')) ?? '').trim();
+    const history = ((await sat.page.textContent('#promo-history').catch(() => '')) ?? '').trim();
     await sat.page.keyboard.press('Escape');
     await sat.page.waitForSelector('#file-dialog', { state: 'hidden', timeout: 10000 }).catch(() => {});
     if (await sat.page.$('#intro-close')) await sat.page.click('#intro-close');
@@ -22321,7 +22332,8 @@ async function webkitOffice(browser) {
       await fit('file');
       await page.click('#dialog-close');
       await page.click('#tab-circuit');
-      const circuit = await page.textContent('#circuit-card');
+      await page.click('#road-list');
+      const circuit = await page.innerText('#circuit-card');
       if (!circuit.includes('Port Quinlan Memorial Hall') || !circuit.includes('Home office, Mondays and big Saturdays.') || !circuit.includes('Wednesdays at the Route 9 roller rink.')
         || /big building|open a building/.test(circuit) || !rep.nights.every(n => circuit.includes('last: ' + n.attendance.toLocaleString('en-US') + ','))) bad.push([width, circuit]);
       await fit('circuit');
@@ -24714,7 +24726,9 @@ async function webkitOffice(browser) {
     const company = await page.innerText('#promotion-card');
     await page.click('#promo-circuit');
     await page.waitForSelector('#circuit-card');
+    await page.click('#road-list');
     const route = await page.innerText('#circuit-card');
+    await page.click('#road-list');
     await page.click('#circuit-T-A-venue');
     await page.waitForSelector('#venue-card');
     const issues = [];
@@ -29920,7 +29934,7 @@ async function webkitOffice(browser) {
         const fits = await page.evaluate(() => {
           const card = document.querySelector('#venue-card');
           const content = ['figcaption', '#venue-room p', '#venue-backstage p'].map(s => card.querySelector(s));
-          return !card.querySelector('#venue-crowd') && /From the office/.test(card.querySelector('#venue-backstage-h')?.textContent)
+          return !card.querySelector('#venue-crowd') && /From the crew/.test(card.querySelector('#venue-backstage-h')?.textContent)
             && content.every((node, i) => {
               if (!node || node.textContent.length < [30, 300, 90][i]) return false;
               const r = node.getBoundingClientRect();
@@ -31072,12 +31086,15 @@ async function webkitOffice(browser) {
           if (!clipX && !clipY) continue;
           // The background of a caption and the enlarged tap area of a link can
           // extend past the letters. Measure each actual line, including nested spans.
-          const box = el.getBoundingClientRect();
+          const bounds = el.getBoundingClientRect();
           const nodes = document.createTreeWalker(el, window.NodeFilter.SHOW_TEXT);
           const range = document.createRange();
           while (nodes.nextNode()) {
             const node = nodes.currentNode;
             if (!node.textContent.trim() || node.parentElement.closest('svg, .visually-hidden, .sr-only, .sr:not(.so-k)') || !node.parentElement.checkVisibility({ visibilityProperty: true })) continue;
+            // The painted stop number sits on the road, above the button's plate. Its circle bounds that digit.
+            const pin = node.parentElement.closest('.road-pin');
+            const box = pin ? pin.getBoundingClientRect() : bounds;
             range.selectNodeContents(node);
             if ([...range.getClientRects()].some(b => b.width && ((clipX && (b.left < box.left - 1 || b.right > box.right + 1)) ||
               (clipY && (b.top < box.top - 2 || b.bottom > box.bottom + 2))))) {
@@ -31962,7 +31979,7 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
-  // 1150. Each street leads to the right hall. The booking details stay on the first screen.
+  // 1150. Each hall opens on its interior. The street, facade and booking details follow together.
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
     await openPortraitGame(page);
@@ -31979,14 +31996,19 @@ async function webkitOffice(browser) {
           const card = document.querySelector('#venue-card'), pic = card.querySelector('#venue-street');
           if (pic) await pic.decode().catch(() => {});
           await document.fonts.ready;
+          const room = card.querySelector('.road-room').getBoundingClientRect();
+          card.querySelector('#venue-art').scrollIntoView({ block: 'start', behavior: 'instant' });
           const road = pic?.getBoundingClientRect(), hall = card.querySelector('#venue-art svg').getBoundingClientRect();
           const fields = ['where', 'capacity', 'nights', 'doors'].map(id => card.querySelector('#venue-' + id));
           const dialog = card.closest('dialog'), frame = dialog.getBoundingClientRect();
           const edge = Math.min(window.innerHeight, frame.bottom);
           return {
             file: pic?.getAttribute('src'), alt: pic?.alt,
-            above: pic?.naturalWidth > 0 && road.height > 0 && road.top >= -1 && road.bottom <= hall.top + 1,
-            details: fields.every(el => el?.textContent.trim() && el.getBoundingClientRect().bottom <= edge + 1),
+            above: room.top < edge && room.bottom > 0 && pic?.naturalWidth > 0 && road.height > 0 && road.top >= -1 && road.bottom <= hall.top + 1,
+            details: fields.every(el => {
+              el?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+              return el?.textContent.trim() && el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= edge + 1;
+            }),
             fits: card.scrollWidth <= card.clientWidth + 1 && dialog.scrollWidth <= dialog.clientWidth + 1 &&
               frame.left >= -1 && frame.right <= window.innerWidth + 1 && road?.left >= frame.left - 1 && road.right <= frame.right + 1,
           };
@@ -38996,6 +39018,157 @@ async function webkitOffice(browser) {
     check(drawn === 160 && !wrong.length, `nobody grins in trouble, in all ${drawn} drawings (${JSON.stringify(wrong.slice(0, 6))})`);
   });
 
+  // 2010. The first Circuit has five painted stops, no invented houses and no station.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3, level: 'easy' });
+    await page.click('#tab-circuit');
+    const map = await page.evaluate(() => [...document.querySelectorAll('.road-map button')].map(el => [el.id, el.innerText, !!el.querySelector('img')]));
+    check(map.length === 5 && map.every(([id, text, picture], i) => id === 'circuit-' + TOWNS[i] + '-venue' && picture && !/sold out|full|no shows|Channel 6/i.test(text)) && !errors.length, 'Five painted towns open on an empty road ' + JSON.stringify(map));
+    if (map.length) {
+      await page.raw.click('#road-like');
+      const tastes = await page.innerText('.road-map');
+      await page.raw.click('#road-list');
+      check((tastes.match(/Loves /g) ?? []).length === 5 && await page.isVisible('.wc-route') && /seats/.test(await page.innerText('.wc-route')), 'Jobber can see five tastes and reach the figures in one press');
+    }
+    await ctx.close();
+  }
+  // 2011. Four presses, keys or swipes visit all five halls. Friday leads to Monday and focus follows the hall.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true }), r = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-circuit');
+    await r.click('#circuit-T-A-venue');
+    const results = [];
+    for (const how of ['press', 'key', 'swipe']) {
+      const towns = [];
+      if (await r.$('#go-next')) {
+        for (let i = 0; i < 5; i++) {
+          towns.push(await page.evaluate(() => [document.querySelector('.road-stops [aria-current]')?.dataset.town, document.activeElement?.id]));
+          if (how === 'press') await r.click('#go-next');
+          if (how === 'key') await page.keyboard.press('ArrowRight');
+          if (how === 'swipe') await r.evaluate(() => {
+            const e = document.querySelector('.road-room');
+            for (const [type, x] of [['touchstart', 210], ['touchend', 90]]) {
+              const t = new window.Touch({ identifier: 1, target: e, clientX: x, clientY: 200 });
+              e.dispatchEvent(new window.TouchEvent(type, { touches: type === 'touchstart' ? [t] : [], changedTouches: [t], bubbles: true }));
+            }
+          });
+        }
+      }
+      results.push(towns);
+    }
+    await page.keyboard.press('ArrowLeft');
+    const friday = await wordsAt(page, '#dialog-title');
+    if (await r.$('.road-stops')) await r.click('.road-stops [data-town="T-C"]');
+    // A dialog loses [open] before its close event hands focus back to the stop.
+    const leave = async id => {
+      await page.keyboard.press('Escape');
+      await r.waitForFunction(stop => !document.querySelector('#file-dialog[open]') && document.activeElement?.id === stop,
+        id, { timeout: 3000 }).catch(() => {});
+      return page.evaluate(() => document.activeElement?.id);
+    };
+    const back = await leave('circuit-T-C-venue');
+    let listBack;
+    if (await r.$('#road-list')) {
+      await r.click('#road-list');
+      await r.click('#circuit-T-B-link');
+      await r.focus('#dialog-close');
+      await page.keyboard.press('ArrowLeft');
+      listBack = await leave('circuit-T-A-link');
+    }
+    check(results.every(a => a.length === 5 && a.every(([id, focus], i) => id === TOWNS[i] && focus === 'dialog-title')) && /Lone Pine/.test(friday) && back === 'circuit-T-C-venue' && listBack === 'circuit-T-A-link' && !errors.length, 'Every hall takes focus and leaving returns to its own stop ' + JSON.stringify({ results, friday, back, listBack, errors }));
+    await ctx.close();
+  }
+  // 2012. The map, the hall's columns and the framed records answer to the same eight weeks of books.
+  {
+    const { ctx, page, errors } = await fresh(browser), r = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 9 ', '#recap');
+    const g = await saved(page), nights = g.reports.flatMap(rep => rep.nights.filter(n => n.town === 'Millbrook'));
+    await page.click('#tab-circuit');
+    const last = await wordsAt(page, '#circuit-T-B-venue');
+    if (await r.$('#road-money')) await r.click('#road-money');
+    const money = await wordsAt(page, '#circuit-T-B-venue');
+    await r.click('#circuit-T-B-venue');
+    const bars = await r.$$('.road-bars button');
+    if (bars.length) await bars[0].click();
+    const first = await wordsAt(page, '#road-night');
+    await page.keyboard.press('Escape');
+    await r.click('#mast-crest');
+    await r.waitForSelector('#promotion-card');
+    const wall = await page.evaluate(() => ({
+      seal: [...document.querySelectorAll('#mast-crest .road-seal, #promotion-card .road-seal')].map(e => e.textContent),
+      stops: [...document.querySelectorAll('.road-company button')].map(e => e.dataset.town),
+      pictures: document.querySelectorAll('.road-wall .road-frame :is(img,svg)').length,
+      text: document.querySelector('#promotion-card')?.innerText
+    }));
+    const num = n => n.toLocaleString('en-US'), net = nights.reduce((s, n) => s + n.money.net, 0);
+    check(nights.length === 8 && last.includes(num(nights.at(-1).attendance)) && money.includes(num(Math.abs(Math.round(net / 100)))) && bars.length === nights.length && first.includes(num(nights[0].attendance)) && first.includes(num(Math.round(nights[0].gate / 100))), 'The map and each night show the real house, gate and earnings ' + JSON.stringify({ last, money, first, count: bars.length }));
+    check(wall.seal.length === 2 && wall.seal.every(x => x.includes('PQW')) && wall.stops.join() === TOWNS.join() && wall.pictures >= 4 && /Colors/.test(wall.text) && !/Known for|Colours/.test(wall.text) && /Best match/.test(wall.text) && /Biggest crowd/.test(wall.text) && !errors.length, 'One seal, five halls in order and framed records on the letterhead ' + JSON.stringify({ wall, errors }));
+    await ctx.close();
+  }
+  // 2013. Champion never gives the towns away. The extra market in Television Bids has its own building.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-circuit');
+    const market = await page.raw.$('.road-map button:has-text("Port Adair")');
+    const hidden = !await page.raw.$('#road-like') && !/Loves |Hates |Channel 6/.test(await page.textContent('#circuit-card'));
+    if (market) await market.click();
+    check(!!market && hidden && /Port Adair/.test(await wordsAt(page, '#dialog-title')) && !await page.raw.$('#venue-taste') && !errors.length, 'Port Adair opens from the map without giving away a taste on Champion ' + errors);
+    await ctx.close();
+  }
+  // 2014. Even without paintings, every stop, sheet and frame fits, including Largest and landscape.
+  {
+    const { ctx, page, errors } = await fresh(browser), r = ctx.pages()[0], issues = [];
+    await scratchRun(page, { seed: 3, level: 'hard' });
+    const late = await delayPictures(page, '**/halls/*.webp', true);
+    await page.click('#tab-circuit');
+    const fit = async selector => {
+      for (const [width, height] of [[320, 568], [390, 844], [430, 932], [640, 360], [760, 850], [1100, 850], [1656, 930]]) {
+        await r.setViewportSize({ width, height });
+        for (const theme of ['dark', 'light']) for (const text of ['standard', 'largest']) {
+          const bad = await r.evaluate(async ([selector, theme, text]) => {
+            Object.assign(document.documentElement.dataset, { theme, text });
+            await document.fonts.ready;
+            const root = document.querySelector(selector);
+            if (!root?.clientWidth || document.documentElement.scrollWidth > window.innerWidth) return ['page'];
+            // Pins and paintings sit outside the buttons. Check the printed labels and the whole map for overflow.
+            return [root, ...root.querySelectorAll('button:not(.road-map button), .road-map, .road-plate, h3, .road-bars, .road-wall'), ...document.querySelectorAll('dialog[open]')]
+              .filter(e => e.clientWidth && (e.scrollWidth > e.clientWidth + 2 || e.getBoundingClientRect().left < -1 || e.getBoundingClientRect().right > window.innerWidth + 1))
+              .map(e => e.id || e.className);
+          }, [selector, theme, text]);
+          if (bad.length) issues.push([selector, width, theme, text, bad]);
+        }
+      }
+    };
+    await fit('#circuit-card');
+    if (await r.$('#road-list')) {
+      await r.click('#road-list');
+      await fit('#circuit-stops');
+      await r.click('#road-list');
+    }
+    const hidden = !!await r.$('.road-map') && !await r.$('#road-like') && !/Loves |Hates /.test(await page.textContent('#circuit-card'));
+    await r.click('#circuit-T-B-venue');
+    await r.setViewportSize({ width: 390, height: 844 });
+    const stops = await page.evaluate(() => [...document.querySelectorAll('.road-stops button')].map(b => b.innerText.trim()));
+    late.release();
+    await fit('#venue-card');
+    const blind = !await r.$('#venue-taste');
+    await page.keyboard.press('Escape');
+    await r.click('#mast-crest');
+    await fit('#promotion-card');
+    check(!issues.length && hidden && blind && stops.join() === '1,2,3,4,5' && late.files.length > 0 && !errors.length,
+      'The map, hall and company fit without their paintings and keep Champion blind ' + JSON.stringify({ issues, stops, errors }));
+    await ctx.close();
+  }
+
   // 2030. The full card in pictures (I528, backlog 200): the main event stands large with both faces, their names and the
   // result in words; the night runs under it as a strip whose minutes add up; six match cards with two faces each, the
   // loser's in grey, start on the first screen.
@@ -39821,6 +39994,33 @@ async function webkitOffice(browser) {
     await raw.click(`.nf-date[id$="-${first.on}"]`); await raw.waitForTimeout(700); const back = await read();
     check(seen.length === 9 && seen[0].dates.length >= 2 && seen[3].dates.length >= 4 && seen.every((r) => r.dates.join() === upTo(r).join() && !r.over.length && !r.wide.length) && back.on === first.on && back.dates.join() === first.dates.join() && !errors.length,
       `every date it could be settled on stays there to press (${JSON.stringify({ seen: seen.map((r) => ({ ...r, can: r.can.slice(0, 8) })), back: [back.on, back.dates] })}; ${errors})`);
+    await ctx.close();
+  }
+  // 2015. The company's file shows its foot on a full desktop screen, its best match by the names the game uses in short, and
+  // a hall's nights say which of two men with one surname won. On a phone both page buttons keep one line.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 14 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    const g = await saved(page), world = JSON.parse(await page.evaluate((t) => window.__payoffExpand(t), JSON.stringify(g))).world, mine = world.promotion;
+    const surnames = (mine.roster ?? []).map((id) => world.characters[id].name.replace(/["“”]/g, '').split(/\s+/).at(-1)), twice = [...new Set(surnames.filter((x, i) => surnames.indexOf(x) !== i))];
+    await raw.setViewportSize({ width: 1656, height: 930 }); await raw.waitForTimeout(700);
+    await page.raw.click('#mast-crest'); await page.raw.waitForSelector('#promotion-card'); await raw.waitForTimeout(500);
+    const file = await page.evaluate(() => { const d = document.querySelector('#file-dialog').getBoundingClientRect(), f = document.querySelector('#promotion-card footer').getBoundingClientRect(); return { best: document.querySelector('#promo-best b').textContent, under: Math.round(f.bottom - d.bottom) }; });
+    await page.keyboard.press('Escape'); await raw.waitForTimeout(700);
+    await raw.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { document.documentElement.dataset.text = 'largest'; }); await raw.waitForTimeout(600);
+    const said = [], lines = [];
+    for (const id of ['T-A', 'T-B', 'T-C', 'T-D', 'T-E']) {
+      await page.raw.click('#more-open'); await raw.waitForTimeout(700); await page.raw.click('#tab-circuit'); await raw.waitForTimeout(700);
+      await page.raw.click(`#circuit-${id}-venue`); await page.raw.waitForSelector('#venue-card'); await raw.waitForTimeout(300);
+      lines.push(await page.evaluate(() => [...document.querySelectorAll('.road-chart > .row button')].map((b) => Math.round(b.getBoundingClientRect().top))));
+      said.push(...await page.evaluate(() => [...document.querySelectorAll('.road-bars > button')].map((b) => { b.click(); return document.querySelector('.road-result > span:last-child')?.textContent ?? ''; })));
+      await page.keyboard.press('Escape'); await raw.waitForTimeout(700);
+    }
+    const bare = twice.length ? said.filter((s) => new RegExp(`(^|beat |and )(${twice.join('|')})\\b`).test(s)) : ['no shared surname to look at'];
+    check(file.under <= 0 && / vs /.test(file.best) && file.best.length < 40 && said.length >= 30 && !bare.length && lines.every((l) => l.length === 2 && l[0] === l[1]) && !errors.length,
+      `The company's file shows its foot, a hall names the right man and its page buttons share a line — ${JSON.stringify({ file, twice, bare: bare.slice(0, 3), said: said.slice(0, 4), lines, errors })}`);
     await ctx.close();
   }
 
