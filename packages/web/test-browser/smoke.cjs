@@ -26420,8 +26420,19 @@ async function webkitOffice(browser) {
       return route.fulfill({ status: 404 });
     });
     const quiet = await blocked.newPage();
-    await quiet.addInitScript(() => { window.__soundLog = []; });
+    await quiet.addInitScript(() => {
+      window.__soundLog = [];
+      // The opening falls back to the hall if pressed before the armory decodes.
+      // Observe its own preload. Network idle alone does not mean a painting is ready.
+      const decode = window.HTMLImageElement.prototype.decode;
+      window.HTMLImageElement.prototype.decode = function () {
+        const ready = decode.call(this);
+        if (this.src.includes('/intro/armory-')) ready.then(() => { window.__armoryReady = true; }, () => {});
+        return ready;
+      };
+    });
     await quiet.goto(PAGE, { waitUntil: 'networkidle' });
+    await quiet.waitForFunction(() => window.__armoryReady);
     await quiet.keyboard.press('Enter');
     const armory = await quiet.locator('.intro-shot[data-beat="armory"]').count();
     await quiet.waitForSelector('.intro-shot[data-beat="hall"]');
@@ -34048,7 +34059,8 @@ async function webkitOffice(browser) {
     await listenForMusic(page);
     await newRun(page);
     // The goals slide over Home; the Office is a page of its own (I524).
-    await page.waitForSelector('#goals-open', { timeout: 60000 });
+    // Waiting through the desk helper can open the headliner over Goals while the page mounts.
+    await page.raw.waitForSelector('#goals-open', { timeout: 60000 });
     await page.raw.click('#goals-open');
     await page.waitForSelector('#campaign-goals[open]');
     await page.waitForSelector('#music-note');
