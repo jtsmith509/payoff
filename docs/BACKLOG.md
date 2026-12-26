@@ -583,7 +583,11 @@ It should share its parts with *Pick wrestlers* and Matchups, which already work
 
 ### 202. A roster page as good as the best (raised 2026-12-24)
 
-**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 396 (I530, checks 2050–2059).
+**Status:** Built for Version 396 (I530, checks 2050–2059) from [page six](../design/next-pages/README.md), approved in D254. Booking keeps the sortable table and adds the year of deals, the best grades by name, the shape of each division, up to three facts about shortages and a side-by-side comparison of two or three wrestlers. The pay strip stays. Free agents share the grade key. Release moved to the wrestler’s panel and remains in the Office.
+
+**Open:** None for the approved page.
+
+**The owner’s question (2026-12-24).** “This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt.”
 
 **What the best do:**
 
