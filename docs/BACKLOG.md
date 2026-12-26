@@ -691,7 +691,7 @@ This is what opens from the round badge beside the promotion's name: *Letterhead
 
 ### 217. The ticket goes into the game (raised 2026-12-25)
 
-**Status:** the logo is chosen (D249, number 3, the ticket) and isn't in the game yet. Drawn in each place as page 8 of `design/next-pages/`; **approved** (D254): Version 392 (I526, checks 2000–2009).
+**Status:** built as drawn (D254) for Version 392 (I526, checks 2000–2009); on GitHub's checks.
 
 Today the browser tab shows an orange square with a P, the picture sent with a link is the older wordmark, and nothing inside the game carries the ticket at all. Places to draw it: the browser tab and the home-screen icon, the title page, the picture sent with a link, the loading moment, Credits. The promotion's own mark (216) stays separate: Payoff is the game, and Port Quinlan Wrestling is the company in it. The rest of the kit is 176.
 
