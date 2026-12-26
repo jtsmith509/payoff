@@ -157,6 +157,7 @@ import { clearEchoedPicks, officeEdited } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
 import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, powerAt, roadGoals, stationNext, VACANT_FINISH } from './story-goals';
+import { briefNames } from './start-feud';
 import { sameSide, soldFor, type AirReason } from '@payoff/engine';
 import { crowdWords } from './crowd-words';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
@@ -15090,6 +15091,7 @@ function promotionCard(): HTMLElement {
   const open = (id: string) => { dialogFor = { kind: 'wrestler', id, back: 'mast-crest' }; render(); };
   const inside = (townId: string) => openWorldCard({ kind: 'venue', townId });
   const when = (x: { week: number; day: string; town: string }) => x.town + ', ' + dateLong(nightDate(x.week, x.day as Weekday));
+  const brief = best ? briefPair(best.a, best.b) : null;
   const frame = (id: string, label: string, line: string, sub: string, art: Child, onclick?: () => void) =>
     h(onclick ? 'button' : 'div', { id: 'promo-' + id, class: 'road-frame', onclick },
       h('span', { class: 'road-photo' }, art), h('strong', {}, label), h('b', {}, line), h('span', {}, sub));
@@ -15108,7 +15110,7 @@ function promotionCard(): HTMLElement {
     h('div', { class: 'road-wall' },
       star ? frame('champion', belt?.holder ? 'Champion' : 'Biggest draw', nameOf(star),
         belt?.holder ? belt.name : Math.round(w.wrestlers[star]!.starPower) + ' Drawing Power', bustOf(star), () => open(star)) : null,
-      best ? frame('best', 'Best match', best.a + ' vs ' + best.b, starText(best.official) + ' · ' + when(best),
+      best ? frame('best', 'Best match', brief!(best.a) + ' vs ' + brief!(best.b), starText(best.official) + ' · ' + when(best),
         (best.ids ?? [idByName(best.a), idByName(best.b)]).map(id => id ? h('span', {}, bustOf(id)) : null),
         () => { dialogFor = { kind: 'week', week: best.week, night: best.day, back: 'mast-crest' }; render(); })
         : frame('best', 'Best match', 'No ratings yet', '', ic('star', 54)),
@@ -15203,6 +15205,12 @@ function streetView(townId: string): HTMLElement | null {
   return img;
 }
 
+/** Two names short enough for one line: surnames, with the first name kept when somebody on the roster shares it. "The Gladiator" stays whole. */
+function briefPair(a: string, b: string): (name: string) => string {
+  const names = briefNames([...new Set([a, b, ...(game!.world.promotion?.roster ?? []).map(nameOf)])].map((n) => [n, n]));
+  return (name) => (name.startsWith('The ') ? name : names.get(name) ?? name);
+}
+
 /** The bars read left to right, newest on the right. Keep the latest eight in
  * view and let an older career turn back through every earlier house. */
 function houses(nights: ReturnType<typeof townNights>) {
@@ -15216,10 +15224,9 @@ function houses(nights: ReturnType<typeof townNights>) {
   function select(i: number) {
     const { n } = nights[i]!, m = n.matches.at(-1), net = n.money?.net;
     for (const b of bars.children) b.setAttribute('aria-pressed', String(b.id === 'house-' + i));
-    const last = (name: string) => name.replace(/["“”]/g, '').split(/\s+/).at(-1);
-    const bill = (name: string) => m && last(m.a) !== last(m.b) ? last(name) : name;
-    const result = m?.winner ? `${bill(m.winner)} beat ${bill(m.winner === m.a ? m.b : m.a)} ${m.finish === 'dirty' ? 'by cheating' : m.finish === 'dq' ? 'by disqualification' : 'clean'}`
-      : m ? `${bill(m.a)} and ${bill(m.b)} · ${m.finish === 'draw' ? 'Draw' : 'No contest'}` : '';
+    const bill = m ? briefPair(m.a, m.b) : (name: string) => name, then = (name: string) => bill(name).replace(/^The /, 'the ');
+    const result = m?.winner ? `${bill(m.winner)} beat ${then(m.winner === m.a ? m.b : m.a)} ${m.finish === 'dirty' ? 'by cheating' : m.finish === 'dq' ? 'by disqualification' : 'clean'}`
+      : m ? `${bill(m.a)} and ${then(m.b)} · ${m.finish === 'draw' ? 'Draw' : 'No contest'}` : '';
     panel.replaceChildren(h('h4', {}, i ? 'That night, ' : 'Last time here, ', dateLong(date(i))),
       h('div', { class: 'road-totals' }, figure(countPaid(n.attendance), 'of ' + countPaid(n.capacity) + ' seats'), figure(dollars(n.gate), 'at the gate'),
         net === undefined ? null : figure(dollars(Math.abs(net)), net < 0 ? 'lost' : 'kept', net < 0 ? 'bad' : 'good')),
@@ -15244,7 +15251,7 @@ function houses(nights: ReturnType<typeof townNights>) {
   else panel.append(h('h4', {}, 'Last time here'), 'No shows here yet.');
   return { panel, chart: nights.length ? h('div', { class: 'road-chart' }, h('div', { class: 'row' },
     h('h4', {}, 'Every night here'), countPaid(paid) + ' paid' + (total === null ? '' : ', ' + dollars(Math.abs(total)) + (total < 0 ? ' lost' : ' made')),
-    nights.length > 8 ? [earlier, later] : null), bars) : null };
+    nights.length > 8 ? h('span', { class: 'road-pages' }, earlier, later) : null), bars) : null };
 }
 
 /** The hall and its houses, followed by the street, booking details and keepsakes. */

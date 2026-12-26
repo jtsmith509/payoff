@@ -39996,6 +39996,33 @@ async function webkitOffice(browser) {
       `every date it could be settled on stays there to press (${JSON.stringify({ seen: seen.map((r) => ({ ...r, can: r.can.slice(0, 8) })), back: [back.on, back.dates] })}; ${errors})`);
     await ctx.close();
   }
+  // 2015. The company's file shows its foot on a full desktop screen, its best match by the names the game uses in short, and
+  // a hall's nights say which of two men with one surname won. On a phone both page buttons keep one line.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 14 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    const g = await saved(page), world = JSON.parse(await page.evaluate((t) => window.__payoffExpand(t), JSON.stringify(g))).world, mine = world.promotion;
+    const surnames = (mine.roster ?? []).map((id) => world.characters[id].name.replace(/["“”]/g, '').split(/\s+/).at(-1)), twice = [...new Set(surnames.filter((x, i) => surnames.indexOf(x) !== i))];
+    await raw.setViewportSize({ width: 1656, height: 930 }); await raw.waitForTimeout(700);
+    await page.raw.click('#mast-crest'); await page.raw.waitForSelector('#promotion-card'); await raw.waitForTimeout(500);
+    const file = await page.evaluate(() => { const d = document.querySelector('#file-dialog').getBoundingClientRect(), f = document.querySelector('#promotion-card footer').getBoundingClientRect(); return { best: document.querySelector('#promo-best b').textContent, under: Math.round(f.bottom - d.bottom) }; });
+    await page.keyboard.press('Escape'); await raw.waitForTimeout(700);
+    await raw.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { document.documentElement.dataset.text = 'largest'; }); await raw.waitForTimeout(600);
+    const said = [], lines = [];
+    for (const id of ['T-A', 'T-B', 'T-C', 'T-D', 'T-E']) {
+      await page.raw.click('#more-open'); await raw.waitForTimeout(700); await page.raw.click('#tab-circuit'); await raw.waitForTimeout(700);
+      await page.raw.click(`#circuit-${id}-venue`); await page.raw.waitForSelector('#venue-card'); await raw.waitForTimeout(300);
+      lines.push(await page.evaluate(() => [...document.querySelectorAll('.road-chart > .row button')].map((b) => Math.round(b.getBoundingClientRect().top))));
+      said.push(...await page.evaluate(() => [...document.querySelectorAll('.road-bars > button')].map((b) => { b.click(); return document.querySelector('.road-result > span:last-child')?.textContent ?? ''; })));
+      await page.keyboard.press('Escape'); await raw.waitForTimeout(700);
+    }
+    const bare = twice.length ? said.filter((s) => new RegExp(`(^|beat |and )(${twice.join('|')})\\b`).test(s)) : ['no shared surname to look at'];
+    check(file.under <= 0 && / vs /.test(file.best) && file.best.length < 40 && said.length >= 30 && !bare.length && lines.every((l) => l.length === 2 && l[0] === l[1]) && !errors.length,
+      `The company's file shows its foot, a hall names the right man and its page buttons share a line — ${JSON.stringify({ file, twice, bare: bare.slice(0, 3), said: said.slice(0, 4), lines, errors })}`);
+    await ctx.close();
+  }
 
   await browser.close();
   server.close();
