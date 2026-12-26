@@ -40307,6 +40307,21 @@ async function webkitOffice(browser) {
       `The company's file shows its foot, a hall names the right man and its page buttons share a line — ${JSON.stringify({ file, twice, bare: bare.slice(0, 3), said: said.slice(0, 4), lines, errors })}`);
     await ctx.close();
   }
+  // 2079. The Feuds tab reads in both themes (I532): its sheet is dark in each, so every color on it is the sheet's own, in the
+  // pictures and in the table.
+  {
+    const { ctx, page, raw, errors } = await feudsAt(browser, 14), bad = [], seen = [];
+    for (const view of ['pictures', 'table']) {
+      if (view === 'table') await page.feudsTable();
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await raw.waitForTimeout(500);
+        seen.push(await page.evaluate(() => document.querySelectorAll('.fd .stars, .fd .fresh, .fd .badge, .fd .fd-hd').length));
+        bad.push(...(await lowContrast(page, '.fd :not(option, .fd-ribbon, .fd-gauge *, .fd-flag)')).map(([t, k]) => `${view} ${theme} "${t.slice(0, 30)}" ${k}`));
+      }
+    }
+    await ctx.close();
+    check(!bad.length && seen.every(Boolean) && !errors.length, `Every word on the Feuds tab reads in the light theme and the dark — ${JSON.stringify({ seen, bad: bad.slice(0, 12), errors })}`);
+  }
 
   await browser.close();
   server.close();
