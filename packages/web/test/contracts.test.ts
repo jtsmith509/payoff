@@ -29,6 +29,15 @@ describe('Contracts due', () => {
     expect(group.change).toBe(2100);
     expect(group.rows[1]?.answer?.kind).toBe('counter');
   });
+
+  it('waits on a man who has named his last price, and knows who walked out (D253)', () => {
+    const offer = { kind: 'counter' as const, guarantee: 7000, points: 1.2 };
+    const named = contractsDue(roster, people, 14, { 'renewal:A/1': { kind: 'accept' }, 'renewal:B/2': offer }, 'renewal:B/2');
+    expect(named.rows.map((x) => x.answer?.kind)).toEqual(['accept', undefined, undefined]);
+    expect(named.left).toBe(2);
+    const gone = contractsDue(roster.map((r) => (r.id === 'B' ? { ...r, leaving: true as const } : r)), people, 14, { 'renewal:B/2': offer });
+    expect(gone.rows.map((x) => x.left)).toEqual([false, true, false]);
+  });
 });
 
 describe('Signing and releasing in the same review', () => {

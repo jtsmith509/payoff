@@ -217,6 +217,8 @@ export interface World {
 /** A world's economy version (D156). */
 export interface Economy {
   readonly version: 1 | 2;
+  /** Salary talks (D253, I523): he names his last price. Absent: one counter, answered by one draw, as before 0.80.0. */
+  readonly talks?: 1;
 }
 
 /** The hall rules' version (D198): each hall's flat rent a show is `perSeat` dollars a seat, and it takes `gateShare` of the gate. */

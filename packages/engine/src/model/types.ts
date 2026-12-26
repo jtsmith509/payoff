@@ -176,6 +176,10 @@ export interface WrestlerState {
   readonly weeksShort?: number;
   /** Economy 1 (D157): the share of his Promoter Loyalty lost to underpay, still unfaded; absent when none. */
   readonly payPull?: number;
+  /** Salary talks (D257): what he has gone without under this deal, past the grace period, in cents. A new deal clears it. */
+  readonly owed?: number;
+  /** Salary talks (D257): the week the owner turned down his raise, under this deal. */
+  readonly saidNo?: number;
   /** He jumped for money (D157): the outside office he went to (an `OutsideContact` id), until he leaves. */
   readonly jumpedTo?: string;
   /** Consecutive weeks on neither card (suspension weeks neither count nor reset it), for §9 departures. */
@@ -209,6 +213,11 @@ export interface Deal {
   readonly signedWeek: number;
   /** The week it ends: its renewal is settled at the start of that week, before booking. */
   readonly endsWeek: number;
+  /** Under salary talks (D253): how far under his ask he signed, as a share (0: he got it). Absent: nobody bargained over it. */
+  readonly cut?: number;
+  /** Under salary talks: his Drawing Power when he signed it, and the week he first signed here. */
+  readonly power?: number;
+  readonly since?: number;
 }
 
 // ---- staff (spec §2.4) ------------------------------------------------------

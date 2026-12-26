@@ -1,5 +1,6 @@
 import { loadPinnedConstants } from '@payoff/constants';
-import { gatePayoff, HALL_PER_SEAT, overhead, production, promotionSpend, staffSalaries, STANDARD_LOOP, sumPoints, toCents, travel } from '@payoff/engine';
+import { gatePayoff, HALL_PER_SEAT, overhead, production, promotionSpend, staffSalaries, STANDARD_LOOP, sumPoints, toCents, travel, type RaiseAnswer } from '@payoff/engine';
+import { signedRaises } from './raise-desk';
 
 /** The Inbox uses the same active roster and deal order as the week's renewal decisions. */
 interface Terms { guarantee: number; points: number }
@@ -7,18 +8,20 @@ interface Deal extends Terms { key: string; endsWeek: number }
 type Reply = { kind: 'accept' } | { kind: 'let_go' } | ({ kind: 'counter' } & Terms);
 
 export function contractsDue(
-  roster: readonly { id: string; status: string; deal?: { guarantee: number } }[],
+  roster: readonly { id: string; status: string; leaving?: true; deal?: { guarantee: number } }[],
   people: Readonly<Record<string, { deal?: Deal }>>,
   week: number,
   answers: Readonly<Record<string, Reply>>,
+  /** The letter still open: an offer on it isn't the end of the talks until his last price is answered (D253). */
+  open?: string | null,
 ) {
-  const rows = roster.flatMap(({ id, status, deal: now }) => {
+  const rows = roster.flatMap(({ id, status, deal: now, leaving }) => {
     // After each answer the Office view has the new terms. The world still has the expiring deal.
     const deal = people[id]?.deal;
     if (status !== 'active' || !deal || deal.endsWeek > week) return [];
-    const key = 'renewal:' + deal.key, answer = answers[key];
+    const key = 'renewal:' + deal.key, answer = key === open ? undefined : answers[key];
     const change = answer && now ? now.guarantee - deal.guarantee : 0;
-    return [{ id, key, deal, answer, change }];
+    return [{ id, key, deal, answer, change, now, left: !!answer && !!leaving }];
   }).sort((a, b) => a.key < b.key ? -1 : 1);
   return { rows, left: rows.filter(x => !x.answer).length, change: rows.reduce((total, x) => total + x.change, 0) };
 }
@@ -77,8 +80,12 @@ export function samePicks(a: RosterMoves, b: RosterMoves): boolean {
 interface Incumbent { id: string; division?: string; status?: string; deal?: Terms & { worth?: number }; raisePoints?: number }
 interface Prospect { id: string; division?: string; ask?: Terms }
 
+/** What the Office does about pay: raises to full worth, and the answers of salary talks (D257). */
+export type PayMoves = RosterMoves & { raises?: readonly string[]; raiseTalks?: readonly RaiseAnswer[] };
+
 /** The original Office roster precedes the signings and releases, even when revising a confirmed week. */
-export function batch(roster: readonly Incumbent[], pool: readonly Prospect[], moves: RosterMoves & { raises?: readonly string[] }) {
+export function batch(roster: readonly Incumbent[], pool: readonly Prospect[], moves: PayMoves) {
+  const signed = signedRaises(moves);
   const cuts = new Set(namesFor(moves, 'release')), adds = new Set(namesFor(moves, 'hire'));
   const stay = roster.filter(r => !cuts.has(r.id));
   const raises: { guarantee: number; worth: number }[] = [];
@@ -92,6 +99,7 @@ export function batch(roster: readonly Incumbent[], pool: readonly Prospect[], m
     const sidelined = r.status === 'suspended' || r.status === 'away';
     if (!sidelined) available(r.division);
     if (!r.deal) return [];
+    if (signed[r.id]) return [{ ...signed[r.id]!, sidelined }];
     if (!sidelined && moves.raises?.includes(r.id) && r.raisePoints !== undefined && r.deal.worth !== undefined) {
       raises.push({ guarantee: r.deal.guarantee, worth: r.deal.worth });
       return [{ guarantee: r.deal.worth, points: r.raisePoints, sidelined }];

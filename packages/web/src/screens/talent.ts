@@ -1,5 +1,5 @@
 import { shownAllowance, roomToHire } from '../allowance-copy';
-import { namesFor, type RosterMoves, type MoveKind, batch, sampleWeek, choices, rosterImpact, samePicks, changePick } from '../contracts';
+import { namesFor, type PayMoves, type RosterMoves, type MoveKind, batch, sampleWeek, choices, rosterImpact, samePicks, changePick } from '../contracts';
 import { h, type Child } from '../dom';
 import { reasonLine, partedIn, leavingLine } from '../free-agents';
 import { capNow, comingFree, rosterCap } from '../points-cap';
@@ -15,6 +15,7 @@ import { reviewAverages, profilePanel } from '../roster-profile';
 import { type TalentView, rememberedView, TALENT_VIEW_KEY, TALENT_VIEWS, FREE_VIEW_COLUMNS, VIEW_COLUMNS, viewForFilters, rosterTotals, talentPlace } from '../talent-views';
 import { titleOf } from '../title';
 import { raiseRange, RAISE_HELP, fixLine, raiseCostLine } from '../underpay-copy';
+import { raiseSaid, withoutRelease } from '../raise-desk';
 import { weekCardsNow, rosterRows, powerCell, type RosterRow, crowdMark } from './board-rows';
 import { signedDollars } from '../week-money';
 import { whyPair, whyNote, startPairs } from './feuds';
@@ -80,8 +81,9 @@ function talentRaise(id: string): void {
   const o = page.weekOfficeDraft(d);
   const raises = o.raises ?? [];
   if (namesFor(o, 'release').includes(id) && !raises.includes(id)) return; // he's being released: no raise
+  if (['signed', 'torn'].includes(raiseSaid(o, id) ?? '')) return; // an offer he has answered stands
   const next = raises.includes(id) ? raises.filter((x) => x !== id) : [...raises, id].sort();
-  page.setDraft('owner', { ...o, raises: next });
+  page.setDraft('owner', { ...o, raises: next, ...(o.raiseTalks ? { raiseTalks: withoutRelease(o.raiseTalks, [id]) } : {}) });
 }
 /** These two choices stay on the page until the player applies them together. */
 export function withMoves(before: OwnerDraft, next: RosterMoves): OwnerDraft {
@@ -114,14 +116,14 @@ function lostBookings(ids: string[]): string[] {
   return lost;
 }
 
-export function rosterFigures(v: OwnerView, moves: RosterMoves & { raises?: readonly string[] }) {
+export function rosterFigures(v: OwnerView, moves: PayMoves) {
   const roster = batch(v.roster, v.pool, moves);
   // The owner's own cap (I525) when there is one, else the game's limit. `stopped` is what holds the page's buttons.
   const cap = rosterCap(v, moves, page.game?.answers.owner), { most, left: remaining, stopped, raiseTo } = capNow(cap), own = cap.cap === null || stopped === 'limit' ? '' : ' your cap';
   const risk = sampleWeek(roster.paid, v.cash);
   const room = remaining < 0 ? `${pointsText(-remaining)} points over${own}` : `${pointsText(remaining)} left${own && ' under' + own}`;
   // A subtotal or a cash estimate must not reveal the precise price of a pending raise.
-  const range = raiseRange(page.level(), roster.raises);
+  const range = raiseRange(page.payLevel(), roster.raises);
   const exact = roster.raises.reduce((sum, x) => sum + x.worth - x.guarantee, 0);
   const low = (range?.low ?? 0) - exact, high = (range?.high ?? 0) - exact;
   const guarantees = dollars(roster.guarantees + low) + (low === high ? '' : '–' + dollars(roster.guarantees + high));
@@ -653,8 +655,10 @@ export function payControls(r: OwnerRosterEntry, where: 'row' | 'fold' | 'office
     page.focusAfter = od ? controlId(!on) : 'confirm-owner';
     talentRaise(r.id);
   };
-  const cost = raiseCostLine(page.level(), dl.worth, dl.guarantee, dollars);
-  const to = page.blind() ? 'Raise' : `Raise to ${page.worthText(dl, r.id).replace(/^worth /, '')}`;
+  const cost = raiseCostLine(page.payLevel(), dl.worth, dl.guarantee, dollars), said = page.raiseSaidOf(r.id), letter = where === 'fold' ? page.openRaiseLetter(r.id) : null;
+  const answer = letter && h('button', { class: 'link tap44', id: `raise-letter-${r.id}`, onclick: letter }, said ? 'Open the letter' : 'Offer less, or say no');
+  if (said === 'signed') return h('span', { class: 'stack raise-fix', style: 'gap: 4px; align-items: flex-start' }, h('span', { class: 'note raise-when' }, fixLine('raised')), answer);
+  const to = page.payLevel() !== page.level() ? `Raise to ${dollars(dl.worth)}` : page.blind() ? 'Raise' : `Raise to ${page.worthText(dl, r.id).replace(/^worth /, '')}`;
   const label = on ? 'Undo raise' : where === 'fold' ? to : 'Raise';
   const title = `${od ? '' : 'Reopens the office for review. '}${on ? 'Undo the raise for' : 'Re-sign'} ${page.nameOf(r.id)}${on ? '' : ' for a year'}.`;
   const button = h('button', { class: `chip tap44${on ? ' on' : ''}`, id, title, 'aria-pressed': String(on),
@@ -662,5 +666,5 @@ export function payControls(r: OwnerRosterEntry, where: 'row' | 'fold' | 'office
   return h('span', { class: 'stack raise-fix', style: 'gap: 4px; align-items: flex-start' },
     on ? h('span', { class: 'note raise-when' }, fixLine(state, renewalWeek)) : null,
     h('span', { class: 'note num raise-cost', id: `cost-${id}` }, cost),
-    button);
+    button, answer);
 }

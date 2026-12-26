@@ -12,9 +12,9 @@ import { promisify } from 'node:util';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS as ai, WEEKS_PER_YEAR, cents, committedPoints, earliestCrowning, loopGatePerShow, marketOf,
-  offerablePoints, payrollOf, raisePolicy, renewalPolicy, renewalRoom, sumPoints, tick, tieOf, worthOf,
+  RAISE_CLEAR_WEEKS, TALKS, offerablePoints, payrollOf, quietOver, raiseTalk, safeOpening, raisePolicy, renewalPolicy, renewalRoom, sumPoints, tick, tieOf, worthOf,
   type Card, type DealTerms, type OwnerRosterEntry, type OwnerView, type RenewalAnswer, type RenewalSituation,
-  type SimHooks, type World,
+  type RaiseAnswer, type SimHooks, type World,
 } from '@payoff/engine';
 import { NEW_GAME, PROMOTION } from '../../web/src/scenarios';
 import { ensureDir } from './outputs';
@@ -22,13 +22,22 @@ import { percentile } from './opening-pay-harness';
 
 const c = loadPinnedConstants();
 const weeks = 4 * WEEKS_PER_YEAR;
-const policies = ['ask', 'office', 'dollar', 'both1', 'both5', 'both10', 'both15', 'both20', 'both30',
+const older = ['ask', 'office', 'dollar', 'both1', 'both5', 'both10', 'both15', 'both20', 'both30',
   'points19', 'cash19', 'bury', 'noRaise', 'risePaid', 'rise', 'return', 'reload', 'reloadPoints'] as const;
-type Policy = typeof policies[number];
+// Written against the last price (D253): always open at the lowest offer nobody walks out over, do it only to the men
+// who like it here, and give up points for dollars (or the other way) until he says yes.
+// And against the raise letter (D257): turn down every raise, or beat every raise down to the last price.
+const newer = [...older, 'line', 'loyal', 'trade', 'sayNo', 'raiseLow'] as const;
+type Policy = typeof newer[number];
+/** Salary talks (D253) unless PAYTRICKS_BEFORE is set: then the rule before them, one counter and one draw. */
+const talking = !process.env.PAYTRICKS_BEFORE;
+// Every policy is compared with paying the ask, so that one always runs.
+const chosen = process.env.PAYTRICKS_ONLY?.split(',');
+const policies: readonly Policy[] = (talking ? newer : older).filter(p => !chosen || p === 'ask' || chosen.includes(p));
 
 function opening(seed: number) {
   return PROMOTION.start(seed, c, undefined, {
-    ...NEW_GAME, economy: { version: 2 }, career: ['championships', 'succession', 'rights'], tvOffers: true,
+    ...NEW_GAME, economy: { version: 2, ...(talking ? { talks: 1 as const } : {}) }, career: ['championships', 'succession', 'rights'], tvOffers: true,
     style: { featureStyle: 'balanced', rosterStyle: 'mixed' }, premises: 2, presence: true,
     townMemory: true, styleFit: true, settledMemory: true, moves: false,
   }).world;
@@ -45,17 +54,23 @@ const reloading = (p: Policy) => p === 'reload' || p === 'reloadPoints';
 function offer(p: Policy, s: RenewalSituation, room: number, attempt: number): RenewalAnswer {
   const a = s.ask;
   if (room <= 0) return { kind: 'let_go' };
-  const both = p.startsWith('both') ? Number(p.slice(4)) : 0;
+  // Every bargainer pays the last price he's told: a man is worth more than the difference.
+  if (s.last) return { kind: 'accept' };
+  const low = Math.floor(100 * safeOpening(TALKS[1]));
+  const both = p.startsWith('both') ? Number(p.slice(4)) : p === 'line' || (p === 'loyal' && s.mood === 'content') ? low : 0;
   const step = reloading(p) ? Math.max(0, 40 - 5 * attempt) : 0;
   const g = both || (p === 'cash19' ? 19 : p === 'reload' ? step : 0);
   const pts = both || (p === 'points19' ? 19 : step);
   const guarantee = cents(100 * Math.max(1, Math.round(a.guarantee / 100 * (1 - g / 100)) - Number(p === 'dollar')));
+  // A smaller check and a bigger share: he's owed the same by his own lights, less what he'll give.
+  if (p === 'trade') return { kind: 'counter', guarantee: cents(100 * Math.max(1, Math.round(a.guarantee / 200))),
+    points: Math.min(room, offerablePoints(a.points * Math.exp((s.talk!.sure * Math.LN2 - 0.1) / (1 - s.talk!.sure)))) };
   const points = Math.min(room, offerablePoints(a.points * (1 - pts / 100)));
   if (guarantee === a.guarantee && points === a.points) return { kind: 'accept' };
   return { kind: 'counter', guarantee, points };
 }
 
-interface Talk { s: RenewalSituation; answer: RenewalAnswer; view: OwnerView; tries: RenewalAnswer[] }
+interface Talk { s: RenewalSituation; answer: RenewalAnswer; view: OwnerView; tries: RenewalAnswer[]; last?: NonNullable<RenewalSituation['last']> & { paid: boolean } }
 interface Return { week: number; id: string; ask: DealTerms; listed?: number; hired?: number; newDeal?: DealTerms }
 interface Trail { week: number; power: number; ask: number; points: number; market: number; loop: number | null;
   prestige: number; won: number; lost: number; main: number; nights: number; paid: number; short: number }
@@ -86,11 +101,18 @@ function moves(v: OwnerView, policy: Policy, w: World, returns: Return[], lastEa
   const early = (policy === 'rise' || policy === 'risePaid') && year(week) > lastEarly && !base.release
     ? prospect(v, room) : undefined;
   const hire = back?.id ?? early?.id ?? base.hire;
-  const raises = policy === 'noRaise' || policy === 'rise' ? [] :
+  const raises = policy === 'noRaise' || policy === 'rise' || policy === 'sayNo' ? [] :
     hire === base.hire ? base.raises : raisePolicy(v, payrollOf(w.economy!, c), base.release, hire);
+  const lower = (id: string): RaiseAnswer => {
+    const { ask, now } = raiseTalk(w, c, id)!, k = 1 - safeOpening(TALKS[1]);
+    return { id, say: 'offer', guarantee: cents(Math.max(now.guarantee + 100, 100 * Math.round(ask.guarantee * k / 100))), points: offerablePoints(ask.points * k), last: 'pay' };
+  };
+  const raiseTalks: RaiseAnswer[] = policy === 'raiseLow' ? (raises ?? []).map(lower) : policy !== 'sayNo' ? [] :
+    v.roster.filter(r => r.status === 'active' && r.deal && !r.leaving && r.deal.weeksShort > 0 && r.id !== base.release && r.deal.endsWeek > week + RAISE_CLEAR_WEEKS
+      && w.wrestlers[r.id]?.weeksShort && quietOver(w.wrestlers[r.id]!.saidNo, week, TALKS[1]) && raiseTalk(w, c, r.id)).map(r => ({ id: r.id, say: 'no' }));
   return {
     available, back, early,
-    decisions: { ...base, hire, raises,
+    decisions: { ...base, hire, raises: policy === 'raiseLow' ? [] : raises, ...(raiseTalks.length ? { raiseTalks } : {}),
       ...(week === 1 ? { commission: { name: 'Territory Championship', crowning: earliestCrowning(week) } } : {}),
       ...(w.tv?.status === 'offered' ? { television: 'accept' as const } : {}),
     },
@@ -133,7 +155,9 @@ function playWeek(w: World, policy: Policy, returns: Return[], lastEarly: number
           && !talks.some(t => t.answer.kind === 'let_go');
         const answer = policy === 'office' ? renewalPolicy(view, s, c, payrollOf(w.economy!, c))
           : release ? { kind: 'let_go' as const } : offer(policy, s, room, tries.length);
-        talks.push({ s, answer, view, tries });
+        // His last price is answered on the letter it belongs to.
+        if (s.last) talks.at(-1)!.last = { ...s.last, paid: answer.kind === 'accept' };
+        else talks.push({ s, answer, view, tries });
         return answer;
       },
       ownerDecisions({ view }) {
@@ -153,7 +177,7 @@ function playWeek(w: World, policy: Policy, returns: Return[], lastEarly: number
     if (retry && retry.tries.length < 8 && retry.s.ask.points <= renewalRoom(retry.view, retry.s.wrestlerId)) {
       if (repeat) {
         const again = tick(w, { constants: c, hooks: { ...hooks, renewalDecision: ({ situation }) =>
-          talks.find(t => t.s.deal.key === situation.deal.key)!.answer } });
+          situation.last ? { kind: 'accept' as const } : talks.find(t => t.s.deal.key === situation.deal.key)!.answer } });
         assert.deepEqual(again.events.filter(e => e.type === 'deal'), result.events.filter(e => e.type === 'deal'));
         repeat = false;
       }
@@ -193,10 +217,11 @@ function describe(t: Talk, w: World, history: Trail[], how: string) {
   const market = marketOf(w, payroll);
   // Reconstruct both parts from the stripped inputs, without title, position, coworkers or outside office.
   const stripped = worthOf(w.identity.seed, { id, starPower: r.starPower }, w.characters[id]!, market, payroll);
-  assert.deepEqual(s.ask, stripped);
+  if (!s.talk) assert.deepEqual(s.ask, stripped);
   return {
     week, id, name: r.name, key: s.deal.key, old: s.deal.guarantee, oldPoints: s.deal.points,
     ask: s.ask.guarantee, points: s.ask.points, room: renewalRoom(v, id), answer, how, tries,
+    ...(s.talk ? { worth: stripped.guarantee, reasons: s.talk.reasons.map(x => x.kind), short: s.talk.short } : {}), ...(t.last ? { last: t.last } : {}),
     power: r.starPower, market, loop: loopGatePerShow(w.history), prestige: w.promotion!.prestige,
     age: r.age, rank: rank(v, id), title: s.holdsTitle, tenure: history.length, mood: s.mood,
     mains: sum(recent.map(x => x.main)), nights: sum(recent.map(x => x.nights)),
@@ -213,7 +238,7 @@ function play(start: World, policy: Policy) {
   const row = {
     seed, policy, owner: w.promotion!.staff.owner.archetype, weeks: 0, folded: false,
     gate: 0, payroll: 0, guarantee: 0, share: 0, profit: 0, cash: Number(w.promotion!.cash), lost: 0, people: 0,
-    strength: 0, classic: 0, stars: 0, renewals: 0, refused: 0, countered: 0, raised: 0, released: 0, cut: 0,
+    strength: 0, classic: 0, stars: 0, renewals: 0, refused: 0, countered: 0, raised: 0, saidNo: 0, released: 0, cut: 0,
     early: 0, jumped: 0, sore: 0, losses: 0, wins: 0, retries: 0, forced: 0, retired: 0,
     talks: [] as ReturnType<typeof describe>[], returns: [] as Return[], hires: [] as Hire[],
     cuts: [] as { week: number; id: string; rank: number; safe: boolean; cash: number; net: number; pay: number }[],
@@ -262,6 +287,7 @@ function play(start: World, policy: Policy) {
     const matches = events.filter(e => e.type === 'match_result');
     for (const e of events) {
       if (e.type === 'deal' && e.payload.how === 'raised') row.raised++;
+      if (e.type === 'deal' && e.payload.kind === 'no_raise') row.saidNo++;
       if (e.type === 'hire') {
         const id = String(e.payload.wrestlerId);
         const r = owner.pool.find(x => x.id === id)!;

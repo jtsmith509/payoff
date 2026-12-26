@@ -50,6 +50,17 @@ describe('the week before approval', () => {
     expect(weekList({ ...input, answers: log.answers, cards: log.answers.cards, plans: log.plans,
       town: { before: 'Fairview', now: log.winOver.town } })).toEqual(list);
   });
+  it('says how the salary talks ended, and nothing about one still going (D253)', () => {
+    const was = { guarantee: 19000, points: 1 }, offer = { kind: 'counter' as const, guarantee: cents(20000), points: 1.1 };
+    const text = (answer: NonNullable<WeekListInput['answers']['renewals']>[string], now: { deal?: { guarantee: number; points: number }; leaving?: true }, pending?: string) =>
+      weekList({ ...base, talks: true, ...(pending ? { pending } : {}), answers: { renewals: { 'renewal:c/1': answer } }, deals: [{ id: 'c', old: was, deal: was, ...now }] }).rows.map((r) => r.text);
+    expect(text(offer, { deal: offer })).toEqual(['Sign Cal Crane · $190 a week · 1.00 pts → $200 a week · 1.10 pts · 52 weeks']);
+    expect(text({ ...offer, last: 'pay' }, { deal: { guarantee: 21000, points: 1.2 } })).toEqual(['Sign Cal Crane · $190 a week · 1.00 pts → $210 a week · 1.20 pts · 52 weeks']);
+    expect(text({ ...offer, weeks: 26 }, { deal: offer })[0]).toMatch(/· 26 weeks$/);
+    expect(text(offer, { leaving: true })).toEqual(['Cal Crane walked out · $190 a week · 1.00 pts']);
+    expect(text({ ...offer, last: 'let_go' }, { leaving: true })).toEqual(['Let Cal Crane go · $190 a week · 1.00 pts']);
+    expect(text(offer, {}, 'renewal:c/1')).toEqual([]);
+  });
   it('leaves unchanged pins out, records an unpin, and separates a deferred town from this week', () => {
     const pin = { id: 'pin', made: 39, who: ['b'], kind: 'protect' as const, until: 43 };
     expect(weekList({ ...base, previous: [pin], plans: [pin] }).rows).toEqual([]);

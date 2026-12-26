@@ -28,8 +28,8 @@ export function renewalAdvice(p: Proposal, x: Pronouns, dollars: (cents: number)
 const weekly = (cents: number, dollars: (cents: number) => string) => (cents === 0 ? 'no change' : `${dollars(Math.abs(cents))} a week ${cents < 0 ? 'less' : 'more'}`);
 
 /** The weekly payroll change at the ask, as a figure, with what this week's other renewals already changed. */
-export function payrollLine(change: number, committed: number, dollars: (cents: number) => string): string {
-  return `Payroll at the ask: ${weekly(change, dollars)}${committed ? ` · other renewals this week: ${weekly(committed, dollars)}` : ''}`;
+export function payrollLine(change: number, committed: number, dollars: (cents: number) => string, at = 'the ask'): string {
+  return `Payroll at ${at}: ${weekly(change, dollars)}${committed ? ` · other renewals this week: ${weekly(committed, dollars)}` : ''}`;
 }
 
 /** The renewal's help card. */

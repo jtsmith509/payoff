@@ -58,7 +58,8 @@ describe('Promotion Mode opening contracts', () => {
   });
 
   it('keeps the old pool, allowance and maximum on an older draft or replay', () => {
-    expect(openingEconomy(PROMOTION.id, false)).toEqual(economy);
+    // A new career talks salaries (D253, I523); the written stories and an older draft don't.
+    expect(openingEconomy(PROMOTION.id, false)).toEqual({ ...economy, talks: 1 });
     expect(openingEconomy(PROMOTION.id, true)).toBeNull();
     for (const def of [SANDBOX, ROAD]) expect(openingEconomy(def.id, false)).toEqual({ version: 1 });
     const old = openingEconomy(PROMOTION.id, false, true);

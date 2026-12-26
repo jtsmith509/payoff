@@ -3704,8 +3704,22 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .ib-note { position: relative; z-index: 2; float: right; width: 12.6em; margin: -56px -20px 14px 22px; padding: 30px 14px 9px; background: #f8efc2; font-size: 16px; transform: rotate(2.5deg); box-shadow: 0 3px 8px #0005; } .ib-note .ib-clip { top: -14px; left: 24px; } .paper .ib-note p { margin: 0 0 4px; } .ib-note .link { font: 600 14.5px/1.3 var(--body); }
 .ib-terms { clear: both; width: 100%; margin: 12px 0 8px; border-collapse: collapse; } .paper .ib-terms :is(th, td) { padding: 6px 8px 6px 0; border-bottom: 1px solid #bcae8b; font: 400 1em/1.4 var(--courier); color: inherit; letter-spacing: 0; text-transform: none; text-align: left; } .paper .ib-terms :is(thead th, .you > *) { font-weight: 700; } .ib-terms label { white-space: nowrap; } .paper .ib-terms tbody th { white-space: normal; } #counter-guarantee { margin-left: 5px; }
 .ib-terms input[type="number"] { width: 2.4em; min-height: 44px; padding: 0 6px; border: 0; border-bottom: 2px solid #23336b; border-radius: 0; background: #fff9d8; color: #23336b; font: 38px/1 var(--hand); }
+/* Written by hand: no arrows on the paper. The keys still step them. */
+.ib-terms input[type="number"] { appearance: textfield; } .ib-terms input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 /* The phone rule that keeps a field at 16 px or more holds this one there: the hand is small for its size. */
 :root .ib-terms input[type="number"] { font-size: 38px !important; }
+/* ---- salary talks (I523): his words, what each line comes to, and the last price ---- */
+.ib-says { margin: 14px 0 2px; padding: 0 0 0 14px; border-left: 4px solid #3e5f8c; color: #23336b; } .ib-says p { margin: 0; font: 26px/1.12 var(--hand); } .ib-says cite { font: 700 13px/1.4 var(--body); font-style: normal; color: #4d4537; }
+.ib-terms.talks .worth { padding-right: 0; text-align: right; white-space: nowrap; } .paper .ib-terms.talks thead th:last-child { padding-right: 0; text-align: right; } .paper .ib-terms.talks .last > * { background: #fff9d8; color: #23336b; font-weight: 700; }
+.ib-term { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin: 4px 0; padding: 0; border: 0; font: 16px/1.3 var(--body); } .ib-term legend { float: left; padding: 0; } .ib-term label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: inherit; font-size: 1em; }
+#counter-risk { color: #a3231c; }
+/* ---- a raise letter's three answers (D257): each says what it costs, and an offer is answered on the paper ---- */
+.rt { container: raise / inline-size; } .rt-list { margin: 0; padding: 0; list-style: none; } .rt-list > li { padding: 0 0 14px; } .rt-list > li + li { border-top: 2px solid var(--line); } .rt-list > li:focus { outline: none; }
+.ib-room .rt .ib-raise { grid-template-columns: 44px minmax(0, 1fr) auto; border-top: 0; } .rt .ib-raise > .num { font-weight: 700; } .rt .note { margin: 6px 0 0; font-size: 15px; line-height: 1.4; } .rt-under > p { margin: 8px 0 0; }
+.ib-room .rt-tell { grid-template-columns: minmax(0, 1fr); margin-top: 4px; } .rt-tell button b { display: block; font-size: 17px; } .rt-tell button small { display: block; margin-top: 1px; font-size: 14.5px; line-height: 1.35; }
+.rt .rt-picks { gap: 10px 26px; margin: 10px 8px 4px; } .ib-room .rt .rt-picks button { min-height: 44px; padding: 0 12px; font-size: 17px; } .rt-now { margin: 0 0 2px; font-size: 15px; }
+.rt-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 10px; } .rt .warn { color: #a3231c; } #raise-wait { max-width: 60ch; }
+@container raise (max-width: 26em) { .ib-room .rt .ib-raise > .num { grid-column: 2; grid-row: 2; text-align: left; } .rt .ib-raise > :first-child { grid-row: 1 / 3; } .rt .rt-picks { gap: 10px 14px; margin-inline: 4px; } }
 .paper-contract :is(.note, #counter-line, .contracts-due, .files, small) { font-family: var(--body); } #counter-line { font-size: 16px; font-weight: 600; } .paper-contract .note { font-size: 14px; } .paper #renewal p { margin: 6px 0; }
 .ib-line { margin-top: 10px; } .ib-room .ib-sign { position: relative; display: block; width: min(100%, 360px); min-height: 58px; border-bottom: 2px solid #1d1b18; } .ib-sign > span:first-child { position: absolute; left: 0; bottom: 9px; padding: 9px 26px 9px 12px; background: #e9c64f; font: 800 17px/1 var(--display); text-transform: uppercase; clip-path: polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%); } .ib-sign:hover > span:first-child { background: #ffdb63; } .ib-signed { position: absolute; left: 16px; bottom: 0; } .ib-signed svg { display: block; width: 150px; }
 .reply-delegate { margin-top: 12px; font: 16px/1.4 var(--body); } .reply-delegate .delegate-menu .dm-panel { position: static; width: auto; max-height: none; margin-top: 8px; }
@@ -3734,6 +3748,9 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 @media (prefers-reduced-motion: reduce) { .ib-open > .rise, .ib-pen path { animation: none; } .ib-obj { transition: none; } }
 /* On the narrowest papers a row's name stands on its own line, above its two figures. */
 @container desk (max-width: 21.5em) { .ib-terms tr { display: grid; grid-template-columns: 1fr 1fr; } .paper .ib-terms tbody th { grid-column: 1 / -1; padding-bottom: 0; border-bottom: 0; } .ib-terms thead td { display: none; } }
+/* With what each comes to beside them (I523), three figures want the whole width sooner. */
+@container desk (max-width: 34em) { .ib-terms.talks tr { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; border-bottom: 1px solid #bcae8b; } .paper .ib-terms.talks :is(th, td) { border-bottom: 0; } .paper .ib-terms.talks tbody th { grid-column: 1 / -1; padding-bottom: 0; } .ib-terms.talks thead td { display: none; } .paper .ib-terms.talks .last { background: #fff9d8; } }
+@container desk (max-width: 21.5em) { .ib-terms.talks tr { grid-template-columns: 1fr 1fr; } .ib-terms.talks thead th:last-child { display: none; } .ib-terms.talks tbody .worth { grid-column: 1 / -1; padding-top: 0; } .ib-terms.talks .worth::before { content: 'comes to '; } }
 .feuds-empty { margin: 4px 0 0; font-size: 16px; }
 .paper.item { display: block; gap: 0; }
 .paper { width: 100%; color: #1f1d19; box-shadow: 0 1px 0 rgba(0, 0, 0, .08), 0 10px 24px rgba(0, 0, 0, .28); overflow-wrap: anywhere; text-align: left; }
