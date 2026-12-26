@@ -702,3 +702,10 @@ This week's program had no match, just [the Grizzly] and ["Flying" Jim Conley] i
 [Pat Cullen] beat the champion, ["Bulldog" Frank Baker], on [Monday]'s program. The match wasn't for the belt, so [Baker] still has it. I asked how you can beat the champion on television and leave without the belt. Nobody had a short answer.
 
 *Runs when the champion loses on the program, in a match that was not for the belt.*
+
+## Added on 26 December 2026
+
+**175. [Cole] beats [Drake] at last**  
+Before [Monday], [Oscar Cole] had met ["Killer" Jim Drake] [twelve times] and never won. This week he won in all [five] towns, cheating in [four] of them. I asked him what had changed, and he said it was [Monday].
+
+*Runs when he lost to this man in every town last week, beat him in every town this week, and had never won one from him before.*

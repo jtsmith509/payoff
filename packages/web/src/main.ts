@@ -186,6 +186,7 @@ import { bigShowOf, isTold, readEditions, saysWho, type Editions } from './paper
 import { numberWords, peopleIn, tell } from './paper-tell';
 import { readElsewhere, rememberRead } from './paper-read';
 import { weekStory } from './paper-week';
+import { lastLines, linesIn } from './last-lines';
 import { printedRange, rangeText } from './expected';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewClippings, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -3519,6 +3520,9 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   if (!rebuilding) g.briefFrom ??= rep.week;
   if (!rebuilding) printPaper(g, rep, result); // a rebuilt save keeps the papers it was saved with
+  // The feuds that ended and the crowds that turned, in lines the paper hasn't used lately (I546), after its front page is chosen.
+  const led = g.editions?.[rep.week];
+  lastLines(rep, g.reports, g.world, result, { start: g.scenario.startWeek, led: isTold(led) ? led : undefined, ...(rebuilding ? {} : { read: readElsewhere(careerOf(g)) }) });
   if (rep.forecast?.causes) rep.forecast.causes.rest = restingCauses(rep.week, g.reports);
   g.reports.push(rep);
   // A rebuild or a delegated start can reach the first commit without opening the Office.
@@ -16906,16 +16910,17 @@ function ringsideNotes(r: WeekReport, prefix: string): HTMLElement | null {
   if (!notes?.length) return null;
   return h('section', { class: 'crowd-notes', 'aria-label': 'At ringside' },
     h('h3', { class: 'fp-kicker' }, 'At ringside'),
-    notes.map(({ day, matchId, line }, i) => {
+    notes.map(({ day, matchId, line, why }, i) => {
       const n = r.nights.find(x => x.day === day), m = n?.matches.find(x => x.id === matchId);
       if (!n || !m) return null;
       const result = m.winner ? `${m.winner} over ${m.winner === m.a ? m.b : m.a}` : `${m.a} vs ${m.b}`;
-      const read = mentions(onBill(n));
+      const read = mentions(onBill(n), true);
       read(result);
       return h('div', { class: 'crowd-bout' },
         h('div', {}, boutLink(r.week, matchId, `${prefix}-reaction-${i}`, result, day),
           h('span', { class: 'note' }, ` · ${n.town}, ${nightLabel(r.week, day)}`)),
-        h('p', { class: 'crowd-reaction' }, read(crowdWords(line.replace(/\bStar Power\b/g, 'Drawing Power'), r.week, start))));
+        h('p', { class: 'crowd-reaction' }, read(crowdWords(line.replace(/\bStar Power\b/g, 'Drawing Power'), r.week, start))),
+        why ? h('p', { class: 'note crowd-why' }, read(why)) : null);
     }));
 }
 
@@ -16991,7 +16996,7 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
   const big = r.nights.find(n => n.kind !== 'loop');
   const papers = mailOf(r).filter(it => it.channel === 'sports_page');
   const kinds = splitDecisions(r.decisions), weekBouts = boutWeeks(r), told = toldOf(r)?.t;
-  if (told && !past) rememberRead(careerOf(game!), told.n);
+  if (!past) for (const n of [...(told ? [told.n] : []), ...linesIn(r)]) rememberRead(careerOf(game!), n);
   return illustratedPaper(r, {
     constants: C,
     level: level(), history: game!.reports, name: nameOf, face: id => face(id, 160), file: paperFile,

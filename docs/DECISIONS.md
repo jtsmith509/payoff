@@ -6654,6 +6654,27 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I546 (2026-12-26). THE PAPER'S LAST LINES (Version 412, backlog 129).** Page only. The owner, on the paper's writing: *"still feeling very
+mechanical, wooden, rote and formulaic."* Two parts of it still repeated: the clipping when a feud ends, and the notes At ringside.
+- **Thirty clippings and eighty-four crowd notes,** written by Gemini and edited in [the last lines](writing/LAST-LINES.md). A script carries
+  them from that page into the game's list, and a test holds the two together word for word. Nothing is written while you play.
+- **A line runs only when it's true.** Each clipping has its own condition, counted from the whole record of the two: the score before the
+  last match, how it was won, a losing run, draws, empty seats, who stood under them on the card. When several are true the one that has
+  waited longest runs. None comes back inside half a year, and no crowd note inside eight weeks.
+- **Under each crowd note is one plain line:** which towns warmed to him or cooled on him, and why. The note is the paper's color; the line is
+  what a player can use. A note about a run gives the count itself, so the line under it doesn't say it again.
+- **The front page and a clipping don't tell the same story.** When the front page leads with how a feud ended, there's no clipping of it.
+- **"Gets even" is two stories now.** It fit a man with fifteen wins as well as a man who had never won. 175, *{a} beats {b} at last*, is the
+  first win over somebody he'd met eight times or more. It's the one line here that isn't Gemini's.
+- **A stalled feud's remark rests too.** It has two or three wordings for each kind of story. One the paper ran in the last eight weeks waits.
+- **The paper remembers across careers** (I534), and now for these lines too.
+- **Measured over eighteen promotions, 2,496 weeks.** Before, 1,856 of 3,174 crowd notes and 115 of 708 clippings had run in the eight weeks
+  before. Now none do. A second program recounted 15,779 facts in the printed lines, and in twelve Road years with them, from the
+  weekly results alone: none was wrong.
+- **Checks:** 2210–2213 (three feuds ending on one night, the plain line, four sizes in both themes, a second career), each seen failing on the
+  build before. 687, 688, 692, 694 and 1583 read the new wording, and 2092 the longer memory. `last-lines.test.ts` has every condition with a
+  near miss.
+
 **I540 (2026-12-26). THE PROMOTER'S DESK IN PAINT (Version 406, backlog 230).** Page only. The owner, on the Inbox: *"It's still looking a
 little "16-bit"."* On the painted sample ([Q122](queue/reports/Q122.md)): *"build the painted desk into the Inbox"* (D260).
 - **The wood, the felt, the paper and the things on them are painted,** all under one lamp from the left. Where each piece lies, what it

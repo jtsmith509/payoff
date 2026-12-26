@@ -1,7 +1,7 @@
 /**
  * The page's longest lists of words and figures, squeezed (I505): the wrestlers' lives, the paper's stories, the named cast's
  * backgrounds, the constants' table, since I520 the office's cards and the names nobody may be given,
- * and since I534 the station's and the booker's lines. They are nothing but text, so the build lifts them out of the script, packs them
+ * since I534 the station's and the booker's lines, and since I546 the paper's last ones. They are nothing but text, so the build lifts them out of the script, packs them
  * together as one block and leaves a stand-in that reads each list back under the same name. The files stay the source.
  */
 import { readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 import ts from 'typescript';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['src/lives.ts', 'src/paper-stories.ts', 'src/cast-biographies.ts', '../constants/src/schema.ts', 'src/office-card-list.ts', 'src/station-line-list.ts', 'src/booker-line-list.ts', '../engine/src/gen/naming/blocked-names.ts'].map((f) => join(web, f));
+const FILES = ['src/lives.ts', 'src/paper-stories.ts', 'src/cast-biographies.ts', '../constants/src/schema.ts', 'src/office-card-list.ts', 'src/station-line-list.ts', 'src/booker-line-list.ts', 'src/last-line-list.ts', '../engine/src/gen/naming/blocked-names.ts'].map((f) => join(web, f));
 
 // The names people are born with (I522): each file's pools are text inside `tiered(...)`, so only that text is lifted.
 const NAMES = ['american', 'asian-american', 'british-isles', 'central-european', 'index', 'scandinavian-jewish', 'southern-european'].map((f) => join(web, `../engine/src/gen/naming/cultures/${f}.ts`));

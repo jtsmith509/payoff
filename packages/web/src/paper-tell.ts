@@ -37,15 +37,16 @@ function word(pre: string, how: string | undefined, key: string, v: Facts): stri
     : how === 'x' ? timesWords(x) : how === 'o' ? ordinal(x) : how === 'p' ? (Math.round(x * 10) / 10).toFixed(1) : how === '0' && !x ? 'nothing' : numberWords(x);
   return key < 'a' ? cap(said) : said;
 }
-const fill = (text: string, v: Facts) => text
+export const fill = (text: string, v: Facts) => text
   .replace(/\[([a-z])\?([^|\]]*)\|([^\]]*)\]/g, (_, key: string, yes: string, no: string) => (v[key] ? yes : no))
   .replace(/\{([#*+]?)(?:([xop0]):)?([a-zA-Z])\}/g, (_, pre: string, how: string | undefined, key: string) => word(pre, how, key, v));
 
 /** The names of the people a story is about. */
 export const peopleIn = (v: Facts): string[] => PEOPLE.map((k) => v[k]).filter((x): x is string => typeof x === 'string');
 
-export function tell(n: number, v: Facts): { headline: string; story: string } {
-  const [head, text] = PAPER_STORIES[n - 1]!, names = peopleIn(v);
+export const tell = (n: number, v: Facts): { headline: string; story: string } => tellAs(PAPER_STORIES[n - 1]!, v);
+export function tellAs([head, text]: readonly [string, string], v: Facts): { headline: string; story: string } {
+  const names = peopleIn(v);
   // A headline has room for the short name only, so its names read as if the story had already said them in full.
   const brief = mentions(names, true);
   brief(names.join('. '));

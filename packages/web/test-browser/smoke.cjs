@@ -28913,25 +28913,25 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 1);
-    const at = r.crowd.findIndex(c => /after four weeks of heavy bookings/.test(c.line)), x = r.crowd[at];
+    const at = r.crowd.findIndex(c => /heavy bookings from before you took over/.test(c.why ?? '')), x = r.crowd[at];
     const n = r.nights.find(n => n.day === x.day), m = n.matches.find(m => m.id === x.matchId);
-    const printed = await page.locator('.crowd-reaction').nth(at).evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
-    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line.replace('The Phantom Terror', 'the Terror').replace(' after four weeks of heavy bookings.', '. The town had seen plenty of that act before you took over.') && !/Nobody can say why|four weeks/.test(printed[1]) && !errors.length,
-      `The paper puts the true town and pairing over a candid reason (${printed[1]})`);
+    const printed = await page.locator('.crowd-reaction').nth(at).evaluate(el => [el.previousElementSibling.innerText, el.innerText, el.nextElementSibling?.innerText]);
+    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1].includes(n.town) && printed[2] === `${n.town} cooled on the Terror: heavy bookings from before you took over.` && !/Nobody can say why|four weeks/.test(printed.join(' ')) && !errors.length,
+      `The paper puts the true town and pairing over the note and its plain reason (${JSON.stringify(printed)})`);
     await ctx.close();
   }
-  // 688. The same response on the road gets one full line, starting with the first town.
+  // 688. The same response on the road gets one note, set in the first town, and the plain line under it names every town in order.
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 2);
-    const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
-    const x = r.crowd.find(c => /\. So did /.test(c.line));
-    const [, first, who, rest] = /^(.+) (?:cheered|went quiet for) (.+) after \d+ straight wins\. So did (.+)\.$/.exec(x?.line ?? '') ?? [];
+    const lines = await page.$$eval('#results-screen .crowd-bout', els => els.map(el => [el.querySelector('.crowd-reaction').innerText, el.querySelector('.crowd-why')?.innerText]));
+    const told = /^(.+? and .+?) (?:warmed to|cooled on) (.+?)(?::.+)?\.$/, x = r.crowd.find(c => told.test(c.why ?? ''));
+    const [, towns, who] = told.exec(x?.why ?? '') ?? [], [first, ...later] = (towns ?? '').split(/, | and /), short = who?.split(' ').at(-1);
     const nights = r.nights.filter(n => n.matches.some(m => m.id === x?.matchId)), from = nights.findIndex(n => n.town === first);
-    const later = (rest ?? '').split(/, | and /);
-    check(lines.length === r.crowd.length && lines.includes(x?.line.replace(who, who.split(' ').at(-1))) && nights[from]?.day === x.day && later.every(t => nights.findIndex(n => n.town === t) > from) &&
-      x.line.split(who).length === 2 && !errors.length,
-      `The first town tells the story and the rest share the line without repeating the name (${JSON.stringify(lines)})`);
+    const [note, why] = lines[r.crowd.indexOf(x)] ?? [];
+    check(lines.length === r.crowd.length && nights[from]?.day === x.day && later.length > 0 && later.every(t => nights.findIndex(n => n.town === t) > from)
+      && note?.includes(first) && later.every(t => !note.includes(t)) && [first, ...later, short].every(t => why?.includes(t)) && !errors.length,
+      `The first town tells the story and the line under it names the rest (${JSON.stringify(lines)})`);
     await ctx.close();
   }
   // 689. The pairing over the line opens the right bout on a repeated loop.
@@ -28984,7 +28984,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     await walkPaper(page, 4);
-    const silent = await page.$$eval('.crowd-reaction', els => els.every(x => !/Nobody can say why|went quiet for Thorne/.test(x.textContent)));
+    const silent = await page.$$eval('.crowd-reaction', els => els.every(x => !/Nobody can say why|Thorne/.test(x.textContent)));
     await walkRoster(page);
     const row = '#roster-board-tr-C0027';
     const cold = await page.textContent(row + ' .power-mark.cold');
@@ -29016,7 +29016,7 @@ async function webkitOffice(browser) {
     await page.click('#see-results');
     await page.raw.waitForSelector('.crowd-reaction');
     const after = (await saved(page)).world.wrestlers.C0009.crowd;
-    check((await page.locator('.crowd-reaction').first().textContent()) === printed && printed === 'Lone Pine went quiet for the Terror. The town had seen plenty of that act before you took over.' && r.crowd[0].line === 'Lone Pine went quiet for The Phantom Terror after four weeks of heavy bookings.' && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
+    check((await page.locator('.crowd-reaction').first().textContent()) === printed && /\bLone Pine\b/.test(printed) && printed === r.crowd[0].line.replace('The Phantom Terror', 'the Terror') && /Phantom Terror/.test(r.crowd[0].line) && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
       'The saved crowd response survives Continue');
     await ctx.close();
   }
@@ -36315,7 +36315,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 1);
-    const lines = await page.$$eval('#results-screen .crowd-reaction', (els) => els.map((e) => e.textContent));
+    const lines = await page.$$eval('#results-screen .crowd-why', (els) => els.map((e) => e.textContent));
     const g = await saved(page), stale = Object.keys(g.world.wrestlers).filter((id) => g.world.wrestlers[id].crowd?.mark?.reason === 'stale' && g.world.promotion.roster.includes(id));
     await walkRoster(page);
     const files = [];
@@ -36325,7 +36325,7 @@ async function webkitOffice(browser) {
       files.push(await page.textContent('#card-lately'));
       await page.keyboard.press('Escape');
     }
-    check(r.crowd.some((c) => /four weeks of heavy bookings/.test(c.line)) && lines.some((l) => / seen plenty of that act before you took over\.$/.test(l)) && !lines.some((l) => /heavy bookings/.test(l))
+    check(r.crowd.some((c) => /heavy bookings/.test(c.why ?? '')) && lines.some((l) => /: heavy bookings from before you took over\.$/.test(l)) && !lines.some((l) => /four weeks/.test(l))
       && files.length > 0 && files.every((f) => /a heavy schedule before you took over/.test(f) && !/four weeks/.test(f)) && errors.length === 0,
       `the first paper and the Talent File say whose heavy bookings they were (${JSON.stringify({ lines, files, errors })})`);
     await ctx.close();
@@ -39193,9 +39193,10 @@ async function webkitOffice(browser) {
     await page.raw.waitForSelector('#front-page');
     const again = await page.textContent('#front-page .fp-banner');
     await ctx.close();
-    const n = (xs) => xs.map((x) => x.told).filter((x) => x !== null);
-    check(kept.length === 1 && n(one).length === 3 && JSON.stringify(kept[0][1]) === JSON.stringify([...new Set(n(one))])
-      && both.length === 2 && JSON.stringify(both[1][1]) === JSON.stringify([...new Set(n(two))]) && n(two).filter((x) => n(one).includes(x)).length <= 1 && again === two.at(-1).banner && !errors.length,
+    // Numbers over a thousand are the paper's clippings and crowd notes (I546, check 2213).
+    const n = (xs) => xs.map((x) => x.told).filter((x) => x !== null), stories = (xs) => JSON.stringify(xs.filter((x) => x < 1000));
+    check(kept.length === 1 && n(one).length === 3 && stories(kept[0][1]) === JSON.stringify([...new Set(n(one))])
+      && both.length === 2 && stories(both[1][1]) === JSON.stringify([...new Set(n(two))]) && n(two).filter((x) => n(one).includes(x)).length <= 1 && again === two.at(-1).banner && !errors.length,
       `2092. The same territory played twice doesn't read the same paper twice (${JSON.stringify({ one, two, kept, both, again, errors })})`);
   }
   // 2093. The desk's small papers say what they are in letters a browser's smallest type size can't break: the memo's heading
@@ -41330,6 +41331,103 @@ async function webkitOffice(browser) {
     });
     check(there.shown === 4 && there.hidden === 'true' && there.tab === -1 && there.words === '' && there.press === null && there.wide && !errors.length && lite && !lite.painted && lite.desk && lite.wood && !lite.phone && lite.asked === 0 && !lite.faults.length,
       `the things on the desk are scenery, and the single-file copy keeps the drawn one (${JSON.stringify({ there, lite, errors })})`);
+  }
+  // 2210. A feud's end gets one clipping of its own (I546): the desk prints it with nothing left to fill in, and it isn't the
+  // one about what the feud was sold on. Three feuds end in the spring's third big show (territory 3), so three run.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 18 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    const g = await careerNow(page), r = g.reports.at(-1), clips = r.items.filter((x) => x.id?.startsWith(`ended-${r.week}-`));
+    const old = r.items.filter((x) => x.id?.startsWith(`premise-${r.week}-`));
+    await page.click('#tab-inbox');
+    await raw.waitForSelector('#inbox-rows');
+    const printed = [];
+    for (const x of clips) {
+      const key = x.id.replace(/[^\w-]/g, '_');
+      if (!await page.raw.$(`#inbox-row-${key}`)) { printed.push(null); continue; }
+      await raw.evaluate((id) => document.getElementById(id).click(), `inbox-row-${key}`);
+      await raw.waitForTimeout(700);
+      printed.push(await raw.evaluate((id) => document.getElementById(id)?.textContent ?? null, `inbox-${key}`));
+      await raw.evaluate((id) => document.getElementById(id)?.click(), `ib-back-${key}`);
+      await raw.waitForTimeout(700);
+    }
+    const bare = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    check(r.feudsEnded.length === 3 && clips.length === 3 && !old.length && new Set(r.feudsEnded.map((f) => f.clip)).size === 3 && r.feudsEnded.every((f) => f.clip > 0)
+      && clips.every((x, k) => printed[k] && bare(printed[k]).includes(bare(x.body)) && !/[{}]/.test(printed[k])) && !errors.length,
+      `three feuds end and three different clippings about it are on the desk (${JSON.stringify([r.feudsEnded.map((f) => f.clip), clips.map((x) => x.headline), old.length, printed.map((t) => t?.length ?? null), errors])})`);
+    await ctx.close();
+  }
+  // 2211. Every note at ringside has a plain line under it saying which town did what, about whom (I546), and no note comes
+  // back within eight weeks.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 10 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    await page.click('#tab-home');
+    await raw.waitForTimeout(700);
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const seen = await raw.evaluate(() => [...document.querySelectorAll('#results-screen .crowd-bout')].map((e) => ({ over: e.firstElementChild.textContent, note: e.querySelector('.crowd-reaction').textContent, why: e.querySelector('.crowd-why')?.textContent ?? '' })));
+    const g = await careerNow(page), ran = new Map(), close = [];
+    for (const r of g.reports) for (const n of r.notes ?? []) { if (ran.has(n) && r.week - ran.get(n) < 8) close.push([n, ran.get(n), r.week]); ran.set(n, r.week); }
+    check(seen.length > 0 && ran.size >= 8 && !close.length && seen.every((x) => { const m = /^(.+?) (?:warmed to|cooled on) .+\.$/.exec(x.why); return m && x.over.includes(m[1].split(/, | and /)[0]) && x.note !== x.why && !/[{}]/.test(x.note + x.why); }) && !errors.length,
+      `the note is the paper's and the line under it is plain (${JSON.stringify([seen, [...ran], close, errors])})`);
+    await ctx.close();
+  }
+  // 2212. The notes and their plain lines fit and can be read: a small phone with the largest text, a tablet and the owner's
+  // window, in both themes (I546).
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], bad = [];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 10 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    await page.click('#tab-home');
+    await raw.waitForTimeout(700);
+    await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    let lines = 0;
+    for (const [w, h, text] of [[320, 568, 'largest'], [390, 844, ''], [820, 1180, 'largest'], [1656, 930, '']]) {
+      await raw.setViewportSize({ width: w, height: h });
+      for (const theme of ['light', 'dark']) {
+        await raw.evaluate(([t, x]) => { document.documentElement.dataset.theme = t; if (x) document.documentElement.dataset.text = x; else delete document.documentElement.dataset.text; }, [theme, text]);
+        await raw.waitForTimeout(600);
+        const r = await raw.evaluate(() => {
+          const box = document.querySelector('.crowd-notes'), edge = box.getBoundingClientRect(), out = [], whys = [...box.querySelectorAll('.crowd-why')].filter((e) => e.checkVisibility());
+          for (const e of box.querySelectorAll('p')) { const s = document.createRange(); s.selectNodeContents(e); for (const q of s.getClientRects()) if (q.right > edge.right + 1 || q.left < edge.left - 1) out.push(e.textContent.slice(0, 40)); }
+          return { n: whys.length, out, side: document.documentElement.scrollWidth - window.innerWidth, small: Math.min(...whys.map((e) => parseFloat(getComputedStyle(e).fontSize))) };
+        });
+        lines += r.n;
+        const faint = await lowContrast(page, '.crowd-notes');
+        if (!r.n || r.out.length || r.side > 0 || r.small < 11 || faint.length) bad.push([w, theme, text, r, faint]);
+      }
+    }
+    check(lines >= 8 && !bad.length && !errors.length, `the notes fit and read at four sizes in both themes (${JSON.stringify([lines, bad, errors])})`);
+    await ctx.close();
+  }
+  // 2213. The paper remembers across careers (I546, with I534): the same three weeks in a second career run notes this
+  // browser hasn't shown.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], ran = [];
+    for (let k = 0; k < 2; k++) {
+      if (k) await page.reload();
+      await scratchRun(page, { seed: 3 });
+      const notes = [];
+      for (let i = 0; i < 3; i++) {
+        await playOfficeWeek(page);
+        await page.click('#see-results').catch(() => {});
+        await page.raw.waitForSelector('#front-page');
+        notes.push(...((await careerNow(page)).reports.at(-1).notes ?? []));
+        await page.click('#tab-home');
+        await raw.waitForTimeout(700);
+      }
+      ran.push(notes);
+    }
+    const again = ran[1].filter((n) => ran[0].includes(n));
+    check(ran[0].length >= 3 && ran[1].length === ran[0].length && !again.length && !errors.length, `a second career's notes are new to this reader (${JSON.stringify([ran, again, errors])})`);
+    await ctx.close();
   }
 
   await browser.close();

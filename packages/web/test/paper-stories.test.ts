@@ -45,8 +45,8 @@ function facts(template: string, text: string): Record<string, string | number> 
 const asTheGame = (n: number, text: string) => (n === 105 ? text.replace(/^Steiger is hurt/, 'The Professor is hurt') : text);
 
 describe('the paper’s stories', () => {
-  it('has all 174, and an approved story for each', () => {
-    expect(PAPER_STORIES).toHaveLength(174);
+  it('has all 175, and an approved story for each', () => {
+    expect(PAPER_STORIES).toHaveLength(175);
     expect([...approved.keys()].sort((a, b) => a - b)).toEqual(PAPER_STORIES.map((_, i) => i + 1));
   });
   it('prints every approved story exactly from its own facts', () => {

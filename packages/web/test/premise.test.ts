@@ -160,6 +160,8 @@ describe('a played run under the premise rules', () => {
     expect((ok as { premiseDesk?: unknown }).premiseDesk).toEqual(base.premiseDesk);
     const bad = JSON.parse(JSON.stringify(base)); bad.reports[0].premises[0].verdict = 'great';
     expect(checkSave(bad, id)).toMatch(/premises/);
+    const odd = JSON.parse(JSON.stringify(base)); odd.reports[0].premises[0].said = 4;
+    expect(checkSave(odd, id)).toMatch(/premises/);
     const badDesk = JSON.parse(JSON.stringify(base)); badDesk.premiseDesk = { week: 1, set: { x: 'size' } };
     expect((checkSave(badDesk, id) as { premiseDesk?: unknown }).premiseDesk).toBeUndefined();
   });
