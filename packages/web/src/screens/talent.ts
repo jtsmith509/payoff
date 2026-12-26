@@ -26,6 +26,7 @@ import { type OwnerDraft } from './television-bids';
 import { type OwnerView, nextSaturdayPrice, type Cents, type OwnerRosterEntry, capFloor, chargeFor, DRAFT, canTurn } from '@payoff/engine';
 import { board as page } from './board-page';
 import { capStrip, capWay } from './cap-strip';
+import { bookingColumns, coloredGrade, gradeKey, gradeWords, rosterOverview } from './roster-overview';
 import { stillAsked } from './office-asks';
 
 /** Talent's view (audit pass 3): which columns the table shows, remembered across visits where the browser allows. */
@@ -171,7 +172,7 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
     const label = `${kind === 'hire' ? 'Sign' : 'Release'} ${page.nameOf(id)}`;
     return h('div', { class: 'move-line' }, h('span', {}, label),
       h('button', { class: 'link', id: `undo-${kind}`, 'aria-label': `Undo · ${label}`, onclick: () => {
-        const focus = `row-${kind === 'hire' ? 'sign' : 'release'}-${id}`;
+        const focus = kind === 'hire' ? 'row-sign-' + id : 'release-' + id;
         talentPick(next, kind, id, document.getElementById(focus) ? focus : `talent-tab-${page.talentTab}`);
       } }, 'Undo'));
   };
@@ -220,7 +221,8 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
     const back = () => {
       dlg.close();
       dlg.remove();
-      const target = document.getElementById(page.pendingRoster?.focus ?? '') ?? review;
+      const pending = page.pendingRoster?.focus ?? '';
+      const target = document.getElementById(pending) || (pending.startsWith('release-') && rosterRow(pending.slice(8))) || review;
       target.focus({ preventScroll: true });
       window.scrollTo({ top: y, behavior: 'instant' });
       keepRosterFocus(target);
@@ -271,10 +273,11 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
 }
 
 /** The list has a sticky total as well as the frame's dock. Keep keyboard focus above both. */
-function keepRosterFocus(el: HTMLElement): void {
+export function keepRosterFocus(el: HTMLElement): void {
   const bar = document.getElementById('roster-bar');
   if (bar?.contains(el) || el.closest('dialog')) return;
-  const top = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const jump = el.closest('#roster-board') && document.querySelector('.compare-jump');
+  const top = Math.max(0, jump?.getBoundingClientRect().bottom ?? document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0);
   const bottom = bar?.getBoundingClientRect().top ?? document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight;
   let r = el.getBoundingClientRect();
   if (el.matches('.pay-open') && window.matchMedia('(max-width: 640px)').matches) {
@@ -347,12 +350,12 @@ export function talentScreen(): HTMLElement {
   const champ = (id: string) => (titleOf(page.game?.world)?.holder === id ? h('span', { class: 'badge title-badge', id: `champion-${id}`, title: `Holds the ${titleOf(page.game?.world)!.name}` }, page.ic('trophy', 12), 'Champion') : null);
   const wrestlerCell = (r: OwnerRosterEntry, name: string, phoneRow = false) => h('span', { class: 'row tw-cell', style: 'gap: 8px; flex-wrap: nowrap' }, page.face(r.id, 40), h('span', { class: 'stack', style: 'gap: 0' },
     h('span', { class: 'row', style: 'gap: 6px' }, h('span', { class: 'tw-ring' }, ringName(r)), champ(r.id)),
-    r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note tw-legal' }, r.legalName) : null, sideMark(r.alignment), page.tradeLine(r.deal), r.listing && !phoneRow ? marketNote(r) : null));
+    !booking && r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note tw-legal' }, r.legalName) : null, booking ? null : sideMark(r.alignment), shownView === 'contracts' ? page.tradeLine(r.deal) : null, r.listing && !phoneRow ? marketNote(r) : null));
   const gradeCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => [
-    { key: 'ring', label: [page.ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
-    { key: 'talk', label: [page.ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
-    { key: 'look', label: [page.ic('eye', 14), h('span', { class: 'th-word' }, 'Look')], name: 'Look', title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
-    { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', missing: (x) => !page.potentialFor(x.r.id, page.game?.world, x.r), sort: (x, y) => potentialSortKey(page.potentialFor(x.r.id, page.game?.world, x.r) ?? page.noPotential, page.level(), 'grade') - potentialSortKey(page.potentialFor(y.r.id, page.game?.world, y.r) ?? page.noPotential, page.level(), 'grade'), cell: (x) => { const p = page.potentialFor(x.r.id, page.game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, page.level()).grade) : h('span', { class: 'note', title: 'Not yet scouted' }, '?'); } },
+    { key: 'ring', label: [page.ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => coloredGrade(x.r.est.physicality) },
+    { key: 'talk', label: [page.ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => coloredGrade(x.r.est.storytelling) },
+    { key: 'look', label: [page.ic('eye', 14), h('span', { class: 'th-word' }, 'Look')], name: 'Look', title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => coloredGrade(x.r.est.persona) },
+    { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', missing: (x) => !page.potentialFor(x.r.id, page.game?.world, x.r), sort: (x, y) => potentialSortKey(page.potentialFor(x.r.id, page.game?.world, x.r) ?? page.noPotential, page.level(), 'grade') - potentialSortKey(page.potentialFor(y.r.id, page.game?.world, y.r) ?? page.noPotential, page.level(), 'grade'), cell: (x) => { const p = page.potentialFor(x.r.id, page.game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, gradeWords(potentialText(p, page.level()).grade)) : h('span', { class: 'note', title: 'Not yet scouted' }, '?'); } },
     { key: 'prog', label: 'Progress', title: 'Progress toward the wrestler\'s potential', cls: 'r wide-only', missing: (x) => !page.potentialFor(x.r.id, page.game?.world, x.r), sort: (x, y) => potentialSortKey(page.potentialFor(x.r.id, page.game?.world, x.r) ?? page.noPotential, page.level(), 'progress') - potentialSortKey(page.potentialFor(y.r.id, page.game?.world, y.r) ?? page.noPotential, page.level(), 'progress'), cell: (x) => { const p = page.potentialFor(x.r.id, page.game?.world, x.r); return p ? potentialText(p, page.level(), page.divOfId(x.r.id)).progress : '—'; } },
     { key: 'star', label: [page.ic('spark', 14), h('span', { class: 'th-word' }, 'Drawing Power')], name: 'Drawing Power', title: 'Drawing Power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => powerCell(x.r) },
     { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? page.recordShort[x.r.record] ?? x.r.record : '—') },
@@ -377,7 +380,7 @@ export function talentScreen(): HTMLElement {
       onclick: () => talentPick(moves, kind, id, bid) }, on ? 'Undo' : word);
     return turning ? whyPair(btn, whyNote(bid, 'Being turned this week', d ? `turn-${id}` : undefined)) : btn;
   };
-  const releaseFor = (r: OwnerRosterEntry, row = false) => r.status === 'active' && !namesFor(approved, 'hire').includes(r.id) && (!office?.pointLimit || (r.deal && !r.leaving)) ? action('release', r.id, row) : null;
+  const releaseFor = (r: OwnerRosterEntry) => r.status === 'active' && !namesFor(approved, 'hire').includes(r.id) && (!office?.pointLimit || (r.deal && !r.leaving)) ? action('release', r.id) : null;
   // Ring style (D164 step 4): how each works, from the profile catalog; the size only for a giant.
   const styleCol = <T extends { r: OwnerRosterEntry }>(): SimCol<T> => ({ key: 'style', label: 'Style', title: 'Ring style: how the wrestler works, not how well', sort: (x: T, y: T) => (page.styleShort(x.r.id) < page.styleShort(y.r.id) ? -1 : page.styleShort(x.r.id) > page.styleShort(y.r.id) ? 1 : 0), cell: (x: T) => h('span', { class: 'style-cell' }, page.styleShort(x.r.id)) });
   // A mixed run's tables name each wrestler's division, and filter by it (D144).
@@ -391,7 +394,9 @@ export function talentScreen(): HTMLElement {
   const free = page.talentTab === 'free';
   const offered = TALENT_VIEWS.filter((v) => !free || v.id in FREE_VIEW_COLUMNS);
   const shownView: TalentView = offered.some((v) => v.id === talentViewNow()) ? talentViewNow() : 'booking';
-  const allow = free ? FREE_VIEW_COLUMNS[shownView] ?? null : VIEW_COLUMNS[shownView];
+  const overview = page.talentTab === 'roster' && rows ? rosterOverview(rows) : null;
+  const booking = !!overview && shownView === 'booking';
+  const allow = booking ? ['style', 'star', 'ring', 'talk', 'look', 'age', 'outlook'] : free ? FREE_VIEW_COLUMNS[shownView] ?? null : VIEW_COLUMNS[shownView];
   const inView = (key: string) => !allow || key === 'move' || key === 'name' || key === 'division' || allow.includes(key);
   const viewTabs = page.talentTab === 'other' ? null : h('div', { class: 'talent-views', id: 'talent-views', role: 'tablist', 'aria-label': 'Columns' },
     offered.map((v, i) => h('button', { class: v.id === shownView ? 'view-tab on' : 'view-tab', id: `talent-view-${v.id}`, role: 'tab', 'aria-selected': String(v.id === shownView), tabindex: v.id === shownView ? 0 : -1,
@@ -448,14 +453,22 @@ export function talentScreen(): HTMLElement {
   };
   let body: HTMLElement;
   const booked = page.bookedThisWeek();
+  const rosterName = (x: RosterRow) => {
+    const el = wrestlerCell(x.r, x.name);
+    if (booked.size && !booked.has(x.r.id)) el.append(h('span', { class: 'not-booked note' }, 'Not booked'));
+    return el;
+  };
   if (page.talentTab === 'roster') {
+    const grades = gradeCols<RosterRow>();
     body = !rows ? h('p', { class: 'note' }, 'The roster appears with your first decision of the week.') : simTable<RosterRow>('roster-board', rows, [
-      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => (booked.has(x.r.id) ? h('span', { class: 'row tw-booked' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)) },
+      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: rosterName },
       { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => sideCell(x.r, o) },
-      styleCol<RosterRow>(),
+      booking ? { ...styleCol<RosterRow>(), cls: 'roster-style', cell: x => [page.styleShort(x.r.id), x.r.alignment ? [', ', h('span', { class: 'side-mark side-' + x.r.alignment }, sideCell(x.r, o))] : null] } : styleCol<RosterRow>(),
       ...divCols<RosterRow>(),
-      { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
-      ...gradeCols<RosterRow>(),
+      ...(booking ? bookingColumns(grades, rows) : [
+        { key: 'age', label: 'Age', cls: 'r num', sort: (x: RosterRow, y: RosterRow) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x: RosterRow) => String(x.r.age ?? '—') },
+        ...grades,
+      ]),
       gradeCol<RosterRow>(),
       { key: 'face', label: 'Face', title: 'Work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.face) : -99) - (y.r.sides ? gv(y.r.sides.face) : -99), cell: (x) => sideGrade(x.r, 'face') },
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
@@ -481,7 +494,7 @@ export function talentScreen(): HTMLElement {
         return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, 'aria-label': `${x.name}, ${dollars(x.pay)}`, title: 'Open last week\'s check and pay envelope', onclick: () => page.openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
       } },
       ...(rows?.some((x) => x.r.deal) ? [shortCol] : []),
-      ...(base ? [{ key: 'move', label: 'Roster', cls: 'pin-act', cell: (x: RosterRow) => releaseFor(x.r, true) }] : []),
+      { key: 'move', label: h('span', { class: 'visually-hidden' }, 'Compare'), cls: 'tick-cell', cell: overview!.tick },
     ], { view: inView, sortView: shownView, sortDefaults: TALENT_SORT_DEFAULTS, tie: (x) => `${x.name}\u0000${x.r.id}`,
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       // A row opens the wrestler in the panel (audit pass 3); filtering Underpaid opens the Contracts view.
@@ -497,13 +510,12 @@ export function talentScreen(): HTMLElement {
         ...(rows?.some((x) => x.r.deal) ? [{ key: 'short', label: 'Underpaid', test: (x: RosterRow) => !!x.r.deal && page.shortOf(x.r.deal) !== 'no' }] : []),
         ...divFilters<RosterRow>(),
       ],
-      // On a phone (D227): the name and ⋯ on line 1; line 2 the side, grades, Star Power and the marks in words, or, with
-      // Underpaid on, the deal first and Raise on the row. Every figure is the table's own text.
+      // On a phone the first line holds the name and comparison box. Underpaid puts the deal first.
       phone: {
         key: (x) => x.r.id, name: (x) => x.name, skip: ['name'],
-        title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row tw-booked' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)),
+        title: rosterName,
         items: (x, on) => {
-          const grades = gradeCols<RosterRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
+          const marks = grades.filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
           const sp = { key: 'star', label: 'DP', text: String(Math.round(x.r.starPower)), crowd: crowdMark(x.r.id)?.direction };
           if (on.includes('short') && x.r.deal) return [{ key: 'deal', label: '', text: page.dealText(x.r, true) }, sp];
           if (shownView === 'contracts') {
@@ -517,11 +529,11 @@ export function talentScreen(): HTMLElement {
             ];
           }
           const short = !!x.r.deal && page.shortOf(x.r.deal) !== 'no';
-          return [{ key: 'side', label: '', text: cellText(sideCell(x.r, o)) }, ...grades, sp,
-            { key: 'feud', label: '', text: x.feud ? 'in a feud' : '' }, { key: 'slot', label: '', text: x.slot ? 'on the card' : '' },
+          return [{ key: 'side', label: '', text: cellText(sideCell(x.r, o)) }, ...marks, sp,
+            { key: 'feud', label: '', text: x.feud ? 'in a feud' : '' },
             { key: 'out', label: '', text: x.out ? page.statusWord(x.r.id, x.r.status) : '' }, { key: 'short', label: '', text: short ? 'underpaid' : '' }];
         },
-        actions: x => ({ row: [releaseFor(x.r, true)], menu: [] }),
+        actions: x => ({ row: [overview!.tick(x)], menu: [] }),
       },
     });
   } else if (page.talentTab === 'free') {
@@ -532,6 +544,10 @@ export function talentScreen(): HTMLElement {
   } else {
     body = h('div', { class: 'locked-tab' }, page.ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${page.profile().shortName} is the only promotion on ${page.profile().circuitName}.`));
   }
+  const averages = page.talentTab !== 'other' && rosterHistory && reading ? profilePanel(
+    rosterHistory, scenario.startWeek, page.openDate(rosterHistory.first.week), reading,
+    !verdict && office && moves && !samePicks(moves, approved ?? choices([], [])) ? officeReading(office, world, page.level(), moves) : null,
+    page.detailsBox, !!verdict) : null;
   return h('div', { class: 'stack talent', 'data-view': shownView, onfocusin: (e: FocusEvent) => {
     const el = e.target;
     if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
@@ -550,18 +566,15 @@ export function talentScreen(): HTMLElement {
       floor: capFloor([...office.roster.flatMap((r) => (r.deal ? [r.deal.points] : [])), ...office.pool.flatMap((r) => (r.ask ? [r.ask.points] : []))], DRAFT.MIN), set: page.setPointsCap,
       free: comingFree(office.roster, office.calendar.week), weekNo: page.wkNo }) : null,
     page.talentTab === 'roster' && rows ? h('p', { class: 'note talent-week', id: 'talent-panel-summary' }, rosterTotals(rows)) : null,
-    page.talentTab !== 'other' && rosterHistory && reading ? profilePanel(
-      rosterHistory, scenario.startWeek, page.openDate(rosterHistory.first.week), reading,
-      !verdict && office && moves && !samePicks(moves, approved ?? choices([], [])) ? officeReading(office, world, page.level(), moves) : null,
-      page.detailsBox, !!verdict) : null,
-    talentMain(body), base && moves && office ? rosterBar(office, base, moves, al?.charges) : null);
+    !booking ? averages : null, talentMain(body), booking ? averages : null,
+    base && moves && office ? rosterBar(office, base, moves, al?.charges) : null);
   /**
    * The table with its views, and the selected wrestler (audit pass 3): beside the table on a wide screen, as a full-width
    * sheet on a phone. Escape in the panel, or closing the sheet, puts focus back on the wrestler's row.
    */
   /** The panel with nobody picked. */
   function pickNote(): HTMLElement {
-    return h('h3', { id: 'talent-panel-title', tabindex: -1 }, 'Select a wrestler.');
+    return overview?.panel() ?? h('h3', { id: 'talent-panel-title', tabindex: -1 }, 'Select a wrestler.');
   }
   /**
    * A search or filter hid the picked wrestler (Version 226): the panel lets go, so no Raise, Release, Turn or Sign acts on
@@ -590,8 +603,10 @@ export function talentScreen(): HTMLElement {
       page.talentRefocus = false;
       if (hit) page.focusAfter = place === 'panel' ? 'talent-panel-title' : `${board}-${phone ? 'row' : 'tr'}-${hit.r.id}`;
     }
+    const intro = booking ? overview!.top(place === 'panel') : shownView === 'scouting' || shownView === 'all' || shownView === 'performance' || phone ? gradeKey() : null;
+    const narrow = place !== 'panel' && overview ? overview.narrow() : null;
     if (place !== 'panel') {
-      if (!hit || !page.talentOpen) return h('div', { class: 'talent-main' }, viewTabs, table);
+      if (!hit || !page.talentOpen) return h('div', { class: 'talent-main' }, intro, narrow?.jump, viewTabs, table, narrow?.below);
       const dlg = h('dialog', { class: place === 'drawer' ? 'talent-sheet drawer' : 'talent-sheet', id: 'talent-sheet', 'aria-labelledby': 'talent-panel-title', onclose: () => {
         if (!dlg.isConnected) return;
         const k = hit.r.id;
@@ -602,13 +617,15 @@ export function talentScreen(): HTMLElement {
         // The panel's contents, docked or not, under the panel's id.
         h('div', { class: 'fs-body talent-side', id: 'talent-panel' }, panelFor(hit.r, hit.name)));
       dlg.addEventListener('click', keepFocus, true);
-      return h('div', { class: 'talent-main' }, viewTabs, table, dlg);
+      return h('div', { class: 'talent-main' }, intro, narrow?.jump, viewTabs, table, narrow?.below, dlg);
     }
     const aside = h('aside', { class: 'talent-side', id: 'talent-panel', 'aria-labelledby': 'talent-panel-title',
       onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && hit && page.talentSelected === hit.r.id) { e.preventDefault(); e.stopPropagation(); rowEl(hit.r.id)?.focus(); } } },
-      hit ? panelFor(hit.r, hit.name) : pickNote());
+      hit ? [panelFor(hit.r, hit.name), overview ? h('button', { class: 'secondary', onclick: () => {
+        page.talentSelected = null; page.talentOpen = false; page.render(); restoreRosterPlace();
+      } }, 'Back to roster') : null] : pickNote());
     aside.addEventListener('click', keepFocus, true);
-    return h('div', { class: 'talent-main talent-split' }, h('div', { class: 'talent-table' }, viewTabs, table), aside);
+    return h('div', { class: 'talent-main talent-split' }, h('div', { class: 'talent-table' }, intro, viewTabs, table), aside);
   }
 }
 
@@ -622,7 +639,7 @@ function sideCell(r: OwnerRosterEntry, o: OwnerDraft | null): HTMLElement | stri
 function sideGrade(r: OwnerRosterEntry, side: 'face' | 'heel'): HTMLElement | string {
   const v = r.sides?.[side];
   if (v === undefined) return h('span', { class: 'note', title: `The booker has no read on ${page.pro(r.id).him} yet` }, '?');
-  return r.alignment === side ? h('b', {}, grade(v)) : grade(v);
+  return r.alignment === side ? h('b', {}, coloredGrade(v)) : coloredGrade(v);
 }
 /** Turn him, or take it back; held while a recent turn cools down. */
 function turnButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLElement {

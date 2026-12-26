@@ -1122,6 +1122,16 @@ async function allColumns(page) { if (await page.raw.$('#talent-view-all')) awai
 async function contractsView(page) { if (await page.raw.$('#talent-view-contracts')) await page.raw.click('#talent-view-contracts'); }
 /** Closes Talent's drawer or sheet when one is open (Version 227), as Escape does. */
 async function talentClose(page) { if (await page.raw.$('dialog#talent-sheet[open]')) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } }
+// Release lives only in the wrestler's own panel (I530). A sheet must close before Review can open.
+async function releaseFromPanel(page, id) {
+  if (!await talentRow(page, id)) throw new Error('Missing roster row ' + id);
+  await page.raw.click('#talent-panel #release-' + id, { timeout: 5000 });
+  await talentClose(page);
+}
+async function rosterIds(page) {
+  return page.$$eval('#roster-board tr[data-id], #roster-board .phone-row', rows =>
+    rows.map(row => row.dataset.id || row.id.slice('roster-board-row-'.length)));
+}
 /** A roster choice reaches the Office only on Apply changes. */
 async function applyRoster(page) {
   await talentClose(page);
@@ -2814,6 +2824,7 @@ async function webkitOffice(browser) {
     const call = toggle ? await page.textContent('#' + toggle.replace('toggle', 'fold')) : '';
     check(/\d+ wk/.test(row) && /Ready now · Next show Dec\. 20/.test(row) && /The booker's call: Eligible for a payoff tonight at the Lamplight Classic/.test(call), `week 51, territory 24: Bob Zane vs Mikhail Sobolev is ready for this Saturday (${row.slice(0, 160)} | ${call.slice(0, 120)})`);
     await page.click('#tab-roster');
+    await allColumns(page); // The compact Booking view bills the ring name. All attributes keeps the legal name too.
     const roster = (await page.$$eval('#roster-board tbody tr', (els) => els.map((e) => e.textContent))).find((t) => /^The Grim Spectre/.test(t.trim())) ?? '';
     check(/Otis Jansen/.test(roster), `week 51, territory 24: the Roster bills The Grim Spectre and gives his real name (${roster.slice(0, 120)})`);
     await ctx.close();
@@ -7666,7 +7677,7 @@ async function webkitOffice(browser) {
     const sc = (await saved(page)).scenario;
     await page.click('#tab-roster');
     const heads = await page.$$eval('#roster-board th', (ths) => ths.map((t) => t.textContent.trim()));
-    const styles = await page.$$eval('#roster-board .style-cell', (xs) => xs.map((x) => x.textContent));
+    const styles = await page.$$eval('#roster-board td.roster-style', (xs) => xs.map((x) => x.textContent));
     const card = async (sel) => {
       await page.click(sel);
       await page.waitForSelector('#file-dialog[open]');
@@ -7683,7 +7694,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-roster');
     const again = await card(`#roster-board button.name[data-wrestler="${sc.specialist}"]`);
-    check(heads.includes('Style') && styles.length > 8 && styles.every((x) => /^(Technical|Brawler|Power|Aerial|All-rounder)( · Giant)?$/.test(x))
+    check(heads.includes('Style') && styles.length > 8 && styles.every((x) => /^(Technical|Brawler|Power|Aerial|All-rounder)( · Giant)?, (face|heel)$/.test(x))
       && talker.label === 'PQW · Talent File' && /^(Technical|Brawler|Power|Aerial|All-rounder) · (Giant|Heavyweight|Light Heavyweight)Talker$/.test(talker.style) && talker.role === 'Talker'
       && /^[A-Z][^·]+ · \d′\d+″ · \d{3} lb$/.test(talker.billing) && /Port Quinlan/.test(talker.program) && talker.file
       && spectre && /^Parts Unknown · /.test(spectre.billing) && spectre.role === null && JSON.stringify(again) === JSON.stringify(talker) && errors.length === 0,
@@ -12327,7 +12338,11 @@ async function webkitOffice(browser) {
     const away = Object.entries(s.world.wrestlers).filter(([, x]) => x.status === 'away').map(([id]) => id);
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
-    const roster = await viewText(page, 'roster');
+    const awayStatus = async () => {
+      await page.click('#tab-roster');
+      return await talentRow(page, away[0]) ? page.textContent('#talent-panel .tp-facts') : '';
+    };
+    const roster = await awayStatus();
     await toWeek(page);
     const s2 = await saved(page);
     const backIn = async (weeks) => {
@@ -12338,7 +12353,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     };
     await backIn(1);
-    const soon = await viewText(page, 'roster');
+    const soon = await awayStatus();
     await backIn(0);
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#confirm-owner');
@@ -18143,7 +18158,7 @@ async function webkitOffice(browser) {
     check(ok1 && ok2 && out.errors.length === 0,
       `the booker's main event is his call: his called pair is the booker's pairing ${ok1}, his winner marked on it ${ok2} (${JSON.stringify(out)})`);
   }
-  // 263. Talent's views and panel (audit pass 3): Talent opens on the Booking view (Style and Star Power, no Ring);
+  // 263. Talent's views and panel (audit pass 3): Talent opens on the Booking view (Style, Drawing Power and the three grades);
   // Scouting (Ring, Talk, Look, Potential) is remembered across a reload; Arrow, End and Home move along the views;
   // Underpaid switches to Contracts; no turn or release buttons in the table; a row opens the panel beside it with the
   // name, side, Turn, Open file and Start a feud (or why not); Escape returns focus to the row; Open file opens the Talent File; and a free agent's
@@ -18181,7 +18196,7 @@ async function webkitOffice(browser) {
       out.underpaid = await sel();
       await page.raw.click('#roster-board-chip-short');
     }
-    out.rowButtons = await page.evaluate(() => !document.querySelector('#roster-board-body button[id^="turn-"]') && !!document.querySelector('#roster-board-body [id^="row-release-"]'));
+    out.rowButtons = await page.evaluate(() => !document.querySelector('#roster-board-body button[id^="turn-"]') && !document.querySelector('#roster-board-body [id^="row-release-"]'));
     const id = await page.evaluate(() => document.querySelector('#roster-board-body tr[data-id]')?.dataset.id ?? null);
     out.id = id;
     if (id) {
@@ -18215,7 +18230,7 @@ async function webkitOffice(browser) {
     }
     out.errors = errors;
     await ctx.close();
-    const ok1 = out.open.sel === 'talent-view-booking' && out.open.cols.includes('style') && out.open.cols.includes('star') && !out.open.cols.includes('ring');
+    const ok1 = out.open.sel === 'talent-view-booking' && out.open.cols.includes('style') && out.open.cols.includes('star') && ['ring', 'talk', 'look'].every(k => out.open.cols.includes(k));
     const ok2 = out.scouting.sel === 'talent-view-scouting' && ['ring', 'talk', 'look', 'pot'].every((k) => out.scouting.cols.includes(k)) && out.reloaded === 'talent-view-scouting';
     const ok3 = JSON.stringify(out.keys) === JSON.stringify([['talent-view-contracts', 'talent-view-contracts'], ['talent-view-all', 'talent-view-all'], ['talent-view-booking', 'talent-view-booking']]);
     const ok4 = out.underpaid === 'talent-view-contracts' && out.rowButtons;
@@ -18223,7 +18238,7 @@ async function webkitOffice(browser) {
       && out.escFocus[0] === 'TR' && out.escFocus[1] === out.id && out.file === true;
     const ok6 = out.sign === true;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && out.errors.length === 0,
-      `Talent's views and panel: Booking first ${ok1}, Scouting remembered ${ok2}, keys ${ok3}, Underpaid to Contracts and Release on the row ${ok4}, the panel ${ok5}, Sign on a free agent ${ok6} (${JSON.stringify(out)})`);
+      `Talent's views and panel: Booking first ${ok1}, Scouting remembered ${ok2}, keys ${ok3}, Underpaid to Contracts and no Release on the row ${ok4}, the panel ${ok5}, Sign on a free agent ${ok6} (${JSON.stringify(out)})`);
   }
   // 264. Talent on a phone (audit pass 3): the rows keep the phone layout with no ⋯; a tap opens the wrestler's sheet with
   // the actions; Close shuts it with focus back on the row; and at 360 px nothing scrolls sideways.
@@ -18845,7 +18860,7 @@ async function webkitOffice(browser) {
     await ctx.close();
     const picked = out.picked.title === 'The Weasel' && out.picked.live.length > 0;
     const hidden = out.hidden.title !== 'The Weasel' && out.hidden.live.length === 0 && /No wrestlers match/.test(out.none.note) && out.none.clear;
-    const cleared = out.cleared.rows > 1 && out.cleared.focus === 'roster-board-search' && out.cleared.q === '' && out.cleared.title === 'Select a wrestler.';
+    const cleared = out.cleared.rows > 1 && out.cleared.focus === 'roster-board-search' && out.cleared.q === '' && out.cleared.title === 'The shape of it';
     const rest = out.filtered.title !== 'The Weasel' && out.filtered.live.length === 0 && out.sorted.title === 'The Weasel' && out.legal && out.free.title !== 'The Weasel' && out.free.live.length === 0;
     check(!!id && picked && hidden && cleared && rest && out.errors.length === 0,
       `roster actions follow the visible selection: picked ${picked}, hidden by a search ${hidden}, Clear filters ${cleared}, filter, sort, legal name and Free agents ${rest} (${JSON.stringify({ id, side, ...out })})`);
@@ -22335,7 +22350,7 @@ async function webkitOffice(browser) {
       await page.click('#talent-tab-roster');
       await page.fill('#roster-board-search', 'Radford');
       const roster = await page.evaluate(() => ['roster-board-count', 'talent-panel-summary', 'talent-panel-title'].map(k => document.getElementById(k)?.textContent));
-      if (roster[0] !== 'Showing 1 of 13' || roster[1] !== '8 faces · 5 heels · 12 booked' || (width > 1000 && roster[2] !== 'Select a wrestler.')) bad.push([width, roster]);
+      if (roster[0] !== 'Showing 1 of 13' || roster[1] !== '8 faces · 5 heels · 12 booked' || (width > 1000 && roster[2] !== 'The shape of it')) bad.push([width, roster]);
       await fit('roster');
       await page.click('#roster-board button.name');
       if (await page.raw.$('summary#file-potential')) await page.raw.click('#file-potential');
@@ -23830,14 +23845,14 @@ async function webkitOffice(browser) {
     check(!errors.length, `Contract memos run without page errors (${errors})`);
     await ctx.close();
   }
-  // 352. Sign and release from the rows. Undo a hidden pick, review both, then transfer once.
+  // 352. Sign from the row and release from the wrestler’s panel. Undo a hidden pick, review both, then transfer once.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#open-talent');
-    const sign = '[id^="row-sign-"]', release = '[id^="row-release-"]';
+    const sign = '[id^="row-sign-"]';
     const ready = !!(await page.raw.$(sign));
     check(ready, 'An eligible free agent has Sign right on the row');
     if (ready) {
@@ -23853,11 +23868,14 @@ async function webkitOffice(browser) {
       await page.raw.click('#free-agents-sort-name');
       check(await page.$$eval('[id^="row-sign-"]:enabled', bs => bs.length) === 1 && !await page.raw.$('#talent-sheet'), 'Another signing needs an explicit Undo, even after sorting');
       await page.raw.click('#talent-tab-roster');
-      const rid = await page.$eval(release, b => b.id.slice('row-release-'.length));
-      const row = '#row-release-' + rid;
-      await page.raw.click(row);
+      const [rid, other] = await rosterIds(page);
+      const row = '#release-' + rid;
+      await releaseFromPanel(page, rid);
+      await talentRow(page, other);
+      const held = !await page.raw.$('#release-' + other + ':enabled');
+      await talentRow(page, rid);
       const bar = await page.textContent('#roster-bar');
-      check(/Sign /.test(bar) && /Release /.test(bar) && await page.$$eval('[id^="row-release-"]:enabled', bs => bs.length) === 1, 'The review keeps both choices with one place for each');
+      check(/Sign /.test(bar) && /Release /.test(bar) && held && !!await page.raw.$(row + ':enabled'), 'The review keeps both choices with one place for each');
       await page.raw.click('#roster-review');
       const sheet = await page.textContent('#roster-sheet');
       check(/Sign /.test(sheet) && /Release /.test(sheet) && /a week/.test(sheet) && JSON.stringify((await saved(page)).draft) === JSON.stringify(prior), 'Review itemizes both moves without changing the Office draft');
@@ -23872,7 +23890,8 @@ async function webkitOffice(browser) {
       await page.raw.click('#confirm-owner');
       await page.click('#tab-roster');
       await page.raw.click('#talent-tab-roster');
-      check(!await page.raw.$('#row-release-' + id) && !await page.raw.$('#roster-review'), 'The new signing cannot also be released this week and unchanged choices need no review');
+      await talentRow(page, id);
+      check(!await page.raw.$('#release-' + id) && !await page.raw.$('#roster-review'), 'The new signing cannot also be released this week and unchanged choices need no review');
       await page.raw.click('#undo-release');
       await page.raw.click('#roster-review');
       check(/Withdraw release/.test(await page.textContent('#roster-sheet')), 'A release already in the Office can be withdrawn even with its row gone');
@@ -23896,7 +23915,7 @@ async function webkitOffice(browser) {
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
     await page.raw.click('#roster-board-chip-booked');
-    const pick = await page.evaluate(() => document.querySelector('[id^="row-release-"]')?.id);
+    const [pick] = await rosterIds(page);
     check(!!pick, 'A booked wrestler can be marked for release with the Office closed');
     if (pick) {
       for (const width of [320, 390, 430, 1280]) {
@@ -23904,7 +23923,7 @@ async function webkitOffice(browser) {
           await page.emulateMedia({ colorScheme });
           await page.setViewportSize({ width, height: 800 });
           await page.waitForTimeout(180);
-          await page.raw.click('#' + pick);
+          await releaseFromPanel(page, pick);
           await page.waitForTimeout(120);
           const fits = () => page.evaluate(() => {
             const box = document.querySelector('#roster-sheet[open]') ?? document.querySelector('#roster-bar');
@@ -23921,19 +23940,19 @@ async function webkitOffice(browser) {
           await page.waitForTimeout(100);
           const back = await page.evaluate(id => {
             const r = document.activeElement.getBoundingClientRect();
-            return document.activeElement.id === id && r.top >= 0 && r.bottom <= document.querySelector('#roster-bar').getBoundingClientRect().top;
+            return ['roster-board-row-' + id, 'release-' + id].includes(document.activeElement.id) && r.top >= 0 && r.bottom <= document.querySelector('#roster-bar').getBoundingClientRect().top;
           }, pick);
           check(barFits && sheetFits && /Loop|Saturday/.test(detail) && back, `Roster cost, affected booking and Back at ${width}px in ${colorScheme} (${barFits}, ${sheetFits}, ${back})`);
-          await page.raw.click('#' + pick);
+          await releaseFromPanel(page, pick);
         }
       }
       check(JSON.stringify((await saved(page)).answers) === JSON.stringify(before.answers), 'Review, Back and Undo never reopen the Office');
-      await page.raw.click('#' + pick);
+      await releaseFromPanel(page, pick);
       await page.raw.click('#roster-review');
       await page.raw.click('#roster-apply');
       await page.raw.waitForSelector('#confirm-owner');
       const applied = await saved(page);
-      check(!applied.answers.owner && applied.draft.value.release === pick.slice('row-release-'.length) && applied.draft.value.price === before.answers.owner.ticketPrice, 'Only Apply reopens the Office with the same admission price');
+      check(!applied.answers.owner && applied.draft.value.release === pick && applied.draft.value.price === before.answers.owner.ticketPrice, 'Only Apply reopens the Office with the same admission price');
       // The Office is a page (I524): Escape goes Home, as on every tab, and the Roster tab returns to the roster he came from.
       await page.keyboard.press('Escape');
       await page.waitForTimeout(120);
@@ -24015,8 +24034,8 @@ async function webkitOffice(browser) {
       const signs = await page.$$eval('[id^="row-sign-"]', rows => rows.slice(-2).map(b => b.id));
       for (const id of signs) await page.raw.click('#' + id);
       await page.raw.click('#talent-tab-roster');
-      const cuts = await page.$$eval('[id^="row-release-"]', rows => rows.slice(0, 2).map(b => b.id));
-      for (const id of cuts) await page.raw.click('#' + id);
+      const cuts = (await rosterIds(page)).slice(0, 2);
+      for (const id of cuts) await releaseFromPanel(page, id);
       await page.raw.click('#roster-review');
       const review = await page.textContent('#roster-sheet');
       check(/points/i.test(review) && /guarantees/i.test(review) && /gate/i.test(review) && (await page.$$eval('#roster-sheet [data-move]', rows => rows.length)) === 4, 'One review shows two signings, two releases and the payroll risk');
@@ -24035,7 +24054,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#approve-cards');
       const g = await saved(page), o = g.answers.owner;
       check([o.hire, ...o.extraHires].sort().join() === signs.map(s => s.slice(9)).sort().join() &&
-        [o.release, ...o.extraReleases].sort().join() === cuts.map(s => s.slice(12)).sort().join() && !errors.length, 'Both sets survive a reload and one Office confirmation');
+        [o.release, ...o.extraReleases].sort().join() === cuts.sort().join() && !errors.length, 'Both sets survive a reload and one Office confirmation');
       await page.click('#tab-roster');
       await page.raw.click('#talent-tab-roster');
       const listed = await page.evaluate(({ joined, left }) => {
@@ -24125,7 +24144,7 @@ async function webkitOffice(browser) {
     const [keep, lose] = (await saved(page)).build.loop.slots;
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    for (const id of lose.wrestlers) await page.raw.click('#row-release-' + id);
+    for (const id of lose.wrestlers) await releaseFromPanel(page, id);
     await page.raw.click('#roster-review');
     const text = await page.textContent('#roster-sheet');
     check(/Bookings to change/.test(text) && /Loop/.test(text) && /Jan\. 1/.test(text), 'A mid-card change dates the new roster and names the affected booking');
@@ -24151,8 +24170,8 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#recap');
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    const ids = await page.$$eval('[id^="row-release-"]', rows => rows.map(b => b.id));
-    for (const id of ids.slice(1)) await page.raw.click('#' + id);
+    const ids = await rosterIds(page);
+    for (const id of ids.slice(1)) await releaseFromPanel(page, id);
     const bar = await page.textContent('#roster-bar');
     check(/no match/i.test(bar) && !/Est\./.test(bar), 'With only one wrestler left, the sample gate gives way to a shortage warning');
     await page.raw.click('#roster-review');
@@ -24183,7 +24202,7 @@ async function webkitOffice(browser) {
     const drop = matches.find(m => m.id === a).wrestlers[0], keep = matches.find(m => m.id === b);
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    await page.raw.click('#row-release-' + drop);
+    await releaseFromPanel(page, drop);
     await page.raw.click('#roster-review');
     await page.raw.click('#roster-apply');
     await page.raw.waitForSelector('#confirm-owner');
@@ -24209,8 +24228,8 @@ async function webkitOffice(browser) {
     }
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    const ids = await page.$$eval('[id^="row-release-"]', rows => rows.map(b => b.id));
-    for (const id of ids.slice(1)) await page.raw.click('#' + id);
+    const ids = await rosterIds(page);
+    for (const id of ids.slice(1)) await releaseFromPanel(page, id);
     const apply = async () => {
       await page.raw.click('#roster-review');
       await page.raw.click('#roster-apply');
@@ -24310,8 +24329,8 @@ async function webkitOffice(browser) {
     const pair = prior.at(-1).wrestlers;
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    const cuts = await page.$$eval('[id^="row-release-"]', (rows, keep) => rows.map(b => b.id.slice(12)).filter(id => !keep.includes(id)).slice(8), pair);
-    for (const id of cuts) await page.raw.click('#row-release-' + id);
+    const cuts = (await rosterIds(page)).filter(id => !pair.includes(id)).slice(8);
+    for (const id of cuts) await releaseFromPanel(page, id);
     await page.raw.click('#roster-review');
     await page.raw.click('#roster-apply');
     await page.raw.waitForSelector('#confirm-owner');
@@ -24372,8 +24391,8 @@ async function webkitOffice(browser) {
       await page.raw.click('#free-agents-chip-open');
       check(!!added && added !== first && added === await row('proposed') && first === await row('current'), 'Filtering away a new signing keeps its effect separate from today’s roster');
       await page.raw.click('#talent-tab-roster');
-      const cut = await page.$$eval('[id^="row-release-"]', xs => xs[0].id);
-      await page.raw.click('#' + cut);
+      const [cut] = await rosterIds(page);
+      await releaseFromPanel(page, cut);
       const both = await row('proposed');
       await page.raw.click('#roster-review');
       check(!!both && both !== added && both === await row('proposed', '#roster-sheet'), 'The roster and review agree on the averages after a signing and release');
@@ -25582,7 +25601,7 @@ async function webkitOffice(browser) {
     const signed = await file('#roster-board');
     check(before.life === signed.life && /Signed with the promotion/.test(signed.record) && /1952/.test(signed.record)
       && !/Signed with the promotion/.test(before.record), 'A real signing puts a date on the free agent’s file and keeps the background');
-    await r.click('#row-release-' + id, { timeout: 5000 });
+    await releaseFromPanel(page, id);
     await applyRoster(page);
     await r.click('#confirm-owner');
     await finishWeek(page);
@@ -32175,8 +32194,8 @@ async function webkitOffice(browser) {
     const sign = await page.$eval('[id^=row-sign-]', b => b.id.slice(9));
     await page.raw.click('#row-sign-' + sign);
     await page.raw.click('#talent-tab-roster');
-    const cut = await page.$eval('[id^=row-release-]', b => b.id.slice(12));
-    await page.raw.click('#row-release-' + cut);
+    const [cut] = await rosterIds(page);
+    await releaseFromPanel(page, cut);
     await applyRoster(page);
     await page.click('#confirm-owner');
     await page.waitForSelector('#call-lock, #approve-run');
@@ -38713,10 +38732,10 @@ async function webkitOffice(browser) {
     const sign = await page.evaluate(() => !!document.querySelector('#roster-points.error'));
     await page.waitForTimeout(700); await page.raw.click('[id^="row-sign-"]'); await page.waitForTimeout(700);
     await page.raw.click('#talent-tab-roster');
-    const out = await page.evaluate(() => document.querySelector('[id^="row-release-"]').id);
-    await page.raw.click('#' + out);
+    const [out] = await rosterIds(page);
+    await releaseFromPanel(page, out);
     const release = await page.evaluate(() => !!document.querySelector('#roster-points.error'));
-    await page.waitForTimeout(700); await page.raw.click('#' + out); await page.waitForTimeout(700);
+    await page.waitForTimeout(700); await releaseFromPanel(page, out); await page.waitForTimeout(700);
     await openOffice(page);
     const office = await page.evaluate(() => ({ held: document.getElementById('confirm-owner').disabled, bar: document.getElementById('office-promised').innerText.replace(/\s+/g, ' ') }));
     await playOfficeWeek(page);
@@ -40321,6 +40340,227 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     check(!bad.length && seen.every(Boolean) && !errors.length, `Every word on the Feuds tab reads in the light theme and the dark — ${JSON.stringify({ seen, bad: bad.slice(0, 12), errors })}`);
+  }
+
+  // 2050. The next contract and each grade leader can be read without scrolling (I530).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1656, height: 930 });
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    const seen = await page.evaluate(() => {
+      const edge = document.querySelector('#roster-bar').getBoundingClientRect().top;
+      const visible = s => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return r?.top >= 0 && r.bottom <= edge ? e.innerText : ''; };
+      const names = [...document.querySelectorAll('#roster-board .tw-ring')].slice(0, 3).map(n => n.textContent);
+      const stars = [...document.querySelectorAll('.deal-head.gold')].map(b => b.title);
+      return { next: visible('#next-deal'), leaders: visible('.grade-leaders'), gaps: visible('.roster-gaps'), heads: document.querySelectorAll('.deal-head').length,
+        gold: stars.length === 3 && names.every(n => stars.some(s => s.includes(n))) };
+    });
+    check(seen.heads === 14 && seen.gold && /Brute Burke.*March 15/.test(seen.next) && /Jansen/.test(seen.leaders) && /Kowalski/.test(seen.leaders)
+      && /heels/.test(seen.gaps) && !errors.length, '2050. Read the next deal, the thin side and the leaders from the top ' + JSON.stringify(seen));
+    await ctx.close();
+  }
+
+  // 2051. Same Saturday, long contracts and a narrow screen. Each head has its own place and a date.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const g = await saved(page);
+    for (const id of g.world.promotion.roster.slice(0, 5)) g.world.wrestlers[id].deal.endsWeek = 17;
+    await promotionRun(page, g);
+    await page.click('#tab-roster');
+    const bad = [];
+    for (const width of [1656, 1100, 820, 700, 640, 430, 390, 320]) {
+      await page.setViewportSize({ width, height: 840 });
+      await page.waitForTimeout(100);
+      const ok = await page.evaluate(() => {
+        const heads = [...document.querySelectorAll('.deal-head')], boxes = heads.map(e => e.getBoundingClientRect());
+        return heads.length === 14 && heads.filter(e => /April 26/.test(e.title)).length >= 5 &&
+          boxes.every((b, i) => b.width > 0 && b.left >= 0 && b.right <= window.innerWidth && boxes.slice(i + 1).every(r => b.right <= r.left || r.right <= b.left || b.bottom <= r.top || r.bottom <= b.top));
+      });
+      if (!ok) bad.push(width);
+    }
+    check(!bad.length && !errors.length, '2051. Five contracts up together never obscure one another ' + JSON.stringify({ bad, errors }));
+    await ctx.close();
+  }
+
+  // 2052. The printed key and the two lists use the same five colors with legible letters.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    const bad = [];
+    for (const tab of ['roster', 'free']) {
+      await page.raw.click('#talent-tab-' + tab);
+      await page.raw.click('#talent-view-scouting');
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+        const key = await page.evaluate(() => {
+          const colors = new Map([...document.querySelectorAll('.grade-key .roster-grade')].map(e => [e.textContent, getComputedStyle(e).backgroundColor]));
+          const cells = [...document.querySelectorAll('.talent tbody .roster-grade')];
+          return [...colors.keys()].join('') === 'ABCDF' && new Set(colors.values()).size === 5 && cells.length >= 3 &&
+            cells.every(c => colors.get(c.textContent[0]) === getComputedStyle(c).backgroundColor);
+        });
+        const low = await lowContrast(page, '.roster-grade');
+        if (!key || low.length) bad.push([tab, theme, low.slice(0, 3)]);
+      }
+    }
+    check(!bad.length && !errors.length, '2052. Roster and Free agents grades match the key at 4.5 to 1 or better ' + JSON.stringify(bad));
+    await ctx.close();
+  }
+
+  // 2053. The shape counts the whole roster even while searching, with space for an empty side.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    await page.fill('#roster-board-search', 'Wilder');
+    const counts = await page.$$eval('.roster-shape .shape-cell', cells => cells.map(c => c.children.length));
+    check(counts.join() === '4,1,2,3,2,2' && await page.$$eval('#roster-board tbody tr', rs => rs.length) === 1 && !errors.length,
+      '2053. A search narrows the table and keeps the shape of the company ' + counts);
+    await ctx.close();
+  }
+
+  // 2054. Three by keyboard, a sort, a tie and a return to the shape.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    const ids = await page.$$eval('.roster-tick input', xs => xs.slice(0, 3).map(x => x.id));
+    let ok = ids.length === 3;
+    for (const id of ids) {
+      await page.evaluate(k => document.getElementById(k).focus(), id);
+      await page.keyboard.press('Space');
+      ok &&= await page.evaluate(k => document.activeElement.id === k && document.activeElement.checked, id);
+    }
+    if (ok) {
+      await page.raw.click('#roster-board-sort-talk');
+      ok = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('.roster-compare-grid dd')];
+        return document.querySelectorAll('.roster-tick input:checked').length === 3 && document.querySelectorAll('.roster-tick input:enabled').length === 3
+          && rows.length === 7 && rows[0].querySelector('.best')?.textContent === '626' && !rows[4].querySelector('.best') && !document.querySelector('#talent-open-file');
+      });
+      await page.raw.click('#compare-clear');
+      ok &&= !!await page.raw.$('.roster-shape') && !await page.raw.$('.roster-tick input:checked');
+    }
+    check(ok && !errors.length, '2054. Compare three by key, keep them when sorting and mark only outright leaders');
+    await ctx.close();
+  }
+
+  // 2055. Tap two and then three in Rows without picking a wrestler or opening the file.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    const taps = ctx.pages()[0].locator('.phone-row .roster-tick');
+    const sizes = [];
+    if (await taps.count()) for (const index of [0, 1, 2, 1]) {
+      await taps.nth(index).tap();
+      sizes.push(await page.$$eval('.compare-heads b', els => els.length));
+    }
+    const jump = ctx.pages()[0].locator('.compare-jump');
+    await page.$eval('#roster-board-body', el => el.scrollIntoView({ block: 'start' }));
+    const atTop = await jump.count() && await jump.evaluate(b => b.getBoundingClientRect().top === 0);
+    if (atTop) await jump.tap();
+    // The approved drawing's order on a phone: the list, then what's said about it. The shortcut never covers the comparison.
+    const order = await page.evaluate(() => {
+      const top = s => document.querySelector(s).getBoundingClientRect().top, title = document.querySelector('#roster-overview-title').getBoundingClientRect();
+      return top('.deal-year') < top('#roster-board') && top('#roster-board') < top('.roster-narrow') && !!document.elementFromPoint(title.left + 4, title.top + 8)?.closest('.roster-narrow');
+    });
+    check(atTop && order && await page.raw.$('#roster-overview-title:focus') && sizes.join() === '0,2,3,2' && !await page.raw.$('dialog[open]') && !!await page.raw.$('.pr-line .roster-grade') && !errors.length,
+      '2055. Touch compares two or three in place, under the list ' + JSON.stringify({ sizes, order }));
+    await ctx.close();
+  }
+
+  // 2056. The development roster has two independent divisions, like check 64.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
+    await page.reload();
+    await scratchRun(page, { seed: 1 });
+    const g = await saved(page);
+    await page.click('#tab-roster');
+    const ids = await page.$$eval('.roster-shape', shapes => shapes.map(s => [...s.querySelectorAll('[data-member]')].map(e => e.dataset.member)));
+    check(ids.length === 2 && ids[1].length === 4 && ids.flat().length === g.world.promotion.roster.length &&
+      ids.every((xs, k) => xs.every(id => (g.world.characters[id].division === 'women') === (k === 1))) && !errors.length,
+      '2056. The shape keeps the men and women on their own cards ' + JSON.stringify(ids));
+    await ctx.close();
+  }
+
+  // 2057. The comparison on Champion uses the same grades as the table. It cannot break a tie behind the letter.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3, level: 'hard' });
+    await page.click('#tab-roster');
+    const pair = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#roster-board tr[data-id]')], seen = new Map();
+      for (const row of rows) {
+        const ring = row.querySelector('.roster-grade')?.textContent;
+        if (!ring) continue;
+        if (seen.has(ring)) return [seen.get(ring), row.dataset.id, ring];
+        seen.set(ring, row.dataset.id);
+      }
+    });
+    if (pair) for (const id of pair.slice(0, 2)) await page.raw.click('#compare-' + id);
+    const ring = await page.evaluate(() => document.querySelectorAll('.roster-compare-grid dd')[1]?.textContent);
+    check(!!pair && ring === pair[2].repeat(2) && !await page.raw.$('.roster-compare-grid dd:nth-of-type(2) .best') && !errors.length,
+      '2057. No hidden grades decide the better wrestler on Champion');
+    await ctx.close();
+  }
+
+  // 2058. Only the names missing from the cards need a mark. Release is in the panel and the pay trade in Contracts.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    await page.click('#tab-roster');
+    const before = await page.evaluate(() => ({
+      total: document.querySelectorAll('#roster-board tr[data-id]').length, bench: document.querySelectorAll('#roster-board .not-booked').length,
+      clutter: !!document.querySelector('#roster-board :is(.trade-line, .mark-booked, [id^="row-release-"])'),
+    }));
+    await page.raw.click('#roster-board-chip-booked');
+    const booked = await page.$$eval('#roster-board tr[data-id]', rows => rows.map(r => r.dataset.id));
+    await talentRow(page, booked[0]);
+    const panel = !!await page.raw.$('#talent-panel #release-' + booked[0]);
+    await contractsView(page);
+    check(before.bench > 0 && before.bench === before.total - booked.length && !before.clutter && panel && !!await page.raw.$('#roster-board .trade-line') && !errors.length,
+      '2058. Only the unbooked stand out and the wrestler’s own panel holds Release ' + JSON.stringify(before));
+    await ctx.close();
+  }
+
+  // 2059. Every size, including landscape, both themes and Largest, with the shape and with three chosen.
+  {
+    const { ctx, page, errors } = await fresh(browser), bad = [];
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    for (const [w, h] of [[320,568],[390,844],[430,880],[640,360],[700,900],[820,1000],[1024,800],[1100,900],[1656,930]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(120);
+      for (const theme of ['light', 'dark']) for (const text of ['standard', 'largest']) {
+        await page.evaluate(([theme, text]) => Object.assign(document.documentElement.dataset, { theme, text }) && true, [theme, text]);
+        for (const n of [0, 3]) {
+          if (n) await page.evaluate(() => { for (let k = 0; k < 3; k++) document.querySelectorAll('.roster-tick input')[k]?.click(); });
+          const problems = await page.evaluate(n => {
+            const wrong = [...document.querySelectorAll('.deal-year, .roster-overview, .compare-heads b, #roster-board .scroll, .tw-ring button, .roster-tick, .roster-shape')].filter(e =>
+              e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > window.innerWidth + 1).map(e => e.className);
+            if (document.documentElement.scrollWidth > window.innerWidth || !document.querySelector(n ? '.compare-heads' : '.roster-shape')) wrong.push('page');
+            const compare = document.getElementById('roster-board-view-compare');
+            if (compare) {
+              compare.click();
+              const wrap = document.querySelector('#roster-board .scroll');
+              if (!wrap || wrap.scrollWidth > wrap.clientWidth + 1 || document.documentElement.scrollWidth > window.innerWidth) wrong.push('Compare');
+              document.getElementById('roster-board-view-rows').click();
+            }
+            document.getElementById('compare-clear')?.click();
+            return wrong;
+          }, n);
+          if (problems.length) bad.push([w, theme, text, n, problems.slice(0, 3)]);
+        }
+      }
+    }
+    check(!bad.length && !errors.length, '2059. All names, figures and comparisons fit ' + JSON.stringify({ bad: bad.slice(0, 8), errors }));
+    await ctx.close();
   }
 
   await browser.close();

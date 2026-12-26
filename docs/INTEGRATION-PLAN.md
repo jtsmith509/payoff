@@ -238,7 +238,7 @@ The release owner edits this table. Everyone else reads it.
 | The circuit's map and the company's file (BACKLOG 203 and 216) · **shipped** | 393 | I527 | 2010–2029 |
 | The full card, in pictures (BACKLOG 200) · **shipped** | 394 | I528 | 2030–2039 |
 | Start a feud, in pictures (BACKLOG 201) · **shipped** | 395 | I529 | 2040–2049 |
-| The Roster (BACKLOG 202) | 396 | I530 | 2050–2059 |
+| The Roster (BACKLOG 202) · **shipped** | 396 | I530 | 2050–2059 |
 | The television studio (BACKLOG 204) | 397 | I531 | 2060–2069 |
 | The Feuds tab, in pictures (BACKLOG 225) · **shipped** | 398 | I532 | 2070–2079 |
 | The Classic decides the money ending in Television Bids (BACKLOG 226) · **shipped** | 399 | I533 | 2080–2089 |

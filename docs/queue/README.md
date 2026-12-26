@@ -17,7 +17,6 @@ Each lane works from the top.
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
 | [Q131 · The rest of the crowd, in ink](Q131-the-rest-of-the-crowd.md) | Art | `queue/q131-the-rest-of-the-crowd` | None |
 | [Q128 · A farewell worth eight years](Q128-the-farewell.md) | Build | `queue/q128-the-farewell` | 337 · I470 · 1400–1409 |
-| [Q129 · The Roster, and the shape of it](Q129-the-roster-in-shape.md) | Build | `queue/q129-the-roster-in-shape` | 396 · I530 · 2050–2059 |
 | [Q132 · The television studio](Q132-the-television-studio.md) | Build | `queue/q132-the-television-studio` | 397 · I531 · 2060–2069 |
 | [Q134 · Streets in the right season](Q134-streets-in-season.md) | Build | `queue/q134-streets-in-season` | 411 · I545 · 2200–2209 |
 | [Q133 · Your card, as the town sees it](Q133-home-as-posters.md) | Build | `queue/q133-home-as-posters` | 405 · I539 · 2140–2149 |
