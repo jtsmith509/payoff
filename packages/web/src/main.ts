@@ -3,6 +3,7 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
+import { countPaid, hallNav, hallPicture, houseLine, roadMap, takings, type RoadView } from './screens/road';
 import { listStateOf, phoneNow, closeRowMenus } from './screens/table';
 import { weekCardsNow, payoffDate, feudRows, plannerView, rosterRows } from './screens/board-rows';
 import { fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, clearBlockers, officeEnds, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard } from './screens/feuds';
@@ -462,6 +463,7 @@ let loadFolded = false;
 /** The views across the top (D134 M1): this week's desk and result, the feuds, the roster, the inbox and the books. */
 /** The tab on screen (hub T4): Home is the week as it stands; the others are pages in the frame. */
 let view: View = 'home';
+let roadView: RoadView = {};
 /**
  * The open panel (hub T5, spec §3), always over Home: what it hosts, the control focus goes back to when it closes
  * without an answer, and the call it was opened for (by key and stamp: once that call is gone, the panel closes).
@@ -3758,6 +3760,8 @@ function renderScreen(): void {
   // would otherwise draw it open again and leave it there.
   const closing = document.getElementById('file-dialog') as HTMLDialogElement | null;
   if (closing && !closing.open && dialogFor && fileDrawnFor.get(closing) === dialogFor) dialogFor = null;
+  // A rotation or a booking sheet redraws the circuit. Keep its figures and its selected view until the player leaves.
+  if ((screen !== 'play' || view !== 'circuit') && dialogFor?.kind !== 'circuit') roadView = {};
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
   if (!dialogFor) fileOpener = null; else fileOpener ??= focusedId ?? '';
   // Opening a file rebuilds the sheet underneath it. Keep the sheet where the player left it.
@@ -3889,6 +3893,7 @@ function renderScreen(): void {
       // scrolls to the top of the page (below nothing but the sticky header), the finish in view, and takes focus unscrolled (proposal A).
       if (to) {
         if (to.id === 'results-title') window.scrollTo({ top: 0 });
+        else if (world?.kind === 'venue' && /^(circuit-|date-)/.test(to.id)) to.scrollIntoView({ block: 'nearest' });
         else if (nightBack && to.id.startsWith('books-week-')) to.scrollIntoView({ block: 'nearest' });
         to.focus({ preventScroll: true });
       }
@@ -3898,6 +3903,12 @@ function renderScreen(): void {
       h('div', { class: nightBack ? 'row books-return' : 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, nightBack ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
       dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id, draftFile) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day, dialogFor.why) : null) as HTMLDialogElement;
+    if (world?.kind === 'venue') dlg.addEventListener('keydown', e => {
+      if (e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented || e.isComposing || helpOpen()) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      dlg.querySelector<HTMLElement>(e.key === 'ArrowLeft' ? '#go-prev' : '#go-next')?.click();
+    });
     // Consume Escape here, before the underlying screen's shortcuts. A help card above the file gets first refusal.
     if (file || show || world || pay) dlg.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || helpOpen()) return;
@@ -3910,7 +3921,8 @@ function renderScreen(): void {
     fileDrawnFor.set(dlg, dialogFor);
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
     // A talent file opens on its heading, so nothing on the sheet is outlined before it's read (I201).
-    else if (file || show || world || pay || dialogFor.kind === 'order') document.getElementById('dialog-title')?.focus();
+    else if (file || show || world || pay || dialogFor.kind === 'order') dlg.querySelector<HTMLElement>('#dialog-title')?.focus({ preventScroll: !!world });
+    if (world && !dialogFocus && document.activeElement?.id === 'dialog-title') dlg.scrollTop = 0;
     if (dialogFor.kind === 'week') {
       const head = dlg.querySelector<HTMLElement>('.books-return');
       if (head) dlg.style.scrollPaddingTop = `${head.offsetHeight + 8}px`;
@@ -4410,7 +4422,7 @@ function loadScreen(): HTMLElement[] {
     const art = sceneBackground('arena-inside');
     return h('div', { class: 'save-poster', id: 'save-poster', role: 'region', 'aria-label': what },
       h('div', { class: 'sp-art', style: `background-image: ${art}` },
-        h('span', { class: 'crest big', style: `--brand-a: ${prof.brand.primary}; --brand-b: ${prof.brand.secondary}` }, prof.shortName),
+        h('span', { class: 'crest big' }, seal(prof)),
         h('p', { class: 'sp-promo' }, p.promotion)),
       h('div', { class: 'sp-body' },
         h('p', { class: 'sp-week' }, whenText(i) ?? 'Week unknown'),
@@ -4627,7 +4639,7 @@ function saveAsDialog(): HTMLElement {
   };
   return h('div', { class: 'stack save-as save-sheet' }, h('h2', { id: 'dialog-title' }, 'Save As'),
     h('div', { class: 'save-poster-mini', id: 'save-poster-mini' },
-      h('span', { class: 'crest big', style: `--brand-a: ${prof.brand.primary}; --brand-b: ${prof.brand.secondary}` }, prof.shortName),
+      h('span', { class: 'crest big' }, seal(prof)),
       h('div', { class: 'spm-text' },
         h('p', { class: 'spm-head' }, h('span', { class: 'spm-promo' }, p.promotion), h('span', { class: 'spm-week' }, whenText(i) ?? 'Week unknown')),
         h('p', { class: 'spm-sub' }, h('span', {}, p.scenario), i.stage ? h('span', {}, i.stage) : null))),
@@ -5296,8 +5308,8 @@ function frameBrand(): FrameBrand {
   // A finished run, or a year whose review is still up, shows the week it ended (Codex R10), not the one after.
   const shown = screen === 'end' || dueReview() ? Math.max(1, w.week) : w.week + 1;
   const c = calendarWeek(shown);
-  const crest = p ? h('button', { class: 'crest', id: 'mast-crest', title: `${p.name} · ${profile().brand.label}`, 'aria-label': `${p.name}: the promotion's card`, style: `--brand-a: ${profile().brand.primary}; --brand-b: ${profile().brand.secondary}`, onclick: () => openWorldCard({ kind: 'promotion', back: 'mast-crest' }) }, profile().shortName)
-    : h('span', { class: 'crest' }, profile().shortName);
+  const crest = p ? h('button', { class: 'crest', id: 'mast-crest', title: `${p.name} · ${profile().brand.label}`, 'aria-label': `${p.name}: the promotion's card`, onclick: () => openWorldCard({ kind: 'promotion', back: 'mast-crest' }) }, seal(profile()))
+    : h('span', { class: 'crest' }, seal(profile()));
   // The menu's way back (focus) is its own button, the page's on a phone: the links inside close with it.
   const back = () => (typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches ? 'more-open' : 'menu-open');
   return {
@@ -8100,7 +8112,7 @@ function introPanel(): HTMLElement {
     const first_ = bookerName().split(' ')[0];
     return h('section', { class: 'panel intro intro-strip', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
       h('div', { class: 'intro-row' },
-        h('span', { class: 'crest' }, p.shortName),
+        h('span', { class: 'crest' }, seal(p)),
         h('div', { class: 'intro-text' }, h('h3', {}, `You've opened ${w.promotion?.name ?? 'the promotion'}`),
           h('p', { class: 'note', id: 'intro-opening' }, `${game!.drafted?.mine ? 'You' : Cap(bookerName())} drafted ${roster} wrestlers.${first ? ` Your first big show is ${dayName(saturdayOf(first))}, ${dateFull(saturdayOf(first)).replace(/, \d{4}$/, '')}, in ${w.towns[0]?.name ?? 'the home town'}.` : ''}`)),
         h('button', { class: 'ghost', id: 'intro-note', 'aria-expanded': String(introNoteOpen), 'aria-controls': 'intro-booker', onclick: () => { introNoteOpen = !introNoteOpen; render(); } }, `${first_}'s note`),
@@ -8109,7 +8121,7 @@ function introPanel(): HTMLElement {
   }
   return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' },
-      h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, p.shortName),
+      h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, seal(p)),
         h('div', {}, h('h3', {}, `You've taken over ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, p.tagline))),
       h('button', { class: 'ghost', id: 'intro-close', onclick: dismiss }, 'Dismiss')),
     // Three Saturdays leads with the wire (the text pilot, TEXT-PLAN §1): the history is on the promotion's card.
@@ -14794,7 +14806,7 @@ function openWorldCard(c: WorldCard): void {
   render();
 }
 /** A town's building by its ID, or by its name in an older report that kept no ID. */
-function townOf(townId: string | undefined, town: string) { const ts = game!.world.towns; return (townId ? ts.find((t) => t.id === townId) : undefined) ?? ts.find((t) => t.name === town) ?? null; }
+function townOf(townId: string | undefined, town: string) { const ts = game!.world.towns; return townById(townId) ?? ts.find((t) => t.name === town) ?? null; }
 /** A building's name, opening its booking sheet (`small`: a quiet link beside a night's heading). */
 function venueLink(townId: string | undefined, town: string, bid: string, small = false): Child {
   const t = townOf(townId, town), name = venueOf(t?.id ?? townId ?? '', town).name;
@@ -14809,13 +14821,18 @@ function townNights(townId: string) {
 /** The next night the promotion runs in a town, from the week being played, within a year. */
 function nextNightIn(townId: string): { week: number; day: string; card: string } | null {
   const g = game!, k = g.world.towns.findIndex((t) => t.id === townId);
-  if (k < 0 || g.world.status === 'folded') return null;
+  if (g.world.status === 'folded') return null;
+  if (k < 0) {
+    const date = g.world.bids?.market?.week;
+    return townId === g.world.market?.id && date && date > g.world.week ? { week: date, day: 'Sat', card: 'Big show' } : null;
+  }
   for (let wk = g.world.week + 1; wk <= g.world.week + 52 && wk <= horizon(); wk++) {
     const n = weekNights(calendarWeek(wk)).find((x) => x.townIndex === k);
     if (n) return { week: wk, day: n.day, card: n.card === 'big' ? (calendarWeek(wk).isTentpole ? classic() : 'Big show') : 'Loop card' };
   }
   return null;
 }
+const ROAD_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 const NIGHTS_OF: Record<string, string> = { Mon: 'Mondays', Tue: 'Tuesdays', Wed: 'Wednesdays', Thu: 'Thursdays', Fri: 'Fridays', Sat: 'Saturdays' };
 /** The sheet's frame: a title block with the picture beside it, then the sections (as the talent file's). */
 const wcSec = (sid: string, title: string, ...body: Child[]) => h('section', { class: 'tf-sec', id: sid, 'aria-labelledby': `${sid}-h` }, h('h4', { class: 'tf-h', id: `${sid}-h` }, title), ...body);
@@ -14823,66 +14840,107 @@ const wcField = (label: string, value: Child, fid?: string) => h('div', { class:
 function worldCard(c: WorldCard): HTMLElement {
   return c.kind === 'promotion' ? promotionCard() : c.kind === 'circuit' ? circuitCard() : venueCard(c.townId);
 }
-/**
- * The promotion's card (D161): its letterhead, what it's known for, its signature event, then the office today.
- * A from-scratch sandbox is a company opened that run: founded that year, with no past.
- */
+/** One seal. At masthead size keep just the two inks, the rim and the initials. */
+function seal(p: ReturnType<typeof profile>, name?: string, year?: number) {
+  const letters = svgText(p.shortName), large = !!name;
+  const mark = raw(`<svg viewBox="0 0 400 400" aria-hidden="true" text-anchor="middle" font-weight="800" fill="#f8ecd0">
+    <circle cx="200" cy="200" r="198" fill="var(--brand-a)"/><circle cx="200" cy="200" r="${large ? 190 : 178}" stroke="#f1e8d4" fill="none" stroke-width="${large ? 4 : 12}"/>
+    <circle cx="200" cy="200" r="${large ? 138 : 152}" fill="var(--brand-b)" stroke="#f1e8d4" stroke-width="5"/>
+    ${large ? `<defs><path id="seal-top" d="M42 200a158 158 0 0 1 316 0"/><path id="seal-base" d="M28 200a172 172 0 0 0 344 0"/></defs>
+    <g letter-spacing="3"><text font-size="${Math.min(36, 780 / name.length)}"><textPath href="#seal-top" startOffset="50%">${svgText(name.toUpperCase())}</textPath></text><text font-size="29"><textPath href="#seal-base" startOffset="50%">SINCE ${year}</textPath></text></g>
+    <path d="M170 116h60l58 116H112Z" fill="#e0ae4d" opacity=".32"/><path d="M197 62h6v22h-6Z"/><path d="M160 118c0-24 18-36 40-36s40 12 40 36Z" fill="#e0ae4d"/><path d="M168 118h64c-6 12-20 16-32 16s-26-4-32-16Z"/><path d="M96 286h208M120 302h160" stroke="#e0ae4d" stroke-width="5"/>` : ''}
+    <text x="200" y="260" font-size="${Math.min(1, 3 / letters.length) * (large ? 128 : 155)}">${letters}</text></svg>`, 'road-seal');
+  mark.style.setProperty('--brand-a', p.brand.primary);
+  mark.style.setProperty('--brand-b', p.brand.secondary);
+  return mark;
+}
+
+/** The letterhead and the photographs on the office wall (I527). */
 function promotionCard(): HTMLElement {
   const g = game!, w = g.world, p = profile(), promo = w.promotion, name = promo?.name ?? HOME_PROMOTION;
   const openedWeek = g.run?.first ?? g.reports[0]?.week ?? w.week + 1;
   const co = companyOf(p, scorecard() ? { year: civilYear(calendarWeek(Math.max(1, openedWeek)).year), name } : null);
-  const home = w.towns.find((t) => t.id === p.homeTownId) ?? w.towns[0];
-  const t = titleOf(w), allBest = bestMatches(g.reports, 'all', 1)[0], allCrowd = biggestCrowds(g.reports, 'all', 1)[0];
+  const belt = titleOf(w), best = bestMatches(g.reports, 'all', 1)[0], crowd = biggestCrowds(g.reports, 'all', 1)[0];
   const weeks = g.reports.length, seasons = recordSeasons(g.reports, g.stars).length;
-  return h('div', { class: 'tf-sheet wc-sheet', id: 'promotion-card' },
-    h('header', { class: 'wc-letterhead', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
-      h('span', { class: 'crest big', 'aria-hidden': 'true' }, p.shortName),
-      h('div', {}, h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, name), h('p', { class: 'wc-tagline', id: 'promo-tagline' }, co.newCompany ? `Promoting wrestling on ${p.circuitName} since ${co.founded}.` : p.tagline),
-        h('dl', { class: 'tf-fields', id: 'promo-fields' }, wcField('Founded', String(co.founded), 'promo-founded'), wcField('Home base', home?.name ?? '—', 'promo-home'), wcField('Colours', Cap(p.brand.label))),
-        h('p', { class: 'tf-note', id: 'promo-bookkeeper' }, 'Bookkeeper · ', h('b', {}, bookkeeper(g.scenario.seed).name)))),
-    wcSec('promo-history', co.newCompany ? 'The company' : 'The history', h('p', { class: 'tf-blurb' }, co.history)),
-    wcSec('promo-known', 'Known for', h('p', { class: 'wc-known', id: 'promo-known-1' }, co.knownFor[0]), h('p', { class: 'tf-note', id: 'promo-known-2' }, co.knownFor[1])),
-    wcSec('promo-event', 'Signature event', h('p', {}, h('b', {}, p.tentpoleName), noClassic() ? ' · each December, past this run\'s end' : ` · each December, in ${homeTown()}`)),
-    territorySketch(),
-    wcSec('promo-today', 'The office today', h('dl', { class: 'tf-fields tf-record' },
-      wcField('Roster', promo ? `${promo.roster.length} under contract` : 'Out of business', 'promo-roster'),
-      t ? wcField(t.name, t.holder ? nameOf(t.holder) : 'Vacant', 'promo-champion') : null,
-      wcField('On the books', weeks ? `${counted(weeks, 'week', 'weeks')}${seasons > 1 ? ` over ${counted(seasons, 'season', 'seasons')}` : ''}` : 'Nothing run yet', 'promo-weeks'),
-      allBest ? wcField('Best match', `${allBest.a} vs ${allBest.b}, ${starText(allBest.official)}`, 'promo-best') : null,
-      allCrowd ? wcField('Biggest crowd', `${allCrowd.attendance.toLocaleString('en-US')} in ${allCrowd.town}`, 'promo-crowd') : null),
-      weeks ? h('button', { class: 'tf-btn', id: 'promo-records', onclick: () => { dialogFor = null; openRecords('all'); } }, ic('books', 13), 'The Records') : null),
-    h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: 'promo-circuit', onclick: () => openWorldCard({ kind: 'circuit', back: 'mast-crest' }) }, ic('pin', 13), Cap(p.circuitName))));
+  const roster = [...(promo?.roster ?? [])].sort((a, b) => w.wrestlers[b]!.starPower - w.wrestlers[a]!.starPower);
+  const star = belt?.holder ?? roster[0], town = crowd && townOf(crowd.townId, crowd.town);
+  const open = (id: string) => { dialogFor = { kind: 'wrestler', id, back: 'mast-crest' }; render(); };
+  const inside = (townId: string) => openWorldCard({ kind: 'venue', townId });
+  const when = (x: { week: number; day: string; town: string }) => x.town + ', ' + dateLong(nightDate(x.week, x.day as Weekday));
+  const frame = (id: string, label: string, line: string, sub: string, art: Child, onclick?: () => void) =>
+    h(onclick ? 'button' : 'div', { id: 'promo-' + id, class: 'road-frame', onclick },
+      h('span', { class: 'road-photo' }, art), h('strong', {}, label), h('b', {}, line), h('span', {}, sub));
+  const officer = (role: string, person: string, id?: string) => h('div', { id }, h('dt', {}, person), h('dd', {}, role));
+  const staff = promo?.staff, event = classicWeek();
+  return h('div', { id: 'promotion-card' },
+    h('div', { class: 'road-letter' },
+      h('header', {}, seal(p, name, co.founded),
+        h('div', {}, h('h3', { id: 'dialog-title', tabindex: -1 }, name),
+          h('p', { id: 'promo-tagline' }, `Promoting wrestling on ${p.circuitName} since `, h('span', { id: 'promo-founded' }, co.founded))),
+        h('dl', {}, staff ? [officer('Promoter', w.characters[staff.owner.id]!.name), officer('Booker', bookerName()),
+          officer('Announcer', w.characters[staff.announcer.id]!.name)] : null, officer('Bookkeeper', bookkeeper(g.scenario.seed).name, 'promo-bookkeeper'))),
+      h('div', { class: 'road-company' }, w.towns.map((t, i) => h('button', { 'data-town': t.id, onclick: () => inside(t.id) },
+        hallPicture(t.id), h('b', {}, t.name), h('span', {}, i ? NIGHTS_OF[ROAD_DAYS[i]!] : 'Mondays, big Saturdays'), houseLine(townNights(t.id)[0]?.n)))),
+      h('p', { id: 'promo-history' }, co.history)),
+    h('div', { class: 'road-wall' },
+      star ? frame('champion', belt?.holder ? 'Champion' : 'Biggest draw', nameOf(star),
+        belt?.holder ? belt.name : Math.round(w.wrestlers[star]!.starPower) + ' Drawing Power', bustOf(star), () => open(star)) : null,
+      best ? frame('best', 'Best match', best.a + ' vs ' + best.b, starText(best.official) + ' · ' + when(best),
+        (best.ids ?? [idByName(best.a), idByName(best.b)]).map(id => id ? h('span', {}, bustOf(id)) : null),
+        () => { dialogFor = { kind: 'week', week: best.week, night: best.day, back: 'mast-crest' }; render(); })
+        : frame('best', 'Best match', 'No ratings yet', '', ic('star', 54)),
+      crowd ? frame('crowd', 'Biggest crowd', countPaid(crowd.attendance) + ' paid', when(crowd),
+        town && (hallPicture(town.id, true) ?? ic('pin', 54)), town ? () => inside(town.id) : undefined)
+        : frame('crowd', 'Biggest crowd', 'No shows yet', '', ic('pin', 54)),
+      h('div', { id: 'promo-event' }, h('div', {}, h('small', {}, venueOf(p.homeTownId, homeTown()).name),
+        h('b', {}, classicShort().replace(/^the /, '')), h('span', {}, dateFull(saturdayOf(event)))),
+        h('b', {}, classic()), h('span', {}, noClassic() ? 'After this run' : event > w.week ? counted(event - w.week, 'week', 'weeks') + ' to go' : 'Played')),
+      h('div', { id: 'promo-roster' }, h('b', {}, promo ? counted(roster.length, 'wrestler', 'wrestlers') + ' on the payroll' : 'Out of business'),
+        h('div', {}, roster.map(id => h('button', { title: nameOf(id), 'aria-label': nameOf(id), onclick: () => open(id) }, face(id, 44)))))),
+    h('footer', { class: 'row' }, h('span', {}, 'Colors · ' + Cap(p.brand.label)),
+      h('span', { id: 'promo-weeks' }, weeks ? counted(weeks, 'week', 'weeks') + (seasons > 1 ? ' over ' + counted(seasons, 'season', 'seasons') : '') : 'Nothing run yet'),
+      weeks ? h('button', { id: 'promo-records', onclick: () => { dialogFor = null; openRecords('all'); } }, 'The Records') : null,
+      h('button', { id: 'promo-circuit', onclick: () => showMap() }, Cap(p.circuitName))));
 }
-/** The territory (D198): each town's hall, its seats and its rent a show, for reference beside the price. */
-function territorySketch(): HTMLElement {
-  const w = game!.world, towns = [...w.towns, ...(w.market ? [w.market] : [])];
-  return wcSec('promo-territory', 'The territory',
-    h('table', { class: 'wc-territory', id: 'promo-territory-table' },
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Town'), h('th', { scope: 'col', class: 'num' }, 'Seats'), h('th', { scope: 'col', class: 'num' }, 'Rent per show'))),
-      h('tbody', {}, towns.map((t) => h('tr', { id: `promo-territory-${t.id}` }, h('th', { scope: 'row' }, t.name), h('td', { class: 'num' }, t.capacity.toLocaleString('en-US')), h('td', { class: 'num' }, hallRentText(t)))))),
-    h('p', { class: 'tf-note', id: 'promo-territory-note' }, w.halls ? `Each hall rents by its seats, ${price(Math.round(w.halls.perSeat * 100))} a seat a show, full or not.` : `Every hall rents for ${dollars(C.RENT_PER_SHOW * 100)} a show and ${Math.round(100 * C.RENT_GATE_SHARE)}% of the gate.`));
+
+// A file opened over the Circuit already has a map to return to.
+function showMap(townId?: string) {
+  roadView.figures = false;
+  const target = townId ? 'circuit-' + townId + '-venue' : null;
+  if (screen === 'play' && view === 'circuit') {
+    dialogFor = null;
+    focusAfter = target ?? 'circuit-title';
+    render();
+  } else {
+    dialogFocus = target;
+    openWorldCard({ kind: 'circuit' });
+  }
 }
-/** The circuit's card (D161): the route in show order, each stop's night, building and last house, and Saturday's town. */
+
+/** The weekday loop keeps its road order. Show the actual dates (including a Saturday
+ * substitution) alongside it, leaving the date blank on an idle night. */
 function circuitCard(): HTMLElement {
-  // A regular loop includes Monday even in a career whose opening week began on Tuesday.
-  const w = game!.world, p = profile(), ordinary = weekNights(calendarOf({}, 1));
-  const big = w.towns[0];
-  return h('div', { class: 'tf-sheet wc-sheet', id: 'circuit-card' },
-    h('header', { class: 'wc-itinerary' },
-      h('div', {}, h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, Cap(p.circuitName)),
-        h('p', { class: 'wc-tagline', id: 'circuit-route' }, `${Cap(countWord(w.towns.length))} towns, Monday to Friday. Big shows move ${big?.name ?? 'the home town'} to Saturday.`))),
-    wcSec('circuit-stops', 'The route', h('ol', { class: 'wc-route' }, ordinary.map((n) => {
-      const t = townAtIndex(w, n.townIndex);
-      if (!t) return null;
-      const visits = townNights(t.id), last = visits[0], b = buildingOf(t.id, t.name, t.capacity);
-      return h('li', { class: 'wc-stop', id: `circuit-${t.id}` },
-        h('span', { class: 'wc-town' }, townPrefix(t.name, venueOf(t.id, t.name).name), venueLink(t.id, t.name, `circuit-${t.id}-venue`),
-          h('small', { class: 'wc-day' }, b.stop || NIGHTS_OF[n.day] || n.day),
-          t.taste ? ((says) => (says ? h('small', { id: `circuit-${t.id}-taste` }, says) : null))(tasteField(t.taste, level(), visits.length))
-            : w.style ? h('small', {}, 'Crowd · ', h('span', { id: `circuit-${t.id}-crowd` }, crowdField(t.smart, level(), visits.length))) : null),
-        h('span', { class: 'wc-seats num' }, `${t.capacity.toLocaleString('en-US')} seats`,
-          h('small', {}, last ? `last: ${last.n.attendance.toLocaleString('en-US')}, ${nightLabel(last.week, last.n.day as Weekday)}` : 'no shows yet')));
-    }))));
+  const w = game!.world, week = w.week + 1, schedule = weekNights(calendarWeek(week));
+  const stops = [...w.towns, ...(w.market ? [w.market] : [])].map((town, i) => {
+    const visits = townNights(town.id), usual = ROAD_DAYS[i]!;
+    const played = schedule.find(x => x.townIndex === i)?.day;
+    const day = town === w.market ? (w.bids?.market?.week === week ? 'Sat' : null) : played;
+    return { town, visits, day: day ?? usual, night: DAY_NAMES[day ?? usual]!, date: day ? dateShort(nightDate(week, day as Weekday)) : '—',
+      taste: town.taste ? tasteField(town.taste, level(), visits.length) : null };
+  });
+  const open = (townId: string, back: string) => openWorldCard({ kind: 'venue', townId, back });
+  const list = h('section', { class: 'tf-sheet', id: 'circuit-stops' },
+    h('ol', { class: 'wc-route' }, stops.map(({ town: t, visits, taste, night }) => {
+      const last = visits[0], b = buildingOf(t.id, t.name, t.capacity), id = 'circuit-' + t.id, venue = venueOf(t.id, t.name).name;
+      return h('li', { class: 'wc-stop', id },
+        h('span', { class: 'wc-town' }, townPrefix(t.name, venue), h('button', { class: 'link venue-link', id: id + '-link', onclick: () => open(t.id, id + '-link') }, venue),
+          h('small', { class: 'wc-day' }, b.stop || night),
+          taste ? h('small', { id: id + '-taste' }, taste) : !t.taste && w.style ? h('small', {}, 'Crowd · ', h('span', { id: id + '-crowd' }, crowdField(t.smart, level(), visits.length))) : null),
+        h('span', { class: 'wc-seats num' }, countPaid(t.capacity) + ' seats', h('small', { class: 'road-rent' }, hallRentText(t)),
+          last ? h('small', {}, `last: ${countPaid(last.n.attendance)}, ${nightLabel(last.week, last.n.day as Weekday)}`) : null));
+    })),
+    h('p', { class: 'tf-note', id: 'promo-territory-note' }, w.halls ? `Each hall rents by its seats, ${price(Math.round(w.halls.perSeat * 100))} a seat a show, full or not.` : `Every hall rents for ${dollars(C.RENT_PER_SHOW * 100)} a show and ${Math.round(100 * C.RENT_GATE_SHARE)}% of the gate.`));
+  return roadMap(stops, Cap(profile().circuitName), weekLabel(week), motionOn(), open, list, roadView);
 }
 /**
  * How a town feels about you (I418): a word for it and where it's going, what it loves and hates once that's known, what
@@ -14895,7 +14953,7 @@ function townFeeling(t: Town, nights: ReturnType<typeof townNights>): HTMLElemen
   const road = nights.filter((x) => x.n.kind === 'loop').slice(0, 4), usual = road.length ? road.reduce((a, x) => a + x.n.attendance, 0) / road.length : null;
   const more = g.world.towns[0]?.id === t.id ? homeLine(t, usual, C) : usual === null ? null : moreLine(t, usual, C);
   const says = (line: string, pid: string) => h('p', { class: 'bout-says', id: pid }, h('b', {}, `${Cap(bookerName())}: `), `"${line}"`);
-  return wcSec('venue-town', 'The town',
+  return wcSec('venue-town', tasteKnown(lv, shows) ? 'What they like' : 'The town',
     h('p', { class: 'wc-known', id: 'venue-mood' }, moodLine(t.popularity, g.townBooks?.[t.id]?.recent ?? [])),
     tasteKnown(lv, shows) ? h('p', { id: 'venue-taste' }, tasteSentence(t.taste)) : null,
     townStory(t),
@@ -14922,7 +14980,51 @@ function streetView(townId: string): HTMLElement | null {
   return img;
 }
 
-/** The booking sheet (D161) opens with the approach to the hall and the hall itself. */
+/** The bars read left to right, newest on the right. Keep the latest eight in
+ * view and let an older career turn back through every earlier house. */
+function houses(nights: ReturnType<typeof townNights>) {
+  const panel = h('div', { class: 'road-panel', id: 'road-night', 'aria-live': 'polite' });
+  const bars = h('div', { class: 'road-bars' });
+  const date = (i: number) => nightDate(nights[i]!.week, nights[i]!.n.day as Weekday);
+  const share = (i: number) => nights[i]!.n.attendance / Math.max(1, nights[i]!.n.capacity);
+  const best = nights.reduce((a, _, i) => share(i) >= share(a) ? i : a, 0);
+  const total = takings(nights), paid = nights.reduce((s, x) => s + x.n.attendance, 0);
+  const figure = (value: string, label: string, cls = '') => h('span', {}, h('b', { class: cls }, value), h('small', {}, label));
+  function select(i: number) {
+    const { n } = nights[i]!, m = n.matches.at(-1), net = n.money?.net;
+    for (const b of bars.children) b.setAttribute('aria-pressed', String(b.id === 'house-' + i));
+    const last = (name: string) => name.replace(/["“”]/g, '').split(/\s+/).at(-1);
+    const bill = (name: string) => m && last(m.a) !== last(m.b) ? last(name) : name;
+    const result = m?.winner ? `${bill(m.winner)} beat ${bill(m.winner === m.a ? m.b : m.a)} ${m.finish === 'dirty' ? 'by cheating' : m.finish === 'dq' ? 'by disqualification' : 'clean'}`
+      : m ? `${bill(m.a)} and ${bill(m.b)} · ${m.finish === 'draw' ? 'Draw' : 'No contest'}` : '';
+    panel.replaceChildren(h('h4', {}, i ? 'That night, ' : 'Last time here, ', dateLong(date(i))),
+      h('div', { class: 'road-totals' }, figure(countPaid(n.attendance), 'of ' + countPaid(n.capacity) + ' seats'), figure(dollars(n.gate), 'at the gate'),
+        net === undefined ? null : figure(dollars(Math.abs(net)), net < 0 ? 'lost' : 'kept', net < 0 ? 'bad' : 'good')),
+      h('div', { class: 'road-result' }, m?.ids?.map(id => face(id, 46)), m ? h('span', {}, result, '. ', h('b', {}, starText(m.official))) : null));
+  }
+  let start = 0;
+  const earlier = h('button', { onclick: () => draw(start + 8) }, '‹ Earlier');
+  const later = h('button', { onclick: () => draw(start - 8) }, 'Later ›');
+  function draw(from: number) {
+    start = from;
+    earlier.toggleAttribute('disabled', from + 8 >= nights.length);
+    later.toggleAttribute('disabled', !from);
+    bars.replaceChildren(...nights.slice(from, from + 8).map(({ n }, k) => {
+      const i = from + k;
+      return h('button', { id: 'house-' + i, class: best === i ? 'best' : '', onclick: () => select(i),
+        'aria-label': `${dateLong(date(i))}, ${countPaid(n.attendance)} of ${countPaid(n.capacity)}` },
+        h('b', {}, countPaid(n.attendance)), h('i', {}, h('i', { style: `height:${100 * share(i)}%` })), dateShort(date(i)));
+    }).reverse());
+    select(from);
+  }
+  if (nights.length) draw(0);
+  else panel.append(h('h4', {}, 'Last time here'), 'No shows here yet.');
+  return { panel, chart: nights.length ? h('div', { class: 'road-chart' }, h('div', { class: 'row' },
+    h('h4', {}, 'Every night here'), countPaid(paid) + ' paid' + (total === null ? '' : ', ' + dollars(Math.abs(total)) + (total < 0 ? ' lost' : ' made')),
+    nights.length > 8 ? [earlier, later] : null), bars) : null };
+}
+
+/** The hall and its houses, followed by the street, booking details and keepsakes. */
 function venueCard(townId: string): HTMLElement {
   const g = game!, t = townById(townId);
   if (!t) return h('p', { id: 'dialog-title' }, 'That building isn\'t on the circuit.');
@@ -14948,40 +15050,47 @@ function venueCard(townId: string): HTMLElement {
         h('span', {}, s.date.replace(/[.,]/g, '')), h('span', {}, cost), h('span', { class: 'stub-seat' }, s.seat)),
       h('span', { class: 'stub-caption' }, s.result + ' · ' + paid));
   };
-  const SHOWN = 4;
   // How keen the town is, as a letter (I471). The town's own section says it in words where the world deals tastes.
   const keen = appetite({ level: level(), shows: nights.length, popularity: t.popularity, week: g.world.week, recent: g.townBooks?.[t.id]?.recent ?? [], opening: g.openings?.towns[t.id] });
   const day = (d: Date) => dateFull(d).replace(/, \d{4}$/, '');
   const words = keen.mood && !(t.taste && g.world.townRules) ? `${keen.mood} ${keen.mood === 'Hot' ? 'on' : 'to'} you. ` : '';
-  return h('div', { class: 'tf-sheet wc-sheet', id: 'venue-card' },
+  const card = h('div', { id: 'venue-card' });
+  const room = h('div', { class: 'road-room' }, hallPicture(t.id, true),
+    h('div', {}, h('h3', { id: 'dialog-title', tabindex: -1 }, v.name), h('p', {}, b.stop, ' ', b.detail)));
+  const nav = hallNav(room, g.world.towns, t, (id) => {
+    const back = dialogFor?.kind === 'venue' ? dialogFor.back : null;
+    if (back?.startsWith('circuit-') || back?.startsWith('date-')) {
+      dialogFor = { kind: 'venue', townId: id, back: 'circuit-' + id + (roadView.figures ? '-link' : '-venue') };
+      render();
+    } else openWorldCard({ kind: 'venue', townId: id });
+  });
+  const { panel, chart } = houses(nights);
+  card.append(nav, h('div', { class: 'road-hall' }, h('div', {}, room, chart),
+    h('div', { class: 'road-info' }, panel, townFeeling(t, nights),
+      wcSec('venue-next', 'Next show here', h('p', { id: 'venue-next-show' }, next ? `${nightLabel(next.week, next.day as Weekday)}: ${next.card}` : 'Nothing booked here before the run ends.')),
+      b.backstage ? wcSec('venue-backstage', 'From the crew', h('p', {}, b.backstage)) : null,
+      h('button', { id: 'venue-circuit', onclick: () => showMap(t.id) }, 'Back to the map'))),
+    h('div', { class: 'tf-sheet road-booking' },
     h('figure', { class: 'wc-building', id: 'venue-art' }, streetView(t.id), sceneSvg(art, 'wc-pic'), h('figcaption', { class: 'tf-note' }, b.detail)),
     h('header', { class: 'wc-booking' },
-      h('div', {}, h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, v.name), h('p', { class: 'wc-tagline', id: 'venue-where' }, `${t.name} · ${v.street}`),
+      h('div', {}, h('p', { class: 'wc-tagline', id: 'venue-where' }, `${t.name} · ${v.street}`),
         h('dl', { class: 'tf-fields', id: 'venue-fields' },
           wcField('Capacity', t.capacity.toLocaleString('en-US'), 'venue-capacity'),
-          wcField('Nights', `${usual ? NIGHTS_OF[usual.day] : '—'}${k === 0 ? ', and Saturday for the big shows' : ''}`, 'venue-nights'),
+          wcField('Nights', `${usual ? NIGHTS_OF[usual.day] : 'Saturday by arrangement'}${k === 0 ? ', and Saturday for the big shows' : ''}`, 'venue-nights'),
           wcField('Doors', `${v.doors} · bell ${v.bell}`, 'venue-doors'),
           h('div', { class: 'tf-field wc-keen', id: 'venue-appetite' }, h('dt', {}, 'Local appetite'),
             h('dd', {}, h('b', { id: 'venue-appetite-letter' }, keen.letter ?? '—'),
               h('p', { class: 'tf-note', id: 'venue-appetite-note' }, words, appetiteNote(keen, { before: (w) => day(openDate(w)), after: (w) => day(saturdayOf(w)) }))))))),
-    townFeeling(t, nights),
     wcSec('venue-then', 'Then and now',
       comparisonTable('Town since opening', ['Town', 'Feeling', 'Paid', 'Gate'], townComparisonRows(g, t, nights)),
       h('p', { class: 'tf-note' }, nights.length < 5 ? 'Paid attendance and gate per visit, up to the last four visits.'
         : 'Average paid attendance and gate for the first four visits and the latest four.')),
     wcSec('venue-room', 'The room', h('p', { class: 'tf-blurb' }, b.passage)),
-    b.backstage ? wcSec('venue-backstage', 'Backstage · From the office', h('p', { class: 'tf-blurb' }, b.backstage)) : null,
-    wcSec('venue-next', 'Next show here', h('p', { id: 'venue-next-show' }, next ? `${nightLabel(next.week, next.day as Weekday)}: ${next.card}` : 'Nothing booked here before the run ends.')),
-    wcSec('venue-record', 'Houses', nights.length
-      ? [h('dl', { class: 'tf-fields tf-record' },
+    nights.length ? wcSec('venue-record', 'Houses', h('dl', { class: 'tf-fields tf-record' },
           wcField('Shows', String(nights.length), 'venue-shows'), wcField('Sold out', String(sold), 'venue-sold'), wcField('Average house', `${fill}% full`, 'venue-fill'),
-          best ? wcField('Biggest', h('button', { class: 'link', id: 'venue-best', onclick: () => { dialogFor = { kind: 'week', week: best.week, night: best.day }; render(); } }, `${best.attendance.toLocaleString('en-US')}, ${nightLabel(best.week, best.day as Weekday)}`), 'venue-best-row') : null),
-        h('ol', { class: 'wc-houses', id: 'venue-houses' }, nights.slice(0, SHOWN).map((x) => h('li', {},
-          h('span', {}, `${nightLabel(x.week, x.n.day as Weekday)}${x.n.kind !== 'loop' ? ` · ${x.n.kind === 'tentpole' ? classic() : 'Big show'}` : ''}`),
-          h('span', { class: 'num' }, `${x.n.attendance.toLocaleString('en-US')} of ${x.n.capacity.toLocaleString('en-US')}`, x.n.attendance >= x.n.capacity ? h('b', { class: 'good sold' }, ' sold out') : null))))]
-      : h('p', { class: 'tf-note' }, 'No shows here yet.')),
-    kept.length ? wcSec('venue-kept', 'Kept', h('div', { class: 'wc-kept' }, kept.map(ticket))) : null,
-    h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: 'venue-circuit', onclick: () => openWorldCard({ kind: 'circuit' }) }, ic('pin', 13), Cap(profile().circuitName))));
+          best ? wcField('Biggest', h('button', { class: 'link', id: 'venue-best', onclick: () => { dialogFor = { kind: 'week', week: best.week, night: best.day }; render(); } }, `${best.attendance.toLocaleString('en-US')}, ${nightLabel(best.week, best.day as Weekday)}`), 'venue-best-row') : null)) : null,
+    kept.length ? wcSec('venue-kept', 'Kept', h('div', { class: 'wc-kept' }, kept.map(ticket))) : null));
+  return card;
 }
 
 /** A past week's report, opened from the Books (D119 item 11). */
