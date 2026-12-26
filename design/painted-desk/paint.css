@@ -1,0 +1,250 @@
+/* The comparison strip is outside the measured desk. */
+body { margin: 0; background: #1c2742; color: #fff4db; font: 14px/1.45 var(--body); }
+main { margin: auto; max-width: 1656px; }
+.ib-room { margin: 0; }
+nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; background: #1c2742; }
+nav :is(a, label) { color: inherit; padding: 0 6px; display: flex; align-items: center; min-height: 44px; gap: 6px; cursor: pointer; }
+nav a { text-decoration: none; }
+nav a[aria-current=page] { box-shadow: inset 0 -4px #efba5b; font-weight: 700; }
+nav input { margin: 0; accent-color: #ffbf58; }
+nav :focus-visible { outline: 2px solid white; outline-offset: -2px; }
+.ib-room button:disabled { cursor: default; opacity: 1; -webkit-text-fill-color: currentColor; }
+.ib-room button:disabled:hover .ib-obj { transform: rotate(-2deg); }
+.ib-room button:disabled:nth-child(even):hover .ib-obj { transform: rotate(1.8deg); }
+@media (max-width: 430px) {
+  nav { gap: 0 6px; font-size: 13px; }
+  nav :is(a, label) { padding: 0 1px; gap: 2px; }
+}
+
+/* A single top. Reserve the pool of light and the lip, stretch only the grain between. */
+.painted .ib-room {
+  --wood: url(paint/walnut.webp);
+  --felt: url(paint/felt.webp);
+  --letter: url(paint/letter.webp);
+  --shadow: drop-shadow(2px 3px 1px #130d10a8) drop-shadow(6px 8px 5px #120a1070);
+  background: #43261c;
+  border-image: var(--wood) 30% 0 5% fill / 300px 0 46px stretch;
+  padding-bottom: 54px;
+}
+@media (max-width: 760px) {
+  .painted .ib-room {
+    --wood: url(paint/walnut-narrow.webp);
+    --felt: url(paint/felt-narrow.webp);
+    --letter: url(paint/letter-narrow.webp);
+    border-image-width: 210px 0 40px;
+    padding-bottom: 46px;
+  }
+}
+.painted .ib-blotter {
+  --corner: 84px;
+  --in: 6px;
+  --end: calc(100% - var(--in));
+  --far: calc(100% - var(--corner));
+  background: #22392d var(--felt) center top / cover no-repeat;
+  box-shadow: 2px 4px 3px #120912a6, 9px 12px 14px #12091285;
+  padding-top: 32px;
+}
+/* Keep the binding and four pockets at their own scale around the continuous felt. */
+.painted .ib-corners {
+  inset: 0; background: none;
+  border-image: url(paint/leather.webp) 22% 15% / var(--corner) stretch;
+  clip-path: polygon(evenodd,
+    0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    var(--in) var(--corner), var(--corner) var(--in), var(--far) var(--in),
+    var(--end) var(--corner), var(--end) var(--far), var(--far) var(--end),
+    var(--corner) var(--end), var(--in) var(--far), var(--in) var(--corner));
+}
+.painted :is(.ib-dry,
+  .ib-flap, .ib-clip, .ib-pin) { display: none; }
+.painted .ib-blotter > h2 { color: #fff7e3; margin-inline: 40px; }
+.painted .ib-cap, .painted .ib-cap span { color: #fff7e3; }
+.painted .ib-cap .hot { background: #9e2e24; }
+
+/* The inset solid colours under each cut-out keep type visible even with no images. */
+.painted :is(.ib-plate, .ib-cal, .ib-folder, .ib-front, .ib-obj > *, .ib-tag, .paper) {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  filter: var(--shadow);
+}
+.painted :is(.ib-plate, .ib-cal, .ib-folder, .ib-front, .ib-obj > *, .ib-tag, .paper)::before,
+.painted :is(.ib-plate, .ib-cal, .ib-folder, .ib-front, .ib-obj > *, .ib-tag, .paper)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: var(--safe, 4%);
+  background: var(--stock);
+}
+.painted :is(.ib-plate, .ib-cal, .ib-folder, .ib-front, .ib-obj > *, .ib-tag, .paper)::after {
+  inset: 0;
+  background: var(--piece) center / 100% 100% no-repeat;
+}
+.painted .ib-plate {
+  --piece: url(paint/brass.webp);
+  --stock: #e5bf76;
+  --safe: 11% 4%;
+  padding: 16px 36px;
+  color: #0d0906;
+  text-align: center;
+}
+.painted .ib-plate::after { filter: brightness(1.18) contrast(.71) brightness(1.22); }
+.painted .ib-cal {
+  --piece: url(paint/calendar.webp);
+  --stock: #ffefd9;
+  --safe: 23% 7% 11%;
+  width: 104px;
+  padding: 42px 0 18px;
+}
+.painted .ib-head { gap: 10px; margin-bottom: 12px; position: relative; }
+.painted .ib-head::before, .painted .ib-head::after, .painted .ib-rail::after,
+.painted .ib-open::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: var(--prop) center / contain no-repeat;
+  filter: var(--shadow);
+}
+.painted .ib-head::before {
+  --prop: url(paint/coffee.webp);
+  width: 118px; height: 106px; left: 43%; top: 2%;
+  filter: brightness(.5); opacity: .52; mix-blend-mode: multiply;
+}
+.painted .ib-head::after {
+  --prop: url(paint/tickets.webp);
+  width: 209px; height: 111px; right: 15%; top: 5%;
+  transform: rotate(-6deg);
+}
+.painted .ib-rail { gap: 16px; position: relative; }
+.painted .ib-rail::after {
+  --prop: url(paint/phone.webp);
+  width: 91%; aspect-ratio: 1.43; right: 5%; top: calc(100% + 22px);
+  transform: rotate(7deg);
+}
+.painted .ib-open { position: relative; }
+.painted .ib-open::after {
+  --prop: url(paint/ashtray.webp);
+  /* Only use the space outside the centred 700px letter. */
+  width: clamp(0px, 50% - 350px, 122px); aspect-ratio: 1.1; right: -19px; top: 40%;
+}
+.painted .ib-spike { background: none; align-items: center; padding-block: 0; min-height: 168px; }
+.painted .ib-spike p { color: #fff4dc; }
+.painted .ib-needle { background: url(paint/spike.webp) center / contain no-repeat; filter: var(--shadow); }
+.painted .ib-folder {
+  --piece: url(paint/folder.webp);
+  --stock: #e1be7c;
+  --safe: 14% 3% 6%;
+  padding-bottom: 8px;
+}
+.painted .ib-tab {
+  position: relative; width: 24%; margin: 0 0 0 7%; padding: 6px 0 0;
+  font-size: 14px; color: #291908; text-align: center;
+  background: none;
+}
+.painted .ib-fold { background: none; box-shadow: none; padding: 22px 22px 24px; }
+.painted .ib-room .ib-drawer > .ib-front {
+  --piece: url(paint/drawer.webp);
+  --stock: #edd5aa;
+  --safe: 19% 27% 55%;
+  display: block;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  height: calc(120px * var(--type-scale) + 26px);
+}
+.painted .ib-label {
+  background: none; border: none; padding: 0;
+  position: absolute; top: calc((100% - 26px) * .33);
+  left: 51.5%; transform: translate(-50%, -50%);
+  color: #241306; font-size: 15px; white-space: nowrap;
+}
+.painted .ib-front::after { bottom: 26px; }
+.painted .ib-front i { display: none; }
+.painted .ib-front > span:last-child {
+  position: absolute; bottom: 0; left: 0; width: 100%;
+  text-align: center; color: #fff2d8; font-size: 15px;
+}
+.painted .ib-front:hover .ib-label { text-decoration: underline; }
+
+/* Stationery. The letter's fold stays at mid-sheet as the reply grows. */
+.painted .ib-obj .ib-deal {
+  --piece: url(paint/agreement.webp); --stock: #21334a; color: #ffefd3;
+}
+.painted .ib-deal .ib-tag {
+  --piece: url(paint/note.webp); --stock: #ffedb7; --safe: 19% 5% 5%;
+  position: absolute; height: 96px; padding-top: 44px; top: -17px;
+  filter: drop-shadow(2px 3px 2px #120e1a91);
+}
+.painted .ib-env { --safe: 3% 1.5%; --piece: url(paint/envelope.webp); --stock: #f5e1bb; }
+.painted .ib-env:not(.by-hand) { --piece: var(--letter); }
+.painted .ib-env:not(.by-hand)::after { background-size: 100% 222%; background-position: center top; }
+.painted .ib-env .by { top: 16px; bottom: auto; left: 50%; transform: translateX(-50%); }
+.painted .ib-env .to { top: 76%; font-size: 52px; }
+.painted .ib-mark { opacity: 1; top: 6px; }
+.painted .ib-stamp3 b { background: #58447e; align-items: end; padding-bottom: 0; }
+.painted .ib-memo { --piece: url(paint/memo.webp); --stock: #fff2d2; --safe: 8% 4% 4%; padding-top: 58px; }
+.painted .ib-pink { --piece: url(paint/slip.webp); --stock: #f8b9ae; --safe: 11% 4% 14%; padding-top: 32px; }
+.painted .ib-wire { --piece: url(paint/wire.webp); --stock: #ebbd63; }
+.painted .ib-open > .paper {
+  --piece: var(--letter); --stock: #faecd2; --safe: 2%;
+  --muted: #3b3024; --ink-2: #37291e; --bad: #711a11;
+  --line: #826a4c80;
+  color: #181109;
+  background: none;
+  box-shadow: none;
+}
+.painted .paper-letter::after { filter: brightness(1.06); }
+.painted .paper-letter .close { margin-left: 25%; text-align: right; }
+.painted .pt { justify-self: start; }
+.painted .ib-needle::before, .painted .ib-needle::after { display: none; }
+@container desk (max-width: 1510px) {
+  .painted .ib-open::after { display: none; }
+}
+@container desk (max-width: 62em) {
+  .painted .ib-rail::after { display: none; }
+  .painted .ib-rail { grid-template-columns: repeat(auto-fit, minmax(min(100%, 288px), 1fr)); }
+  .painted .ib-spike {
+    background: #211415b8;
+    border-radius: 4px;
+  }
+}
+@container desk (max-width: 950px) {
+  .painted .ib-head::before { display: none; }
+}
+@container desk (max-width: 46em) {
+  .painted .ib-plate { padding: 16px 22px; }
+  .painted .ib-cal { width: 85px; padding: 36px 0 16px; }
+  .painted .ib-head::after { display: none; }
+  .painted .ib-blotter { --corner: 43px; --in: 3px; padding-top: 21px; }
+  .painted .ib-blotter > h2 { margin-inline: 23px; }
+  .painted .ib-room .ib-lay.n4 .ib-piece { width: 100%; }
+  .painted .paper-letter .close { margin-left: 0; }
+}
+@container desk (max-width: 380px) {
+  .painted .ib-plate .im-office { display: block; margin-top: 4px; letter-spacing: .04em; }
+  .painted .ib-plate { padding-block: 18px; overflow-wrap: anywhere; }
+  .painted .ib-head { gap: 5px; }
+  .painted .ib-cal { width: 76px; }
+  .painted .ib-blotter:not(.reading) .ib-obj { zoom: .77; }
+}
+
+/* Filing is inactive in the study but looks as it does in the game. */
+.ib-open button.primary:disabled {
+  background: var(--accent); color: var(--accent-ink);
+  box-shadow: none; border-color: var(--accent);
+}
+.painted .ib-tab::before {
+  content: ""; position: absolute; inset: 24% 8% 0;
+  z-index: -1; background: #ecc580;
+}
+.painted .ib-obj .hand, .painted .paper-letter .signature { color: #12234a; }
+.painted .ib-rail > * { max-width: 366px; justify-self: center; width: 100%; }
+@container desk (min-width: 46.01em) and (max-width: 62em) {
+  .painted .ib-rail { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .painted .ib-rail .ib-label { font-size: 13px; }
+}
+@container desk (min-width: 46.01em) and (max-width: 850px) {
+  .painted .ib-blotter:not(.reading) .ib-obj { zoom: .85; }
+}
