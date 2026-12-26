@@ -546,8 +546,8 @@ function watchFlashHeads() {
       const result = draw.call(this, img, ...args);
       if (img.src?.includes('/finishes/') && /\/(pose-cast|belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(img.src)) finish.add(this.canvas);
       if (img.src?.includes('/flashes/') && !img.src.includes('/ink-')) finish.delete(this.canvas);
-      const file = img.src?.match(/\/(flashes\/ink|finishes\/head)-(.+)\.[0-9a-f]{8}\.webp$/);
-      if (file) source.set(this.canvas, { ink: file[1] === 'flashes/ink', key: file[2], x: args[0], w: args[2] });
+      const file = img.src?.match(/\/(flashes\/ink|finishes\/head)-(.+?)(-strain)?\.[0-9a-f]{8}\.webp$/);
+      if (file) source.set(this.canvas, { ink: file[1] === 'flashes/ink', key: file[2], strain: !!file[3], x: args[0], w: args[2] });
       const face = source.get(img);
       if (face && this.canvas.width === 720 && this.canvas.height === 432) {
         const { a, b, c, d } = this.getTransform();
@@ -570,8 +570,9 @@ async function finishFaces(page, kind, a, b, view = 'moment') {
 
 const flashCast = (head, build) => ({ head, build, id: head, trunks: '#1f3a6b' });
 const sladeInk = flashCast('abe-slade', 'heavy'), radfordInk = flashCast('flash-radford', 'light');
-const flashPair = (faces, a, b) => faces.length === 2 && faces.every(f => f.ink && f.det > 0)
-  && faces.some(f => f.key === a.head && f.x === 0) && faces.some(f => f.key === b.head && f.x >= f.w);
+// The one in trouble or beaten strains (I536); so does the other in a tie-up or a bout called off.
+const flashPair = (faces, a, b, both = false) => faces.length === 2 && faces.every(f => f.ink && f.det > 0)
+  && faces.some(f => f.key === a.head && f.x === 0 && f.strain === both) && faces.some(f => f.key === b.head && f.x >= f.w && f.strain);
 async function flashSheet(browser, play, options = {}) {
   const ctx = await browser.newContext({ viewport: { width: options.width ?? 720, height: 844 } });
   try {
@@ -662,7 +663,7 @@ async function checkBodies(browser, kind, missing = false, who = '') {
     }, [pairs, kind]);
     const correct = seen.every(({ a, b, view, frames, faces, still, same }) => {
       const moment = view === 'moment', key = 'pose-cast-' + kind + (moment ? '-1-' : '-2-');
-      if (!flashPair(faces.slice(-2), a, b)) return false;
+      if (!flashPair(faces.slice(-2), a, b, kind === 'called_off')) return false;
       if (missing) return same && JSON.stringify(frames) === JSON.stringify(still) && faces.length === 2 && frames.every(([f]) => !f.startsWith('pose-'))
         && frames.some(([f]) => f === (moment ? kind + '-1' : kind === 'decisive' ? 'knee-2' : kind + '-2'));
       const rows = (list, file) => list.filter(([f]) => f === file).map(([, y]) => y).join();
@@ -843,6 +844,39 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
   await runCards(page);
   return x;
 }
+/** A new career's first big show, played to a house drawn from `population` people (checks 2120, 2121): the page as its opening begins. */
+async function hallNight(browser, population, { size, before } = {}) {
+  const x = await fresh(browser, undefined, { show: true }), { page } = x;
+  if (size) await x.ctx.pages()[0].setViewportSize({ width: size[0], height: size[1] });
+  await scratchRun(page, { seed: 3 });
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  await page.click('#play-ahead summary');
+  await page.click('#play-go');
+  await page.waitForSelector('#recap');
+  const g = JSON.parse(await page.evaluate((t) => window.__payoffExpand(t), JSON.stringify(await saved(page))));
+  g.world.towns.find((t) => t.id === 'T-A').population = population;
+  await promotionRun(page, g);
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  if (before) await before(x.ctx.pages()[0]);
+  await runCards(page);
+  await page.raw.waitForSelector('.ms-hall', { timeout: 120000 });
+  return x;
+}
+/** The hall as it stands: which of the matches' two houses it is, how much of it moves, and whether it covers the matches' place. */
+const hallSeen = (page) => page.evaluate(async () => {
+  const q = document.querySelector('.ms-hall'), r = q.getBoundingClientRect(), c = document.querySelector('#ms-canvas').getBoundingClientRect(), house = q.querySelector('.mh-house'), up = q.querySelector('.mh-up');
+  const url = window.performance.getEntriesByType('resource').map((e) => e.name).find((n) => /\/flashes\/nearfall\./.test(n)), img = new window.Image();
+  img.src = url; await img.decode();
+  const read = (x) => { const k = document.createElement('canvas'); k.width = 720; k.height = 340; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(img, x, 0, 720, 340, 0, 0, 720, 340); return g.getImageData(0, 0, 720, 340).data; };
+  const own = house.getContext('2d').getImageData(0, 0, 720, 340).data, off = (o) => { let n = 0; for (let i = 0; i < o.length; i += 4) n += Math.abs(o[i] - own[i]); return n / (o.length / 4); };
+  const full = off(read(0)), thin = off(read(722)), [came, seats] = (document.querySelector('#match-show').textContent.match(/([\d,]+) \/ ([\d,]+)/) ?? []).slice(1).map((n) => Number(n.replace(/,/g, '')));
+  return {
+    house: full < .5 && thin > 2 ? 'full' : thin < .5 && full > 2 ? 'thin' : `neither: ${full.toFixed(1)}, ${thin.toFixed(1)}`, of: came / seats, name: q.getAttribute('aria-label'),
+    up: up && Number(window.getComputedStyle(up).opacity), dark: Number(window.getComputedStyle(q, '::after').opacity), ends: Math.max(...q.getAnimations({ subtree: true }).map((a) => a.effect.getComputedTiming().endTime)), tall: Math.round(r.height),
+    same: ['left', 'top', 'width', 'height'].every((k) => Math.abs(r[k] - c[k]) < 2), side: document.documentElement.scrollWidth <= window.innerWidth,
+  };
+});
 /**
  * The Midnight Condor's bout moved to the opener or the main event of the big card (checks 371, 372), found by name: which
  * bout the booker gives him depends on the career's rules.
@@ -28043,7 +28077,7 @@ async function webkitOffice(browser) {
   });
   // 621. The lockup in a thin house.
   await flashSheet(browser, async render => {
-    check(flashPair(await render('lockup', sladeInk, radfordInk, true), sladeInk, radfordInk), 'The lockup keeps both faces in ink in a thin house');
+    check(flashPair(await render('lockup', sladeInk, radfordInk, true), sladeInk, radfordInk, true), 'The lockup keeps both faces in ink in a thin house');
   });
   // 622. The working hold.
   await flashSheet(browser, async render => {
@@ -28073,7 +28107,7 @@ async function webkitOffice(browser) {
   // 628. Two women in the lockup, on the narrow phone.
   await flashSheet(browser, async render => {
     const a = flashCast('w-lean-u30-02', 'lean'), b = flashCast('w-strong-u30-01', 'strong');
-    check(flashPair(await render('lockup', a, b), a, b), 'Both women keep their own portrait key and angle on the phone');
+    check(flashPair(await render('lockup', a, b), a, b, true), 'Both women keep their own portrait key and angle on the phone');
   }, { width: 320 });
   // 629. Two masks.
   await flashSheet(browser, async render => {
@@ -28091,7 +28125,7 @@ async function webkitOffice(browser) {
     const faces = await render('strike');
     check(faces.length === 2 && faces.some(f => !f.ink && f.key === radfordInk.head)
       && faces.some(f => f.ink && f.key === sladeInk.head && f.x === 0), 'An unreadable Radford strip falls back to Radford alone');
-  }, { block: '**/flashes/ink-flash-radford.*', broken: true });
+  }, { block: '**/flashes/ink-flash-radford*', broken: true });
   // 632. Both painted cut-outs still work.
   await flashSheet(browser, async render => {
     const faces = await render('hold');
@@ -28119,7 +28153,7 @@ async function webkitOffice(browser) {
       const a = flashCast(women ? 'w-lean-30s-01' : 'lefty-logan', build);
       const b = flashCast(women ? 'w-strong-any-mask-01' : 'm-heavy-any-mask-01', build);
       for (const id of ['strike', 'hold', 'lockup', 'comeback', 'cheat', 'nearfall']) {
-        if (!flashPair(await render(id, a, b), a, b)) correct = false;
+        if (!flashPair(await render(id, a, b), a, b, id === 'lockup')) correct = false;
       }
     }
     check(correct, 'All 60 placements in the six wide pictures keep the right face and a positive transform');
@@ -28139,7 +28173,7 @@ async function webkitOffice(browser) {
     const before = await page.evaluate(a => window.__flashSheet.render(...a), args);
     const stored = await storedWhen(page, async () => {
       const keys = await (await window.caches.open('payoff-art')).keys();
-      return ['abe-slade', 'flash-radford'].every(k => keys.some(r => r.url.includes('/flashes/ink-' + k + '.')));
+      return ['abe-slade', 'flash-radford-strain'].every(k => keys.some(r => r.url.includes('/flashes/ink-' + k + '.')));
     });
     const replay = [];
     page.on('response', r => { if (r.fromServiceWorker() && r.url().includes('/flashes/ink-')) replay.push(r.url()); });
@@ -28159,7 +28193,7 @@ async function webkitOffice(browser) {
   // 639. Lose just the Condor’s ink in the first bout. Keep the opponent in ink.
   {
     const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: async page => {
-      await page.route('**/flashes/ink-midnight-condor.*', r => r.abort());
+      await page.route('**/flashes/ink-midnight-condor*', r => r.abort());
       await page.evaluate(watchFlashHeads);
     } });
     await showUp(page);
@@ -28288,13 +28322,13 @@ async function webkitOffice(browser) {
     const faces = await finishFaces(page, 'called_off', sladeInk, radfordInk);
     check(faces.length === 2 && faces.some(f => !f.ink && f.key === sladeInk.head) && faces.some(f => f.ink && f.key === radfordInk.head),
       'Only the unreadable strip uses a painted cut-out');
-  }, { width: 390, block: '**/flashes/ink-abe-slade.*', broken: true });
+  }, { width: 390, block: '**/flashes/ink-abe-slade-strain.*', broken: true });
   // 843. A pending strip is never a reason to paint the old face.
   await flashSheet(browser, async (_, page) => {
     const pending = await delayPictures(page, '**/flashes/ink-abe-slade.*');
     const pair = finishFaces(page, 'belt', sladeInk, radfordInk);
     try {
-      await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-flash-radford.')),
+      await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-flash-radford-strain.')),
         null, { timeout: 5000 }).catch(() => {});
       check(pending.files.length === 1 && await page.evaluate(() => !window.__faces.length), 'Wait for the second inked head');
     } finally { pending.release(); }
@@ -36953,7 +36987,7 @@ async function webkitOffice(browser) {
       await showUp(page);
       const hall = await page.evaluate(() => {
         const q = document.querySelector('.ms-hall')?.getBoundingClientRect(), c = document.querySelector('#ms-canvas').getBoundingClientRect();
-        return q && { same: Math.abs(q.left - c.left) < 2 && Math.abs(q.top - c.top) < 2 && Math.abs(q.width - c.width) < 2 && Math.abs(q.height - c.height) < 2, wide: Math.round(q.width), name: document.querySelector('.ms-hall svg')?.getAttribute('aria-label'), side: document.documentElement.scrollWidth <= window.innerWidth };
+        return q && { same: Math.abs(q.left - c.left) < 2 && Math.abs(q.top - c.top) < 2 && Math.abs(q.width - c.width) < 2 && Math.abs(q.height - c.height) < 2, wide: Math.round(q.width), name: document.querySelector('.ms-hall')?.getAttribute('aria-label'), side: document.documentElement.scrollWidth <= window.innerWidth };
       });
       await page.waitForFunction(() => window.__show.some((x) => x.id === 'bell-finish') && window.__show.at(-1).id.startsWith('say-'), null, { timeout: 40000 });
       const s = await page.evaluate(() => window.__show);
@@ -38827,6 +38861,43 @@ async function webkitOffice(browser) {
       && /^Channel 6 (Our switchboard|We have thirty|We’re having|That’s our time)/.test(result ?? '') && third.length === 3 && off && !errors.length,
     'Channel 6 speaks once a broadcast: at the desk, going on the air and with the result ' + JSON.stringify({ desk, top, first, quietResult, quietDesk, going, result, third, off, errors }));
   }
+  // 2110. The man in trouble strains (I536): in the show's drawings, at the finish and in the paper's picture. The man on top
+  // keeps his own face.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, init: watchFlashHeads });
+    await showUp(page);
+    await toLastBout(page);
+    await page.raw.click('#ms-next');
+    await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 15000 });
+    await page.raw.click('#ms-next');
+    await resultsTop(page, 30000);
+    await paperPainted(page);
+    const [show, finish, paper] = await page.evaluate(() => {
+      const f = window.__faces;
+      return [f.filter(x => x.live && !x.finish), f.filter(x => x.live && x.finish), f.filter(x => !x.live && x.finish)];
+    });
+    const right = (faces) => faces.length >= 2 && faces.filter(f => f.x > 0).every(f => f.ink && f.strain) && faces.some(f => f.x > 0) && faces.some(f => f.x === 0 && f.ink && !f.strain);
+    check(right(finish) && right(paper) && show.filter(f => f.x > 0).every(f => f.strain) && !errors.length,
+      `the man in trouble strains in the show, at the finish and in the paper; the man on top keeps his own face (${JSON.stringify({ show: show.length, finish: finish.length, paper: paper.length, errors })})`);
+    await ctx.close();
+  }
+  // 2111. Nobody grins in trouble (I536): men who smile in their portraits, a mask and a woman, beaten in every wide drawing,
+  // finish and result. Both strain in a tie-up and when the bout is called off. Turned round, they win with their own faces.
+  await flashSheet(browser, async (render, page) => {
+    const wrong = []; let drawn = 0;
+    const pairs = [['m-heavy-37p-02', 'heavy', 'abe-slade', 'heavy'], ['m-light-30s-07', 'light', 'flash-radford', 'light'], ['m-giant-any-mask-01', 'giant', 'm-heavy-37p-05', 'heavy'], ['w-strong-30s-01', 'strong', 'w-lean-u30-02', 'lean']];
+    for (const [loser, lb, winner, wb] of pairs) for (const turned of [false, true]) {
+      const [a, b] = turned ? [flashCast(loser, lb), flashCast(winner, wb)] : [flashCast(winner, wb), flashCast(loser, lb)];
+      for (const id of ['strike', 'hold', 'lockup', 'comeback', 'cheat', 'nearfall']) { drawn++; if (!flashPair(await render(id, a, b), a, b, id === 'lockup')) wrong.push([a.head, b.head, id]); }
+      for (const kind of ['decisive', 'belt', 'called_off', 'tap', 'slam', 'knee', 'stoppage']) for (const view of ['moment', 'result']) {
+        drawn++;
+        // A finish that moves draws its two faces at every step: the last two are the picture that's held.
+        if (!flashPair((await finishFaces(page, kind, a, b, view)).slice(-2), a, b, kind === 'called_off')) wrong.push([a.head, b.head, kind, view]);
+      }
+    }
+    check(drawn === 160 && !wrong.length, `nobody grins in trouble, in all ${drawn} drawings (${JSON.stringify(wrong.slice(0, 6))})`);
+  });
+
   // 2030. The full card in pictures (I528, backlog 200): the main event stands large with both faces, their names and the
   // result in words; the night runs under it as a strip whose minutes add up; six match cards with two faces each, the
   // loser's in grey, start on the first screen.
@@ -39023,6 +39094,45 @@ async function webkitOffice(browser) {
     check(up.hero?.title.startsWith('Opener: ') && up.hero.y >= 0 && up.hero.y < 200 && up.focus === 'loop-hero-title' && clear, `a phone goes up to the match that was pressed, faces clear of the names (${JSON.stringify([up.hero?.title, up.hero?.y, up.focus, clear])})`);
     check(/^This week’s card Jump to card actions Tues\. Jan\. 1 to Fri\. Jan\. 4, four towns \$1\.50 admission : change the office \S+ and \S+ are off$/i.test(bar ?? '') && !errors.length, `the bar over the card says when, how much and who's off (${bar}; ${errors})`);
     await ctx.close();
+  }
+  // 2120. The show opens in the hall its matches are fought in (I537): the same drawn house, thin on a thin night and full on a
+  // full one, with nobody in the ring; a sold-out crowd gets to its feet; and the first match takes its place.
+  {
+    const nights = [];
+    for (const [crowd, population] of [['thin', 40000], ['full', 240000], ['sold out', 4000000]]) {
+      const { ctx, page, errors } = await hallNight(browser, population);
+      await page.waitForSelector('.ms-hall.lit', { timeout: 20000 });
+      await page.waitForTimeout(1700);
+      const seen = await hallSeen(page);
+      await page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 20000 });
+      const gone = await page.evaluate(() => !document.querySelector('.ms-hall'));
+      nights.push({ crowd, ...seen, gone, errors });
+      await ctx.close();
+    }
+    const [thin, full, sold] = nights;
+    check(thin.house === 'thin' && thin.of < .6 && full.house === 'full' && full.of > .6 && full.of < 1 && sold.house === 'full' && sold.of === 1, `the hall holds the crowd that came, in the matches' own drawing (${JSON.stringify(nights.map((n) => [n.crowd, n.house, n.of]))})`);
+    check(sold.up === 1 && thin.up === null && full.up === null, `only a sold-out house gets to its feet (${JSON.stringify(nights.map((n) => n.up))})`);
+    check(nights.every((n) => n.same && n.name === 'The hall before the first bell' && n.dark === 0 && n.gone && !n.errors.length), `it stands where the matches will, its lights come up, and the first match takes its place (${JSON.stringify(nights)})`);
+  }
+  // 2121. A sold-out house is on its feet within the second the show opens for with Sound off (I537). On a phone, upright and on its
+  // side, the hall keeps the matches' place. When its picture can't be had, the night's name stands over a dark hall and the show goes on.
+  {
+    const still = await hallNight(browser, 4000000, { size: [390, 844] });
+    await still.page.waitForSelector('.ms-hall.lit', { timeout: 20000 });
+    const seen = await hallSeen(still.page);
+    check(seen.up !== null && seen.ends > 500 && seen.ends <= 1000 && seen.same && seen.side && !still.errors.length, `lit and on its feet inside a second, at 390 px (${JSON.stringify(seen)})`);
+    await still.ctx.close();
+    const flat = await hallNight(browser, 240000, { size: [844, 390] });
+    await flat.page.waitForSelector('.ms-hall.lit', { timeout: 20000 });
+    const wide = await hallSeen(flat.page);
+    check(wide.same && wide.side && wide.tall > 250, `on its side it keeps the matches' place (${JSON.stringify(wide)})`);
+    await flat.ctx.close();
+    const lost = await hallNight(browser, 240000, { before: (page) => page.route('**/flashes/nearfall.*', (r) => r.abort()) });
+    await lost.page.waitForTimeout(1500);
+    const dark = await lost.page.evaluate(() => { const q = document.querySelector('.ms-hall'); return q && { lit: q.classList.contains('lit'), back: window.getComputedStyle(q).backgroundColor, title: document.querySelector('#ms-bout')?.textContent }; });
+    await lost.page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 20000 });
+    check(dark && !dark.lit && dark.back === 'rgb(13, 24, 38)' && dark.title === 'Port Quinlan Memorial Hall' && !lost.errors.length, `without its picture the hall is dark, and the show goes on (${JSON.stringify([dark, lost.errors])})`);
+    await lost.ctx.close();
   }
 
   await browser.close();

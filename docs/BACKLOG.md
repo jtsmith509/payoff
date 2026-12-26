@@ -525,20 +525,6 @@ Measured on 774 pairs from twelve territories, a plain main event in the middle 
 
 **Second half: make it matter.** Give short and long matches something of their own, so the best rating isn't the only answer. A quick win could make a new star look dangerous and leave him fresh. A long one could warm a feud more and leave both men tired for Saturday. Each needs measuring first, so that no one length always wins.
 
-### 182. The heads look pasted on (raised 2026-12-24)
-
-**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md). Its trial, the lock-up's necks and sixteen straining faces, has the owner's yes (2026-12-25): "I'm happy with the sixteen trial faces." Codex painted the rest on 2026-12-25. Being put in the game as Version 402 (I536, checks 2110–2119): the man in trouble or beaten strains, the man on top keeps his own face.
-
-**What's wrong,** from the owner's picture and the bare drawing:
-
-- Every body in the lock-up is painted with its own cut neck. The head sits forward of it, so the end of a second neck shows behind Varga's ear and behind Flynn's.
-- The heads are the wrestlers' portraits redrawn in ink. Flynn smiles and Varga looks past the referee, while their arms are straining.
-- The drawing was approved at 200 and 480 px wide. This page shows it at about 865, where every join shows.
-
-**Quick step:** take the lock-up off this page. Put the two portraits in its place, large and facing each other over the hall, as the booking page does. The owner likes those faces, and the four matches below already use them.
-
-**Proper step:** repaint the necks of the wide drawings so a head covers the whole joint, move the heads back onto them, and draw a second, straining face for each wrestler to use in holds. Check them at the size each page shows them. The lock-up is used in the opening show and on big Saturdays too, so this fixes all three. It follows 126 and 173.
-
 ### 183. Choose who talks (raised 2026-12-24)
 
 **Status:** the owner: "We need to make sure we have user selection of promos performers on the to do list." Ready to design with the promo card (75's editor is the base).
@@ -620,7 +606,7 @@ Most of this was read through search results, because the sites themselves are b
 
 ### 203. The circuit as a map you can walk (raised 2026-12-24)
 
-**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 393, with 216 (I527, checks 2010–2029).
+**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 393, with 216 (I527, checks 2010–2029). Briefed as [Q123](queue/Q123-map-and-company.md).
 
 **What's wrong today:** the Circuit tab is a list of five links on an empty page. Each hall's page goes back to the list and nowhere else, so looking at all five takes ten presses. On the list, every town says "no shows yet" in week one, and the hall paintings aren't there at all.
 
@@ -688,7 +674,7 @@ It changes the engine, so new careers only, with a full calibration (Version 380
 
 ### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
 
-**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; **approved** (D254): Version 393, with the map (I527, checks 2010–2029). The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo."
+**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; **approved** (D254): Version 393, with the map (I527, checks 2010–2029). The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo." Briefed as [Q123](queue/Q123-map-and-company.md).
 
 This is what opens from the round badge beside the promotion's name: *Letterhead*, with a button at the bottom to *Itinerary*, the circuit's own file.
 
@@ -711,7 +697,9 @@ Today the browser tab shows an orange square with a P, the picture sent with a l
 
 ### 220. Streets in the right season (raised 2026-12-25)
 
-**Status:** an art job, not started. What Version 384 (215) left.
+**Status:** the art is in (2026-12-26): [three streets, with Channel 6's building](../design/seasons-and-a-station/README.md), painted as [Q126](queue/reports/Q126.md). The month still has to pick the street. What Version 384 (215) left.
+
+For the build: the new streets have blank signs, while today's five carry painted lettering, so the page sets the type itself on the new ones. The closer pictures of the halls keep the weather they were painted in, so the Armory has snow in every month; a street in June above a hall in snow would be a new fault, and both need the same season. The station's cut-out and its place on the map are for Version 393, and its wide view for 397; both are measured in the design's README.
 
 Each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Paint winter streets for Fairview and Cedar Falls and a bare one for Millbrook, matched to the [five streets](../design/five-streets/README.md), and let the page pick by the month the way the road already does.
 
@@ -742,7 +730,7 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
-**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). After the approved pages unless it fits sooner.
+**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). After the approved pages unless it fits sooner. Briefed as [Q124](queue/Q124-the-classic-counts.md).
 
 The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
 
@@ -753,7 +741,7 @@ The owner: "Make the Classic count." Q90 found that the last show of the story n
 
 ### 227. A small, cheap roster makes too much money (raised 2026-12-25)
 
-**Status:** found while building the owner's cap (224). Needs a study, then a design with the owner.
+**Status:** found while building the owner's cap (224). Needs a study, then a design with the owner. The study is briefed as [Q125](queue/Q125-cheap-roster.md).
 
 Twelve new careers (seeds 1–12) run by the booker for two years, each played three ways: no cap, a cap of 45 points, and the lowest cap the page allows (32 to 43 points).
 
@@ -785,7 +773,7 @@ The owner: *"The voiceovers "This match is scheduled for one fall" sound very ro
 
 ### 230. The promoter's desk, painted (raised 2026-12-25)
 
-**Status:** filed. Next: a painted sample beside today's desk for the owner's yes, then the build.
+**Status:** filed. Next: a painted sample beside today's desk for the owner's yes, then the build. The sample is a Codex job, [Q122](queue/Q122-painted-desk.md).
 
 The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
 
@@ -813,22 +801,6 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 - **Not the same as the Card tab.** That page (200, Version 394) is where you change the card. This is where you see what you've made before you run it.
 - **Keep:** *Approve & Run* as the one main button, *Change the card*, *Undo*, Saturday and the road apart, every figure from a forecast the game already makes, and nothing hidden from Champion showing on it. Reads at 320 px. It reuses the printed pieces the game has, so the page barely grows.
 
-### 234. The show opens in another style (raised 2026-12-25)
-
-**Status:** being built as Version 403 (I537, checks 2120–2129), with Version 402. The owner, on the hall before the first bell: *"The painting here doesn't seem to be the correct style."*
-
-The empty hall was redrawn in ink on 23 December (I421), but the people laid over it are still the flat, faceless cut-outs of 12 December. The file is 800 × 360 and the show stretches it about three times, so it's soft. Its floor is mustard, while every match after it has a navy house and a cream mat. The white dots are meant to be camera flashes.
-
-**The fix needs no new painting.** The match drawings already have the same hall drawn empty, with a full house, a thin house, the front rows on their feet and the ropes. The show opens on that: the same ink, size and light as the first match. A thin night looks thin and a sellout stands up.
-
-Home's big-night panel and Load Game keep the older painting behind their words, where it's dim and small. A wider view of the same hall would be a painting job, if the owner wants one.
-
-### 235. The referee looks like he's from another picture (raised 2026-12-25)
-
-**Status:** being built in Version 402 (I536), with the faces and necks (182). The owner, on the picture in the Courier: *"The wrestler and the referee look very different, espeically in terms of sheen and skin tone."*
-
-The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.
-
 ### 236. Reject a raise, or counter it (raised 2026-12-25)
 
 **Status:** approved (D257), to be built with the salary talks (212, Version 389). The owner, on a wrestler's letter asking for a raise: *"We need to keep the "leave it for now" option, but also add "reject" and "counter" as options."*
@@ -848,6 +820,14 @@ The game tints each wrestler to his portrait's skin color. Nothing tints the ref
 **To settle for each one:** its look (masthead, call letters, mark), its sound, two or three people you'd recognize, what it cares about, what it thinks of wrestling and of you, and how that opinion moves with what you do. They should also know about each other: the paper reviews the broadcast, the radio reads the paper's headline.
 
 It joins three things already planned: the television studio's page (204, Version 397), the voices to be recorded again in January (229) and the sounds that belong to a place (223). The writing rules hold: every line rests on something that happened.
+
+### 239. The show's close-ups, in ink (raised 2026-12-26)
+
+**Status:** an art job, not started. Briefed as [Q127](queue/Q127-close-ups-in-ink.md).
+
+Seen in the live check of Version 403. The show now opens on a drawn hall and cuts to a drawn match, and between them the bell, the referee's counting hand and the two crowd close-ups are still the old painting. It's the same complaint the owner made about the opening hall (234): *"The painting here doesn't seem to be the correct style."* Redraw the four with the matches' line and tones, keeping each composition.
+
+One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUINLAN · 4,000 / 4,000" breaks before the last number. Keep the house on one line.
 
 ## Long term
 
@@ -3686,6 +3666,20 @@ Measured on the new page in a window the size of the owner's (1373 × 771):
 
 **A tester, after eight seasons** (2026-12-24): "Important features are buried beneath expandable menus, and booking a single match sometimes involves considerably more scrolling than necessary."
 
+### 182. The heads look pasted on (raised 2026-12-24)
+
+**Shipped:** in Version 402 (I536), on 2026-12-25.
+
+**What's wrong,** from the owner's picture and the bare drawing:
+
+- Every body in the lock-up is painted with its own cut neck. The head sits forward of it, so the end of a second neck shows behind Varga's ear and behind Flynn's.
+- The heads are the wrestlers' portraits redrawn in ink. Flynn smiles and Varga looks past the referee, while their arms are straining.
+- The drawing was approved at 200 and 480 px wide. This page shows it at about 865, where every join shows.
+
+**Quick step:** take the lock-up off this page. Put the two portraits in its place, large and facing each other over the hall, as the booking page does. The owner likes those faces, and the four matches below already use them.
+
+**Proper step:** repaint the necks of the wide drawings so a head covers the whole joint, move the heads back onto them, and draw a second, straining face for each wrestler to use in holds. Check them at the size each page shows them. The lock-up is used in the opening show and on big Saturdays too, so this fixes all three. It follows 126 and 173.
+
 ### 184. The halls' signs look stuck on (raised 2026-12-24)
 
 **Shipped:** in Version 371 (I504), on 2026-12-24.
@@ -4030,3 +4024,19 @@ The owner: *"What about recording radio or TV voices to include as sounds? I kno
 - **Through a small speaker.** The recordings come in clean and the game's copies get the narrow sound of a 1952 set.
 - **The words are on the screen too,** in one short line, for anybody playing with the sound off. The radio goes quiet with Music and Channel 6 with Sound.
 - **For now.** They're recorded again with the announcer (229) in January, in voices that will still be there.
+
+### 234. The show opens in another style (raised 2026-12-25)
+
+**Shipped:** in Version 403 (I537), on 2026-12-25.
+
+The empty hall was redrawn in ink on 23 December (I421), but the people laid over it are still the flat, faceless cut-outs of 12 December. The file is 800 × 360 and the show stretches it about three times, so it's soft. Its floor is mustard, while every match after it has a navy house and a cream mat. The white dots are meant to be camera flashes.
+
+**The fix needs no new painting.** The match drawings already have the same hall drawn empty, with a full house, a thin house, the front rows on their feet and the ropes. The show opens on that: the same ink, size and light as the first match. A thin night looks thin and a sellout stands up.
+
+Home's big-night panel and Load Game keep the older painting behind their words, where it's dim and small. A wider view of the same hall would be a painting job, if the owner wants one.
+
+### 235. The referee looks like he's from another picture (raised 2026-12-25)
+
+**Shipped:** in Version 402 (I536), on 2026-12-25.
+
+The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.

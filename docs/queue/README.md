@@ -2,7 +2,7 @@
 
 **Queue: paused**
 
-The owner paused every lane on 2026-12-24, because Codex is low on usage. The jobs below keep their places. Until the owner starts it again, a quiet lane isn't a stalled one, and the release owner builds the most urgent fixes. **Q98 and Q119 are the exception:** the owner has some Codex usage left on 2026-12-25, so these two may be started by hand, and only these. Q119 is finished and waiting for its merge. The owner keeps it that way (D256): the queue stays paused, and the release owner gives out one prompt at a time when there's usage to spare. A run whose prompt names one of them does that job as if the queue were open, then ends.
+The owner paused every lane on 2026-12-24, because Codex is low on usage. The jobs below keep their places, and a quiet lane isn't a stalled one. **While it's paused, the owner starts jobs by hand (D256).** A run whose prompt names a job in the table does that one as if the queue were open, then ends. A run whose prompt names no job ends at step 1. Jobs in different lanes can run side by side.
 
 Jobs that are designed, approved by the owner and ready to build. An agent takes the next one in its lane, finishes it, and takes the one after without waiting for an answer. The release owner keeps at least eight jobs here, reviews what comes back and merges it. Nobody else pushes to `main`.
 
@@ -15,7 +15,11 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
-| [Q119 · Heads that belong to their bodies](Q119-necks-and-strain.md) | Art | `queue/q119-necks-and-strain` | None |
+| [Q122 · The promoter's desk, painted](Q122-painted-desk.md) | Art | `queue/q122-painted-desk` | None |
+| [Q127 · The show's close-ups, in ink](Q127-close-ups-in-ink.md) | Art | `queue/q127-close-ups-in-ink` | None |
+| [Q123 · The circuit as a map, and the company's file](Q123-map-and-company.md) | Build | `queue/q123-map-and-company` | 393 · I527 · 2010–2029 |
+| [Q124 · The Classic decides the money ending](Q124-the-classic-counts.md) | Build | `queue/q124-the-classic-counts` | 399 · I533 · 2080–2089 |
+| [Q125 · Why a small, cheap roster gets rich](Q125-cheap-roster.md) | Test | `queue/q125-cheap-roster` | None |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
 

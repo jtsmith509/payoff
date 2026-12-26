@@ -6644,6 +6644,25 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I537 (2026-12-25). THE SHOW OPENS IN THE HALL ITS MATCHES ARE FOUGHT IN (Version 403, backlog 234).** Page only. The owner, on the hall before the first bell: *"The painting here doesn't seem to be the correct style."* The hall had been redrawn in ink, but the people over it were still the flat cut-outs of an older painting, a third of the size the show gives it.
+
+- **It's the matches' own house:** the near fall's drawing with nobody in the ring yet. Nothing new was painted and nothing more is downloaded, because the first night needs that picture anyway. It's fetched when the card is locked.
+- **It holds the crowd that came,** by the same rule as the matches: the thin house under two thirds, the full one above it. A sold-out house gets to its feet, behind the ropes.
+- **The lights come up in six tenths of a second,** and a sellout stands by the end of the first, so it's seen with Sound off too, when the opening lasts a second.
+- **Without its picture the hall stays dark** under the night's name, and the show goes on. The old painting doesn't come back in the wrong style.
+- **The older painting stays** behind the words on Home's big-night panel and on Load Game, where it's small and dim.
+- **Checks:** 2120 and 2121 are new; 1750 reads the new hall. `flash-plan.test.ts`.
+
+**I536 (2026-12-25). FACES THAT STRAIN, NECKS THAT JOIN, AND A REFEREE WHO MATCHES (Version 402, backlogs 182 and 235).** Page only. The owner, on the drawn matches: *"The heads are terrible on this page,"* *"The pasted on heads,"* and, of sixteen trial drawings, *"I'm happy with the sixteen trial faces."* Then, on the picture in the Courier: *"The wrestler and the referee look very different, espeically in terms of sheen and skin tone."*
+
+- **Whoever is in trouble looks it.** Ninety-five straining faces, one for every drawn head. The one beaten or held strains, both do in a tie-up or a bout called off, and the one on top keeps their own face. A wrestler who smiles in the portrait no longer grins in a chokehold.
+- **Fifty necks are repainted,** so a head covers the whole joint. No second neck shows behind an ear.
+- **The referee has a wrestler's skin.** Nothing in the game ever tinted him: he was painted in gold with highlights close to white, in eighteen drawings, and in a paler gold in the eighteen poses where he stands beside the winner. Now his skin is the commonest of the wrestlers' five colors and his light is theirs. It's done as the art is prepared, by finding the gold and going round the ink, so his shirt, hair and buckle are as painted.
+- **The wrestlers get their light back.** Their highlights were too faint to see beside his. They're as strong as the referee's now, and by the same amount of light on dark skin as on pale.
+- **One man, one grey.** Bodies were painted in greys from 190 to 250, so the same skin color came out lighter on one body than another. Each man's pieces are brought to one grey together, so an arm and a chest still meet.
+- **A few pairings have their match painted whole,** wrestlers and referee together in one gold. Everybody in those already matches, so they're left alone.
+- **Checks:** 2110 and 2111 are new; 621, 628, 631, 635, 637, 639, 842 and 843 know the straining faces. `referee-skin.test.ts` (new) measures the referee in all thirty-six drawings.
+
 **I528 (2026-12-25). THE FULL CARD, IN PICTURES (Version 394, backlog 200).** Page only. The owner, on the Card tab once the bouts are booked: *"This page needs a UI/UX/visual polish and upgrade."* It was the last booking screen made of text. Built from the approved sketch ([design/next-pages](../design/next-pages/README.md), D254).
 
 - **One match stands large.** It opens on the main event: both faces, both names, and the result in words (*Brandenhoff wins by disqualification*), with its length, how good it should be, its heat and both men's Drawing Power. Before, the main event started halfway down the page and nobody was pictured.

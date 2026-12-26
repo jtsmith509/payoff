@@ -219,3 +219,18 @@ it('turns both views toward the referee without tilting the fallback cut-outs', 
   expect(heads.map(s => s.place.rotate)).toEqual([-6, -6]);
   expect(p.result.steps.filter(s => s.op === 'head').map(s => s.inkRotate)).toEqual([-1, 6]);
 });
+
+it('strains the beaten man, and both when it is called off, and lists just the faces it draws (I536)', () => {
+  const at = { chin: [2, 4] as [number, number], crown: [2, 0] as [number, number], src: { a: { x: 0, y: 0, w: 5, h: 5 }, b: { x: 6, y: 0, w: 5, h: 5 } } };
+  const ink = { abe: { file: 'ink-abe.webp', strain: 'ink-abe-strain.webp', ...at }, flash: { file: 'ink-flash.webp', strain: 'ink-flash-strain.webp', ...at } };
+  const p = ok(planFinish(input(), index, ink));
+  const faces = (v: { steps: DrawStep[] }) => v.steps.flatMap((s) => (s.op === 'head' ? [[s.head.side, s.head.file]] : []));
+  expect(faces(p.moment)).toEqual([['a', 'ink-abe.webp'], ['b', 'ink-flash-strain.webp']]);
+  expect(faces(p.result)).toEqual([['a', 'ink-abe.webp'], ['b', 'ink-flash-strain.webp']]);
+  const off = { ...index, paintings: { 'called_off-1': painting('called_off-1'), 'called_off-2': painting('called_off-2') } };
+  for (const view of [ok(planFinish(input({ kind: 'called_off' }), off, ink))].flatMap((x) => [x.moment, x.result])) expect(faces(view)).toEqual([['a', 'ink-abe-strain.webp'], ['b', 'ink-flash-strain.webp']]);
+  expect(p.strips).toEqual([
+    { file: 'ink-abe.webp', fallback: 'head-abe.webp' }, { file: 'ink-flash-strain.webp', fallback: 'head-flash.webp' },
+  ]);
+  expect(JSON.stringify(p)).not.toContain('"strain"');
+});

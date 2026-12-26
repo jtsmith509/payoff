@@ -106,4 +106,20 @@ describe('the flash heads', () => {
       expect(flipped.equals(views[1]!), key).toBe(false);
     }
   });
+
+  it('ships a straining face beside every resting one, cut on the same marks and in the same tone (I536)', async () => {
+    const { default: sharp } = await import('sharp');
+    for (const [key, h] of Object.entries(idx.heads!)) {
+      expect(h.strain, key).toMatch(new RegExp(`^ink-${key}-strain\\.[0-9a-f]{8}\\.webp$`));
+      const [rest, strain] = await Promise.all([h.file, h.strain!].map((f) => sharp(join(DIR, f)).ensureAlpha().raw().toBuffer({ resolveWithObject: true })));
+      expect([strain!.info.width, strain!.info.height], key).toEqual([rest!.info.width, rest!.info.height]);
+      let edge = 0, face = 0;
+      for (let i = 0; i < rest!.data.length; i += 4) {
+        if (Math.abs(rest!.data[i + 3]! - strain!.data[i + 3]!) > 24) edge++;
+        if (rest!.data[i + 3]! > 200 && Math.abs(rest!.data[i]! - strain!.data[i]!) > 40) face++;
+      }
+      expect(edge, `${key}'s outline`).toBeLessThan(12);
+      expect(face, `${key}'s expression`).toBeGreaterThan(20);
+    }
+  });
 });

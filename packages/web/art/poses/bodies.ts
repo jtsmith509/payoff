@@ -4,6 +4,7 @@
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { patches } from '../body-layers';
+import { REFEREE_SKIN, refereeSkin, STANDING } from '../referee-skin';
 import { women } from './women';
 
 type Mark = [x: number, y: number];
@@ -408,7 +409,8 @@ async function official(scene: Scene, n: number) {
   const data = await sharp(src, { raw: { width: 1536, height: 1024, channels: 4 } })
     .extract({ left, top, width: 512, height: scene.row ? 538 : 486 }).raw().toBuffer();
   darkHair(data, 512, scene.row ? 538 : 486, left, HEADS[scene.ref]![n + 3 * scene.row]!);
-  const actor = await panel(data, 512, scene.row ? 538 : 486, x - left, top, s, pos, sole, 720);
+  const man = refereeSkin({ data, w: 512, h: scene.row ? 538 : 486 }, {}, STANDING).data;
+  const actor = await panel(man, 512, scene.row ? 538 : 486, x - left, top, s, pos, sole, 720);
   const shadow = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="432">
     <defs><pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse">
     <circle cx=".8" cy=".8" r=".62" fill="#142338"/><circle cx="2.3" cy="2.3" r=".62" fill="#142338"/></pattern></defs>
@@ -416,13 +418,13 @@ async function official(scene: Scene, n: number) {
     <ellipse cx="567" cy="401" rx="137" ry="7"/></g></svg>`);
   // The official's flexed fingers close around the wrist. The exposed knuckles above are on the skin plate.
   const grip = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="432">
-    <g transform="translate(${pos} ${[149, 75, 49][n]}) rotate(${[2, 12, 24][n]})" fill="#eeb579" stroke="#22202a" stroke-width="1.25" stroke-linejoin="round">
+    <g transform="translate(${pos} ${[149, 75, 49][n]}) rotate(${[2, 12, 24][n]})" fill="${REFEREE_SKIN}" stroke="#22202a" stroke-width="1.25" stroke-linejoin="round">
       <path d="M8 -5 Q5 -10 -5 -6 Q-10 -3 -8 -2 Q-8 -1 -5 -2 Q-1 -4 3 -3"/>
       <path d="M6 -3 C2 -6 -8 -1 -7 1 Q-7 3 -3 1 Q1 0 4 0"/>
       <path d="M5 0 Q2 -1 -4 2 Q-7 5 -3 5 L5 3"/>
       <path d="M6 3 Q4 3 -1 6 Q-2 8 2 8 L8 6"/>
       <path d="M5 -6 Q10 -5 9 3 L6 5Z" stroke="none"/>
-      <path d="M-4 -4 L1 -6 M-3 0 L1 -1 M-2 3 L2 2" fill="none" stroke="#f9d097"/>
+      <path d="M-4 -4 L1 -6 M-3 0 L1 -1 M-2 3 L2 2" fill="none" stroke="#e6c7a9"/>
     </g></svg>`);
   return sharp({ create: { width: 720, height: 432, channels: 4, background: paper } }).composite([{ input: shadow }, actor, ...(scene.a === lifted ? [{ input: grip }] : [])]).png().toBuffer();
 }

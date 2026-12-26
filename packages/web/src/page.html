@@ -2926,7 +2926,11 @@ button:disabled .kbd-hint { opacity: .5; }
 .match-show .ms-canvas { display: block; width: min(100%, 720px, calc((100dvh - 250px - var(--ms-note, 0px)) * 5 / 3)); aspect-ratio: 5 / 3; height: auto; background: #0b0f18; border: 1px solid #3a3426; border-radius: 4px; cursor: pointer; overflow: hidden; box-shadow: 0 0 60px rgba(255, 214, 140, .12), 0 10px 40px rgba(0, 0, 0, .6); }
 .match-show .ms-canvas, .match-show .ms-hall { grid-row: 3; grid-column: 1; }
 .match-show .ms-hall { box-sizing: border-box; width: min(100%, 720px, calc((100dvh - 250px - var(--ms-note, 0px)) * 5 / 3)); aspect-ratio: 5 / 3; border: 1px solid #3a3426; border-radius: 4px; overflow: hidden; pointer-events: none; }
-.match-show .ms-hall svg { display: block; width: 100%; height: 100%; }
+.match-show .ms-hall { position: relative; background: #0d1826; }
+.match-show .ms-hall canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.match-show .ms-hall::after { content: ""; position: absolute; inset: 0; background: #0d1826; opacity: 0; }
+:root[data-motion="on"] .match-show .ms-hall.lit::after { animation: ai-dim .6s steps(4, end) both; }
+:root[data-motion="on"] .match-show .ms-hall.lit .mh-up { animation: ai-in .15s steps(2, end) .8s both; }
 .match-show .ms-result { margin: 0; max-width: 720px; min-height: 2.6em; font-size: 15px; font-weight: 650; }
 .match-show .ms-note { display: block; font-weight: 400; }
 .match-show[data-notes] { --ms-note: 20px; } /* the row below, taken off the picture's height where it stands above the words */
