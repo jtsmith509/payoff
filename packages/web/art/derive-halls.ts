@@ -1,6 +1,6 @@
 /** pnpm art:halls. The five halls cut out of the circuit's paintings, small, for the Office's crowds (I519). */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -18,5 +18,15 @@ for (const [id, name] of Object.entries(halls)) {
   index[id] = file;
 }
 writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 2) + '\n');
-const live = new Set(Object.values(index));
+// The approved route (I527). Keep the map plates' transparent margins for registration
+// with the road. The interior paintings have different crops from the booking sheets.
+const route: Record<string, string> = {};
+for (const name of ['air', 'car', ...Object.values(halls).flatMap(t => ['m-' + t, 'h-' + t])]) {
+  const data = readFileSync(join(here, '../../../../design/next-pages/img', name + '.webp'));
+  const file = name + '.' + createHash('sha256').update(data).digest('hex').slice(0, 8) + '.webp';
+  writeFileSync(join(out, file), data);
+  route[name] = file;
+}
+writeFileSync(join(out, 'route.json'), JSON.stringify(route, null, 2) + '\n');
+const live = new Set([...Object.values(index), ...Object.values(route)]);
 for (const file of readdirSync(out)) if (file.endsWith('.webp') && !live.has(file)) rmSync(join(out, file));

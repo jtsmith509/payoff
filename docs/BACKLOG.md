@@ -591,22 +591,6 @@ Most of this was read through search results, because the sites themselves are b
 
 **And take away:** "Booked" on every row (mark who *isn't*), the pay trade under each name outside the Contracts view, and a Release button on every row (it belongs with the wrestler it's about).
 
-### 203. The circuit as a map you can walk (raised 2026-12-24)
-
-**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): Version 393, with 216 (I527, checks 2010–2029). Briefed as [Q123](queue/Q123-map-and-company.md).
-
-**What's wrong today:** the Circuit tab is a list of five links on an empty page. Each hall's page goes back to the list and nowhere else, so looking at all five takes ten presses. On the list, every town says "no shows yet" in week one, and the hall paintings aren't there at all.
-
-**What there is to use:** the painted map from the air is finished ([`design/illustrated-route`](../design/illustrated-route/README.md)): the five halls, the road between them, places for each town's name, night and taste, and marks for *Tonight* and *Played*. It was made for the introduction (150), which can share it.
-
-**To draw:**
-
-- **The map is the page.** Press a hall to go in. Each label has the town, its night, what it loves, and how its houses have been: empty in week one, "Sold out" or "Half full" after that.
-- **Every hall has a way on.** *‹ Port Quinlan* and *Fairview ›* on each hall's page, in the order the road runs, with the arrow keys and a swipe doing the same. From Friday's hall it goes round to Monday's.
-- **A small strip of the five halls** at the top of each page, so any town is one press from any other.
-- Port Adair joins the map in Television Bids. The studio (204) has its own place on it.
-- On Champion the tastes stay hidden, as they are now.
-
 ### 204. The television studio (raised 2026-12-24)
 
 **Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): a place you visit, with the cameras still going to the halls. Version 397 (I531, checks 2060–2069).
@@ -648,23 +632,6 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 | Average roster power after two years | 499 | 496 |
 
 It changes the engine, so new careers only, with a full calibration (Version 380, I514, checks 1830–1839).
-
-### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
-
-**Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; **approved** (D254): Version 393, with the map (I527, checks 2010–2029). The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo." Briefed as [Q123](queue/Q123-map-and-company.md).
-
-This is what opens from the round badge beside the promotion's name: *Letterhead*, with a button at the bottom to *Itinerary*, the circuit's own file.
-
-**What's wrong today:**
-
-- It's one long page of headings with a line or two under each, then a table of towns. The only picture is a small flag with three letters on it, and the page runs past the bottom of the window.
-- The promotion wears two different marks at once: a round badge at the top of the screen and a two-color flag on its letterhead.
-- The same facts are said twice. "Remember who cheated whom" is in the history and again under *Known for*.
-- The part that changes from week to week (champion, best match, biggest crowd) is last, below the fold.
-- The territory is a table of seats and rent, though the halls are painted and the map from the air is finished.
-- "Colours" is spelled the British way in an American game.
-
-**To draw:** one mark for the promotion, used everywhere; the map with its five halls in place of the table; the champion, the best match and the biggest crowd as pictures near the top; the history once, and short. One press from here to any hall.
 
 ### 220. Streets in the right season (raised 2026-12-25)
 
@@ -3843,6 +3810,12 @@ Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter fir
 
 It should share its parts with *Pick wrestlers* and Matchups, which already work this way.
 
+### 203. The circuit as a map you can walk (raised 2026-12-24)
+
+**Shipped:** in Version 393 (I527), on 2026-12-26.
+
+**Open:** the station belongs to the studio (204, Version 397). Nothing else for this item.
+
 ### 205. Pages that fit the window (raised 2026-12-24)
 
 **Shipped:** in Version 376 (I510), on 2026-12-25. The owner, on Home in week four: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this."
@@ -3928,6 +3901,12 @@ The owner had a reader who had never seen the game play eight weeks on Veteran a
 - **The falls slip** in the show prints names in nearly the paper's color in the dark theme.
 - **Not so:** the *Roster averages* heading measures 15.9 to 1. Look at it on screen before closing it.
 - **An art job later:** each town has one painted street, so Millbrook has snow in June and Fairview has summer in January. Winter streets for Fairview and Cedar Falls, and a bare one for Millbrook.
+
+### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
+
+**Shipped:** in Version 393 (I527), on 2026-12-26.
+
+**Open:** nothing.
 
 ### 217. The ticket goes into the game (raised 2026-12-25)
 
