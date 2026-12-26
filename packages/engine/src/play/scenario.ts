@@ -141,6 +141,8 @@ export interface ScenarioState {
   readonly takeoverPrice?: Cents;
   /** The Television Bids (I278): a full Classic at the ticket price when the letters came (the home floor's line, cents). */
   readonly classicLine?: Cents;
+  /** Set at the letters in new stories only (D259). Absence preserves the old judge on replay. */
+  readonly moneyGate?: Cents;
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -1053,6 +1055,7 @@ export const TV_BIDS = {
    * $26,000 against 33 without them; at $26,500, 33.
    */
   withPromoEnds: { money: cents(2_650_000) },
+  classicMoney: { net: cents(2_550_000), extra: cents(50_000) },
   /** The Classic's gate over its line (a full house at the letters' price). */
   classicFloor: 1,
 } as const;
@@ -1068,7 +1071,7 @@ function renewedLocal(tv: Television): Television {
  * each broadcast) until week 40 is next. Channel 6 renews whatever its audience (the scenario's premise); then the
  * contracts are squared, the new market is placed outside the circuit, and the letters are on the desk.
  */
-export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean | PremiseVersion; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: { legacyMoney?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean | PremiseVersion; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = TV_BIDS, ch6 = CHANNEL_SIX;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startTelevisionBids: no promotion');
@@ -1101,10 +1104,16 @@ export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: {
   if (opts.promoEnds) world = withPromoEnds(world);
   if (opts.presence) world = withPresence(world);
   const classicLine = cents(world.towns[0]!.capacity * (world.promotion!.saturdayPrice ?? world.promotion!.ticketPrice));
-  return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, classicLine } };
+  return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, classicLine,
+    ...(opts.legacyMoney ? {} : { moneyGate: cents(Math.round(x.classicFloor * classicLine) + x.classicMoney.extra) }) } };
 }
 
-/** The Television Bids' home floor: the Classic's gate it needs (cents), from the line recorded at the start. */
+export function bidsBars(sc: ScenarioState, world: World) {
+  const bars = barsOf(TV_BIDS, world);
+  return sc.moneyGate === undefined ? bars : { ...bars, money: TV_BIDS.classicMoney.net, moneyGate: sc.moneyGate };
+}
+
+/** The Classic's common floor, from the line recorded at the start. */
 export function classicFloorGate(scenario: ScenarioState): Cents {
   return cents(Math.round(TV_BIDS.classicFloor * (scenario.classicLine ?? 0)));
 }
@@ -1128,7 +1137,7 @@ export function bestKnown(world: World, bar: number): { id: string; towns: strin
  * fold is a loss.
  */
 export function judgeTelevisionBids(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
-  const x = barsOf(TV_BIDS, world);
+  const x = bidsBars(scenario, world);
   const folded = world.status === 'folded' || !world.promotion;
   const finished = folded || world.week >= scenario.endWeek;
   const money = (v: number) => `${v < 0 ? '−' : ''}$${Math.round(Math.abs(v) / 100).toLocaleString('en-US')}`;
@@ -1146,7 +1155,8 @@ export function judgeTelevisionBids(scenario: ScenarioState, world: World, lastW
   const mk = world.bids?.market, market = world.market;
   const marketShow = mk && market ? world.history.find((h) => h.week === mk.week)?.shows.find((sh) => sh.townId === market.id) : undefined;
   const goals: GoalResult[] = [
-    { id: 'money', label: `The deal nets ${money(x.money)} or more, its guaranteed weeks counted`, met: home && net >= x.money,
+    { id: 'money', label: `The deal nets ${money(x.money)} or more, its guaranteed weeks counted${scenario.moneyGate ? `, and the Classic grosses at least ${money(scenario.moneyGate)}` : ''}`,
+      met: home && net >= x.money && gate >= (scenario.moneyGate ?? 0),
       detail: `${money(run)} over the run${after.weeks ? `, and ${money(after.net)} from ${after.weeks} guaranteed week${after.weeks === 1 ? '' : 's'} after it` : ''}: ${money(net)}` },
     { id: 'face', label: `A wrestler known in ${x.faceTowns} towns besides ${world.towns[0]?.name ?? 'the home town'}`, met: home && !!face && face.towns.length >= x.faceTowns,
       detail: face && face.towns.length ? `${name(face.id)}, known in ${face.towns.map(townName).join(', ')}` : 'no one is known away from home' },

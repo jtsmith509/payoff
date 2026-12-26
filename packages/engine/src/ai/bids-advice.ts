@@ -24,7 +24,9 @@ import { hallFee, production, rent, travel } from '../econ/settlement';
 import { cents } from '../core/money';
 import type { Constants } from '@payoff/constants';
 import type { World } from '../model/world';
-import { bookerViewOf } from './view';
+import { priceForecast } from './price-forecast';
+import { WEEKS_READ } from './books';
+import { bookerViewOf, type OwnerView } from './view';
 
 export type BidsPlanId = 'money' | 'face' | 'market';
 export const BIDS_PLANS: readonly BidsPlanId[] = ['money', 'face', 'market'];
@@ -53,6 +55,7 @@ export interface BidsBooks {
   readonly week: number;
   /** What the last big week would have cleared had its Saturday sold nothing (cents). The Classic's week costs the same. */
   readonly bigWeek: number;
+  readonly repeatSellouts?: boolean;
   /** The share of a gate left after the wrestlers' pay and any share the hall takes. */
   readonly keep: number;
   /** What each ticket sold brings in besides its price (cents): the concessions. */
@@ -75,7 +78,7 @@ export interface BidsFigures {
   readonly market?: { readonly id: string; readonly capacity: number };
   readonly roster: readonly BidsFigureWrestler[];
   /** The endings' bars. */
-  readonly bars: { readonly money: number; readonly faceRecognition: number; readonly faceTowns: number; readonly marketHouse: number };
+  readonly bars: { readonly moneyGate?: number; readonly money: number; readonly faceRecognition: number; readonly faceTowns: number; readonly marketHouse: number };
   /** The office's cash change since the letters (cents). */
   readonly net: number;
   /** Saturday's price (cents) and the price curve, for the new market's estimate. */
@@ -92,7 +95,7 @@ export interface BidsFigures {
 /**
  * The figures from a world, as the page shows them: the booker's read of each wrestler's Look, his likely Classic
  * headliners, the deal's recognition and money. `startCash` is the office's cash when the letters came; `bars` the
- * endings' bars (`barsOf(TV_BIDS, world)`).
+ * endings' bars (`bidsBars(scenario, world)`).
  */
 export function bidsFiguresOf(world: World, c: Constants, startCash: number, bars: BidsFigures['bars']): BidsFigures | null {
   const b = world.bids, p = world.promotion;
@@ -131,6 +134,25 @@ function booksOf(world: World, c: Constants, endWeek: number): BidsBooks | null 
     keep, perHead, seats: home.capacity,
     marketCosts: world.market ? rent(cents(0), c, terms(world.market.capacity)) + travel(crew, p.staff.owner.grades.financialMgmt, c) + production(p.dials.production, c) : 0,
   };
+}
+
+/**
+ * On the last week replace November's road receipts with this week's at the draft price.
+ * A sellout puts only a lower bound on demand. In those towns take the high end of the
+ * existing forecast and state the assumption. Keep November's fixed costs in the estimate.
+ */
+export function classicRoad(f: BidsFigures, view: OwnerView, price: number, c: Constants): BidsFigures {
+  if (!f.bars.moneyGate || !f.books || f.week !== f.bids.endWeek) return f;
+  const big = [...view.history].reverse().find(h => h.shows.some(s => s.kind !== 'loop' && !f.away.includes(s.townId) && s.townId !== f.market?.id));
+  const loop = big?.shows.filter(s => s.kind === 'loop');
+  if (!loop?.length) return f;
+  const road = priceForecast(view, cents(price), c, loop.map(s => s.townId));
+  if (!road || road.towns.length !== loop.length) return f;
+  const old = loop.reduce((sum, s) => sum + s.gate + s.concessions - s.payoffPool - s.rent, 0);
+  const recent = view.history.slice(-WEEKS_READ).flatMap(h => h.shows);
+  const extra = road.towns.reduce((sum, t) => sum + (recent.some(s => s.kind === 'loop' && s.townId === t.townId && s.attendance === t.capacity) ? t.high - t.mid : 0), 0);
+  const take = road.take.mid + extra * (price * f.books.keep + f.books.perHead);
+  return { ...f, books: { ...f.books, bigWeek: f.books.bigWeek + take - old, repeatSellouts: extra > 0 } };
 }
 
 /** A plan's checkpoint, as it stands this week. */
@@ -277,6 +299,7 @@ export function classicNeed(f: BidsFigures, line: number): ClassicNeed | null {
   const market = due ? marketNight(f)?.net ?? null : null, bar = f.bars.money;
   const before = Math.round(moneyOnPace(f) + k.week * (end - f.week) + k.bigWeek + (market ?? 0));
   const money = Math.max(0, Math.ceil((bar - before) / (price * k.keep + k.perHead))) * price;
+  line = Math.max(line, f.bars.moneyGate ?? 0);
   const gate = Math.max(line, money);
   return { kind: money <= line ? 'made' : gate > k.seats * price ? 'beyond' : 'house', before, bar, gate, tickets: Math.ceil(gate / price), price, seats: k.seats, market };
 }
@@ -324,7 +347,7 @@ function checkpointOf(plan: BidsPlanId, f: BidsFigures, face: string | null): Bi
   // Once the books can say what the Classic still has to bring (I469), the state is theirs: there without it, there with a
   // house the hall holds, or not even with a full one. Before that, the pace alone.
   const now = moneyOnPace(f), need = classicNeed(f, 0);
-  const state = need ? ({ made: 'ahead', house: 'on', beyond: 'behind' } as const)[need.kind] : now >= f.bars.money ? 'ahead' : f.week >= A.moneyCheck.week ? 'behind' : 'on';
+  const state = need && f.bars.moneyGate && need.tickets > need.seats ? 'behind' : need ? ({ made: 'ahead', house: 'on', beyond: 'behind' } as const)[need.kind] : now >= f.bars.money ? 'ahead' : f.week >= A.moneyCheck.week ? 'behind' : 'on';
   return { metric: 'money', week: A.moneyCheck.week, target: f.bars.money, now, state };
 }
 

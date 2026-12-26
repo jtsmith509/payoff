@@ -6682,6 +6682,27 @@ week three: *"It's another example of the spreadsheet type style I want to move 
   so in light mode the table read pale on pale. The full card and Start a feud are on the same sheet and get them too.
 - **Checks:** 2070–2079, `feud-road.test.ts`, `start-feud.test.ts`; the checks that read the table press *As a table* first.
 
+**I533 (2026-12-26). The Classic decides the money ending (Version 399, backlog 226, D259 and D261).** New Television Bids stories need $25,500 clear including guarantees and a Classic gate $500 above the line every ending needs. The letters fix the gate. The saved scenario carries it through replay. Without it the original judge applies. Engine 0.80.0 stays in place.
+
+- **The Office.** The plan quotes the higher gate and says when it is an estimate after pay. The price warning uses only seats, price and the fixed gate. It names the first possible price without promising a crowd. Champion sees the facts alone.
+- **The finale.** Money shows both margins. A gate shortfall can cost Money while a face or a new market still wins.
+- **Checks.** Engine and web bids tests cover both thresholds, the common floor, the price in 235 and an unreachable gate. Browser 2080 takes both figures from the letters to the finale and raises a low price. Checks 132, 133, 319 and 321 read the new terms. Check 1390 plays the old terms. [Study and last-week checks](BIDS-REPORT.md).
+
+**I530 (2026-12-26). The Roster, and the shape of it (Version 396, backlog 202).** Page only, from the [sixth drawing](../design/next-pages/README.md) approved in D254. No changes to the simulation, rules or saved data.
+
+- **Whose deal is up, and when.** Booking puts the roster’s deals on their Saturdays. The next names and date are in print, with a big show called out when a leading draw comes due on the night. The three biggest draws wear gold rings. Contracts that fall close together stack on separate lines. A press or keyboard focus gives the name and full date.
+- **The table stays.** Booking puts Drawing Power, Ring, Talk and Look together, with age and the office’s read of where the wrestler is headed. The key runs from A to F, with the same colors on Free agents. The best letters and the names that earned them sit above the table. Averages and the old record follow it. The points strip keeps its place.
+- **The shape of it.** With no wrestler picked, the panel shows heels and faces on top (450 Drawing Power and up), in the middle (200 to 449) and early (below 200). A mixed company has a separate shape for each division. Up to three facts point out a shortage on one side, an older roster or few strong grades in a skill. A search leaves the whole roster in the count.
+- **Side by side.** Tick two or three names. Only an outright lead on the displayed figures earns a box. A younger age, smaller weekly guarantee and later end date lead their lines. The grades compare by letter including plus and minus, even when the office has a closer estimate. The choice stays on the page for the week.
+- **Fewer marks.** Only those off the cards get a booking mark. The pay trade stays in Contracts and the wrestler’s own details. Release is in the wrestler’s panel and the Office. After a review, the row stays in sight above the bar even when a phone restores the earlier scroll position.
+- **On the join, two things went back to the drawing.** What’s missing says who: “Ernie Kowalski is the only face up there”, “Under 30, you have
+  The Gladiator and Don Bruno”, “Only Ernie Kowalski and Buster Barlow grade better than a C+ for Talk.” And where there’s no room beside the
+  list, the list comes first, with the best grades, the shape, the gaps and the comparison under it. The first wrestler on a phone had been
+  about 1,400 pixels down. The shortcut to the comparison stays in view and points down.
+
+**Checks.** `packages/web/test/roster-shape.test.ts` checks the cutoffs, a balanced roster and every printed shortage in weeks 1 and 40 of ten territories. Browser checks 2050–2059 cover the next date, five deals on one day, both themes, the key and contrast, filters, keys, touch, mixed divisions, Champion, booking marks and the width and text-size sweep. Checks 7, 84, 157, 263, 278 and 326 read the new views. Checks 352–353, 356, 359–362, 364, 366, 396, 970 and 1992 release from the panel.
+
+
 **I541 (2026-12-26). EVERY DATE A FEUD COULD BE SETTLED ON STAYS THERE TO PRESS (Version 407, backlog 240).** Page only. Found on
 the live site right after I529 went out: with a later date picked on Start a feud, an earlier one could lose its button, and
 getting back to it meant opening *Change how it goes*.

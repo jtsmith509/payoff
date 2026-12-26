@@ -1444,6 +1444,127 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .talent-views .view-tab { min-height: 36px; padding: 4px 12px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; }
 .talent-views .view-tab[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 .talent-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 16px; align-items: start; }
+/* Roster, I530. A wide table with the shape of the card beside it. */
+.talent:has(.deal-year) { gap: 6px; }
+.deal-title, .roster-key, .grade-key, .grade-leaders { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.deal-title i { flex: 1; border-bottom: 2px solid var(--line-2); }
+#talent-screen .deal-title h3, #talent-screen .roster-overview h3 { margin: 0; font: 800 22px/1.12 var(--display); text-transform: uppercase; }
+.deal-year { container-type: inline-size; }
+.deal-rail { position: relative; border-bottom: 3px solid var(--ink); padding: 0 25px; margin: 6px 0; }
+.deal-months, .deal-dates { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); grid-auto-columns: 0; }
+.deal-months { position: absolute; inset: 0 25px; color: var(--muted); font-size: 13px; }
+.deal-months > span { border-left: 1px solid var(--line); padding-left: 3px; white-space: nowrap; }
+.deal-dates { padding: 24px 0 4px; grid-auto-flow: row dense; --space: 3; }
+.deal-head { grid-column: var(--week) / span var(--space); position: relative; left: -24px; width: 48px; height: 49px; padding: 0; border: 0; background: none; display: grid; place-content: center; border-radius: 50%; }
+.deal-head.gold .pt { box-shadow: 0 0 0 2px #e0ae4d; }
+.deal-head:hover { z-index: 1; }
+.deal-head:hover .pt { transform: scale(1.1); }
+@container (width < 970px) { .deal-dates { --space: 4; } }
+@container (width < 740px) { .deal-dates { --space: 6; } }
+@container (width < 510px) { .deal-dates { --space: 9; } .deal-months span span, .deal-title i { display: none; } }
+@container (width < 360px) { .deal-dates { --space: 13; } }
+.roster-key { margin: 8px 0; justify-content: space-between; }
+.grade-key { gap: 4px; }
+.roster-grade { display: inline-block; background: #5a2f36; color: #ffd9d2; font: 900 18px/1.4 var(--display); text-align: center; min-width: 2em; }
+.roster-grade[data-grade="A"] { background: #e0ae4d; color: #10182e; }
+.roster-grade[data-grade="B"] { background: #2f7a86; color: white; }
+.roster-grade[data-grade="C"] { background: #3a5570; color: #e9f3ff; }
+.roster-grade[data-grade="D"] { background: #4a4257; color: #efe5ea; }
+:is(.grade-key,.grade-leaders,.pr-bit) .roster-grade { min-width: 1.55em; font-size: 15px; }
+.roster-tick { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.roster-tick input { width: 20px; height: 20px; accent-color: #e0ae4d; margin: 0; cursor: pointer; }
+#roster-board .tick-cell { width: 44px; padding: 0; }
+#roster-board :is(tr,li):has(.roster-tick :checked) > :is(td,.pr-head) { background: var(--accent-soft); }
+.not-booked { color: var(--bad); font-weight: 600; }
+.talent[data-view=booking] #roster-board { container-type: inline-size; }
+#roster-board:has(.outlook) td { padding-block: 1px; font-size: 15px; }
+#roster-board td:is(.roster-style, .outlook), #roster-board .roster-style .side-mark { font: inherit; color: var(--muted); }
+#roster-board .roster-style .side-mark { text-transform: none; letter-spacing: normal; }
+#roster-board:has(.outlook) .tw-cell .pt svg { width: 32px; height: 32px; }
+.dp-meter { display: grid; align-items: center; gap: 8px; grid-template-columns: 1fr 72px; }
+.dp-meter i { height: 8px; background: var(--muted); }
+@container (width < 940px) {
+  .dp-meter { display: block; }
+  #roster-board:has(.outlook) :is(th,td) { padding-inline: 4px; font-size: 13px; white-space: normal; }
+  #roster-board:has(.outlook) .th-sort { white-space: normal; }
+  #roster-board:has(.outlook) .icw { display: none; }
+  #roster-board:has(.outlook) .roster-grade { min-width: 1.65em; }
+  #roster-board:has(.outlook) .sim-table .tw-cell { min-width: 160px; }
+  #roster-board:has(.outlook) .outlook { max-width: 9em; }
+  #roster-board:has(.outlook) .roster-style { max-width: 8em; }
+}
+@container (width < 720px) {
+  :root[data-text=largest] #roster-board .outlook, #roster-board:has(#roster-board-sort-division) .outlook { display: none; }
+}
+@container (width < 680px) {
+  #roster-board:has(.outlook) :is(.outlook,.roster-style,.th-word) { display: none; }
+  #roster-board:has(.outlook) .icw { display: inline-flex; }
+}
+@container (width < 560px) {
+  #roster-board:has(.outlook) :is(table,thead,tbody) { display: block; }
+  #roster-board:has(.outlook) tr { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); align-items: center; border-bottom: 1px solid var(--line); }
+  #roster-board:has(.outlook) tr > * { text-align: center; padding: 1px 0; border: 0; }
+  #roster-board:has(.outlook) tr > :first-child { grid-column: 1 / 5; text-align: left; min-width: 0; }
+  #roster-board:has(.outlook) tr > .tick-cell { grid-area: 1 / 5; justify-self: center; }
+  #roster-board:has(.outlook) tr > :nth-child(3):not(.drawing-power) { grid-column: 1 / -1; text-align: left; }
+  #roster-board:has(.outlook) .tw-cell { flex-wrap: wrap !important; }
+}
+@media (min-width: 1000px) and (max-width: 1100px) {
+  #talent-screen .talent[data-view=scouting] .sim-table :is(th,td) { padding-inline: 4px; }
+}
+@media (min-width: 1420px) {
+  .talent-split:has(.deal-year) { grid-template-columns: minmax(0,1fr) 372px; }
+}
+aside.talent-side:has(.roster-overview) { background: none; border: 0; padding: 0; border-radius: 0; }
+.roster-overview { display: grid; gap: 10px; overflow-wrap: anywhere; }
+.roster-overview section { min-width: 0; padding: 12px 14px; background: var(--raised); border: 1px solid var(--line-2); }
+#talent-screen .roster-overview h3 { color: var(--star); margin-bottom: 6px; }
+.roster-shape { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; font-size: 14px; gap: 5px 8px; }
+.roster-shape + .roster-shape { margin-top: 10px; }
+.shape-cell { display: flex; gap: 5px; padding: 4px; background: var(--bg); flex-wrap: wrap; min-height: 40px; }
+.shape-cell > span { line-height: 0; }
+.roster-gaps ul { list-style: none; padding: 0; margin: 0; }
+.roster-gaps li { padding-block: 6px; font-size: 15px; }
+.roster-gaps li + li { border-top: 1px solid var(--line); }
+.compare-heads, .roster-compare-grid dd { display: grid; grid-template-columns: repeat(var(--picks),minmax(0,1fr)); gap: 7px; }
+.compare-heads b { display: block; font: 800 17px/1.1 var(--display); text-transform: uppercase; }
+.compare-photo { height: 108px; border: 2px solid var(--line); margin-block: 6px; }
+.compare-photo :is(svg,img) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+.roster-compare-grid dl { margin: 8px 0 12px; }
+.roster-compare-grid dt { font-size: 13px; color: var(--muted); margin: 6px 0 2px; }
+.roster-compare-grid dd { margin: 0; align-items: center; justify-items: start; }
+.roster-compare-grid dd > span { padding: 1px 4px; font-variant-numeric: tabular-nums; }
+.roster-compare-grid .best { outline: 2px solid var(--ink); }
+.roster-narrow { position: relative; z-index: 3; display: grid; gap: 10px; padding: 12px 0; background: var(--surface); }
+#roster-overview-title { scroll-margin-top: calc(var(--top-h,60px) + 14px); }
+.compare-jump { position: sticky; top: var(--top-h,60px); min-height: 44px; z-index: 2; width: 100%; margin-bottom: 6px; }
+#compare-clear { min-height: 44px; }
+@media (max-width: 760px) {
+  .compare-jump { top: 0; }
+  #roster-overview-title { scroll-margin-top: 12px; }
+}
+@media (min-width: 1000px) and (pointer: fine) {
+  .talent[data-view=booking] #roster-board .roster-tick { height: 36px; }
+  #roster-board:has(.outlook) .name { font-size: 15px; font-weight: 700; }
+}
+@media (min-width: 1100px) {
+  .talent:has(.deal-year) { grid-template-columns: 1fr auto; align-items: center; }
+  .talent:has(.deal-year) > * { grid-column: 1 / -1; }
+  .talent:has(.deal-year) > .talent-tabs { grid-column: 1; }
+  .talent:has(.deal-year) > #talent-week { grid-column: 2; max-width: 46vw; }
+}
+
+@media (min-width: 680px) {
+  .roster-narrow .roster-overview { grid-template-columns: 1fr 1fr; }
+  .roster-narrow :is(p,.roster-compare-grid) { grid-column: 1/-1; }
+}
+@media (max-width: 480px) {
+  .roster-overview section { padding: 8px; }
+  .roster-shape { gap: 4px; }
+  .roster-shape .pt svg { width: 26px; height: 26px; }
+  .compare-photo { height: 80px; }
+  #roster-board .pr-title .tw-cell { flex-wrap: wrap !important; }
+}
 .talent-table { min-width: 0; }
 .talent-side { display: grid; gap: 10px; align-content: start; }
 aside.talent-side { position: sticky; top: calc(var(--top-h, 60px) + 12px); padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--raised, var(--surface)); max-height: calc(100vh - var(--top-h, 60px) - 36px); overflow-y: auto; }
@@ -4873,6 +4994,7 @@ table.price-halls :is(th, td) { padding: 2px 12px 2px 0; text-align: left; borde
 table.price-halls .num { text-align: right; white-space: nowrap; }
 .of-big { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: end; }
 .of-big .of-building img { width: 92px; height: auto; margin: -6px 0 0; }
+#classic-price-warning { margin: 0 0 16px; }
 .of-big .of-crowd svg { width: 100%; height: auto; }
 .of-big .thin { display: none; }
 #sat-expected { margin-top: 5px; font-size: 15px; font-weight: 400; }
