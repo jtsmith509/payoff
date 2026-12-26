@@ -6,7 +6,8 @@
  */
 import { calendarWeek, type PremiseKind, type World } from '@payoff/engine';
 import { nameIn, type MatchLine, type WeekReport } from './report';
-import type { FeudEndHow } from './plans';
+import { type FeudEndHow, pairKey } from './plans';
+import type { Save } from './save';
 
 /** The record rules' version: what counts and how it's keyed. A change to either is a new version. */
 export const RECORD_RULES = 1;
@@ -33,7 +34,7 @@ export interface StarPeak { sp: number; week: number; name: string }
 export interface StarBook { v: 1; since: number; seasons: Record<string, Record<string, StarPeak>> }
 
 /** A checkpoint's season: the calendar year of its week (the takeover's checkpoint, week 0, is year 1's). */
-const seasonOf = (week: number): number => calendarWeek(Math.max(1, week)).year;
+export const seasonOfWeek = (week: number): number => calendarWeek(Math.max(1, week)).year;
 
 /**
  * The book with the roster sampled at checkpoint `week` (the world after it): a wrestler's peak moves only on a higher
@@ -43,7 +44,7 @@ export function sampleStars(book: StarBook | undefined, w: World, week: number):
   const out: StarBook = book ? { v: 1, since: book.since, seasons: { ...book.seasons } } : { v: 1, since: week, seasons: {} };
   const roster = w.status === 'folded' ? [] : w.promotion?.roster ?? [];
   if (!roster.length) return out;
-  const key = String(seasonOf(week));
+  const key = String(seasonOfWeek(week));
   const season = { ...(out.seasons[key] ?? {}) };
   for (const id of roster) {
     const x = w.wrestlers[id];
@@ -123,23 +124,24 @@ export function startRun(s: RunStart, id: string = newRunId()): RunRecord {
 /** The record with week `week` committed. */
 export const runWeek = (r: RunRecord, week: number): RunRecord => ({ ...r, first: r.first ?? week, last: week });
 
+const integer = Number.isInteger;
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
-const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const isNum = Number.isFinite;
 const isStr = (x: unknown): x is string => typeof x === 'string';
 /** A save's Star Power book, kept only if whole. */
 export function validStarBook(x: unknown): x is StarBook {
-  return isObj(x) && x.v === 1 && Number.isInteger(x.since) && isObj(x.seasons)
-    && Object.entries(x.seasons).every(([k, s]) => Number.isInteger(Number(k)) && isObj(s) && Object.values(s).every((p) => isObj(p) && isNum(p.sp) && Number.isInteger(p.week) && isStr(p.name)));
+  return isObj(x) && x.v === 1 && integer(x.since) && isObj(x.seasons)
+    && Object.entries(x.seasons).every(([k, s]) => integer(Number(k)) && isObj(s) && Object.values(s).every((p) => isObj(p) && isNum(p.sp) && integer(p.week) && isStr(p.name)));
 }
 /** A save's run record, kept only if whole. */
 export function validRunRecord(x: unknown): x is RunRecord {
   if (!isObj(x) || x.v !== 1 || !isStr(x.id) || !/^[0-9a-f]{32}$/.test(x.id) || !isStr(x.scenario) || !isNum(x.seed)) return false;
-  if (x.opening !== undefined && !Number.isInteger(x.opening)) return false;
+  if (x.opening !== undefined && !integer(x.opening)) return false;
   const d = x.draft;
-  if (d !== undefined && !(isObj(d) && Number.isInteger(d.poolVersion) && isStr(d.fingerprint) && typeof d.mine === 'boolean')) return false;
-  if (!['easy', 'standard', 'hard'].includes(x.difficulty as string) || !isStr(x.engine) || !(x.economy === null || Number.isInteger(x.economy))) return false;
-  if (!isStr(x.constants) || !isStr(x.ruleset) || typeof x.custom !== 'boolean' || !Number.isInteger(x.rules)) return false;
-  if (!(x.first === null || Number.isInteger(x.first)) || !(x.last === null || Number.isInteger(x.last))) return false;
+  if (d !== undefined && !(isObj(d) && integer(d.poolVersion) && isStr(d.fingerprint) && typeof d.mine === 'boolean')) return false;
+  if (!['easy', 'standard', 'hard'].includes(x.difficulty as string) || !isStr(x.engine)) return false;
+  if (!isStr(x.constants) || !isStr(x.ruleset) || typeof x.custom !== 'boolean' || !integer(x.rules)) return false;
+  if (![x.first, x.last, x.economy].every(v => v === null || integer(v))) return false;
   if (x.origin !== 'new' && x.origin !== 'older_save') return false;
   return x.rebuilt === undefined || isStr(x.rebuilt);
 }
@@ -151,8 +153,7 @@ export const BOARD_SIZE = 5;
 /** A board's view: one season (a calendar year), or every season of the run. */
 export type RecordScope = { season: number } | 'all';
 /** A checkpoint's or a show's season. */
-export const seasonOfWeek = (week: number): number => seasonOf(week);
-const inScope = (week: number, scope: RecordScope) => scope === 'all' || seasonOf(week) === scope.season;
+const inScope = (week: number, scope: RecordScope) => scope === 'all' || seasonOfWeek(week) === scope.season;
 
 /** One entry on a board, with its rank: entries with the same value share it (1, 1, 3), the earliest listed first. */
 export interface Ranked { rank: number }
@@ -177,37 +178,29 @@ function ranked<T>(xs: readonly T[], value: (x: T) => number, n: number): Array<
   }
   return out;
 }
-/** Every rated bout in the reports, in the order it happened (week, then night, then its place on the card). */
-function allBouts(reports: readonly WeekReport[], scope: RecordScope): Array<Omit<MatchRecord, 'rank'>> {
+/** A stable sort keeps equal official ratings in week, night and card order. */
+export function bestMatches(reports: readonly WeekReport[], scope: RecordScope = 'all', n = BOARD_SIZE): MatchRecord[] {
   const out: Array<Omit<MatchRecord, 'rank'>> = [];
   for (const rep of reports) {
     if (!inScope(rep.week, scope)) continue;
-    for (const n of rep.nights) n.matches.forEach((m, place) => {
+    for (const { day, town, townId, kind, matches } of rep.nights) matches.forEach((m, place) => {
       if (m.official === null) return;
-      out.push({ key: boutKey(rep.week, n.day, place), week: rep.week, day: n.day, town: n.town, ...(n.townId ? { townId: n.townId } : {}), kind: n.kind,
-        official: m.official, a: m.a, b: m.b, ...(m.ids ? { ids: m.ids } : {}), winner: m.winner, finish: m.finish, minutes: m.minutes,
-        ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}), ...(m.firstFall ? { firstFall: m.firstFall } : {}) });
+      const { official, a, b, ids, winner, finish, minutes, stip, falls, firstFall } = m;
+      out.push({ key: boutKey(rep.week, day, place), week: rep.week, day, town, townId, kind,
+        official, a, b, ids, winner, finish, minutes, stip, falls, firstFall });
     });
   }
-  return out;
-}
-/**
- * Best Matches: bouts with an official rating, ranked by it (the year review's measure), the earliest first on a tie.
- * The same pairing on two nights is two performances.
- */
-export function bestMatches(reports: readonly WeekReport[], scope: RecordScope = 'all', n = BOARD_SIZE): MatchRecord[] {
-  const xs = allBouts(reports, scope);
-  // A stable sort keeps the order they happened in among equals.
-  return ranked([...xs].sort((x, y) => y.official - x.official), (x) => x.official, n);
+  return ranked(out.sort((x, y) => y.official - x.official), x => x.official, n);
 }
 /** Biggest Crowds: completed shows (a paid house), ranked by attendance, the earliest first on a tie. */
 export function biggestCrowds(reports: readonly WeekReport[], scope: RecordScope = 'all', n = BOARD_SIZE): CrowdRecord[] {
   const xs: Array<Omit<CrowdRecord, 'rank'>> = [];
   for (const rep of reports) {
     if (!inScope(rep.week, scope)) continue;
-    for (const nt of rep.nights) if (nt.attendance > 0) xs.push({ key: `${rep.week}.${nt.day}`, week: rep.week, day: nt.day, town: nt.town, ...(nt.townId ? { townId: nt.townId } : {}), kind: nt.kind, attendance: nt.attendance, capacity: nt.capacity });
+    for (const { day, town, townId, kind, attendance, capacity } of rep.nights)
+      if (attendance > 0) xs.push({ key: `${rep.week}.${day}`, week: rep.week, day, town, townId, kind, attendance, capacity });
   }
-  return ranked([...xs].sort((x, y) => y.attendance - x.attendance), (x) => x.attendance, n);
+  return ranked(xs.sort((x, y) => y.attendance - x.attendance), (x) => x.attendance, n);
 }
 /** Peak Star Power: one entry per wrestler, his highest in the view (a season's, or All Time's), the earliest on a tie. */
 export function peakStars(book: StarBook | undefined, scope: RecordScope = 'all', n = BOARD_SIZE): StarRecord[] {
@@ -234,7 +227,7 @@ export function premiseFeudNote(x: PremiseFeudRecord): string {
 }
 /** The seasons the run's records cover, oldest first: every season a report or a Star Power sample falls in. */
 export function recordSeasons(reports: readonly WeekReport[], book: StarBook | undefined): number[] {
-  const s = new Set<number>(reports.map((r) => seasonOf(r.week)));
+  const s = new Set<number>(reports.map((r) => seasonOfWeek(r.week)));
   for (const k of Object.keys(book?.seasons ?? {})) s.add(Number(k));
   return [...s].sort((a, b) => a - b);
 }
@@ -257,4 +250,89 @@ export function newRecords(reports: readonly WeekReport[], week: number): NewRec
   const c0 = biggestCrowds(before, 'all', 1)[0], c1 = biggestCrowds(upto, 'all', 1)[0];
   if (c0 && c1 && c1.week === week && c1.attendance > c0.attendance) out.push({ board: 'crowd', now: c1, was: c0 });
   return out;
+}
+
+// Keep the actual night and place on the card. An archived loop can lose the booking ID,
+// and a substitute can work under it. A name alone is not proof of an appearance.
+export interface FileBout {
+  week: number;
+  n: WeekReport['nights'][number];
+  m: MatchLine;
+  opp: string;
+  winner?: string;
+}
+export function fileBouts(reports: WeekReport[], id: string): FileBout[] {
+  const bouts: FileBout[] = [];
+  for (const { week, nights } of reports) for (const n of nights) for (const m of n.matches) {
+    const ids = m.ids;
+    if (!ids?.includes(id)) continue;
+    // Before winnerId, a decision between namesakes cannot be assigned to either side.
+    const winner = m.winnerId ?? (m.a === m.b ? undefined : m.winner === m.a ? ids[0] : m.winner === m.b ? ids[1] : undefined);
+    bouts.push({ week, n, m, opp: ids[0] === id ? ids[1] : ids[0], winner });
+  }
+  return bouts;
+}
+
+export function tally(bouts: FileBout[], id: string) {
+  const wins = bouts.filter(x => x.winner === id), losses = bouts.filter(x => x.winner && x.winner !== id);
+  const won = (finish: string) => wins.filter(x => x.m.finish === finish).length;
+  const count = (finish: string) => bouts.filter(x => x.m.finish === finish).length;
+  const top = bouts.filter(x => x.m.slot === 'main');
+  const belts = bouts.flatMap(x => x.m.belt ?? []);
+  const tries = belts.filter(t => t.from !== id);
+  const crowd = (xs: FileBout[]) => Math.max(0, ...xs.map(x => x.n.attendance));
+  return {
+    wins: wins.length, losses: losses.length,
+    draws: count('draw'), nc: count('no_contest'),
+    clean: won('clean'), dirty: won('dirty'), dq: won('dq'), disqualified: losses.filter(x => x.m.finish === 'dq').length,
+    main: top.length, sold: top.filter(({ n }) => n.attendance === n.capacity).length, house: crowd(top), high: crowd(bouts),
+    titles: belts.length, defenses: belts.filter(t => t.from === id && t.to === id).length,
+    challenges: tries.length, reigns: tries.filter(t => t.to === id).length,
+    longest: Math.max(0, ...bouts.map(x => x.m.minutes)), minutes: bouts.reduce((s, x) => s + x.m.minutes, 0),
+  };
+}
+
+export function ratings(bouts: FileBout[], by: 'critic' | 'official') {
+  const rated = bouts.filter(x => x.m[by] !== null).sort((a, b) => b.m[by]! - a.m[by]!);
+  const count = rated.length;
+  return { count, best: rated[0], average: count ? rated.reduce((s, x) => s + x.m[by]!, 0) / count : null,
+    four: rated.filter(x => x.m[by]! >= 4).length, five: rated.filter(x => x.m[by] === 5).length };
+}
+
+/** Some packed weeks keep the end but no opening. Never sweep all earlier meetings into that feud. */
+export function pairFeuds(g: Pick<Save, 'reports' | 'log'>, pair: FileBout[], running?: number) {
+  const key = pairKey(...pair[0]!.m.ids!);
+  const same = (x: { a: string; b: string }) => pairKey(x.a, x.b) === key;
+  const names = new Set(pair.map(({ m }) => pairKey(m.a, m.b)));
+  const starts = new Set(g.log?.filter(x => x.answers.cards?.feuds?.declare?.some(same)).map(x => x.week));
+  const feuds: { start?: number; week: number; how: string; bouts: FileBout[] }[] = [];
+  let start: number | undefined;
+  const add = (week: number, how: string) => {
+    feuds.push({ start, week, how, bouts: pair.filter(x => x.week >= (start ?? week) && x.week <= week) });
+    start = undefined;
+  };
+  for (const { week, premises, feudsEnded } of g.reports) {
+    if (starts.has(week)) start = week;
+    if (premises?.some(p => pairKey(...p.ids) === key)) start ??= week;
+    for (const f of feudsEnded) if (names.has(pairKey(f.a, f.b))) add(week, f.how);
+  }
+  start = running;
+  if (start !== undefined) add(g.reports.at(-1)!.week, 'running');
+  return feuds;
+}
+
+const weeksWords = (n: number) => n ? `${n} ${n === 1 ? 'week' : 'weeks'}` : 'less than a week';
+
+/** How often the belt was held and for how long, from each reign's weeks. */
+export function reignsLine(weeks: readonly number[]): string {
+  const all = weeks.reduce((a, b) => a + b, 0), longest = Math.max(...weeks), n = weeks.length;
+  return `Held ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}, for ${weeksWords(all)}${n > 1 ? ' in all' : ''}.`
+    + (n > 1 && longest < all ? ` The longest reign ran ${weeksWords(longest)}.` : '');
+}
+
+/** One reign: the day it was won, how long it ran, its defenses and how it ended. */
+export function reignLine(won: string, r: { weeks: number; defenses: number; end?: 'lost' | 'retired' | 'departed' | 'released'; to?: string }, he: string): string {
+  const end = !r.end ? 'still champion' : r.end === 'lost' ? `lost${r.to ? ` to ${r.to}` : ''}`
+    : `vacant after ${he} ${r.end === 'retired' ? 'retired' : r.end === 'departed' ? 'left' : 'was released'}`;
+  return [`Won ${won}`, weeksWords(r.weeks), r.defenses ? `${r.defenses} ${r.defenses === 1 ? 'defense' : 'defenses'}` : 'no defenses', end].join(' · ');
 }

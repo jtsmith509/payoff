@@ -153,7 +153,7 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 **Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
 
-**Status:** Steps 1 to 4 of the writing plan are live: all 174 stories, told only when they're true (Version 388, I522, on 2026-12-25; [the proof](writing/PROOF-REPORT.md)). Next: the owner reads eight weeks in a row, then a skeptical reader does. Still repeating: the clippings when a feud ends, and the lines At ringside ([the brief](writing/LAST-LINES-BRIEF.md)). Earlier: step 1 went live in Version 320 (I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first 55 stories](writing/STORIES.md) are written and edited. The owner picked Gemini in [the blind trial](writing/FEUD-TRIAL-RESULT.md) (D246), and [the brief for the next 84](writing/REST-BRIEF.md) went to the owner on 2026-12-24. All of its answers are in and edited: [the next stories](writing/STORIES-2.md) run from 56 to 174, the belt and television included. **Next:** the paper's memory in code, so each story runs in a week it's true of, then the proof (VOICE-PLAN step 5). Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating. [The last brief](writing/BELTS-BRIEF.md) covered the belt and television.
+**Status:** Steps 1 to 4 of the writing plan are live: all 174 stories, told only when they're true (Version 388, I522, on 2026-12-25; [the proof](writing/PROOF-REPORT.md)). Next: the owner reads eight weeks in a row, then a skeptical reader does. Still repeating: the clippings when a feud ends, and the lines At ringside ([the brief](writing/LAST-LINES-BRIEF.md)). Gemini wrote the replacements and [they're edited](writing/LAST-LINES.md) (2026-12-26); Version 412 (I546) puts them in the game. Earlier: step 1 went live in Version 320 (I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first 55 stories](writing/STORIES.md) are written and edited. The owner picked Gemini in [the blind trial](writing/FEUD-TRIAL-RESULT.md) (D246), and [the brief for the next 84](writing/REST-BRIEF.md) went to the owner on 2026-12-24. All of its answers are in and edited: [the next stories](writing/STORIES-2.md) run from 56 to 174, the belt and television included. **Next:** the paper's memory in code, so each story runs in a week it's true of, then the proof (VOICE-PLAN step 5). Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating. [The last brief](writing/BELTS-BRIEF.md) covered the belt and television.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -556,14 +556,6 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 **Fits with:** 185. "Crowds against the forecast" and "Bouts against the booker's forecast" are already on this page, folded shut under *The week's numbers*. They belong on the tiles and cards.
 
-### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
-
-**Status:** built in Version 337 (I470, D254, Q128, checks 1400–1409). The [five steps](../design/farewell/built/) open from the career's close and Load Game. A final Courier leads to the wall, the company with the booker's last words, the marquee going dark and a printable page. A fold gets a frame for each year played and the account of what failed and what worked. The paper leads with the oddest true thing in that career, and the wall hangs a different moment each year. See 98 and 59.
-
-The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
-
-**Open:** none for the approved [drawing](../design/farewell/).
-
 ### 204. The television studio (raised 2026-12-24)
 
 **Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). The sketch is finished ([design/next-pages](../design/next-pages/README.md)) and **approved** (D254): a place you visit, with the cameras still going to the halls. Version 397 (I531, checks 2060–2069), written up for Codex as [Q132](queue/Q132-the-television-studio.md).
@@ -616,7 +608,7 @@ Each town has one painted street, so Millbrook has snow in June and Fairview has
 
 ### 223. Sounds that belong to the place (raised 2026-12-25)
 
-**Status:** filed. Next: a short list of sounds, then the owner's word on it.
+**Status:** the list is written: [what each place could sound like](PAGE-SOUNDS.md), with four recordings we already have and nine to make, each with its prompt. Next: the owner's word on it.
 
 The owner: *"Could the game use background sound effects during page or screen transitions or movement? The music is great, but it feels like of one dimensional."*
 
@@ -1514,7 +1506,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Partly shipped at [Version 267](https://github.com/jtsmith509/payoff/tree/1780670d12b2ff435e0a7822f1e158d9be3dcbdf). Keep all 42 decisions numbered 00–40 and 35A. [Reviews 00–07](#117-booking-review-the-reviews-that-shipped) shipped in Versions 250–257 (I383–I390). Version 256 (I389) closed A–D with save recovery, booking controls, archived names and campaign verdicts. The opening and Goals handoffs are closed too. All 14 phone findings are covered in 259, 261 and 263 (I392, I395, I396). See the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) for checks and branch evidence.
 
-[The Circuit Report](queue/reports/Q95.md) (Review 24) shipped in Version 341 (I474). [When a pairing wears thin](queue/reports/Q96.md) (Review 19) shipped in Version 342 (I475) on 2026-12-25. **Queued:** [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
+[The Circuit Report](queue/reports/Q95.md) (Review 24) shipped in Version 341 (I474). [When a pairing wears thin](queue/reports/Q96.md) (Review 19) shipped in Version 342 (I475) on 2026-12-25. [Compare two periods](queue/Q97-compare-two-periods.md) (30) shipped in Version 343 (I476). [A wrestler's career record](queue/reports/Q98.md) (34) is built for Version 344 (I477).
 
 **Open:** The [remaining work from these assignments](BOOKING-REVIEW-STATUS.md) covers physical-device and player trials (35), transfers (35A), broader recovery (36), the optional campaign review and attempt comparisons (31) and the rest of the design work (40). E (historical records) and F (Millbrook and the five towns) remain unassigned. Follow the [integration gates](INTEGRATION-PLAN.md#gates-between-the-tracks) and [reservations](INTEGRATION-PLAN.md#reservations). Apply 35 and 40 to visible changes. Public discovery under 39 remains a separate decision.
 
@@ -2104,7 +2096,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 34. Improve wrestler history and statistical records
 
-**Status:** Accepted. Extend the Talent File and Territory Record Book with career statistics, searchable results, comparisons, earnings, career timelines, alumni and linked historical records. Implementation is pending. See 9, 35, 42, 106, 118, D162, I200, I221 and I380. Coordinate with Reviews 07, 10, 14, 15, 23–30 and 32–35 and the [wrestler card design](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#3-the-wrestler-card).
+**Status:** Partly built for Version 344 ([Q98](queue/reports/Q98.md), I477). The Talent File now has a career record for all seasons or any one year, a head-to-head record with the two wrestlers facing each other, and each championship reign with its defenses and ending (points 1, 3 and 4). Recent results and the meetings in each year open to the individual nights and their full cards. See the [file before and after the review](../design/career-record/README.md). See 9, 35, 42, 106, 118, D162, I200, I221 and I380. Coordinate with Reviews 07, 10, 14, 15, 23–30 and 32–35 and the [wrestler card design](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#3-the-wrestler-card).
 
 1. **Add Career Record to the Talent File.** Keep recent results handy. Offer this season, previous seasons, a date range and the full recorded career. Show bouts, wins, losses, draws, no contests, main events, title challenges, reigns, defences, average and longest duration, biggest crowd headlined, sellouts headlined and peak Star Power with its date. Keep official and critic averages, best matches, four-star-or-better counts and five-star counts separate. Show the denominator for each rate, exclude unrated bouts from rating calculations and distinguish verified career history from the first appearance on the promotion's books.
 2. **Extend the searchable match ledger.** Sort and filter by date, event, town, venue, opponent, card position, match type, stipulation, title stakes, winner, finish, duration, each rating, attendance and rivalry. Group tour dates into an expandable row and preserve every individual result. Count a five-night tour as five bouts for a wrestler who worked all five. Credit substitutes with the nights actually worked. A multiple-fall bout counts once. Use the existing run, week, night and card position to distinguish performances even when a booking ID repeats. Preserve names as billed and link by wrestler ID where known.
@@ -2122,7 +2114,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Delivery order.** Start with reliable individual results, identities, payment retention and a searchable ledger. Add career summaries, head-to-head records, reigns and location comparisons. Then connect the timeline, honours, alumni, side-by-side comparisons and leaderboards. Leave booking, scoring and salary rules unchanged.
 
-**Open:** Trace a five-night tour with one replacement from both opponents' files. Verify four appearances for the original wrestler, one for the substitute and five for their opponent. Reconcile two distinct feuds and an intervening bout. Test a draw, no contest, disqualification, multiple falls, missing rating, shared rank, vacancy, name change, namesakes, departure and return. Compare earnings with settled checks beyond eight weeks and confirm a saved souvenir adds nothing twice. Recheck links, totals, filters and private information after Play Ahead, compaction, export, reload, career closure and an older save with gaps.
+**Open:** Custom dates, the searchable ledger, opponent and town comparisons, streaks, earnings, the timeline, side-by-side files, leaderboards, alumni and the wider Record Book links remain. Retain opening dates and pair IDs for every ended feud through packing. Older weeks can have the ending alone. Check shared ranks, name changes, namesakes, departures and returns across the wider archive. Compare earnings with settled checks beyond eight weeks and confirm a saved souvenir adds nothing twice. Recheck links, totals, filters and private information after Play Ahead, compaction, export, reload, career closure and an older save with gaps.
 
 #### Review 35. Review mobile usability throughout the game
 
@@ -3677,6 +3669,14 @@ The tester: "Channel 6 blaming disappointing ratings on a rival puppet show was 
 After a broadcast the station has 20 things to say: one for each of the five reasons and four results. Any two weak nights in a row for the same reason get the same line, and a career airs about 50 broadcasts a year.
 
 **Build:** six lines for each, and never one it used in its last ten broadcasts. The best jokes come up once a year at most. The stamp on the set (*A dud*, *Fell flat*) gets the same treatment, three to each. Part of 129.
+
+### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
+
+**Shipped:** in Version 337 (I470), on 2026-12-26.
+
+The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
+
+**Open:** none for the approved [drawing](../design/farewell/).
 
 ### 193. The office's refusal loop on a pinned plan (raised 2026-12-24, from the owner's testing)
 
