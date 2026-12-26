@@ -730,7 +730,7 @@ The owner: *"Could the game use background sound effects during page or screen t
 
 ### 226. The Classic decides the money ending in Television Bids (raised 2026-12-25)
 
-**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). After the approved pages unless it fits sooner. Briefed as [Q124](queue/Q124-the-classic-counts.md).
+**Status:** approved (D255), as Version 399 (I533, checks 2080–2089). [Q124](queue/Q124-the-classic-counts.md) measured it and stopped where its brief says to: no single money goal set in week 40 lets the Classic decide it, because the difference between just clearing the hall's gate and selling out is about $597. It proposes two figures instead, $25,500 clear **and** a Classic that draws $500 more than every ending needs. That decided 25, 28 and 22 of 40 fresh territories at the three levels, with each level winning about as often as today. A second condition is the owner's to say yes to.
 
 The owner: "Make the Classic count." Q90 found that the last show of the story never decides its money ending. One figure, $26,500, serves every territory, and they arrive at the Classic too far apart for it: 23 of 40 had the money already and 17 couldn't reach it with a full house.
 
@@ -773,7 +773,7 @@ The owner: *"The voiceovers "This match is scheduled for one fall" sound very ro
 
 ### 230. The promoter's desk, painted (raised 2026-12-25)
 
-**Status:** filed. Next: a painted sample beside today's desk for the owner's yes, then the build. The sample is a Codex job, [Q122](queue/Q122-painted-desk.md).
+**Status:** the painted sample is in ([Q122](queue/reports/Q122.md), [the two desks side by side](../design/painted-desk/README.md)), reviewed and accepted. Next: the owner's yes, then the build. It adds about 320 KB of pictures beside the page on a desktop and 125 KB on a phone, none of it inside the page.
 
 The owner, on the Inbox in week 5: *"This version of the desk is a good start, but we'll need to give it a polish. It's still looking a little "16-bit"."*
 

@@ -15,7 +15,6 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
-| [Q122 · The promoter's desk, painted](Q122-painted-desk.md) | Art | `queue/q122-painted-desk` | None |
 | [Q127 · The show's close-ups, in ink](Q127-close-ups-in-ink.md) | Art | `queue/q127-close-ups-in-ink` | None |
 | [Q123 · The circuit as a map, and the company's file](Q123-map-and-company.md) | Build | `queue/q123-map-and-company` | 393 · I527 · 2010–2029 |
 | [Q124 · The Classic decides the money ending](Q124-the-classic-counts.md) | Build | `queue/q124-the-classic-counts` | 399 · I533 · 2080–2089 |
