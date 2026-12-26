@@ -128,6 +128,7 @@ import { type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { DAY_NAMES, incidentNight, cardsBefore, MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, winter, yearName } from './civil';
+import { farewellPage } from './screens/farewell';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
@@ -186,7 +187,7 @@ import { readElsewhere, rememberRead } from './paper-read';
 import { weekStory } from './paper-week';
 import { printedRange, rangeText } from './expected';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
-import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
+import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewClippings, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, letterScores, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
@@ -8548,6 +8549,8 @@ function reviewPanel(r: YearReview): HTMLElement {
     h('div', { class: 'scroll' }, h('table', { class: 'review-table', id: 'review-table' },
       h('tr', {}, h('th', {}, ''), h('th', {}, yearName(r.year)), h('th', {}, prev ? yearName(prev.year) : 'The year before')),
       rows.map(([k, a, b, cls]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: cls }, a), h('td', { class: 'note' }, b))))),
+    promoRun() && reviewClippings(r, g.world, g.reports, trueHeadline, paperLines).map(([label, line]) =>
+      h('p', {}, h('b', {}, label + ' · '), line)),
     airTotals('review-tv', r.year, airRowsIn((week) => week <= r.last), 'What television did'),
     g.rosterHistory ? yearAverages(g.rosterHistory, g.scenario.startWeek, openDate(g.rosterHistory.first.week), r.last) : null,
     // The way on is the week button (hub T4), On to the new year.
@@ -17677,18 +17680,24 @@ function closeEnd(): HTMLElement[] {
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
-    h('section', { class: 'panel desk', id: 'promotion-close', 'aria-labelledby': 'desk-title' },
-      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${folded ? 'lost' : 'won'}` }, c.title),
-      h('p', { class: 'event-title', id: 'close-date' }, c.dateLine),
-      c.years.length ? h('ol', { class: 'plain', id: 'close-years' }, c.years.map((y) => h('li', {}, y))) : h('p', { class: 'note', id: 'close-years' }, 'No year closed before the doors did.'),
-      h('div', { id: 'close-earned' }, h('p', { class: 'label' }, 'Earned since this promotion began'),
-        c.earned.length ? h('ul', { class: 'plain' }, c.earned.map((e) => h('li', {}, e))) : h('p', { class: 'note' }, 'No wins earned since this promotion began.')),
-      unsavedPanel(),
-      h('div', { class: 'row' },
-        h('button', { id: 'close-archive', onclick: () => { closeBrowse = true; openFile('books'); } }, 'Browse the archive'),
-        h('button', { id: 'close-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export career'),
-        h('button', { class: 'primary', id: 'close-new', onclick: () => leaveFinale(() => { game = null; goSetup(); }) }, 'Start a new promotion')),
-      !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null)].filter((x): x is HTMLElement => x !== null);
+    unsavedPanel(),
+    farewellPage({
+      game: g, close: c, name: g.world.promotion?.name ?? profile().shortName, motion: motionOn(),
+      face: bustOf, arena: () => sceneBackground('arena-inside'),
+      picture: ({ m, belt, night }, moment) => {
+        if (!m.ids) return h('span', {}, m.a + ' · ' + m.b);
+        const [a, b] = m.ids;
+        const shot = moment ?? (belt ? 'belt' : m.finish === 'clean' || m.finish === 'dirty' || m.finish === 'dq' || m.finish === 'draw' ? m.finish : 'lockup');
+        return courierStill(a, b, m.winnerId ?? (m.winner === m.b ? b : a), shot,
+          { cage: m.stip === 'cage', thin: night.attendance < night.capacity / 2 });
+      },
+      go: step => { g.farewell = step; save(); focusAfter = 'desk-title'; render(); window.scrollTo(0, 0); },
+      menu: () => leaveFinale(() => goTitle('continue')),
+      archive: () => { closeBrowse = true; openFile('books'); },
+      download: exportFinale,
+      start: () => leaveFinale(() => { game = null; goSetup(); }),
+    }),
+    !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null].filter((x): x is HTMLElement => x !== null);
 }
 
 /** A sandbox run ends only by folding (D135): when, the year so far, the years before, and a new run. */
