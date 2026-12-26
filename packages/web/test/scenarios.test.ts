@@ -493,8 +493,10 @@ describe('the New Game rules state the bars a new game is judged on (copy audit 
   it('names The Television Bids\' money target for a new game, not the base target', () => {
     const bars = barsOf(TV_BIDS, NEW_GAME);
     const line = BIDS.victory.find((v) => /^Net at least/.test(v)) ?? '';
-    expect(line).toContain(dollars(bars.money));
-    if (bars.money !== TV_BIDS.money) expect(line).not.toContain(dollars(TV_BIDS.money));
+    expect(line).toContain(dollars(TV_BIDS.classicMoney.net));
+    expect(line).toContain(`${dollars(TV_BIDS.classicMoney.extra)} above the required gate`);
+    expect(line).not.toContain(dollars(bars.money));
+    expect(line).not.toContain(dollars(TV_BIDS.money));
     expect(BIDS.victory.join(' ')).toContain(`${Math.round(bars.faceRecognition * 100)}% recognition in ${bars.faceTowns === 3 ? 'three' : bars.faceTowns} other towns`);
   });
   it('names Three Saturdays\' star bars for a new game (The Vacant Belt has no rule layers)', () => {
