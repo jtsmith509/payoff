@@ -250,7 +250,8 @@ The release owner edits this table. Everyone else reads it.
 | Your card, as the town sees it (BACKLOG 232) | 405 | I539 | 2140–2149 |
 | The promoter's desk, painted (BACKLOG 230) | 406 | I540 | 2150–2159 |
 | Every date on Start a feud (BACKLOG 240) · **shipped** | 407 | I541 | 2160–2169 |
-| Next free | 408 | I542 | 2170 onward |
+| What the second Safari playtest found (BACKLOG 241) | 408 | I542 | 2170–2179 |
+| Next free | 409 | I543 | 2180 onward |
 
 ## Shared files
 
