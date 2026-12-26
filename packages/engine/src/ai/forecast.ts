@@ -22,6 +22,7 @@ import { heatValue, heatWeek, pairKey } from '../rel/relationships';
 import type { BookerRosterEntry, BookerView } from './view';
 import { FIT_PHASE_INDEX, fitFactor, styleFit } from '../match/fit';
 import { blowoffReady, boutRepeatMult, loopStreak } from '../rel/repeat';
+import type { ProgramPremise } from '../rel/premise';
 import { REPEAT_BEAT } from '../rel/towns';
 
 /**
@@ -246,8 +247,10 @@ export interface HeatPathWeek {
 /**
  * A feud's path to `toWeek` (D130), if it keeps being booked: one bout a loop night at `stars`, with a dirty finish (the
  * booker's usual way of keeping a feud going), by the engine's weekly heat update on the booker's estimates. Read-only.
+ * `opening` is the story a feud that hasn't run yet will open on (I529); a running feud's own is read from it. Last Word
+ * is sold with promos between them, which the booker books every week.
  */
-export function heatPath(view: BookerView, a: string, b: string, fromWeek: number, toWeek: number, stars: number, c: Constants, nightsOf: (week: number) => number): HeatPathWeek[] {
+export function heatPath(view: BookerView, a: string, b: string, fromWeek: number, toWeek: number, stars: number, c: Constants, nightsOf: (week: number) => number, opening?: ProgramPremise): HeatPathWeek[] {
   const pair = view.pairs.get(pairKey(a, b));
   if (!pair || !pair.program) return [];
   let rel = { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program, storyAngleWeeksLeft: 0 };
@@ -256,8 +259,8 @@ export function heatPath(view: BookerView, a: string, b: string, fromWeek: numbe
   const out: HeatPathWeek[] = [];
   for (let wk = fromWeek; wk <= toWeek; wk++) {
     const cal = calendarWeek(wk, view.saturdays);
-    const n = Math.max(1, nightsOf(wk));
-    const r = heatWeek(rel, wk, { matches: Array.from({ length: n }, (_, k) => ({ stars, finish: 'dirty' as const, blowoff: false, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
+    const n = Math.max(1, nightsOf(wk)), segment = (rel.program?.premise ?? opening)?.kind === 'lastWord';
+    const r = heatWeek(rel, wk, { matches: Array.from({ length: n }, (_, k) => ({ stars, finish: 'dirty' as const, blowoff: false, townId: `town-${k}` })), segment }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c, opening);
     const built = (r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1);
     out.push({ week: wk, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && blowoffReady(rel.program && { ...rel.program, loopMeetings: met }, view.repeatRules, c), stale: r.stale, staleIn: (rel.program?.weeks ?? 0) > c.MAX_RUN });
     met++;

@@ -6650,6 +6650,20 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I529 (2026-12-26). START A FEUD, IN PICTURES (Version 395, backlog 201).** The page, and the forecast it draws; no result changes, so the engine keeps its version. The owner, on the old page in week one: *"This page also needs a UI/UX/visuals update."* Approved as drawn (D254, page 5 of [design/next-pages](../design/next-pages/README.md)). It was a list of every pair, sorted by heat, and in week one every pair stands at 1.00.
+
+- **Start with who.** The roster is a wall of faces, strongest first, each marked face or heel. Press one and the best opponents come up in order, each with one reason: the story that fits, two faces with nobody to boo, or no spark between them. Anybody in a feud, hurt or away is grey and says why.
+- **Or take the booker's word.** He names up to three pairs he'd start, nobody in two of them, and the page opens on the first.
+- **The pair, face to face**, over what it's about: the three stories, each with its fit. Press the one that's pressed and it's about nothing.
+- **How hot it gets**, week by week, with the big shows it could be settled at along the foot. Each says what choosing it means: too soon, settle it, or go sooner, or hold on, past peak. The date first pressed is the booker's: the most heat going in before the feud is past its peak.
+- **The heat follows the story.** The old forecast ignored it. Over 242 feuds in nine headless careers, six weeks in, heat averaged 2.09. The old forecast said 1.85 and missed by 0.30 on average; this one says 1.97 and misses by 0.23. Last Word gains most, 0.32 to 0.15, because it's sold with promos and the forecast had none. The same forecast serves feuds already running.
+- **A feud starts on the story shown.** Before, leaving the choice alone started it on none.
+- **Where the hands-on choices went.** The storyline and the ending are in "Change how it goes", under the button. Every pair is still in one list, a press away, sorted by how hot each would get.
+- **On Champion** the dates and the order stay, and the curve and every forecast figure go.
+- **In a wrestler's file**, "Start a feud with" opens the page on that wrestler.
+- **On a phone** it runs in one column, in the order you'd decide: who, the pair, the story, the date, the button, the other opponents.
+- **Checks:** 2040–2045, `start-feud.test.ts`, `heat-path.test.ts`; 7, 85, 86, 91, 116, 258, 285, 290, 1350, 1530, 1580, 1585, 1711 and 1714 moved to the new page.
+
 **I526 (2026-12-26). THE TICKET GOES INTO THE GAME (Version 392, backlog 217).** Page only. The owner chose the ticket (D249, number 3) and approved where it goes (D254, page 8 of [design/next-pages](../design/next-pages/README.md)). Until now the browser tab showed an orange square with a P, a phone's home screen showed a picture of the page, and nothing in the game carried the ticket at all.
 
 - **One drawing.** `src/logo.ts` holds the ticket. Its letters are Big Shoulders Display at weight 900, traced into outlines, so a tab or a picture needs no typeface and the page doesn't carry a third weight for six letters. Its holes are cut out, never painted over, so it lies on anything.
