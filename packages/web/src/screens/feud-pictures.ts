@@ -7,7 +7,7 @@
 import { PREMISE_TITLE, feudRestLine, premiseOf, routeLead, weekNights, type PremiseKind } from '@payoff/engine';
 import { dateShort, nightDate } from '../civil';
 import { h, type Child } from '../dom';
-import { bookedSaid, dialArc, dialAt, heatPlace, lastTime, nextStep, roadFlags, roadPlot, roadWeeks, saidName, settledSaid, snapHeat, straightBefore, trendOf, wantSaid, weekSaid, type RoadWeek, type Step, type StepFacts } from '../feud-road';
+import { bookedSaid, dialArc, dialAt, heatPlace, lastTime, nextStep, roadFlags, roadPlot, roadWeeks, saidName, settledSaid, snapHeat, straightBefore, trendOf, trendStill, wantSaid, weekSaid, type RoadWeek, type Step, type StepFacts } from '../feud-road';
 import { blockedWords, endedPairs, foldLines } from '../feud-table';
 import { bookFeudNow, openPlan } from './feud-actions';
 import { bookerShort, heatShown } from '../hub/model';
@@ -35,7 +35,7 @@ let picking: string | null = null;
 /** A feud as the page has it: its row or the call that starts it, its road, and the one thing to do. */
 interface Feud {
   key: string; a: string; b: string; row: FeudRow | null; pending: PendingFeud | null; script: FeudScript | undefined;
-  heat: number | null; /** Its heat a week ago; `idle` when they haven't met since, and all it can have done is cool. */ prev: number | null; idle: boolean; weeks: RoadWeek[];
+  heat: number | null; /** Its heat a week ago; `idle` when they haven't met since, and all it can have done is cool. */ prev: number | null; idle: boolean; weeks: RoadWeek[]; /** The week it began. */ start: number;
   /** What it's sold on, and whether that only opens this week. */ story: { kind: PremiseKind; favoured: string } | null; opening: boolean;
   stale: number | null; date: { week: number; heat: number } | null; warning: string | null; step: Step;
 }
@@ -93,8 +93,8 @@ function runningFeud(r: FeudRow, saved: boolean, names: Names): Feud {
     booked: road && big ? 'both' : big ? 'big' : road ? 'road' : null, cards: cardsAt(), rested: restedNow(a, b),
     owedTo: story ? names.said(story.favoured) : null, booker: Cap(bookerShort(page.bookerName())),
   }, satOf, monOf);
-  const weeks = roadOf(a, b, prog?.startWeek ?? now - r.weeks), last = weeks.at(-1), idle = r.prev === null && !!last && last.week < now - 1;
-  return { key: r.key, a, b, row: r, pending: null, script: s, heat: r.heat, prev: r.prev ?? (idle ? last!.heat : last?.from ?? null), idle, weeks, story, opening, stale, date, warning, step };
+  const start = prog?.startWeek ?? now - r.weeks, weeks = roadOf(a, b, start), last = weeks.at(-1), idle = r.prev === null && !!last && last.week < now - 1;
+  return { key: r.key, a, b, row: r, pending: null, script: s, heat: r.heat, prev: r.prev ?? (idle ? last!.heat : last?.from ?? null), idle, weeks, start, story, opening, stale, date, warning, step };
 }
 
 /** A feud called for this week: it starts when the week runs, or something stands in its way. */
@@ -107,7 +107,7 @@ function startingFeud(p: PendingFeud): Feud {
     : start > now ? { head: `It starts ${monOf(start)}`, body: `Until then the booker books his own cards. ${night}`.trim(), act: null }
     : cardsAt() === 'open' && !booked ? { head: 'Put them on the card', body: `It starts when the week runs, and they aren't booked against each other. ${night}`.trim(), act: 'book' }
     : { head: 'It starts this week', body: `${feudRulesOn() ? 'It opens when the week runs.' : 'It opens with their first match.'} ${night}`.trim(), act: booked && cardsAt() === 'open' ? 'match' : null };
-  return { key: p.key, a, b, row: null, pending: p, script: s, heat, prev: null, idle: false, weeks: [], story, opening: !!story, stale: null, date: s ? { week: s.end, heat } : null, warning, step };
+  return { key: p.key, a, b, row: null, pending: p, script: s, heat, prev: null, idle: false, weeks: [], start, story, opening: !!story, stale: null, date: s ? { week: s.end, heat } : null, warning, step };
 }
 
 /** Every feud, hottest first; one still to start after them all. */
@@ -120,11 +120,12 @@ function feudsNow(): { feuds: Feud[]; names: Names } {
 const titleOf = (f: Feud): string => (f.story ? PREMISE_TITLE[f.story.kind] : page.game!.world.premises ? 'No story yet' : f.row ? `${Cap(numberWords(f.row.weeks))} week${f.row.weeks === 1 ? '' : 's'} together` : 'A new feud');
 
 /** What last week did to it, beside an arrow; on Champion, which way. */
-function trend(f: Feud): HTMLElement {
+function trend(f: Feud): HTMLElement | null {
   if (f.pending) return h('span', { class: 'fd-trend' }, f.step.head === 'It can\'t start yet' ? 'waiting' : 'new');
   const { dir, by } = trendOf(f.heat ?? 1, f.prev), blind = page.blind(), up = dir === 'up';
   // A better guess at a feud nobody has seen since isn't a rise.
-  return dir === 'flat' || (f.idle && up) ? h('span', { class: 'fd-trend' }, f.prev === null ? 'new' : 'holding')
+  const still = trendStill(f.prev, f.row?.weeks ?? 0);
+  return dir === 'flat' || (f.idle && up) ? (still && h('span', { class: 'fd-trend' }, still))
     : h('span', { class: `fd-trend ${up ? 'up' : 'dn'}` }, h('span', { 'aria-hidden': 'true' }, up ? '▲ ' : '▼ '), blind || f.idle ? (up ? 'rising' : 'cooling') : h('span', {}, h('span', { class: 'sr-only' }, up ? 'up ' : 'down '), by.toFixed(2)));
 }
 
@@ -201,14 +202,14 @@ function storyPart(f: Feud, names: Names): HTMLElement {
 
 /** The road: a stop for each week they met, the heat under it, tonight's place, and the nights it could end. */
 function road(f: Feud, names: Names): HTMLElement {
-  const now = nowWeek(), blind = page.blind(), { a, b, weeks } = f, n = f.row?.weeks ?? 0, first = weeks[0];
-  const title = h('h3', { id: 'fd-road-title' }, n ? `${Cap(numberWords(n))} week${n === 1 ? '' : 's'} so far` : 'Not a week yet');
-  const box = (...kids: Child[]) => h('section', { class: 'fd-road', id: 'fd-road', 'aria-labelledby': 'fd-road-title' }, h('div', { class: 'fd-hd' }, title, h('i'), first ? h('span', {}, `${monOf(first.week)} to now`, h('span', { class: 'fd-tip' }, '. Press a face.')) : null), ...kids);
-  if (!first) return box(h('p', { class: 'fd-cap' }, f.pending ? 'Their first week is still to come. Every week they meet will stand here.' : 'They haven\'t met since it began. Every week they do will stand here.'), quietLinks(f));
+  const now = nowWeek(), blind = page.blind(), { a, b, weeks } = f, n = f.row?.weeks ?? 0, first = weeks[0], taken = n > 0 && f.start < page.game!.scenario.startWeek;
+  const title = h('h3', { id: 'fd-road-title' }, n ? `${Cap(numberWords(n))} week${n === 1 ? '' : 's'} together` : 'Not a week yet');
+  const box = (...kids: Child[]) => h('section', { class: 'fd-road', id: 'fd-road', 'aria-labelledby': 'fd-road-title' }, h('div', { class: 'fd-hd' }, title, h('i'), first ? h('span', {}, taken ? `Yours from ${monOf(first.week)}` : `${monOf(first.week)} to now`, h('span', { class: 'fd-tip' }, '. Press a face.')) : null), ...kids);
+  if (!first) return box(h('p', { class: 'fd-cap' }, f.pending ? 'Their first week is still to come. Every week they meet will stand here.' : taken ? 'Their matches were before you took over. Every week they meet from here on will stand here.' : 'They haven\'t met since it began. Every week they do will stand here.'), quietLinks(f));
   const shows = Array.from({ length: Math.max(26, (f.date?.week ?? now) - now + 1) }, (_, i) => now + i).filter((w) => w <= page.horizon() && page.calendarWeek(w).isBigShowWeek);
   const heat = (v: number | null) => (v === null ? null : blind ? snapHeat(v) : v), stops = weeks.map((w) => ({ ...w, heat: heat(w.heat), from: heat(w.from) }));
   const date = f.date && f.date.week >= now ? { week: f.date.week, heat: blind ? heat(f.heat ?? 1)! : f.date.heat } : null;
-  const plot = roadPlot({ weeks: stops, now, stale: f.stale, shows, date }), at = weeks.find((w) => f.key === told?.key && w.week === told.week) ?? weeks.at(-1)!;
+  const plot = roadPlot({ weeks: stops, now, stale: f.stale, shows, date, today: heat(f.heat) }), at = weeks.find((w) => f.key === told?.key && w.week === told.week) ?? weeks.at(-1)!;
   const line = plot.points.map(([w, v], i) => `${i ? 'L' : 'M'}${plot.x(w)} ${plot.y(v)}`).join(' '), [lastWeek, lastHeat] = plot.points.at(-1)!, half = 50 / plot.span;
   const from = f.stale === null ? 100 : Math.max(0, plot.x(f.stale) - half), nowX = plot.x(now);
   const tell = (w: RoadWeek) => { told = { key: f.key, week: w.week }; redraw(`fd-week-${w.week}`); };
@@ -225,7 +226,7 @@ function road(f: Feud, names: Names): HTMLElement {
       from < 100 ? h('i', { class: 'fd-stale', style: `left: ${from}%` }, h('span', {}, 'Stale')) : null,
       Math.abs(nowX - from) > 9 || from > nowX ? h('i', { class: 'fd-now', style: `left: ${nowX}%` }, h('span', {}, 'Now')) : h('i', { class: 'fd-now', style: `left: ${nowX}%` }),
       plot.shows.map((w) => h('i', { class: `fd-show${w === date?.week ? ' on' : ''}`, style: `left: ${plot.x(w)}%` })),
-      page.raw(`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${line} L${plot.x(lastWeek)} 100 L${plot.x(plot.points[0]![0])} 100 Z" class="fd-under"/>${date && !blind ? `<path d="M${plot.x(lastWeek)} ${plot.y(lastHeat)} L${plot.x(date.week)} ${plot.y(date.heat)}" class="fd-maybe"/>` : ''}<path d="${line}" class="fd-hot"/></svg>`, 'fd-line'),
+      page.raw(`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${plot.kept ? `<path d="${line} L${plot.x(lastWeek)} 100 L${plot.x(plot.points[0]![0])} 100 Z" class="fd-under"/>` : ''}${date && !blind ? `<path d="M${plot.x(lastWeek)} ${plot.y(lastHeat)} L${plot.x(date.week)} ${plot.y(date.heat)}" class="fd-maybe"/>` : ''}${plot.kept ? `<path d="${line}" class="fd-hot"/>` : ''}</svg>`, 'fd-line'),
       weeks.map((w, i) => h('button', { type: 'button', class: `fd-stop${w.big ? ' big' : ''}${w.winner ? '' : ' two'}`, id: `fd-week-${w.week}`, 'aria-pressed': String(w === at), style: `left: ${plot.x(w.week)}%; top: ${plot.y(stops[i]!.heat ?? plot.points.find(([x]) => x === w.week)![1])}%`,
         'aria-label': `${w.big ? satOf(w.week) : `Week of ${monOf(w.week)}`}, ${weekSaid(w, names.said)}` }, w.winner ? page.face(w.winner, 60) : [page.face(a, 48), page.face(b, 48)])),
       roadFlags(plot.shows, date?.week ?? null, plot.x).map(flag)),
@@ -267,17 +268,17 @@ function planPart(f: Feud): HTMLElement | null {
 
 /** The feud in the middle of the page. */
 function mainPart(f: Feud, names: Names, hot: boolean): HTMLElement {
-  const { a, b } = f, corner = (id: string) => h('span', { class: 'fd-corner', 'data-id': id }, page.bustOf(id));
+  const { a, b } = f, moved = trend(f), corner = (id: string) => h('span', { class: 'fd-corner', 'data-id': id }, page.bustOf(id));
   return h('article', { class: 'fd-main', id: 'fd-main', 'aria-labelledby': 'fd-main-title' },
     h('div', { class: 'fd-duel' }, h('h3', { class: 'sr-only', id: 'fd-main-title', tabindex: -1 }, `${page.nameOf(a)} vs ${page.nameOf(b)}`), h('div', { class: 'fd-corners' }, corner(a), corner(b)), hot ? h('span', { class: 'fd-ribbon' }, 'Hottest') : null,
-      h('div', { class: 'fd-middle' }, gauge(f, true), h('p', { id: 'fd-trend' }, trend(f))), h('div', { class: 'fd-bill' }, h('span', {}, page.who(a)), h('span', {}, page.who(b)))),
+      h('div', { class: 'fd-middle' }, gauge(f, true), moved && h('p', { id: 'fd-trend' }, moved)), h('div', { class: 'fd-bill' }, h('span', {}, page.who(a)), h('span', {}, page.who(b)))),
     h('div', { class: 'fd-tell' }, storyPart(f, names), weekCard(f)), road(f, names), planPart(f));
 }
 
 /** Another feud, one press from the middle. */
-const sideCard = (f: Feud, names: Names): HTMLElement => h('button', { type: 'button', class: 'fd-side', id: `fd-card-${f.a}-${f.b}`, onclick: () => turnTo(f) },
+const sideCard = (f: Feud, names: Names, moved = trend(f)): HTMLElement => h('button', { type: 'button', class: 'fd-side', id: `fd-card-${f.a}-${f.b}`, onclick: () => turnTo(f) },
   h('span', { class: 'fd-two', 'aria-hidden': 'true' }, page.bustOf(f.a), page.bustOf(f.b)), gauge(f, false),
-  h('span', { class: 'fd-side-words' }, h('b', {}, Cap(`${names.said(f.a)} and ${names.said(f.b)}`)), h('span', { class: 'fd-mute' }, titleOf(f), ' · ', trend(f)), h('strong', {}, f.step.head)));
+  h('span', { class: 'fd-side-words' }, h('b', {}, Cap(`${names.said(f.a)} and ${names.said(f.b)}`)), h('span', { class: 'fd-mute' }, titleOf(f), moved && [' · ', moved]), h('strong', {}, f.step.head)));
 
 const heatOf = (x: StartLead): number => plannerView()?.pairs.get(page.pairKeyOf(x.a, x.b))?.estHeat ?? 1;
 /** The two worth starting next: the booker's ideas, then the best of the rest, never a pair with nothing between them. */

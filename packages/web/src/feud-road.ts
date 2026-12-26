@@ -184,26 +184,30 @@ export function trendOf(heat: number, prev: number | null): { dir: 'up' | 'down'
   return { dir: by > 0 ? 'up' : by < 0 ? 'down' : 'flat', by: Math.abs(by) };
 }
 
+/** The word where nothing moved: a feud in its first week is new, and one with no figure for last week says nothing. */
+export const trendStill = (prev: number | null, weeks: number): 'new' | 'holding' | null => (prev !== null ? 'holding' : weeks <= 1 ? 'new' : null);
+
 export interface RoadInput {
   weeks: readonly Pick<RoadWeek, 'week' | 'heat' | 'from'>[];
   now: number; stale: number | null;
   /** The big shows, any week. */ shows: readonly number[];
   date: { week: number; heat: number } | null;
+  /** Its heat now, for a career begun before it was kept week by week. */ today?: number | null;
 }
 /** The road's scale, in hundredths of its box: the weeks it's run, now, the shows ahead and the week the crowd tires of it. */
-export function roadPlot({ weeks, now, stale, shows, date }: RoadInput): { x(week: number): number; y(heat: number): number; points: [number, number][]; shows: number[]; span: number } {
+export function roadPlot({ weeks, now, stale, shows, date, today = null }: RoadInput): { x(week: number): number; y(heat: number): number; points: [number, number][]; shows: number[]; span: number; /** Some week's heat is on file, so there's a past to draw. */ kept: boolean } {
   const first = Math.min(weeks[0]?.week ?? now, now), dates = date?.week ?? now;
   const beyond = stale === null ? undefined : shows.find((s) => s > stale - 1);
   const end = Math.max(now + 1, dates + 0.6, ...(stale === null ? [] : [stale + 0.9]), ...(beyond === undefined ? [] : [beyond + 0.4])), span = end - first + 0.5;
   // A week without an estimate stands level with the one after it, or before.
-  const known = (i: number): number => weeks[i]!.heat ?? weeks.slice(i + 1).map((w) => w.from ?? w.heat).find((h) => h !== null) ?? weeks.slice(0, i).reverse().map((w) => w.heat).find((h) => h !== null) ?? 1;
+  const known = (i: number): number => weeks[i]!.heat ?? weeks.slice(i + 1).map((w) => w.from ?? w.heat).find((h) => h !== null) ?? weeks.slice(0, i).reverse().map((w) => w.heat).find((h) => h !== null) ?? today ?? 1;
   const points: [number, number][] = [];
   weeks.forEach((w, i) => {
     if (i && w.week - weeks[i - 1]!.week > 1 && w.from !== null) points.push([w.week - 1, w.from]);
     points.push([w.week, known(i)]);
   });
   const top = Math.max(1.4, date?.heat ?? 1, ...points.map((p) => p[1])) + 0.1, round = (v: number) => Math.round(10 * v) / 10;
-  return { x: (week) => round((100 * (week - first + 0.5)) / span), y: (heat) => round(92 - (82 * (Math.max(1, heat) - 1)) / (top - 1)), points, shows: shows.filter((s) => s >= now && s < end), span };
+  return { x: (week) => round((100 * (week - first + 0.5)) / span), y: (heat) => round(92 - (82 * (Math.max(1, heat) - 1)) / (top - 1)), points, shows: shows.filter((s) => s >= now && s < end), span, kept: weeks.some((w) => w.heat !== null) };
 }
 
 /** How far apart two dates under the road must stand, in hundredths of its width: on a wide page, and on a phone. */

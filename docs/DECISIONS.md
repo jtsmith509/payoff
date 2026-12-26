@@ -6669,6 +6669,8 @@ week three: *"It's another example of the spreadsheet type style I want to move 
 - **The table is one press away,** whole, with its search, filters and folds, and the tab opens the way it was left.
 - **Nothing is said that isn't on file.** Every sentence reads a match, a rule or the booker's forecast. When two haven't met since
   last week and he only thinks better of them, the feud is *holding*, not rising.
+  A career begun before heat was kept week by week has its faces at tonight's heat and no line behind them. A storyline that
+  opens in the autumn says its feuds' earlier matches were before you took over.
 - **On Champion** the gauge has a letter and a direction. There's no figure for heat, no forecast line and no stars to come.
 - **The feud in the middle stays there all week,** also when it's dropped, so *Undo* stays in reach. A new week opens on the hottest
   again. A pair started this week stands last until its first week is in, with its own *Undo*.

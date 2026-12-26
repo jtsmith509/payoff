@@ -1,6 +1,6 @@
 /** The Feuds tab in pictures (I532): each week on a feud's road, what the crowd wants, and the one thing to do about it. */
 import { describe, expect, it } from 'vitest';
-import { bookedSaid, dialArc, heatPlace, lastTime, nextStep, resultSaid, roadFlags, roadPlot, roadWeeks, saidName, settledSaid, snapHeat, straightBefore, trendOf, wantSaid, weekSaid, type StepFacts } from '../src/feud-road';
+import { bookedSaid, dialArc, heatPlace, lastTime, nextStep, resultSaid, roadFlags, roadPlot, roadWeeks, saidName, settledSaid, snapHeat, straightBefore, trendOf, trendStill, wantSaid, weekSaid, type StepFacts } from '../src/feud-road';
 import type { WeekReport } from '../src/report';
 
 const NAMES: Record<string, string> = { A: 'Wade', B: 'Barlow' };
@@ -233,6 +233,18 @@ describe('the gauge and the road', () => {
     const p = roadPlot({ weeks: [{ week: 51, heat: 1.05, from: 1 }], now: 52, stale: null, shows: [], date: null });
     expect(p.x(51)).toBeGreaterThan(0);
     expect(p.x(52)).toBeLessThanOrEqual(100);
+  });
+  it('a feud is new in its first week only: with no figure for last week, an older one says nothing', () => {
+    expect(trendStill(null, 0)).toBe('new');
+    expect(trendStill(null, 1)).toBe('new');
+    expect(trendStill(null, 3)).toBeNull();
+    expect(trendStill(1.5, 3)).toBe('holding');
+  });
+  it('a career begun before heat was kept week by week stands its faces at tonight\'s heat, and draws no past it never saw', () => {
+    const p = roadPlot({ weeks: [{ week: 9, heat: null, from: null }, { week: 10, heat: null, from: null }], now: 11, stale: 20, shows: [12], date: { week: 12, heat: 2 }, today: 1.9 });
+    expect(p.kept).toBe(false);
+    expect(p.points).toEqual([[9, 1.9], [10, 1.9]]);
+    expect(roadPlot({ weeks: [{ week: 9, heat: null, from: null }, { week: 10, heat: 1.5, from: 1.2 }], now: 11, stale: 20, shows: [12], date: null, today: 1.9 }).kept).toBe(true);
   });
   it('carries a week with no estimate on at the level beside it', () => {
     const p = roadPlot({ weeks: [{ week: 9, heat: null, from: null }, { week: 10, heat: 1.5, from: 1.2 }], now: 11, stale: 20, shows: [12], date: null });
