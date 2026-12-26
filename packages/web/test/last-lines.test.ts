@@ -249,6 +249,19 @@ describe('a week’s paper', () => {
       expect(other.items).toHaveLength(1);
     }
   });
+  it('picks another clipping when the front page has just told the same thing about the two of them', () => {
+    // Everything but the losing run has been read elsewhere, so that's the one that would run.
+    const read = new Map(CLIPPINGS.flatMap((_, k) => k + 1 === 7 ? [] : [[1001 + k, 1] as const]));
+    const clip = (led?: Told) => { const rep = finished(); lastLines(rep, past, before, result([blowoff]), { start: 1, read, ...(led ? { led } : {}) }); return rep.feudsEnded[0]!.clip; };
+    expect(clip()).toBe(7);
+    // "Cole ends it at twelve": how long he'd been losing has been told.
+    const told = clip({ n: 113, v: { a: 'Cole', b: 'Drake', n: 12 } });
+    expect(told).toBeDefined();
+    expect(told).not.toBe(7);
+    // The same story about somebody else, or another about these two, leaves it alone.
+    expect(clip({ n: 113, v: { a: 'Mack', b: 'Tully', n: 12 } })).toBe(7);
+    expect(clip({ n: 74, v: { a: 'Cole', b: 'Drake' } })).toBe(7);
+  });
   it('takes the place of the clipping about the premise, unless it has nothing to say', () => {
     const old = { id: 'premise-4-Cole|Drake', channel: 'sports_page', subjects: ['Cole', 'Drake'], masthead: '', headline: 'Old', body: 'Old.' } as never;
     const rep = finished();

@@ -118,6 +118,13 @@ const CLIP_REST = 26, NOTE_REST = 8;
 const CLIP_READ = 1000, NOTE_READ = 2000;
 /** The front page's own stories about a feud's end: the same paper doesn't tell one twice. */
 const LEADS = new Set([9, 10, 11, 12, 54, 55, 62, 63, 99, 100]);
+/** Its other stories about two people, and the clippings that would tell the same thing about them again: they were level, he'd never won a fair one, he'd been losing, how long it took. */
+const TELLS: readonly (readonly [stories: readonly number[], clippings: readonly number[]])[] = [
+  [[24, 25, 70, 71, 72, 130], [1, 9]], [[119, 120], [1, 2, 3]], [[121], [1, 2, 3, 8]], [[28], [3]], [[113, 114, 115], [7]], [[133, 175], [5, 6, 7]], [[22, 127, 128], [14]],
+  [[29, 74, 75, 141, 153], [13]], [[101, 102, 103], [18]], [[31, 81], [17, 18]], [[66, 79, 80, 82], [17]], [[116, 117, 122, 123, 124, 155], [19, 20]], [[76, 77, 78], [22]],
+  [[32, 33, 34, 43, 83, 95], [24, 25]],
+];
+const toldBy = (n: number): readonly number[] => TELLS.find(([stories]) => stories.includes(n))?.[1] ?? [];
 /** The lines a week's paper showed, for the browser to remember. */
 export const linesIn = (r: Pick<WeekReport, 'feudsEnded' | 'notes'>): number[] =>
   [...r.feudsEnded.flatMap((f) => f.clip ? [CLIP_READ + f.clip] : []), ...(r.notes ?? []).map((n) => NOTE_READ + n)];
@@ -145,10 +152,10 @@ export function lastLines(rep: WeekReport, earlier: readonly WeekReport[], befor
   for (const [i, { e, how }] of ends.entries()) {
     const [a, b] = e.participants as [string, string], key = pairKey(a, b), f = rep.feudsEnded[i], old = `premise-${week}-${key}`;
     if (!f) continue;
-    const led = o.led && LEADS.has(o.led.n) && [o.led.v.a, o.led.v.b].every((name) => name === nameIn(w, a) || name === nameIn(w, b));
+    const theirs = o.led && [o.led.v.a, o.led.v.b].every((name) => name === nameIn(w, a) || name === nameIn(w, b)) ? o.led.n : 0, led = LEADS.has(theirs), told = toldBy(theirs);
     const since = before.relationships.find((r) => r.key === key)?.program?.startWeek;
     const settled = ends.filter((y) => y.how === 'blowoff' && nightOf(rep, pairKey(y.e.participants[0]!, y.e.participants[1]!)) === nightOf(rep, key)).length;
-    const fits = led ? [] : clippingsFor(x, { a, b, how, ...(since !== undefined ? { since } : {}) }, settled), n = pickLine(fits.map((c) => c.n), clips, week, CLIP_REST, read, draw);
+    const fits = led ? [] : clippingsFor(x, { a, b, how, ...(since !== undefined ? { since } : {}) }, settled).filter((c) => !told.includes(c.n)), n = pickLine(fits.map((c) => c.n), clips, week, CLIP_REST, read, draw);
     if (n === null && !led) continue;
     rep.items = rep.items.filter((it) => it.id !== old);
     if (n === null) continue;

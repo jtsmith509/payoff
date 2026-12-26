@@ -6663,13 +6663,15 @@ mechanical, wooden, rote and formulaic."* Two parts of it still repeated: the cl
   waited longest runs. None comes back inside half a year, and no crowd note inside eight weeks.
 - **Under each crowd note is one plain line:** which towns warmed to him or cooled on him, and why. The note is the paper's color; the line is
   what a player can use. A note about a run gives the count itself, so the line under it doesn't say it again.
-- **The front page and a clipping don't tell the same story.** When the front page leads with how a feud ended, there's no clipping of it.
+- **The front page and a clipping don't tell the same story.** When the front page leads with how a feud ended, there's no clipping of it. When
+  it leads with something else about the two of them, that they were level at nine wins each, say, the clipping tells another thing. In
+  the careers below, both had told it 37 times.
 - **"Gets even" is two stories now.** It fit a man with fifteen wins as well as a man who had never won. 175, *{a} beats {b} at last*, is the
   first win over somebody he'd met eight times or more. It's the one line here that isn't Gemini's.
 - **A stalled feud's remark rests too.** It has two or three wordings for each kind of story. One the paper ran in the last eight weeks waits.
 - **The paper remembers across careers** (I534), and now for these lines too.
 - **Measured over eighteen promotions, 2,496 weeks.** Before, 1,856 of 3,174 crowd notes and 115 of 708 clippings had run in the eight weeks
-  before. Now none do. A second program recounted 15,779 facts in the printed lines, and in twelve Road years with them, from the
+  before. Now none do. A second program recounted 15,714 facts in the printed lines, and in twelve Road years with them, from the
   weekly results alone: none was wrong.
 - **Checks:** 2210–2213 (three feuds ending on one night, the plain line, four sizes in both themes, a second career), each seen failing on the
   build before. 687, 688, 692, 694 and 1583 read the new wording, and 2092 the longer memory. `last-lines.test.ts` has every condition with a
