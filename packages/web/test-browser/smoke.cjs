@@ -39409,7 +39409,11 @@ async function webkitOffice(browser) {
       await taps.nth(index).tap();
       sizes.push(await page.$$eval('.compare-heads b', els => els.length));
     }
-    check(sizes.join() === '0,2,3,2' && !await page.raw.$('dialog[open]') && !!await page.raw.$('.pr-line .roster-grade') && !errors.length,
+    const jump = ctx.pages()[0].locator('.compare-jump');
+    await page.$eval('#roster-board-body', el => el.scrollIntoView({ block: 'start' }));
+    const atTop = await jump.count() && await jump.evaluate(b => b.getBoundingClientRect().top === 0);
+    if (atTop) await jump.tap();
+    check(atTop && await page.raw.$('#roster-overview-title:focus') && sizes.join() === '0,2,3,2' && !await page.raw.$('dialog[open]') && !!await page.raw.$('.pr-line .roster-grade') && !errors.length,
       '2055. Touch compares two or three in place ' + sizes);
     await ctx.close();
   }

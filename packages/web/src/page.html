@@ -1514,6 +1514,9 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   #roster-board:has(.outlook) tr > :nth-child(3):not(.drawing-power) { grid-column: 1 / -1; text-align: left; }
   #roster-board:has(.outlook) .tw-cell { flex-wrap: wrap !important; }
 }
+@media (min-width: 1000px) and (max-width: 1100px) {
+  #talent-screen .talent[data-view=scouting] .sim-table :is(th,td) { padding-inline: 4px; }
+}
 @media (min-width: 1420px) {
   .talent-split:has(.deal-year) { grid-template-columns: minmax(0,1fr) 372px; }
 }
@@ -1541,6 +1544,10 @@ aside.talent-side:has(.roster-overview) { background: none; border: 0; padding: 
 #roster-overview-title { scroll-margin-top: calc(var(--top-h,60px) + 14px); }
 .compare-jump { position: sticky; top: var(--top-h,60px); min-height: 44px; z-index: 2; width: 100%; margin-bottom: 6px; }
 #compare-clear { min-height: 44px; }
+@media (max-width: 760px) {
+  .compare-jump { top: 0; }
+  #roster-overview-title { scroll-margin-top: 12px; }
+}
 @media (min-width: 1000px) and (pointer: fine) {
   .talent[data-view=booking] #roster-board .roster-tick { height: 36px; }
   #roster-board:has(.outlook) .name { font-size: 15px; font-weight: 700; }

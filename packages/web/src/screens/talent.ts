@@ -274,7 +274,8 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
 export function keepRosterFocus(el: HTMLElement): void {
   const bar = document.getElementById('roster-bar');
   if (bar?.contains(el) || el.closest('dialog')) return;
-  const top = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const jump = el.closest('#roster-board') && document.querySelector('.compare-jump');
+  const top = Math.max(0, jump?.getBoundingClientRect().bottom ?? document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0);
   const bottom = bar?.getBoundingClientRect().top ?? document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight;
   let r = el.getBoundingClientRect();
   if (el.matches('.pay-open') && window.matchMedia('(max-width: 640px)').matches) {
