@@ -525,20 +525,6 @@ Measured on 774 pairs from twelve territories, a plain main event in the middle 
 
 **Second half: make it matter.** Give short and long matches something of their own, so the best rating isn't the only answer. A quick win could make a new star look dangerous and leave him fresh. A long one could warm a feud more and leave both men tired for Saturday. Each needs measuring first, so that no one length always wins.
 
-### 182. The heads look pasted on (raised 2026-12-24)
-
-**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The quick step (D249) shipped in Version 373 (I507) on 2026-12-25: two large portraits facing each other in place of the drawing. The proper step, repainting the drawings, is [Q119](queue/Q119-necks-and-strain.md). Its trial, the lock-up's necks and sixteen straining faces, has the owner's yes (2026-12-25): "I'm happy with the sixteen trial faces." Codex painted the rest on 2026-12-25. Being put in the game as Version 402 (I536, checks 2110–2119): the man in trouble or beaten strains, the man on top keeps his own face.
-
-**What's wrong,** from the owner's picture and the bare drawing:
-
-- Every body in the lock-up is painted with its own cut neck. The head sits forward of it, so the end of a second neck shows behind Varga's ear and behind Flynn's.
-- The heads are the wrestlers' portraits redrawn in ink. Flynn smiles and Varga looks past the referee, while their arms are straining.
-- The drawing was approved at 200 and 480 px wide. This page shows it at about 865, where every join shows.
-
-**Quick step:** take the lock-up off this page. Put the two portraits in its place, large and facing each other over the hall, as the booking page does. The owner likes those faces, and the four matches below already use them.
-
-**Proper step:** repaint the necks of the wide drawings so a head covers the whole joint, move the heads back onto them, and draw a second, straining face for each wrestler to use in holds. Check them at the size each page shows them. The lock-up is used in the opening show and on big Saturdays too, so this fixes all three. It follows 126 and 173.
-
 ### 183. Choose who talks (raised 2026-12-24)
 
 **Status:** the owner: "We need to make sure we have user selection of promos performers on the to do list." Ready to design with the promo card (75's editor is the base).
@@ -812,22 +798,6 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 - **Announcements:** the advertisement in the Courier, a title match called as one, a telegram from a visiting star, a *Change of bill* slip when somebody can't appear.
 - **Not the same as the Card tab.** That page (200, Version 394) is where you change the card. This is where you see what you've made before you run it.
 - **Keep:** *Approve & Run* as the one main button, *Change the card*, *Undo*, Saturday and the road apart, every figure from a forecast the game already makes, and nothing hidden from Champion showing on it. Reads at 320 px. It reuses the printed pieces the game has, so the page barely grows.
-
-### 234. The show opens in another style (raised 2026-12-25)
-
-**Status:** being built as Version 403 (I537, checks 2120–2129), with Version 402. The owner, on the hall before the first bell: *"The painting here doesn't seem to be the correct style."*
-
-The empty hall was redrawn in ink on 23 December (I421), but the people laid over it are still the flat, faceless cut-outs of 12 December. The file is 800 × 360 and the show stretches it about three times, so it's soft. Its floor is mustard, while every match after it has a navy house and a cream mat. The white dots are meant to be camera flashes.
-
-**The fix needs no new painting.** The match drawings already have the same hall drawn empty, with a full house, a thin house, the front rows on their feet and the ropes. The show opens on that: the same ink, size and light as the first match. A thin night looks thin and a sellout stands up.
-
-Home's big-night panel and Load Game keep the older painting behind their words, where it's dim and small. A wider view of the same hall would be a painting job, if the owner wants one.
-
-### 235. The referee looks like he's from another picture (raised 2026-12-25)
-
-**Status:** being built in Version 402 (I536), with the faces and necks (182). The owner, on the picture in the Courier: *"The wrestler and the referee look very different, espeically in terms of sheen and skin tone."*
-
-The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.
 
 ### 236. Reject a raise, or counter it (raised 2026-12-25)
 
@@ -3686,6 +3656,20 @@ Measured on the new page in a window the size of the owner's (1373 × 771):
 
 **A tester, after eight seasons** (2026-12-24): "Important features are buried beneath expandable menus, and booking a single match sometimes involves considerably more scrolling than necessary."
 
+### 182. The heads look pasted on (raised 2026-12-24)
+
+**Shipped:** in Version 402 (I536), on 2026-12-25.
+
+**What's wrong,** from the owner's picture and the bare drawing:
+
+- Every body in the lock-up is painted with its own cut neck. The head sits forward of it, so the end of a second neck shows behind Varga's ear and behind Flynn's.
+- The heads are the wrestlers' portraits redrawn in ink. Flynn smiles and Varga looks past the referee, while their arms are straining.
+- The drawing was approved at 200 and 480 px wide. This page shows it at about 865, where every join shows.
+
+**Quick step:** take the lock-up off this page. Put the two portraits in its place, large and facing each other over the hall, as the booking page does. The owner likes those faces, and the four matches below already use them.
+
+**Proper step:** repaint the necks of the wide drawings so a head covers the whole joint, move the heads back onto them, and draw a second, straining face for each wrestler to use in holds. Check them at the size each page shows them. The lock-up is used in the opening show and on big Saturdays too, so this fixes all three. It follows 126 and 173.
+
 ### 184. The halls' signs look stuck on (raised 2026-12-24)
 
 **Shipped:** in Version 371 (I504), on 2026-12-24.
@@ -4030,3 +4014,19 @@ The owner: *"What about recording radio or TV voices to include as sounds? I kno
 - **Through a small speaker.** The recordings come in clean and the game's copies get the narrow sound of a 1952 set.
 - **The words are on the screen too,** in one short line, for anybody playing with the sound off. The radio goes quiet with Music and Channel 6 with Sound.
 - **For now.** They're recorded again with the announcer (229) in January, in voices that will still be there.
+
+### 234. The show opens in another style (raised 2026-12-25)
+
+**Shipped:** in Version 403 (I537), on 2026-12-25.
+
+The empty hall was redrawn in ink on 23 December (I421), but the people laid over it are still the flat, faceless cut-outs of 12 December. The file is 800 × 360 and the show stretches it about three times, so it's soft. Its floor is mustard, while every match after it has a navy house and a cream mat. The white dots are meant to be camera flashes.
+
+**The fix needs no new painting.** The match drawings already have the same hall drawn empty, with a full house, a thin house, the front rows on their feet and the ropes. The show opens on that: the same ink, size and light as the first match. A thin night looks thin and a sellout stands up.
+
+Home's big-night panel and Load Game keep the older painting behind their words, where it's dim and small. A wider view of the same hall would be a painting job, if the owner wants one.
+
+### 235. The referee looks like he's from another picture (raised 2026-12-25)
+
+**Shipped:** in Version 402 (I536), on 2026-12-25.
+
+The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.

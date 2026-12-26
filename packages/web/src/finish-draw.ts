@@ -47,13 +47,16 @@ export function tintPixels(grey: Uint8ClampedArray, colour: string): Uint8Clampe
   return out;
 }
 
-/** The grey the art paints a body's main flat skin in (measured over its 267 skin layers). Lighter greys are highlights. */
-const BODY_PLANE = 208;
+/** The grey every body's flat skin is brought to when the art is prepared (`evenGrey`), so the wrestler's colour lands there. */
+export const BODY_PLANE = 208;
+/** How strongly a highlight leans toward the paper: enough to stand beside the referee's (I536). `SHEEN_GAP` is the distance from the commonest skin to the paper: a darker one is farther away, and leans by the same amount of light. */
+const BODY_SHEEN = 2.4, SHEEN_GAP = 65;
 
 /** A body's skin layer in the wrestler's colour: the main flat tone becomes that colour exactly, and anything lighter leans toward the paper. */
 export function tintSkin(grey: Uint8ClampedArray, colour: string): Uint8ClampedArray {
-  const skin = hex(colour);
-  const ramp = Array.from({ length: 256 }, (_, v) => v <= BODY_PLANE ? skin.map((c) => (c * v) / BODY_PLANE) as RGB : mix(skin, STOCK, v / BODY_PLANE - 1));
+  const skin = hex(colour), light = ([r, g, b]: RGB) => 0.24 * r + 0.66 * g + 0.1 * b;
+  const sheen = BODY_SHEEN * Math.min(1, SHEEN_GAP / Math.max(1, light(STOCK) - light(skin)));
+  const ramp = Array.from({ length: 256 }, (_, v) => v <= BODY_PLANE ? skin.map((c) => (c * v) / BODY_PLANE) as RGB : mix(skin, STOCK, sheen * (v / BODY_PLANE - 1)));
   const out = new Uint8ClampedArray(grey.length);
   for (let i = 0; i < grey.length; i += 4) { out.set(ramp[grey[i] ?? 0]!, i); out[i + 3] = grey[i + 3] ?? 0; }
   return out;
@@ -65,10 +68,10 @@ export function isSkin(r: number, g: number, b: number): boolean {
   return r >= g && g >= b && c > 18 && c < 130 && (g - b) > c * 0.28 && (g - b) < c * 0.78;
 }
 
-/** A painted skin pixel moved from the head's own painted tone to the wrestler's colour: shading keeps its depth, and a highlight leans toward the paper. */
-function reskin(px: RGB, tone: RGB, skin: RGB): RGB {
+/** A painted skin pixel moved from the tone it was painted in to another colour: shading keeps its depth, and a highlight leans toward the paper, by `sheen` at the most. */
+export function litSkin(px: RGB, tone: RGB, skin: RGB, sheen = 0.42): RGB {
   const v = (0.24 * px[0] + 0.66 * px[1] + 0.1 * px[2]) / (0.24 * tone[0] + 0.66 * tone[1] + 0.1 * tone[2]);
-  if (v > 1) return mix(skin, STOCK, 0.42 * (v - 1) / (v - 0.2)); // eases off, so bright highlights keep their shape and never go white
+  if (v > 1) return mix(skin, STOCK, sheen * (v - 1) / (v - 0.2)); // eases off, so bright highlights keep their shape and never go white
   return px.map((c, k) => Math.min(skin[k]!, (c * skin[k]!) / tone[k]!)) as RGB;
 }
 
@@ -94,7 +97,7 @@ export function headPixel(rgb: [number, number, number], u: number, w: number, s
   // Some strips already have a warm rim light in the source. Keep the saturated reds and blues of the gear.
   const rim = r > g && g > b && g - b < 85 ? nape * sat((g - 90) / 65) : 0;
   const flesh = tone !== undefined && isSkin(r, g, b);
-  const q: RGB = flesh ? mix(reskin(rgb, hex(tone), sk), face, rim) : Math.max(r, g, b) - Math.min(r, g, b) > 45 ? mix(rgb, face, rim) : face;
+  const q: RGB = flesh ? mix(litSkin(rgb, hex(tone), sk), face, rim) : Math.max(r, g, b) - Math.min(r, g, b) > 45 ? mix(rgb, face, rim) : face;
   // An inked head brings its own shading, so it takes only a third of the ring's: any more and the face goes grey beside its body.
   const out = mix(q, INK, (tone === undefined ? 0.65 : 0.22) * shadeAmount(u, w, shade, light));
   return [Math.round(out[0]), Math.round(out[1]), Math.round(out[2])];

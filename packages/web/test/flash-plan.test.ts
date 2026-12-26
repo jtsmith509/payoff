@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { planFlash } from '../src/flash-plan';
+import { planFlash, planHall } from '../src/flash-plan';
 import type { FlashIndex } from '../src/flash-index';
 import type { DrawStep, Fighter, FinishIndex, Layer } from '../src/finish-plan';
 
@@ -129,7 +129,7 @@ describe('flash casting in ink', () => {
   it('picks the real participant’s view for each side, even for two uses of the same portrait', () => {
     for (const key of stems) {
       const pair = draw({ ...m1, head: key }, { ...m2, head: key }, () => false);
-      expect(pair.files.filter(f => f.startsWith('ink-'))).toEqual([ink[key]!.file]);
+      expect(pair.files.filter(f => f.startsWith('ink-'))).toEqual([ink[key]!.strain, ink[key]!.file]);
       expect(pair.heads).toEqual([]);
       const steps = heads2(pair.plan.steps);
       expect(steps.map(s => s.head.src)).toEqual([ink[key]!.src.b, ink[key]!.src.a]);
@@ -138,7 +138,7 @@ describe('flash casting in ink', () => {
   });
 
   it('only requires a painted head on the side whose ink is absent or unreadable', () => {
-    const failed = (file: string) => file === ink[m2.head]!.file;
+    const failed = (file: string) => [ink[m2.head]!.file, ink[m2.head]!.strain].includes(file);
     const p = draw(m1, m2, failed);
     expect(p.heads).toEqual([heads[m2.head]!.file]);
     expect(p.files).toContain(ink[m1.head]!.file);
@@ -146,7 +146,7 @@ describe('flash casting in ink', () => {
     expect(p.ink).toEqual([ink[m1.head]!.file]);
     const missing = ok(planFlash(flashes.frames.nearfall, m1, m2, heads, { ...o, ink: { [m1.head]: ink[m1.head]! } }));
     expect(missing.plan).toEqual(p.plan);
-    expect(heads2(draw(m2, m1, failed).plan.steps).map(s => s.head.file)).toEqual([ink[m1.head]!.file, heads[m2.head]!.file]);
+    expect(heads2(draw(m2, m1, failed).plan.steps).map(s => s.head.file)).toEqual([ink[m1.head]!.strain, heads[m2.head]!.file]);
   });
 
   it('leaves inserts headless and keeps every original turn on the wide frames', () => {
@@ -161,5 +161,43 @@ describe('flash casting in ink', () => {
       }
     }
     expect([...turns].sort((a, b) => a - b)).toEqual([-14, -5, 7, 8, 9, 10, 11, 13, 14, 16, 26, 30]);
+  });
+});
+
+describe('straining faces (I536)', () => {
+  const ink = flashes.heads!;
+  const faces = (id: keyof typeof flashes.frames, failed: (file: string) => boolean = () => false) => {
+    const p = ok(planFlash(flashes.frames[id], m1, m2, heads, { ...o, ink, failed }));
+    return Object.fromEntries(heads2(p.plan.steps).map((s) => [s.head.side ?? 'painted', s.head.file]));
+  };
+  const rest = (f: Fighter) => ink[f.head]!.file, strain = (f: Fighter) => ink[f.head]!.strain!;
+
+  it('both strain in the tie-up, and only the man in trouble in every other wide drawing', () => {
+    expect(faces('lockup')).toEqual({ a: strain(m1), b: strain(m2) });
+    for (const id of ['hold', 'nearfall', 'cheat', 'strike', 'comeback'] as const) expect(faces(id), id).toEqual({ a: rest(m1), b: strain(m2) });
+  });
+
+  it('loads what it draws, keeps the same marks, and gives way to the painted head when it can\'t be read', () => {
+    const p = ok(planFlash(flashes.frames.hold, m1, m2, heads, { ...o, ink }));
+    expect(p.files).toEqual(expect.arrayContaining([rest(m1), strain(m2)]));
+    expect(p.files).not.toContain(rest(m2));
+    expect(p.ink).toEqual(expect.arrayContaining([rest(m1), strain(m2)]));
+    const b = heads2(p.plan.steps).find((s) => s.head.side === 'b')!;
+    expect(b.head).toMatchObject({ src: ink[m2.head]!.src.b, chin: ink[m2.head]!.chin, crown: ink[m2.head]!.crown, skin: heads[m2.head]!.skin });
+    expect(faces('hold', (f) => f === strain(m2))).toEqual({ a: rest(m1), painted: heads[m2.head]!.file });
+    expect(faces('hold', (f) => f === rest(m2))).toEqual({ a: rest(m1), b: strain(m2) });
+  });
+});
+
+describe('the hall before the first bell (I537)', () => {
+  const f = flashes.frames.nearfall;
+  it('is the same drawn house as every match after it, empty ring and ropes, thin on a thin night', () => {
+    expect(planHall(f, 'light')).toEqual({ house: { id: 'hall', steps: [{ op: 'layer', layer: f.thin }, { op: 'layer', layer: f.ropes }] }, up: null, files: [f.base.file] });
+    expect(planHall(f, 'strong')).toEqual({ house: { id: 'hall', steps: [{ op: 'layer', layer: f.base }, { op: 'layer', layer: f.ropes }] }, up: null, files: [f.base.file] });
+  });
+  it('has a sold-out house on its feet, behind the ropes', () => {
+    const p = planHall(f, 'sellout');
+    expect(p.house).toEqual(planHall(f, 'strong').house);
+    expect(p.up).toEqual({ id: 'hall-up', steps: [{ op: 'layer', layer: f.react }, { op: 'layer', layer: f.ropes }] });
   });
 });
