@@ -89,6 +89,8 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   reviews?: YearReview[];
   /** The latest year whose review the player has seen. */
   lastReviewedYear?: number;
+  /** The page of a closed promotion's farewell. Earlier saves start at the paper. */
+  farewell?: number;
   /** A sandbox run's draft (D135 S2): the picks, and the pool they were drawn from. */
   drafted?: Drafted;
   /** Each wrestler's bouts on this run's cards, by ID, counted as weeks commit (D137; Codex R11): what the office has seen of him. */
@@ -804,7 +806,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
     const rules = rulesProblem(w);
     if (rules) throw new Error(rules);
     const sc = raw.scenario;
-    if (!isObj(sc) || !id.scenarioIds.includes(sc.id as string) || !isNum(sc.startCash) || !isNum(sc.endWeek) || !isNum(sc.startWeek)) throw new Error('the scenario is missing');
+    if (!isObj(sc) || !id.scenarioIds.includes(sc.id as string) || !isNum(sc.startCash) || !isNum(sc.endWeek) || !isNum(sc.startWeek) || (sc.moneyGate !== undefined && !(isNum(sc.moneyGate) && sc.moneyGate > 0))) throw new Error('the scenario is missing');
     checkRecords(w as unknown as World, sc.id as string);
     if (!isArr(raw.reports)) throw new Error('the saved weeks are missing');
     // Older weeks of a long run are stored packed (D135 S3): unpacked here, then checked like any other week.
@@ -875,6 +877,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       ...(isObj(raw.called) && raw.called.week === thisWeek && (raw.called.which === 'loop' || raw.called.which === 'big') && isStr(raw.called.id) ? { called: { week: thisWeek, which: raw.called.which as 'loop' | 'big', id: raw.called.id } } : {}),
       ...(isInt(raw.resultsDue) && (reports as WeekReport[]).some((r) => r.week === raw.resultsDue) ? { resultsDue: raw.resultsDue } : {}),
       ...(reviews?.length ? { reviews } : {}),
+      ...(raw.verdict && isInt(raw.farewell) && raw.farewell >= 0 && raw.farewell <= 4 ? { farewell: raw.farewell } : {}),
       // Only a year the save has closed can have been read (Codex R9).
       ...(isInt(raw.lastReviewedYear) && reviews?.some((x) => x.year === raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),
       ...(validDrafted(raw.drafted) ? { drafted: raw.drafted } : {}),

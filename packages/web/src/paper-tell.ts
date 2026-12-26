@@ -17,7 +17,7 @@ export function numberWords(n: number): string {
 }
 export const timesWords = (n: number): string => n === 1 ? 'once' : n === 2 ? 'twice' : `${numberWords(n)} times`;
 export function ordinal(n: number): string {
-  if (n >= 200) return `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+  if (n >= 200) return `${n.toLocaleString('en-US')}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
   return numberWords(n).replace(/[a-z]+$/, (last) => ORDER[last] ?? `${last.replace(/y$/, 'ie')}th`);
 }
 /** Quarter stars the way people say them, with the word or without it. */

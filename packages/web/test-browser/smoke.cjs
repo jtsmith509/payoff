@@ -1122,6 +1122,16 @@ async function allColumns(page) { if (await page.raw.$('#talent-view-all')) awai
 async function contractsView(page) { if (await page.raw.$('#talent-view-contracts')) await page.raw.click('#talent-view-contracts'); }
 /** Closes Talent's drawer or sheet when one is open (Version 227), as Escape does. */
 async function talentClose(page) { if (await page.raw.$('dialog#talent-sheet[open]')) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); } }
+// Release lives only in the wrestler's own panel (I530). A sheet must close before Review can open.
+async function releaseFromPanel(page, id) {
+  if (!await talentRow(page, id)) throw new Error('Missing roster row ' + id);
+  await page.raw.click('#talent-panel #release-' + id, { timeout: 5000 });
+  await talentClose(page);
+}
+async function rosterIds(page) {
+  return page.$$eval('#roster-board tr[data-id], #roster-board .phone-row', rows =>
+    rows.map(row => row.dataset.id || row.id.slice('roster-board-row-'.length)));
+}
 /** A roster choice reaches the Office only on Apply changes. */
 async function applyRoster(page) {
   await talentClose(page);
@@ -1644,6 +1654,22 @@ async function marketPosition(page, save) {
   await page.waitForSelector(save.resultsDue ? '#results-continue' : '#confirm-owner', { timeout: 60000 });
 }
 // Edit the expanded save. Editing the packed balance would exercise damage recovery instead of a fold.
+async function farewellRun(browser, step = 0) {
+  const run = await fresh(browser), { page } = run;
+  await scratchRun(page, { seed: 7, level: 'hard' });
+  const g = await saved(page);
+  g.world.promotion.cash = -50000000;
+  await marketPosition(page, g);
+  const r = page.raw;
+  for (let k = 0; k < 12 && !(await r.$('#promotion-close')); k++) {
+    if (await r.$('#results-continue')) await r.click('#results-continue');
+    else await page.click('#delegate-run');
+    await r.waitForSelector('#confirm-owner, #results-continue, #plan-ask, #promotion-close', { timeout: 60000 });
+    if (await r.$('#plan-anyway')) await r.click('#plan-anyway');
+  }
+  if (step) await page.evaluate(i => document.querySelector('[data-farewell="' + i + '"]')?.click(), step);
+  return run;
+}
 async function failingPromotion(page) {
   await scratchRun(page);
   const s = await saved(page);
@@ -2814,6 +2840,7 @@ async function webkitOffice(browser) {
     const call = toggle ? await page.textContent('#' + toggle.replace('toggle', 'fold')) : '';
     check(/\d+ wk/.test(row) && /Ready now · Next show Dec\. 20/.test(row) && /The booker's call: Eligible for a payoff tonight at the Lamplight Classic/.test(call), `week 51, territory 24: Bob Zane vs Mikhail Sobolev is ready for this Saturday (${row.slice(0, 160)} | ${call.slice(0, 120)})`);
     await page.click('#tab-roster');
+    await allColumns(page); // The compact Booking view bills the ring name. All attributes keeps the legal name too.
     const roster = (await page.$$eval('#roster-board tbody tr', (els) => els.map((e) => e.textContent))).find((t) => /^The Grim Spectre/.test(t.trim())) ?? '';
     check(/Otis Jansen/.test(roster), `week 51, territory 24: the Roster bills The Grim Spectre and gives his real name (${roster.slice(0, 120)})`);
     await ctx.close();
@@ -5703,10 +5730,11 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#confirm-owner, .verdict, #plan-ask', { timeout: 60000 });
       if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
     }
-    const end = await page.textContent('.panel.desk').catch(() => '');
-    // A promotion's fold ends on its own close (Task 9): the fold month and a line for each closed year.
-    check(years.join() === '1953,1952' && /closed its doors in January 1954/.test(end) && /1953 · cash/.test(end) && /1952 · cash/.test(end) && !/1954 · cash/.test(end) && !!(await page.$('#close-new')) && errors.length === 0,
-      `the Books keep a line a year; a fold in a partial year ends the run on the promotion's close with the years before it (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
+    await page.raw.click('#fw-skip');
+    const end = await page.textContent('#promotion-close');
+    const kept = await page.$$eval('.fw-sheet tbody th', xs => xs.map(x => x.textContent));
+    check(years.join() === '1953,1952' && /closed its doors in January 1954/.test(end) && kept.join() === '1952,1953,1954' && !!(await page.$('#close-new')) && errors.length === 0,
+      'the Books keep both full years and the farewell adds the partial January to the sheet');
     await ctx.close();
   }
   // 49. D135 S4: the Version 245 draft. It opens on Booker's picks (14, the allowance spent); Clear leaves nothing to start with; the
@@ -6002,8 +6030,9 @@ async function webkitOffice(browser) {
       if (await page.$('#results-continue')) await page.click('#results-continue'); else if (await page.$('#review-continue')) await page.click('#review-continue');
       await page.waitForSelector('#promotion-close, #results-continue, #review-continue', { timeout: 60000 });
     }
+    await page.raw.click('#fw-skip');
     const end = (await page.textContent('#app')).replace(/\s+/g, ' ');
-    check(ends.length > 1 && ends.slice(0, -1).every((t) => /^The week \d+ next year big show/.test(t)) && /Lamplight Classic \(Dec\. \d+\)/.test(ends.at(-1)) && next.every((t) => /Jan\.|Feb\./.test(t)) && !strip && /closed its doors in December 1952/.test(end) && /1952 · cash/.test(end) && !/1953 · cash/.test(end) && errors.length === 0,
+    check(ends.length > 1 && ends.slice(0, -1).every((t) => /^The week \d+ next year big show/.test(t)) && /Lamplight Classic \(Dec\. \d+\)/.test(ends.at(-1)) && next.every((t) => /Jan\.|Feb\./.test(t)) && !strip && /closed its doors in December 1952/.test(end) && await page.$$eval('.fw-sheet tbody th', xs => xs.map(x => x.textContent).join()) === '1952' && errors.length === 0,
       `in week 52 the Feuds count toward next year's Classic and say so, December's strip closed; a fold that week reads the year's review, then the close with that year's line (${ends.slice(0, 2).join(' / ')} … ${ends.at(-1)}; ${next.join(', ')})`);
     await ctx.close();
   }
@@ -7666,7 +7695,7 @@ async function webkitOffice(browser) {
     const sc = (await saved(page)).scenario;
     await page.click('#tab-roster');
     const heads = await page.$$eval('#roster-board th', (ths) => ths.map((t) => t.textContent.trim()));
-    const styles = await page.$$eval('#roster-board .style-cell', (xs) => xs.map((x) => x.textContent));
+    const styles = await page.$$eval('#roster-board td.roster-style', (xs) => xs.map((x) => x.textContent));
     const card = async (sel) => {
       await page.click(sel);
       await page.waitForSelector('#file-dialog[open]');
@@ -7683,7 +7712,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-roster');
     const again = await card(`#roster-board button.name[data-wrestler="${sc.specialist}"]`);
-    check(heads.includes('Style') && styles.length > 8 && styles.every((x) => /^(Technical|Brawler|Power|Aerial|All-rounder)( · Giant)?$/.test(x))
+    check(heads.includes('Style') && styles.length > 8 && styles.every((x) => /^(Technical|Brawler|Power|Aerial|All-rounder)( · Giant)?, (face|heel)$/.test(x))
       && talker.label === 'PQW · Talent File' && /^(Technical|Brawler|Power|Aerial|All-rounder) · (Giant|Heavyweight|Light Heavyweight)Talker$/.test(talker.style) && talker.role === 'Talker'
       && /^[A-Z][^·]+ · \d′\d+″ · \d{3} lb$/.test(talker.billing) && /Port Quinlan/.test(talker.program) && talker.file
       && spectre && /^Parts Unknown · /.test(spectre.billing) && spectre.role === null && JSON.stringify(again) === JSON.stringify(talker) && errors.length === 0,
@@ -10761,7 +10790,7 @@ async function webkitOffice(browser) {
       const s = await saved(page);
       check(/The Television Bids/.test(entry) && /12 weeks/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
         && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && /Port Adair not reached/.test(office.market[0]) && /Port Adair, \w+: its Saturday can be booked once you sign/.test(office.market[1]) && /Port Adair not reached/.test(office.market[2]) && office.prio === 'bids'
-        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Net at least \$26,500 including the net from guaranteed future weeks/.test(office.money)
+        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house) && /Net at least \$25,500 including the net from guaranteed future weeks/.test(office.money)
         && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
         && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)
         && weeks.length > 0 && /Port Adair|never run/.test(mhelp)
@@ -10826,7 +10855,7 @@ async function webkitOffice(browser) {
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
         && /Keystone/.test(books) && /guaranteed/.test(books) && tvRows.length >= 2 && /^aired$/i.test(tvRows[0]) && tvRows.slice(1).every((r) => (r.match(/ vs /g) ?? []).length === 2)
         && narrow.page <= 390 && narrow.report <= 390 && narrow.amounts
-        && /^You won (The deal netted \$[\d,.]+ including guarantees|.+ caught on in \d+ towns outside Port Quinlan|Port Adair drew [\d,]+)\.$/.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$26,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
+        && /^You won (The deal netted \$[\d,.]+ including guarantees|.+ caught on in \d+ towns outside Port Quinlan|Port Adair drew [\d,]+)\.$/.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$25,500 wanted/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the bids panel on This week and its listings clipping; the Books' deal line and both of each hour's bouts; the finale with the accountant's report (fitting a phone) and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, tvRows, end, narrow, errors })})`);
       await ctx.close();
     }
@@ -10835,11 +10864,10 @@ async function webkitOffice(browser) {
   // route, each is played through the page to its finale. Money: the Meridian network's half-hour, no new market, the
   // booker's picks on the air. A face: the Keystone hour with the office's prospect (the camera's favourite among the
   // bottom third by Star Power) talking every week and his bout as the hour's second. Port Adair: the network with its
-  // Saturday in week 50, the loop card's main event and its biggest star on the air. The money ending's bar is $26,500
-  // under the promo ends every new game has (D218; $26,000 under the feud rules alone, D209; $28,000 before).
+  // Saturday in week 50, the loop card's main event and its biggest star on the air. Money also needs the extra Classic gate (I533).
   {
     const ROUTES = [
-      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$26,500 or more/, not: [/45% recognition in 3 towns/, /A Saturday in Port Adair/] },
+      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$25,500 or more/, not: [/45% recognition in 3 towns/, /A Saturday in Port Adair/] },
       { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /45% recognition in 3 towns/, not: [/A Saturday in Port Adair/] },
       { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,300/, not: [/45% recognition in 3 towns/] },
     ];
@@ -12328,7 +12356,11 @@ async function webkitOffice(browser) {
     const away = Object.entries(s.world.wrestlers).filter(([, x]) => x.status === 'away').map(([id]) => id);
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
-    const roster = await viewText(page, 'roster');
+    const awayStatus = async () => {
+      await page.click('#tab-roster');
+      return await talentRow(page, away[0]) ? page.textContent('#talent-panel .tp-facts') : '';
+    };
+    const roster = await awayStatus();
     await toWeek(page);
     const s2 = await saved(page);
     const backIn = async (weeks) => {
@@ -12339,7 +12371,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     };
     await backIn(1);
-    const soon = await viewText(page, 'roster');
+    const soon = await awayStatus();
     await backIn(0);
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#confirm-owner');
@@ -15415,9 +15447,10 @@ async function webkitOffice(browser) {
     await toggle();
     await slide('reduced');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    // The heat changes on the Feuds tab, and the calls' stamps.
+    // The heat changes on the Feuds tab's table, and the calls' stamps.
     await R.click('#tab-feuds');
     await R.waitForSelector('#view-feuds', { timeout: 10000 }).catch(() => {});
+    await page.feudsTable();
     const marks = await page.evaluate(() => [...document.querySelectorAll('#view-feuds .bar-cell > .good, #view-feuds .bar-cell > .bad')].map((e) => e.textContent.trim()));
     await ctx.close();
     const still = (m) => !!m && (m.name === 'none' || m.anim === '0s') && /^0s(, 0s)*$/.test(m.trans);
@@ -18143,7 +18176,7 @@ async function webkitOffice(browser) {
     check(ok1 && ok2 && out.errors.length === 0,
       `the booker's main event is his call: his called pair is the booker's pairing ${ok1}, his winner marked on it ${ok2} (${JSON.stringify(out)})`);
   }
-  // 263. Talent's views and panel (audit pass 3): Talent opens on the Booking view (Style and Star Power, no Ring);
+  // 263. Talent's views and panel (audit pass 3): Talent opens on the Booking view (Style, Drawing Power and the three grades);
   // Scouting (Ring, Talk, Look, Potential) is remembered across a reload; Arrow, End and Home move along the views;
   // Underpaid switches to Contracts; no turn or release buttons in the table; a row opens the panel beside it with the
   // name, side, Turn, Open file and Start a feud (or why not); Escape returns focus to the row; Open file opens the Talent File; and a free agent's
@@ -18181,7 +18214,7 @@ async function webkitOffice(browser) {
       out.underpaid = await sel();
       await page.raw.click('#roster-board-chip-short');
     }
-    out.rowButtons = await page.evaluate(() => !document.querySelector('#roster-board-body button[id^="turn-"]') && !!document.querySelector('#roster-board-body [id^="row-release-"]'));
+    out.rowButtons = await page.evaluate(() => !document.querySelector('#roster-board-body button[id^="turn-"]') && !document.querySelector('#roster-board-body [id^="row-release-"]'));
     const id = await page.evaluate(() => document.querySelector('#roster-board-body tr[data-id]')?.dataset.id ?? null);
     out.id = id;
     if (id) {
@@ -18215,7 +18248,7 @@ async function webkitOffice(browser) {
     }
     out.errors = errors;
     await ctx.close();
-    const ok1 = out.open.sel === 'talent-view-booking' && out.open.cols.includes('style') && out.open.cols.includes('star') && !out.open.cols.includes('ring');
+    const ok1 = out.open.sel === 'talent-view-booking' && out.open.cols.includes('style') && out.open.cols.includes('star') && ['ring', 'talk', 'look'].every(k => out.open.cols.includes(k));
     const ok2 = out.scouting.sel === 'talent-view-scouting' && ['ring', 'talk', 'look', 'pot'].every((k) => out.scouting.cols.includes(k)) && out.reloaded === 'talent-view-scouting';
     const ok3 = JSON.stringify(out.keys) === JSON.stringify([['talent-view-contracts', 'talent-view-contracts'], ['talent-view-all', 'talent-view-all'], ['talent-view-booking', 'talent-view-booking']]);
     const ok4 = out.underpaid === 'talent-view-contracts' && out.rowButtons;
@@ -18223,7 +18256,7 @@ async function webkitOffice(browser) {
       && out.escFocus[0] === 'TR' && out.escFocus[1] === out.id && out.file === true;
     const ok6 = out.sign === true;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && out.errors.length === 0,
-      `Talent's views and panel: Booking first ${ok1}, Scouting remembered ${ok2}, keys ${ok3}, Underpaid to Contracts and Release on the row ${ok4}, the panel ${ok5}, Sign on a free agent ${ok6} (${JSON.stringify(out)})`);
+      `Talent's views and panel: Booking first ${ok1}, Scouting remembered ${ok2}, keys ${ok3}, Underpaid to Contracts and no Release on the row ${ok4}, the panel ${ok5}, Sign on a free agent ${ok6} (${JSON.stringify(out)})`);
   }
   // 264. Talent on a phone (audit pass 3): the rows keep the phone layout with no ⋯; a tap opens the wrestler's sheet with
   // the actions; Close shuts it with focus back on the row; and at 360 px nothing scrolls sideways.
@@ -18845,7 +18878,7 @@ async function webkitOffice(browser) {
     await ctx.close();
     const picked = out.picked.title === 'The Weasel' && out.picked.live.length > 0;
     const hidden = out.hidden.title !== 'The Weasel' && out.hidden.live.length === 0 && /No wrestlers match/.test(out.none.note) && out.none.clear;
-    const cleared = out.cleared.rows > 1 && out.cleared.focus === 'roster-board-search' && out.cleared.q === '' && out.cleared.title === 'Select a wrestler.';
+    const cleared = out.cleared.rows > 1 && out.cleared.focus === 'roster-board-search' && out.cleared.q === '' && out.cleared.title === 'The shape of it';
     const rest = out.filtered.title !== 'The Weasel' && out.filtered.live.length === 0 && out.sorted.title === 'The Weasel' && out.legal && out.free.title !== 'The Weasel' && out.free.live.length === 0;
     check(!!id && picked && hidden && cleared && rest && out.errors.length === 0,
       `roster actions follow the visible selection: picked ${picked}, hidden by a search ${hidden}, Clear filters ${cleared}, filter, sort, legal name and Free agents ${rest} (${JSON.stringify({ id, side, ...out })})`);
@@ -20751,10 +20784,138 @@ async function webkitOffice(browser) {
     check(g.world.promotion?.title?.name === 'Heavyweight Championship' && g.world.promotion.title.crowning === 8 && g.world.promotion.title.holder === null && errors.length === 0,
       `Delegate at Week 2 accepts the office's proposal: the belt, crowned at Week 8 (${JSON.stringify({ title: g.world.promotion?.title, week: g.world.week, errors })})`);
   }
+  // 1400. The last Courier opens on the closing date and has three records even on Champion.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    const lead = await page.evaluate(() => [document.querySelector('.fw-paper h2')?.innerText, document.querySelector('#close-date')?.innerText, document.querySelectorAll('.fw-side button').length]);
+    check(lead[0] && /1952/.test(lead[1]) && lead[2] === 3 && !errors.length, '1400. The last paper has a headline, the closing date and three records on Champion');
+    await ctx.close();
+  }
+
+  // 1401. All the facts on the front page have a way back from their source.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    const links = page.locator('.fw-paper button');
+    const n = await links.count();
+    let returned = 0;
+    for (let i = 0; i < n; i++) {
+      await links.nth(i).click();
+      if (await page.locator('#promotion-close dialog[open]').count()) {
+        await page.keyboard.press('Escape');
+        if (await links.nth(i).evaluate(b => b === document.activeElement)) returned++;
+      }
+    }
+    check(n >= 4 && returned === n && !errors.length, '1401. Each Courier record opens and Escape returns to its link');
+    await ctx.close();
+  }
+
+  // 1402. Even a single week leaves a picture, with seven empty places.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 1);
+    check(await page.locator('.fw-frame').count() === 1 && await page.locator('.fw-nail').count() === 7 && !errors.length, '1402. A short promotion leaves one picture and seven nails');
+    await ctx.close();
+  }
+
+  // 1403. Keyboard from a year to the actual bill and back.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 1);
+    const frame = page.locator('.fw-frame').first();
+    if (await frame.count()) {
+      await frame.press('Enter');
+      await page.locator('#fw-bill').press('Enter');
+    }
+    const bill = await page.locator('#promotion-close dialog[open]').allTextContents();
+    await page.keyboard.press('Escape');
+    check(/1952/.test(bill.join()) && /minutes?/.test(bill.join()) && await page.evaluate(() => document.activeElement.matches('.fw-frame')) && !errors.length, '1403. A frame opens the dated card and hands focus back');
+    await ctx.close();
+  }
+
+  // 1404. Six names lead, the booker speaks last.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 2);
+    const g = await saved(page);
+    const n = new Set(g.reports.flatMap(r => r.nights.flatMap(n => n.matches.flatMap(m => m.ids)))).size;
+    check(await page.locator('.fw-who').count() === 6 && await page.locator('.fw-who,.fw-mini').count() === n && await page.locator('.fw-crew > :last-child.fw-booker').count() && !errors.length, '1404. Everybody on the bills, followed by the booker');
+    await ctx.close();
+  }
+
+  // 1405. Reduced motion starts with the lights out.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => document.querySelector('[data-farewell="3"]')?.click());
+    check(await page.locator('.fw-sign.out').count() && !(await page.locator('.fw-sign i').count()) && !errors.length, '1405. With less motion the sign is dark from the start');
+    await ctx.close();
+  }
+
+  // 1406. A partial year belongs on the sheet, with the closing balance and both sides of the story.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    await page.evaluate(() => document.querySelector('#fw-skip')?.click());
+    const g = await saved(page), money = Math.round(Math.abs(g.reports.at(-1).cashAfter) / 100).toLocaleString('en-US');
+    const text = (await page.locator('.fw-sheet').allTextContents()).join();
+    check(text.includes('−$' + money) && text.includes('What did it') && text.includes('What was working') && await page.locator('.fw-sheet tbody tr:not(.fw-line)').count() === 1 && !errors.length, '1406. Skip reaches the partial year and explains the loss');
+    // A tablet's columns are narrow: a dollar figure never breaks across two lines.
+    await ctx.pages()[0].setViewportSize({ width: 820, height: 1180 });
+    await page.waitForTimeout(600);
+    const broken = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('.fw-sheet tbody tr:not(.fw-line) td')].slice(-2);
+      for (const c of cells) c.textContent = c.textContent.replace(/[\d,]+/, '1,015,266'); // as wide as a whole career's gate
+      return cells.map((c) => { const r = document.createRange(); r.selectNodeContents(c); return [c.checkVisibility(), new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size]; });
+    });
+    check(broken.length === 2 && broken.every(([drawn, rows]) => drawn && rows === 1), `1406. The sheet's dollar figures stay on one line at 820 px (${JSON.stringify(broken)})`);
+    await ctx.close();
+  }
+
+  // 1407. A reload midway and the player's next press.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 1);
+    await page.reload();
+    await continueRun(page);
+    await page.raw.waitForSelector('#promotion-close');
+    const step = await page.evaluate(() => document.querySelector('[aria-current="step"]')?.textContent);
+    if (step) await page.locator('#fw-next').press('Enter');
+    check(step === 'The wall' && await page.locator('.fw-booker').count() && !errors.length, '1407. Continue comes back to the wall, then Enter says goodbye');
+    await ctx.close();
+  }
+
+  // 1408. The narrowest page, every stop at Largest.
+  {
+    const { page, ctx, errors } = await farewellRun(browser);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => { document.documentElement.dataset.text = 'largest'; });
+    const fits = [];
+    for (let i = 0; i < 5; i++) {
+      const control = page.locator('[data-farewell="' + i + '"]');
+      if (!(await control.count())) break;
+      await control.press('Enter');
+      fits.push(await page.evaluate(() => {
+        const step = document.querySelector('#promotion-close [aria-current="step"]');
+        return step && parseFloat(getComputedStyle(step, '::before').width) > 0 && document.documentElement.scrollWidth <= window.innerWidth
+          && document.querySelector('#promotion-close').scrollWidth <= window.innerWidth;
+      }));
+    }
+    check(fits.length === 5 && fits.every(Boolean) && !errors.length, '1408. At 320 px the keyboard reaches all five steps without sideways scrolling');
+    await ctx.close();
+  }
+
+  // 1409. Keep the picture, print just the page.
+  {
+    const { page, ctx, errors } = await farewellRun(browser, 4);
+    let picture;
+    if (await page.locator('#fw-picture').count()) {
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.raw.click('#fw-picture')]);
+      picture = fs.readFileSync(await dl.path());
+    }
+    await page.emulateMedia({ media: 'print' });
+    check(picture?.toString('ascii', 1, 4) === 'PNG' && await page.isVisible('.fw-sheet') && !await page.isVisible('#close-new') && !errors.length, '1409. Save the keepsake as a PNG or print it without the controls');
+    await ctx.close();
+  }
+
   // 306. The close on January 1, 1960 (Promotion Mode release 1, Task 9). A promotion saved at Week 415 (the measured eight-year
   // fixture), imported through Load Game: Week 415 runs, then Run Week 416 leads to the results, the 1959 review (shown once,
   // its button reading On to the close) and the final screen: January 1, 1960, a line for each of eight years, the wins
-  // earned since the promotion began (one of two in the record), and Browse the archive, Export career, Start a new
+  // earned since the promotion began (one of two in the record), and Open the archive, Export the career, Start a new
   // promotion. No Week 417 and no Play ahead; nothing is granted. A reload offers Continue and lands on the same screen
   // without the review. Then a fold: an early promotion with its cash forced low closes with the fold title and the same buttons.
   {
@@ -20784,17 +20945,21 @@ async function webkitOffice(browser) {
     await R.click('#review-continue');
     await R.waitForSelector('#promotion-close', { timeout: 60000 });
     const closeState = () => R.evaluate(() => ({
-      title: document.getElementById('desk-title')?.textContent ?? '', date: document.getElementById('close-date')?.textContent ?? '',
-      years: [...document.querySelectorAll('#close-years li')].map((l) => l.textContent), earned: [...document.querySelectorAll('#close-earned li')].map((l) => l.textContent),
+      title: document.querySelector('.fw-sheet h2')?.textContent ?? '', date: document.querySelector('#close-earned summary')?.textContent ?? '',
+      years: [...document.querySelectorAll('.fw-sheet tbody tr:not(.fw-line)')].map(l => [...l.cells].map(c => c.textContent)), earned: [...document.querySelectorAll('#close-earned li')].map((l) => l.textContent),
       buttons: ['close-archive', 'close-export', 'close-new'].map((id) => document.getElementById(id)?.textContent ?? null),
       review: !!document.getElementById('year-review'), ahead: !!document.getElementById('play-ahead'), text: document.body.innerText }));
+    const date = await R.textContent('#close-date');
+    await R.click('#fw-next');
+    const frames = await page.locator('.fw-frame').count();
+    await R.click('#fw-skip');
     const fin = await closeState();
     const g1 = await saved(page);
     const wins1 = await R.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('payoff-wins')).wins).sort().join());
     check(wk416 === 416 && /^Review 1959/.test(next) && review.title === '1959 in review' && review.next === 'On to the close ▶' && !review.ahead
-      && fin.title === 'Port Quinlan Wrestling' && fin.date === 'January 1, 1960' && fin.years.length === 8 && fin.years[0].startsWith('1952 · ') && fin.years[7].startsWith('1959 · ')
-      && fin.years.every((y) => / · cash [−$]/.test(y) && / · the Classic: / .test(y) && / · champion /.test(y)) && fin.earned.length === 1 && /^The First Champion · won /.test(fin.earned[0])
-      && fin.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && !fin.review && !fin.ahead && !/Week 417|Play ahead/.test(fin.text)
+      && fin.title === 'Port Quinlan Wrestling' && fin.date === 'January 1, 1960' && fin.years.length === 8 && date === fin.date && frames === 8 && fin.years[0][0] === '1952' && fin.years[7][0] === '1959'
+      && fin.years.every((y, i) => y[4].includes('$') && y[1].includes(g1.reviews[i].classic.main.a) && y[2] === (g1.reviews[i].title?.holder ?? '—')) && fin.earned.length === 1 && /^The First Champion · won /.test(fin.earned[0])
+      && fin.buttons.join('|') === 'Open the archive|Export the career|Start a new promotion' && !fin.review && !fin.ahead && !/Week 417|Play ahead/.test(fin.text)
       && g1.world.week === 416 && g1.lastReviewedYear === 8 && g1.verdict?.finished === true && !g1.award && wins1 === 'first-champion,road' && errors.length === 0,
       `Week 416 leads to the 1959 review, then January 1, 1960 with eight year lines, the wins since it began and three buttons; no Week 417, no grant (${JSON.stringify({ wk416, next, review, fin: { ...fin, text: undefined }, wins1, errors })})`);
     // Reload: Continue offers the closed promotion, and the final screen comes back without the review.
@@ -20843,12 +21008,14 @@ async function webkitOffice(browser) {
       await FR.waitForSelector('#confirm-owner, #results-continue, #plan-ask, #promotion-close', { timeout: 60000 });
       if (await FR.$('#plan-anyway')) await FR.click('#plan-anyway');
     }
-    const folded = await FR.evaluate(() => ({ title: document.getElementById('desk-title')?.textContent ?? '', date: document.getElementById('close-date')?.textContent ?? '', years: document.getElementById('close-years')?.textContent ?? '',
+    const closingDate = await FR.evaluate(() => document.querySelector('#close-date')?.textContent);
+    await FR.click('#fw-skip');
+    const folded = await FR.evaluate(() => ({ title: document.querySelector('#close-earned p')?.textContent, years: [...document.querySelectorAll('.fw-sheet tbody th')].map(el => el.textContent),
       buttons: ['close-archive', 'close-export', 'close-new'].map((id) => document.getElementById(id)?.textContent ?? null), earned: document.getElementById('close-earned')?.textContent ?? '' }));
     const gf = await saved(f.page);
     await f.ctx.close();
-    check(/^.+ closed its doors in (January|February|March) 1952$/.test(folded.title) && / 1952$/.test(folded.date) && /No year closed/.test(folded.years) && /No wins earned since/.test(folded.earned)
-      && folded.buttons.join('|') === 'Browse the archive|Export career|Start a new promotion' && gf.world.status === 'folded' && !gf.award && f.errors.length === 0,
+    check(/^.+ closed its doors in (January|February|March) 1952$/.test(folded.title) && / 1952$/.test(closingDate) && folded.years.join() === '1952' && !gf.reviews?.length && /No wins earned since/.test(folded.earned)
+      && folded.buttons.join('|') === 'Open the archive|Export the career|Start a new promotion' && gf.world.status === 'folded' && !gf.award && f.errors.length === 0,
       `a folded promotion closes with its own title and the same three buttons (${JSON.stringify({ folded, errors: f.errors })})`);
   }
   // 307. A zero-win promotion, delegated for a year, never mentions a title (Promotion Mode release 1, acceptance 3). On two
@@ -21701,7 +21868,7 @@ async function webkitOffice(browser) {
         });
         if (!story.one || !story.fits || story.titles !== 2 || story.len !== [12, 12, 38, 8, 6, 12][index] + ' weeks' ||
           !story.rules.includes(index < 4 ? 'All three.' : index === 4 ? 'Any one in Week 28' : 'Required in Week 51') ||
-          (id === 'tv-bids' && !/full house[\s\S]+Also meet one target[\s\S]+\$26,500/.test(story.rules))) bad.push([id, width, story]);
+          (id === 'tv-bids' && !/full house[\s\S]+Also meet one target[\s\S]+\$25,500/.test(story.rules))) bad.push([id, width, story]);
       }
     }
     await ctx.close();
@@ -21866,7 +22033,7 @@ async function webkitOffice(browser) {
         'vacant-belt': /Week 17.*April 26/.test(home) && /end of the Week 21 show.*\$7,000.*500 Drawing Power/.test(text),
         'three-saturdays': /Week 25.*June 21/.test(home) && /Any one in Week 28.*July 12.*original price.*\$4,500.*10 Drawing Power since takeover.*3,000 or more.*2,400/.test(text),
         'tv-bids': /Week 41.*Oct\. 11/.test(home) && /Required in Week 51.*Dec\. 20/.test(text)
-          && text.includes('$' + (sc.classicLine / 100).toLocaleString('en-US')) && /full house.*Also meet one target.*\$26,500.*guaranteed.*45%.*three other towns.*1,300.*Port Adair/.test(text),
+          && text.includes('$' + (sc.classicLine / 100).toLocaleString('en-US')) && /full house.*Also meet one target.*\$25,500.*guaranteed.*45%.*three other towns.*1,300.*Port Adair/.test(text),
       };
       if (!wins[story] || (!['three-saturdays', 'tv-bids'].includes(story) && !text.includes('All three'))) bad.push([story, home, text]);
       for (const width of [1100, 430, 390, 320]) {
@@ -22335,7 +22502,7 @@ async function webkitOffice(browser) {
       await page.click('#talent-tab-roster');
       await page.fill('#roster-board-search', 'Radford');
       const roster = await page.evaluate(() => ['roster-board-count', 'talent-panel-summary', 'talent-panel-title'].map(k => document.getElementById(k)?.textContent));
-      if (roster[0] !== 'Showing 1 of 13' || roster[1] !== '8 faces · 5 heels · 12 booked' || (width > 1000 && roster[2] !== 'Select a wrestler.')) bad.push([width, roster]);
+      if (roster[0] !== 'Showing 1 of 13' || roster[1] !== '8 faces · 5 heels · 12 booked' || (width > 1000 && roster[2] !== 'The shape of it')) bad.push([width, roster]);
       await fit('roster');
       await page.click('#roster-board button.name');
       if (await page.raw.$('summary#file-potential')) await page.raw.click('#file-potential');
@@ -23830,14 +23997,14 @@ async function webkitOffice(browser) {
     check(!errors.length, `Contract memos run without page errors (${errors})`);
     await ctx.close();
   }
-  // 352. Sign and release from the rows. Undo a hidden pick, review both, then transfer once.
+  // 352. Sign from the row and release from the wrestler’s panel. Undo a hidden pick, review both, then transfer once.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#open-talent');
-    const sign = '[id^="row-sign-"]', release = '[id^="row-release-"]';
+    const sign = '[id^="row-sign-"]';
     const ready = !!(await page.raw.$(sign));
     check(ready, 'An eligible free agent has Sign right on the row');
     if (ready) {
@@ -23853,11 +24020,14 @@ async function webkitOffice(browser) {
       await page.raw.click('#free-agents-sort-name');
       check(await page.$$eval('[id^="row-sign-"]:enabled', bs => bs.length) === 1 && !await page.raw.$('#talent-sheet'), 'Another signing needs an explicit Undo, even after sorting');
       await page.raw.click('#talent-tab-roster');
-      const rid = await page.$eval(release, b => b.id.slice('row-release-'.length));
-      const row = '#row-release-' + rid;
-      await page.raw.click(row);
+      const [rid, other] = await rosterIds(page);
+      const row = '#release-' + rid;
+      await releaseFromPanel(page, rid);
+      await talentRow(page, other);
+      const held = !await page.raw.$('#release-' + other + ':enabled');
+      await talentRow(page, rid);
       const bar = await page.textContent('#roster-bar');
-      check(/Sign /.test(bar) && /Release /.test(bar) && await page.$$eval('[id^="row-release-"]:enabled', bs => bs.length) === 1, 'The review keeps both choices with one place for each');
+      check(/Sign /.test(bar) && /Release /.test(bar) && held && !!await page.raw.$(row + ':enabled'), 'The review keeps both choices with one place for each');
       await page.raw.click('#roster-review');
       const sheet = await page.textContent('#roster-sheet');
       check(/Sign /.test(sheet) && /Release /.test(sheet) && /a week/.test(sheet) && JSON.stringify((await saved(page)).draft) === JSON.stringify(prior), 'Review itemizes both moves without changing the Office draft');
@@ -23872,7 +24042,8 @@ async function webkitOffice(browser) {
       await page.raw.click('#confirm-owner');
       await page.click('#tab-roster');
       await page.raw.click('#talent-tab-roster');
-      check(!await page.raw.$('#row-release-' + id) && !await page.raw.$('#roster-review'), 'The new signing cannot also be released this week and unchanged choices need no review');
+      await talentRow(page, id);
+      check(!await page.raw.$('#release-' + id) && !await page.raw.$('#roster-review'), 'The new signing cannot also be released this week and unchanged choices need no review');
       await page.raw.click('#undo-release');
       await page.raw.click('#roster-review');
       check(/Withdraw release/.test(await page.textContent('#roster-sheet')), 'A release already in the Office can be withdrawn even with its row gone');
@@ -23896,7 +24067,7 @@ async function webkitOffice(browser) {
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
     await page.raw.click('#roster-board-chip-booked');
-    const pick = await page.evaluate(() => document.querySelector('[id^="row-release-"]')?.id);
+    const [pick] = await rosterIds(page);
     check(!!pick, 'A booked wrestler can be marked for release with the Office closed');
     if (pick) {
       for (const width of [320, 390, 430, 1280]) {
@@ -23904,7 +24075,7 @@ async function webkitOffice(browser) {
           await page.emulateMedia({ colorScheme });
           await page.setViewportSize({ width, height: 800 });
           await page.waitForTimeout(180);
-          await page.raw.click('#' + pick);
+          await releaseFromPanel(page, pick);
           await page.waitForTimeout(120);
           const fits = () => page.evaluate(() => {
             const box = document.querySelector('#roster-sheet[open]') ?? document.querySelector('#roster-bar');
@@ -23921,19 +24092,19 @@ async function webkitOffice(browser) {
           await page.waitForTimeout(100);
           const back = await page.evaluate(id => {
             const r = document.activeElement.getBoundingClientRect();
-            return document.activeElement.id === id && r.top >= 0 && r.bottom <= document.querySelector('#roster-bar').getBoundingClientRect().top;
+            return ['roster-board-row-' + id, 'release-' + id].includes(document.activeElement.id) && r.top >= 0 && r.bottom <= document.querySelector('#roster-bar').getBoundingClientRect().top;
           }, pick);
           check(barFits && sheetFits && /Loop|Saturday/.test(detail) && back, `Roster cost, affected booking and Back at ${width}px in ${colorScheme} (${barFits}, ${sheetFits}, ${back})`);
-          await page.raw.click('#' + pick);
+          await releaseFromPanel(page, pick);
         }
       }
       check(JSON.stringify((await saved(page)).answers) === JSON.stringify(before.answers), 'Review, Back and Undo never reopen the Office');
-      await page.raw.click('#' + pick);
+      await releaseFromPanel(page, pick);
       await page.raw.click('#roster-review');
       await page.raw.click('#roster-apply');
       await page.raw.waitForSelector('#confirm-owner');
       const applied = await saved(page);
-      check(!applied.answers.owner && applied.draft.value.release === pick.slice('row-release-'.length) && applied.draft.value.price === before.answers.owner.ticketPrice, 'Only Apply reopens the Office with the same admission price');
+      check(!applied.answers.owner && applied.draft.value.release === pick && applied.draft.value.price === before.answers.owner.ticketPrice, 'Only Apply reopens the Office with the same admission price');
       // The Office is a page (I524): Escape goes Home, as on every tab, and the Roster tab returns to the roster he came from.
       await page.keyboard.press('Escape');
       await page.waitForTimeout(120);
@@ -24015,8 +24186,8 @@ async function webkitOffice(browser) {
       const signs = await page.$$eval('[id^="row-sign-"]', rows => rows.slice(-2).map(b => b.id));
       for (const id of signs) await page.raw.click('#' + id);
       await page.raw.click('#talent-tab-roster');
-      const cuts = await page.$$eval('[id^="row-release-"]', rows => rows.slice(0, 2).map(b => b.id));
-      for (const id of cuts) await page.raw.click('#' + id);
+      const cuts = (await rosterIds(page)).slice(0, 2);
+      for (const id of cuts) await releaseFromPanel(page, id);
       await page.raw.click('#roster-review');
       const review = await page.textContent('#roster-sheet');
       check(/points/i.test(review) && /guarantees/i.test(review) && /gate/i.test(review) && (await page.$$eval('#roster-sheet [data-move]', rows => rows.length)) === 4, 'One review shows two signings, two releases and the payroll risk');
@@ -24035,7 +24206,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#approve-cards');
       const g = await saved(page), o = g.answers.owner;
       check([o.hire, ...o.extraHires].sort().join() === signs.map(s => s.slice(9)).sort().join() &&
-        [o.release, ...o.extraReleases].sort().join() === cuts.map(s => s.slice(12)).sort().join() && !errors.length, 'Both sets survive a reload and one Office confirmation');
+        [o.release, ...o.extraReleases].sort().join() === cuts.sort().join() && !errors.length, 'Both sets survive a reload and one Office confirmation');
       await page.click('#tab-roster');
       await page.raw.click('#talent-tab-roster');
       const listed = await page.evaluate(({ joined, left }) => {
@@ -24125,7 +24296,7 @@ async function webkitOffice(browser) {
     const [keep, lose] = (await saved(page)).build.loop.slots;
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    for (const id of lose.wrestlers) await page.raw.click('#row-release-' + id);
+    for (const id of lose.wrestlers) await releaseFromPanel(page, id);
     await page.raw.click('#roster-review');
     const text = await page.textContent('#roster-sheet');
     check(/Bookings to change/.test(text) && /Loop/.test(text) && /Jan\. 1/.test(text), 'A mid-card change dates the new roster and names the affected booking');
@@ -24151,8 +24322,8 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#recap');
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    const ids = await page.$$eval('[id^="row-release-"]', rows => rows.map(b => b.id));
-    for (const id of ids.slice(1)) await page.raw.click('#' + id);
+    const ids = await rosterIds(page);
+    for (const id of ids.slice(1)) await releaseFromPanel(page, id);
     const bar = await page.textContent('#roster-bar');
     check(/no match/i.test(bar) && !/Est\./.test(bar), 'With only one wrestler left, the sample gate gives way to a shortage warning');
     await page.raw.click('#roster-review');
@@ -24183,7 +24354,7 @@ async function webkitOffice(browser) {
     const drop = matches.find(m => m.id === a).wrestlers[0], keep = matches.find(m => m.id === b);
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    await page.raw.click('#row-release-' + drop);
+    await releaseFromPanel(page, drop);
     await page.raw.click('#roster-review');
     await page.raw.click('#roster-apply');
     await page.raw.waitForSelector('#confirm-owner');
@@ -24209,8 +24380,8 @@ async function webkitOffice(browser) {
     }
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    const ids = await page.$$eval('[id^="row-release-"]', rows => rows.map(b => b.id));
-    for (const id of ids.slice(1)) await page.raw.click('#' + id);
+    const ids = await rosterIds(page);
+    for (const id of ids.slice(1)) await releaseFromPanel(page, id);
     const apply = async () => {
       await page.raw.click('#roster-review');
       await page.raw.click('#roster-apply');
@@ -24310,8 +24481,8 @@ async function webkitOffice(browser) {
     const pair = prior.at(-1).wrestlers;
     await page.click('#tab-roster');
     await page.raw.click('#talent-tab-roster');
-    const cuts = await page.$$eval('[id^="row-release-"]', (rows, keep) => rows.map(b => b.id.slice(12)).filter(id => !keep.includes(id)).slice(8), pair);
-    for (const id of cuts) await page.raw.click('#row-release-' + id);
+    const cuts = (await rosterIds(page)).filter(id => !pair.includes(id)).slice(8);
+    for (const id of cuts) await releaseFromPanel(page, id);
     await page.raw.click('#roster-review');
     await page.raw.click('#roster-apply');
     await page.raw.waitForSelector('#confirm-owner');
@@ -24372,8 +24543,8 @@ async function webkitOffice(browser) {
       await page.raw.click('#free-agents-chip-open');
       check(!!added && added !== first && added === await row('proposed') && first === await row('current'), 'Filtering away a new signing keeps its effect separate from today’s roster');
       await page.raw.click('#talent-tab-roster');
-      const cut = await page.$$eval('[id^="row-release-"]', xs => xs[0].id);
-      await page.raw.click('#' + cut);
+      const [cut] = await rosterIds(page);
+      await releaseFromPanel(page, cut);
       const both = await row('proposed');
       await page.raw.click('#roster-review');
       check(!!both && both !== added && both === await row('proposed', '#roster-sheet'), 'The roster and review agree on the averages after a signing and release');
@@ -24507,6 +24678,8 @@ async function webkitOffice(browser) {
       if (await R.$('#plan-anyway')) await R.click('#plan-anyway');
     }
     const archive = async () => {
+      await R.waitForSelector('#promotion-close');
+      if (await R.$('#fw-skip')) await R.click('#fw-skip');
       await R.click('#close-archive');
       await R.click('#tab-roster');
       return page.evaluate(() => document.querySelector('#roster-profile')?.textContent ?? '');
@@ -25582,7 +25755,7 @@ async function webkitOffice(browser) {
     const signed = await file('#roster-board');
     check(before.life === signed.life && /Signed with the promotion/.test(signed.record) && /1952/.test(signed.record)
       && !/Signed with the promotion/.test(before.record), 'A real signing puts a date on the free agent’s file and keeps the background');
-    await r.click('#row-release-' + id, { timeout: 5000 });
+    await releaseFromPanel(page, id);
     await applyRoster(page);
     await r.click('#confirm-owner');
     await finishWeek(page);
@@ -26400,8 +26573,19 @@ async function webkitOffice(browser) {
       return route.fulfill({ status: 404 });
     });
     const quiet = await blocked.newPage();
-    await quiet.addInitScript(() => { window.__soundLog = []; });
+    await quiet.addInitScript(() => {
+      window.__soundLog = [];
+      // The opening falls back to the hall if pressed before the armory decodes.
+      // Observe its own preload. Network idle alone does not mean a painting is ready.
+      const decode = window.HTMLImageElement.prototype.decode;
+      window.HTMLImageElement.prototype.decode = function () {
+        const ready = decode.call(this);
+        if (this.src.includes('/intro/armory-')) ready.then(() => { window.__armoryReady = true; }, () => {});
+        return ready;
+      };
+    });
     await quiet.goto(PAGE, { waitUntil: 'networkidle' });
+    await quiet.waitForFunction(() => window.__armoryReady);
     await quiet.keyboard.press('Enter');
     const armory = await quiet.locator('.intro-shot[data-beat="armory"]').count();
     await quiet.waitForSelector('.intro-shot[data-beat="hall"]');
@@ -32175,8 +32359,8 @@ async function webkitOffice(browser) {
     const sign = await page.$eval('[id^=row-sign-]', b => b.id.slice(9));
     await page.raw.click('#row-sign-' + sign);
     await page.raw.click('#talent-tab-roster');
-    const cut = await page.$eval('[id^=row-release-]', b => b.id.slice(12));
-    await page.raw.click('#row-release-' + cut);
+    const [cut] = await rosterIds(page);
+    await releaseFromPanel(page, cut);
     await applyRoster(page);
     await page.click('#confirm-owner');
     await page.waitForSelector('#call-lock, #approve-run');
@@ -34037,7 +34221,8 @@ async function webkitOffice(browser) {
     await listenForMusic(page);
     await newRun(page);
     // The goals slide over Home; the Office is a page of its own (I524).
-    await page.waitForSelector('#goals-open', { timeout: 60000 });
+    // Waiting through the desk helper can open the headliner over Goals while the page mounts.
+    await page.raw.waitForSelector('#goals-open', { timeout: 60000 });
     await page.raw.click('#goals-open');
     await page.waitForSelector('#campaign-goals[open]');
     await page.waitForSelector('#music-note');
@@ -36498,6 +36683,58 @@ async function webkitOffice(browser) {
     check(out.new && out.unread && !out.read && out.next && !errors.length, `the opening letter stays closed for its career (${JSON.stringify({ out, errors })})`);
     await ctx.close();
   }
+  // 2080. Both money targets travel from the letters to the finale. The price warning clears on the first playable step.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '4');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.raw.click('#tab-home');
+    const letter = await page.evaluate(() => document.querySelector('#intro-endings').textContent);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const sc = (await saved(page)).scenario;
+    const target = '$' + ((sc.classicLine + 50000) / 100).toLocaleString('en-US');
+    const both = (t) => t.includes('$25,500') && t.includes(target);
+    const plan = await page.textContent('#bids-plan-money');
+    await page.click('#bids-plan-money-use');
+    for (let wk = 40; wk < 51; wk++) {
+      if (wk === 50) await pickPrice(page, '#sat-price', '200');
+      await playOfficeWeek(page);
+    }
+    await openOffice(page);
+    await page.toStep('#sat-price');
+    const warning = await page.textContent('#classic-price-warning');
+    const priority = await page.textContent('.office-priority[data-kind="bids-classic"]');
+    const widths = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) widths.push(width);
+    }
+    // On a wide page the hall is drawn beside the seats, and its roof stays under the sentence.
+    await page.setViewportSize({ width: 1656, height: 930 });
+    await page.waitForTimeout(500);
+    const under = await page.evaluate(() => {
+      const words = document.createRange();
+      words.selectNodeContents(document.querySelector('#classic-price-warning'));
+      const hall = document.querySelector('#sat-now .of-building img');
+      return hall?.checkVisibility() ? Math.round(hall.getBoundingClientRect().top - words.getBoundingClientRect().bottom) : -999;
+    });
+    await page.click('#sat-up');
+    const raised = await page.$eval('#sat-price', (e) => e.getAttribute('aria-valuenow'));
+    const clear = await page.evaluate(() => !document.querySelector('#classic-price-warning') && !document.querySelector('#app').textContent.includes('lowest price'));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await playOfficeWeek(page);
+    const end = await page.textContent('#end-money');
+    check(both(letter) && both(plan) && both(end) && end.includes('Classic gate') && priority.includes(warning)
+      && warning === 'A full house at $2.00 brings in $8,000. The money ending asks for $8,500 at the Classic. $2.25 is the lowest price that can reach it.' && under >= 4
+      && raised === '225' && clear && !widths.length && !errors.length,
+      `The money targets stay fixed and raising Saturday to the named price clears both warnings (${JSON.stringify({ letter, plan, warning, priority, raised, clear, under, widths, end, errors })})`);
+    await ctx.close();
+  }
   // 1390. What the Classic must gross for the money ending (I469), on Jobber's money plan in territory 4: "on pace" in the
   // week after November's big Saturday gives way to what's there before the Classic sells a ticket and what that leaves it
   // to gross, said once; the week's own line says it at the Classic; and it's right about the finale, where a full house
@@ -36513,6 +36750,13 @@ async function webkitOffice(browser) {
     await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
+    // Replay the pre-I533 save shape, including the old single target and plan.
+    const old = await saved(page);
+    delete old.scenario.moneyGate;
+    await page.evaluate((x) => { localStorage.removeItem('payoff-last'); localStorage.setItem('payoff-road-to-december', x); }, JSON.stringify(old));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const words = (p) => p.evaluate(() => ({
       app: document.querySelector('#app').textContent,
       classic: document.querySelector('.office-priority[data-kind="bids-classic"]')?.textContent ?? null,
@@ -38654,10 +38898,10 @@ async function webkitOffice(browser) {
     const sign = await page.evaluate(() => !!document.querySelector('#roster-points.error'));
     await page.waitForTimeout(700); await page.raw.click('[id^="row-sign-"]'); await page.waitForTimeout(700);
     await page.raw.click('#talent-tab-roster');
-    const out = await page.evaluate(() => document.querySelector('[id^="row-release-"]').id);
-    await page.raw.click('#' + out);
+    const [out] = await rosterIds(page);
+    await releaseFromPanel(page, out);
     const release = await page.evaluate(() => !!document.querySelector('#roster-points.error'));
-    await page.waitForTimeout(700); await page.raw.click('#' + out); await page.waitForTimeout(700);
+    await page.waitForTimeout(700); await releaseFromPanel(page, out); await page.waitForTimeout(700);
     await openOffice(page);
     const office = await page.evaluate(() => ({ held: document.getElementById('confirm-owner').disabled, bar: document.getElementById('office-promised').innerText.replace(/\s+/g, ' ') }));
     await playOfficeWeek(page);
@@ -40246,6 +40490,242 @@ async function webkitOffice(browser) {
     const bare = twice.length ? said.filter((s) => new RegExp(`(^|beat |and )(${twice.join('|')})\\b`).test(s)) : ['no shared surname to look at'];
     check(file.under <= 0 && / vs /.test(file.best) && file.best.length < 40 && said.length >= 30 && !bare.length && lines.every((l) => l.length === 2 && l[0] === l[1]) && !errors.length,
       `The company's file shows its foot, a hall names the right man and its page buttons share a line — ${JSON.stringify({ file, twice, bare: bare.slice(0, 3), said: said.slice(0, 4), lines, errors })}`);
+    await ctx.close();
+  }
+  // 2079. The Feuds tab reads in both themes (I532): its sheet is dark in each, so every color on it is the sheet's own, in the
+  // pictures and in the table.
+  {
+    const { ctx, page, raw, errors } = await feudsAt(browser, 14), bad = [], seen = [];
+    for (const view of ['pictures', 'table']) {
+      if (view === 'table') await page.feudsTable();
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await raw.waitForTimeout(500);
+        seen.push(await page.evaluate(() => document.querySelectorAll('.fd .stars, .fd .fresh, .fd .badge, .fd .fd-hd').length));
+        bad.push(...(await lowContrast(page, '.fd :not(option, .fd-ribbon, .fd-gauge *, .fd-flag)')).map(([t, k]) => `${view} ${theme} "${t.slice(0, 30)}" ${k}`));
+      }
+    }
+    await ctx.close();
+    check(!bad.length && seen.every(Boolean) && !errors.length, `Every word on the Feuds tab reads in the light theme and the dark — ${JSON.stringify({ seen, bad: bad.slice(0, 12), errors })}`);
+  }
+
+  // 2050. The next contract and each grade leader can be read without scrolling (I530).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1656, height: 930 });
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    const seen = await page.evaluate(() => {
+      const edge = document.querySelector('#roster-bar').getBoundingClientRect().top;
+      const visible = s => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return r?.top >= 0 && r.bottom <= edge ? e.innerText : ''; };
+      const names = [...document.querySelectorAll('#roster-board .tw-ring')].slice(0, 3).map(n => n.textContent);
+      const stars = [...document.querySelectorAll('.deal-head.gold')].map(b => b.title);
+      return { next: visible('#next-deal'), leaders: visible('.grade-leaders'), gaps: visible('.roster-gaps'), heads: document.querySelectorAll('.deal-head').length,
+        gold: stars.length === 3 && names.every(n => stars.some(s => s.includes(n))) };
+    });
+    check(seen.heads === 14 && seen.gold && /Brute Burke.*March 15/.test(seen.next) && /Jansen/.test(seen.leaders) && /Kowalski/.test(seen.leaders)
+      && /heels/.test(seen.gaps) && !errors.length, '2050. Read the next deal, the thin side and the leaders from the top ' + JSON.stringify(seen));
+    await ctx.close();
+  }
+
+  // 2051. Same Saturday, long contracts and a narrow screen. Each head has its own place and a date.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const g = await saved(page);
+    for (const id of g.world.promotion.roster.slice(0, 5)) g.world.wrestlers[id].deal.endsWeek = 17;
+    await promotionRun(page, g);
+    await page.click('#tab-roster');
+    const bad = [];
+    for (const width of [1656, 1100, 820, 700, 640, 430, 390, 320]) {
+      await page.setViewportSize({ width, height: 840 });
+      await page.waitForTimeout(100);
+      const ok = await page.evaluate(() => {
+        const heads = [...document.querySelectorAll('.deal-head')], boxes = heads.map(e => e.getBoundingClientRect());
+        return heads.length === 14 && heads.filter(e => /April 26/.test(e.title)).length >= 5 &&
+          boxes.every((b, i) => b.width > 0 && b.left >= 0 && b.right <= window.innerWidth && boxes.slice(i + 1).every(r => b.right <= r.left || r.right <= b.left || b.bottom <= r.top || r.bottom <= b.top));
+      });
+      if (!ok) bad.push(width);
+    }
+    check(!bad.length && !errors.length, '2051. Five contracts up together never obscure one another ' + JSON.stringify({ bad, errors }));
+    await ctx.close();
+  }
+
+  // 2052. The printed key and the two lists use the same five colors with legible letters.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    const bad = [];
+    for (const tab of ['roster', 'free']) {
+      await page.raw.click('#talent-tab-' + tab);
+      await page.raw.click('#talent-view-scouting');
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+        const key = await page.evaluate(() => {
+          const colors = new Map([...document.querySelectorAll('.grade-key .roster-grade')].map(e => [e.textContent, getComputedStyle(e).backgroundColor]));
+          const cells = [...document.querySelectorAll('.talent tbody .roster-grade')];
+          return [...colors.keys()].join('') === 'ABCDF' && new Set(colors.values()).size === 5 && cells.length >= 3 &&
+            cells.every(c => colors.get(c.textContent[0]) === getComputedStyle(c).backgroundColor);
+        });
+        const low = await lowContrast(page, '.roster-grade');
+        if (!key || low.length) bad.push([tab, theme, low.slice(0, 3)]);
+      }
+    }
+    check(!bad.length && !errors.length, '2052. Roster and Free agents grades match the key at 4.5 to 1 or better ' + JSON.stringify(bad));
+    await ctx.close();
+  }
+
+  // 2053. The shape counts the whole roster even while searching, with space for an empty side.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    await page.fill('#roster-board-search', 'Wilder');
+    const counts = await page.$$eval('.roster-shape .shape-cell', cells => cells.map(c => c.children.length));
+    check(counts.join() === '4,1,2,3,2,2' && await page.$$eval('#roster-board tbody tr', rs => rs.length) === 1 && !errors.length,
+      '2053. A search narrows the table and keeps the shape of the company ' + counts);
+    await ctx.close();
+  }
+
+  // 2054. Three by keyboard, a sort, a tie and a return to the shape.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    const ids = await page.$$eval('.roster-tick input', xs => xs.slice(0, 3).map(x => x.id));
+    let ok = ids.length === 3;
+    for (const id of ids) {
+      await page.evaluate(k => document.getElementById(k).focus(), id);
+      await page.keyboard.press('Space');
+      ok &&= await page.evaluate(k => document.activeElement.id === k && document.activeElement.checked, id);
+    }
+    if (ok) {
+      await page.raw.click('#roster-board-sort-talk');
+      ok = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('.roster-compare-grid dd')];
+        return document.querySelectorAll('.roster-tick input:checked').length === 3 && document.querySelectorAll('.roster-tick input:enabled').length === 3
+          && rows.length === 7 && rows[0].querySelector('.best')?.textContent === '626' && !rows[4].querySelector('.best') && !document.querySelector('#talent-open-file');
+      });
+      await page.raw.click('#compare-clear');
+      ok &&= !!await page.raw.$('.roster-shape') && !await page.raw.$('.roster-tick input:checked');
+    }
+    check(ok && !errors.length, '2054. Compare three by key, keep them when sorting and mark only outright leaders');
+    await ctx.close();
+  }
+
+  // 2055. Tap two and then three in Rows without picking a wrestler or opening the file.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    const taps = ctx.pages()[0].locator('.phone-row .roster-tick');
+    const sizes = [];
+    if (await taps.count()) for (const index of [0, 1, 2, 1]) {
+      await taps.nth(index).tap();
+      sizes.push(await page.$$eval('.compare-heads b', els => els.length));
+    }
+    const jump = ctx.pages()[0].locator('.compare-jump');
+    await page.$eval('#roster-board-body', el => el.scrollIntoView({ block: 'start' }));
+    const atTop = await jump.count() && await jump.evaluate(b => b.getBoundingClientRect().top === 0);
+    if (atTop) await jump.tap();
+    // The approved drawing's order on a phone: the list, then what's said about it. The shortcut never covers the comparison.
+    const order = await page.evaluate(() => {
+      const top = s => document.querySelector(s).getBoundingClientRect().top, title = document.querySelector('#roster-overview-title').getBoundingClientRect();
+      return top('.deal-year') < top('#roster-board') && top('#roster-board') < top('.roster-narrow') && !!document.elementFromPoint(title.left + 4, title.top + 8)?.closest('.roster-narrow');
+    });
+    check(atTop && order && await page.raw.$('#roster-overview-title:focus') && sizes.join() === '0,2,3,2' && !await page.raw.$('dialog[open]') && !!await page.raw.$('.pr-line .roster-grade') && !errors.length,
+      '2055. Touch compares two or three in place, under the list ' + JSON.stringify({ sizes, order }));
+    await ctx.close();
+  }
+
+  // 2056. The development roster has two independent divisions, like check 64.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
+    await page.reload();
+    await scratchRun(page, { seed: 1 });
+    const g = await saved(page);
+    await page.click('#tab-roster');
+    const ids = await page.$$eval('.roster-shape', shapes => shapes.map(s => [...s.querySelectorAll('[data-member]')].map(e => e.dataset.member)));
+    check(ids.length === 2 && ids[1].length === 4 && ids.flat().length === g.world.promotion.roster.length &&
+      ids.every((xs, k) => xs.every(id => (g.world.characters[id].division === 'women') === (k === 1))) && !errors.length,
+      '2056. The shape keeps the men and women on their own cards ' + JSON.stringify(ids));
+    await ctx.close();
+  }
+
+  // 2057. The comparison on Champion uses the same grades as the table. It cannot break a tie behind the letter.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3, level: 'hard' });
+    await page.click('#tab-roster');
+    const pair = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#roster-board tr[data-id]')], seen = new Map();
+      for (const row of rows) {
+        const ring = row.querySelector('.roster-grade')?.textContent;
+        if (!ring) continue;
+        if (seen.has(ring)) return [seen.get(ring), row.dataset.id, ring];
+        seen.set(ring, row.dataset.id);
+      }
+    });
+    if (pair) for (const id of pair.slice(0, 2)) await page.raw.click('#compare-' + id);
+    const ring = await page.evaluate(() => document.querySelectorAll('.roster-compare-grid dd')[1]?.textContent);
+    check(!!pair && ring === pair[2].repeat(2) && !await page.raw.$('.roster-compare-grid dd:nth-of-type(2) .best') && !errors.length,
+      '2057. No hidden grades decide the better wrestler on Champion');
+    await ctx.close();
+  }
+
+  // 2058. Only the names missing from the cards need a mark. Release is in the panel and the pay trade in Contracts.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    await page.click('#tab-roster');
+    const before = await page.evaluate(() => ({
+      total: document.querySelectorAll('#roster-board tr[data-id]').length, bench: document.querySelectorAll('#roster-board .not-booked').length,
+      clutter: !!document.querySelector('#roster-board :is(.trade-line, .mark-booked, [id^="row-release-"])'),
+    }));
+    await page.raw.click('#roster-board-chip-booked');
+    const booked = await page.$$eval('#roster-board tr[data-id]', rows => rows.map(r => r.dataset.id));
+    await talentRow(page, booked[0]);
+    const panel = !!await page.raw.$('#talent-panel #release-' + booked[0]);
+    await contractsView(page);
+    check(before.bench > 0 && before.bench === before.total - booked.length && !before.clutter && panel && !!await page.raw.$('#roster-board .trade-line') && !errors.length,
+      '2058. Only the unbooked stand out and the wrestler’s own panel holds Release ' + JSON.stringify(before));
+    await ctx.close();
+  }
+
+  // 2059. Every size, including landscape, both themes and Largest, with the shape and with three chosen.
+  {
+    const { ctx, page, errors } = await fresh(browser), bad = [];
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-roster');
+    for (const [w, h] of [[320,568],[390,844],[430,880],[640,360],[700,900],[820,1000],[1024,800],[1100,900],[1656,930]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(120);
+      for (const theme of ['light', 'dark']) for (const text of ['standard', 'largest']) {
+        await page.evaluate(([theme, text]) => Object.assign(document.documentElement.dataset, { theme, text }) && true, [theme, text]);
+        for (const n of [0, 3]) {
+          if (n) await page.evaluate(() => { for (let k = 0; k < 3; k++) document.querySelectorAll('.roster-tick input')[k]?.click(); });
+          const problems = await page.evaluate(n => {
+            const wrong = [...document.querySelectorAll('.deal-year, .roster-overview, .compare-heads b, #roster-board .scroll, .tw-ring button, .roster-tick, .roster-shape')].filter(e =>
+              e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > window.innerWidth + 1).map(e => e.className);
+            if (document.documentElement.scrollWidth > window.innerWidth || !document.querySelector(n ? '.compare-heads' : '.roster-shape')) wrong.push('page');
+            const compare = document.getElementById('roster-board-view-compare');
+            if (compare) {
+              compare.click();
+              const wrap = document.querySelector('#roster-board .scroll');
+              if (!wrap || wrap.scrollWidth > wrap.clientWidth + 1 || document.documentElement.scrollWidth > window.innerWidth) wrong.push('Compare');
+              document.getElementById('roster-board-view-rows').click();
+            }
+            document.getElementById('compare-clear')?.click();
+            return wrong;
+          }, n);
+          if (problems.length) bad.push([w, theme, text, n, problems.slice(0, 3)]);
+        }
+      }
+    }
+    check(!bad.length && !errors.length, '2059. All names, figures and comparisons fit ' + JSON.stringify({ bad: bad.slice(0, 8), errors }));
     await ctx.close();
   }
 

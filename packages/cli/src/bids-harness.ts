@@ -41,7 +41,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  BIDS_ADVICE, DEFAULT_HOOKS, ENGINE_VERSION, bidsAdvice, bidsBroadcast, bidsFiguresOf, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS, barsOf, bookerBroadcast, guaranteedAfter, judgeTelevisionBids,
+  BIDS_ADVICE, DEFAULT_HOOKS, ENGINE_VERSION, bidsAdvice, bidsBroadcast, bidsFiguresOf, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS, bidsBars, barsOf, bookerBroadcast, guaranteedAfter, judgeTelevisionBids,
   startTelevisionBids, tick,
   type BidsDecision, type BidsFigures, type BidsPlanId, type BroadcastPick, type OfferId, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
 } from '@payoff/engine';
@@ -76,7 +76,7 @@ export interface BidsRun {
   /** The Classic: its house over capacity, and its demand over capacity (above 1, seats it could have sold again). */
   classic: number; classicDemand: number;
   /** The Classic's price (cents), its gate (cents), and the gate over the line (a full house at week 40's price). */
-  classicPrice: number; classicGate: number; classicOverLine: number;
+  classicPrice: number; classicGate: number; classicFloor: number; classicOverLine: number;
   /** The deal's episodes from week 40 that aired the Classic's main-event pairing, and those that settled it on the air. */
   classicAired: number; classicSettled: number;
   /** The best-known wrestler away from home: his recognition in his TV_BIDS.faceTowns-th best town besides Port Quinlan. */
@@ -226,7 +226,7 @@ export function playBids(start: { world: World; scenario: ScenarioState }, polic
   // The advice policies (D201): the plan followed, its face, and the weeks its checkpoint slipped.
   let following: BidsPlanId | undefined = policy === 'advice-money' ? 'money' : policy === 'advice-face' ? 'face' : policy === 'advice-market' ? 'market' : undefined;
   let adviceFace: string | undefined, first = '', warned = 0, mid = 0, behind = false;
-  const bars = barsOf(TV_BIDS, start.world);
+  const bars = bidsBars(start.scenario, start.world);
   while (world.week < start.scenario.endWeek && world.status === 'running') {
     const wk = world.week + 1;
     let ask: BidsDecision | undefined = plan[wk];
@@ -272,7 +272,7 @@ export function playBids(start: { world: World; scenario: ScenarioState }, polic
   return {
     seed: start.scenario.seed, policy, took: world.bids?.chosen?.offer ?? 'local', folded: world.status === 'folded' || !world.promotion,
     run, after, net: run + after, classic: cap > 0 ? ((show?.payload.attendance as number | undefined) ?? 0) / cap : 0,
-    classicPrice: (show?.payload.price as number | undefined) ?? 0, classicGate: Math.max(0, tentpoleGate(last)),
+    classicPrice: (show?.payload.price as number | undefined) ?? 0, classicFloor: start.scenario.classicLine ?? 0, classicGate: Math.max(0, tentpoleGate(last)),
     classicOverLine: start.scenario.classicLine ? Math.round((Math.max(0, tentpoleGate(last)) / start.scenario.classicLine) * 1000) / 1000 : 0,
     classicAired: aired.length, classicSettled: aired.filter((b) => b!.decisive).length,
     classicDemand: cap > 0 ? Math.round((((show?.payload.demand as number | null | undefined) ?? 0) / cap) * 100) / 100 : 0,
@@ -301,7 +301,7 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
   const lines = [
     '# sim bids: the Television Bids\' terms and bars (D197)', '',
     `Rules: ${rulesProfile()}.`, '',
-    `Seeds ${seeds[0]}–${seeds.at(-1)}; engine ${ENGINE_VERSION}; a new game's rules, the office booking every card. Shipped bars: money ${dollars(x.money)}, a face at ${x.faceRecognition} in ${x.faceTowns} towns, the new market ${x.marketHouse.toLocaleString('en-US')}, the Classic's gate at ${x.classicFloor === 1 ? '' : `${x.classicFloor} times `}a full house at week ${x.startWeek}'s price; the Classic's week priced at what the hall will bear${pageWorld().admission ? ' (Saturday\'s own price, the road\'s left as set)' : ''}. That sweep sees each price's result before it chooses, so its Classic is an upper bound on a player's.`, '',
+    `Seeds ${seeds[0]}–${seeds.at(-1)}; engine ${ENGINE_VERSION}; a new game's rules, the office booking every card. Shipped bars: money ${dollars(x.classicMoney.net)} with a Classic gate ${dollars(x.classicMoney.extra)} above the floor, a face at ${x.faceRecognition} in ${x.faceTowns} towns, the new market ${x.marketHouse.toLocaleString('en-US')}, the Classic's gate at ${x.classicFloor === 1 ? '' : `${x.classicFloor} times `}a full house at week ${x.startWeek}'s price; the Classic's week priced at what the hall will bear${pageWorld().admission ? ' (Saturday\'s own price, the road\'s left as set)' : ''}. That sweep sees each price's result before it chooses, so its Classic is an upper bound on a player's.`, '',
     '## By policy', '',
     '| Policy | Runs | Net (median) | Net (mean) | Guaranteed after | Classic (mean) | Classic demand ÷ seats (median) | Classic price (median) | Gate ÷ line (median) | Classic main event aired (runs, episodes) | ≥ floor | Face (mean) | Face is prospect | Market (mean) | Audience | Counter agreed | Won |',
     '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
@@ -315,9 +315,9 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
     '', '## Endings met at the shipped bars (each with the floor)', '',
     '| Policy | Money | Face | Market | Won |', '|---|---:|---:|---:|---:|',
     ...BIDS_POLICIES.map((p) => { const rs = by(p), n = rs.length; return `| ${p} | ${pct(rs.filter((r) => r.money).length, n)} | ${pct(rs.filter((r) => r.faceMet).length, n)} | ${pct(rs.filter((r) => r.marketMet).length, n)} | ${pct(rs.filter((r) => r.won).length, n)} |`; }),
-    '', `## Money: net with guaranteed weeks at or above the bar, with the floor`, '',
+    '', `## Money: net with guaranteed weeks at or above the bar, with the money gate`, '',
     `| Policy | ${MONEY_BARS.map(dollars).join(' | ')} |`, `|---|${MONEY_BARS.map(() => '---:').join('|')}|`,
-    ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${MONEY_BARS.map((b) => pct(rs.filter((r) => r.floor && r.net >= b).length, rs.length)).join(' | ')} |`; }),
+    ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${MONEY_BARS.map((b) => pct(rs.filter((r) => r.classicGate >= r.classicFloor + x.classicMoney.extra && r.net >= b).length, rs.length)).join(' | ')} |`; }),
     '', `## A face: recognition in ${x.faceTowns} towns besides Port Quinlan at or above the bar, with the floor`, '',
     `| Policy | ${FACE_BARS.join(' | ')} |`, `|---|${FACE_BARS.map(() => '---:').join('|')}|`,
     ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${FACE_BARS.map((b) => pct(rs.filter((r) => r.floor && r.face >= b).length, rs.length)).join(' | ')} |`; }),
@@ -329,7 +329,7 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
     ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${FLOORS.map((f) => pct(rs.filter((r) => r.classicOverLine >= f).length, rs.length)).join(' | ')} |`; }),
     '', '## Won at each floor (the other bars as shipped)', '',
     `| Policy | ${FLOORS.map((f) => `×${f}`).join(' | ')} |`, `|---|${FLOORS.map(() => '---:').join('|')}|`,
-    ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${FLOORS.map((f) => pct(rs.filter((r) => r.classicOverLine >= f && (r.net >= x.money || r.face >= x.faceRecognition || r.market >= x.marketHouse)).length, rs.length)).join(' | ')} |`; }),
+    ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${FLOORS.map((f) => pct(rs.filter((r) => r.classicOverLine >= f && ((r.net >= x.classicMoney.net && r.classicGate >= Math.round(r.classicFloor * f) + x.classicMoney.extra) || r.face >= x.faceRecognition || r.market >= x.marketHouse)).length, rs.length)).join(' | ')} |`; }),
     ...adviceSection(runs),
     '', 'Per run: bids.csv.',
   ];

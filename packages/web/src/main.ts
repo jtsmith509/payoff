@@ -9,7 +9,7 @@ import { weekCardsNow, payoffDate, feudRows, plannerView, rosterRows } from './s
 import { fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, clearBlockers, officeEnds, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard, feudSpot } from './screens/feuds';
 import { signedDollars, weekMoneySummary } from './week-money';
 import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
-import { restoreRosterPlace, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
+import { restoreRosterPlace, keepRosterFocus, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
 import { draftFiles, wrestlerFile, draftPayLine, decidingFinish, counted, presenceLine } from './screens/talent-file';
 import { pickWrestlers, type PairPicker } from './screens/pick-wrestlers';
 import { matchups } from './screens/matchups';
@@ -127,6 +127,7 @@ import { type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { DAY_NAMES, incidentNight, cardsBefore, MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, winter, yearName } from './civil';
+import { farewellPage } from './screens/farewell';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
@@ -185,7 +186,7 @@ import { readElsewhere, rememberRead } from './paper-read';
 import { weekStory } from './paper-week';
 import { printedRange, rangeText } from './expected';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
-import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
+import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewClippings, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, letterScores, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
@@ -223,7 +224,7 @@ import { focusFallback, PHONE_QUERY } from './phone-rows';
 import { SHEET_QUERY } from './talent-views';
 import { bookerShort, frameModel, heatShown, hubModel, loopSpan, roadLine, tileFeud, type Tile } from './hub/model';
 import {
-  connectTelevisionBids, followedPlan, bidsPlanMoves, officeAdvice, bidsPanel, bidsIntro, satDraftPrice, bidsGoals,
+  connectTelevisionBids, bidsPriceWarning, followedPlan, bidsPlanMoves, officeAdvice, bidsPanel, bidsIntro, satDraftPrice, bidsGoals,
   bidsMail, bidsHall, bidsPriorities, bidsWords, bidsSection, bidsEnd,
   type GoalLine, type GoalLink, type Priority, type OwnerDraft,
 } from './screens/television-bids';
@@ -2309,7 +2310,7 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}), ...(decemberRules ? { decemberRules } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined, moneyGate: (raw.scenario as Save['scenario']).moneyGate }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}), ...(decemberRules ? { decemberRules } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -3732,6 +3733,12 @@ window.addEventListener('popstate', () => {
   if (returning) {
     returning = false;
     syncDialogHistory();
+    // The browser restores the position from before the sheet after popstate. A release may have
+    // added the review bar in the meantime, so keep the row that regained focus above it.
+    const row = document.activeElement;
+    if (row instanceof HTMLElement && row.matches('#roster-board .pickable')) requestAnimationFrame(() => {
+      if (document.activeElement === row) keepRosterFocus(row);
+    });
     return;
   }
   const open = layers();
@@ -8497,6 +8504,8 @@ function reviewPanel(r: YearReview): HTMLElement {
     h('div', { class: 'scroll' }, h('table', { class: 'review-table', id: 'review-table' },
       h('tr', {}, h('th', {}, ''), h('th', {}, yearName(r.year)), h('th', {}, prev ? yearName(prev.year) : 'The year before')),
       rows.map(([k, a, b, cls]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: cls }, a), h('td', { class: 'note' }, b))))),
+    promoRun() && reviewClippings(r, g.world, g.reports, trueHeadline, paperLines).map(([label, line]) =>
+      h('p', {}, h('b', {}, label + ' · '), line)),
     airTotals('review-tv', r.year, airRowsIn((week) => week <= r.last), 'What television did'),
     g.rosterHistory ? yearAverages(g.rosterHistory, g.scenario.startWeek, openDate(g.rosterHistory.first.week), r.last) : null,
     // The way on is the week button (hub T4), On to the new year.
@@ -12770,7 +12779,9 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     h('header', {}, h('h3', { id: 'sat-label' }, 'Saturday'), h('small', { id: 'sat-line', 'data-this': sl.thisWeek ? 'true' : null }, sl.line), sl.key.length ? crowdKey(sl.key) : null),
     h('div', { class: 'of-price' }, h('div', { class: 'of-ticket red' }, priceStepper('sat-price', satPrices, satPrice(), 'Saturday price', (x) => set({ sat: x, satOffice: false }),
       { downId: 'sat-down', upId: 'sat-up', downLabel: 'Lower Saturday\'s price', upLabel: 'Raise Saturday\'s price', dataValue: mode === 'office' ? 'office' : mode === 'road' ? '' : String(satSel()) }))),
-    h('div', { class: 'of-night', id: 'sat-now' }, sl.hall ? saturdayHall(sl.hall) : null,
+    h('div', { class: 'of-night', id: 'sat-now' },
+      ((warning) => warning ? h('p', { id: 'classic-price-warning', class: 'note warn', role: 'status' }, warning) : null)(bidsPriceWarning(satPrice())),
+      sl.hall ? saturdayHall(sl.hall) : null,
       // What the price does, at the level's precision (the text pilot, TEXT-PLAN §3).
       sl.expected ? h('p', { class: 'out', id: 'sat-expected' }, said(sl.expected)) : null,
       ((sold) => (sold ? h('p', { class: 'note', id: 'sat-sold' }, ic('tv', 14), ' ', sold) : null))(soldNote(v))),
@@ -17620,18 +17631,24 @@ function closeEnd(): HTMLElement[] {
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
-    h('section', { class: 'panel desk', id: 'promotion-close', 'aria-labelledby': 'desk-title' },
-      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${folded ? 'lost' : 'won'}` }, c.title),
-      h('p', { class: 'event-title', id: 'close-date' }, c.dateLine),
-      c.years.length ? h('ol', { class: 'plain', id: 'close-years' }, c.years.map((y) => h('li', {}, y))) : h('p', { class: 'note', id: 'close-years' }, 'No year closed before the doors did.'),
-      h('div', { id: 'close-earned' }, h('p', { class: 'label' }, 'Earned since this promotion began'),
-        c.earned.length ? h('ul', { class: 'plain' }, c.earned.map((e) => h('li', {}, e))) : h('p', { class: 'note' }, 'No wins earned since this promotion began.')),
-      unsavedPanel(),
-      h('div', { class: 'row' },
-        h('button', { id: 'close-archive', onclick: () => { closeBrowse = true; openFile('books'); } }, 'Browse the archive'),
-        h('button', { id: 'close-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export career'),
-        h('button', { class: 'primary', id: 'close-new', onclick: () => leaveFinale(() => { game = null; goSetup(); }) }, 'Start a new promotion')),
-      !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null)].filter((x): x is HTMLElement => x !== null);
+    unsavedPanel(),
+    farewellPage({
+      game: g, close: c, name: g.world.promotion?.name ?? profile().shortName, motion: motionOn(),
+      face: bustOf, arena: () => sceneBackground('arena-inside'),
+      picture: ({ m, belt, night }, moment) => {
+        if (!m.ids) return h('span', {}, m.a + ' · ' + m.b);
+        const [a, b] = m.ids;
+        const shot = moment ?? (belt ? 'belt' : m.finish === 'clean' || m.finish === 'dirty' || m.finish === 'dq' || m.finish === 'draw' ? m.finish : 'lockup');
+        return courierStill(a, b, m.winnerId ?? (m.winner === m.b ? b : a), shot,
+          { cage: m.stip === 'cage', thin: night.attendance < night.capacity / 2 });
+      },
+      go: step => { g.farewell = step; save(); focusAfter = 'desk-title'; render(); window.scrollTo(0, 0); },
+      menu: () => leaveFinale(() => goTitle('continue')),
+      archive: () => { closeBrowse = true; openFile('books'); },
+      download: exportFinale,
+      start: () => leaveFinale(() => { game = null; goSetup(); }),
+    }),
+    !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null].filter((x): x is HTMLElement => x !== null);
 }
 
 /** A sandbox run ends only by folding (D135): when, the year so far, the years before, and a new run. */
@@ -17790,6 +17807,7 @@ function startIntro(): void {
 connectTelevisionBids({
   get game() { return game; }, get screen() { return screen; }, get storageWarning() { return storageWarning; },
   get finaleLeave() { return finaleLeave; },
+  get lastOwnerView() { return lastOwnerView; },
   offerName, termName, wkNo, headlinerPlan, officeStep, officeSatPrice, bidsOf, Cap, dollars, showInboxItem,
   calendarWeek, blind, hallRentFor, C, level, nameOf, price, setPlan, townById, openDate, bidsRun, faceGoalLine, ic,
   faceGoalName, bookerFace, bookerName, goalRow, countWord, bidsChosen, pro, planEditWords, saturdayWords, weekLabel,

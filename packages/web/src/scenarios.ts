@@ -57,7 +57,7 @@ export interface ScenarioDef {
    * Set up a run in territory `seed`. A drafted scenario returns its draft, and is given it back to rebuild the same
    * world (D135 S2: the picks, with the pool's version and fingerprint, so a changed pool is caught, not replayed).
    */
-  start(seed: number, c: Constants, saved?: { drafted?: Drafted }, opts?: StartOptions): { world: World; scenario: ScenarioState; drafted?: Drafted };
+  start(seed: number, c: Constants, saved?: { drafted?: Drafted; moneyGate?: number }, opts?: StartOptions): { world: World; scenario: ScenarioState; drafted?: Drafted };
   /**
    * Why a run saved by an older version can't be rebuilt here, when that's known without replaying it (the review after
    * I218): a sandbox draft whose pool this version no longer generates. Null when a rebuild can be tried.
@@ -280,7 +280,7 @@ export const BIDS: ScenarioDef = {
   requirement: `Required in Week ${TV_BIDS.endWeek} · ${saturday(TV_BIDS.endWeek)}`,
   requiredGate: 'Match or beat the gate from a full house at the price when the letters came.',
   victory: [
-    `Net at least ${money(BIDS_BARS.money)} including the net from guaranteed future weeks.`,
+    `Net at least ${money(TV_BIDS.classicMoney.net)} including the net from guaranteed future weeks and gross ${money(TV_BIDS.classicMoney.extra)} above the required gate at the Classic.`,
     `Get one wrestler to ${Math.round(BIDS_BARS.faceRecognition * 100)}% recognition in ${count(BIDS_BARS.faceTowns)} other towns.`,
     `Draw at least ${BIDS_BARS.marketHouse.toLocaleString('en-US')} on a Saturday in ${MARKET_TOWN.name}.`,
   ],
@@ -289,7 +289,7 @@ export const BIDS: ScenarioDef = {
   lastWeek: TV_BIDS.endWeek, lastShow: 'Classic',
   guide: false,
   style: HARBOR_STYLE,
-  start: (seed, c, _saved, opts) => startTelevisionBids(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: opts.premises } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
+  start: (seed, c, _saved, opts) => startTelevisionBids(runIdentity(seed, c), c, { legacyMoney: !!_saved && _saved.moneyGate === undefined, ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: opts.premises } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeTelevisionBids,
