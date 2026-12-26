@@ -41430,6 +41430,181 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1470. A title match and the full card are the same from both files after Play ahead and a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await crownNight(page);
+    await page.waitForSelector('#week-review');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page), winner = g.world.promotion.title.holder;
+    const night = g.reports.at(-1).nights.find(n => n.matches.some(m => m.belt));
+    const title = night.matches.find(m => m.belt);
+    const other = title.ids.find(id => id !== winner);
+    await page.click('#tab-roster');
+    const records = [];
+    for (const [id, opponent] of [[other, winner], [winner, other]]) {
+      await page.click('#roster-board button.name[data-wrestler="' + id + '"]');
+      await page.raw.waitForSelector('#card-career', { timeout: 3000 });
+      await page.locator('#card-career select[aria-label="Head to head"]').selectOption(opponent);
+      const pair = page.locator('#card-pair');
+      const sides = await pair.locator('[data-corner]').evaluateAll(nodes => nodes.map(el =>
+        [el.dataset.corner, el.innerText, !!el.querySelector('img, svg, .fo-ground')]));
+      const bout = pair.locator('.tf-row.big').first();
+      await bout.locator('.tf-when').first().click();
+      await bout.locator('strong').waitFor();
+      records.push({ left: sides[0]?.[0], scores: sides.sort(), card: await bout.locator('.tf-card').innerText(),
+        dates: await pair.locator('.tf-meetings').innerText(), ratings: await pair.locator('.tf-history').innerText() });
+      if (id !== winner) await page.keyboard.press('Escape');
+    }
+    const [a, b] = records;
+    check(a.left === other && b.left === winner && a.scores.length === 2 && a.scores.every(x => x[2])
+      && JSON.stringify(a.scores) === JSON.stringify(b.scores) && a.dates === b.dates && a.ratings === b.ratings
+      && a.card === b.card && a.card.includes(night.matches[0].a) && a.card.includes(title.winner)
+      && /clean/.test(JSON.stringify(a.scores)) && /Official/.test(a.ratings) && /Critic/.test(a.ratings),
+      'Each file leads with its own wrestler and shows the same figures, finishes and whole title card ' + JSON.stringify({ records, errors }));
+    const reign = page.locator('#card-reigns');
+    await reign.locator(':scope > details > summary').first().click();
+    await reign.locator('details[open] > div').first().waitFor();
+    check((await reign.innerText()).includes(title.winner) && /still champion/.test(await reign.locator('summary').first().innerText()),
+      'The current champion’s reign opens on the win');
+    await reign.locator('button').click();
+    await page.waitForSelector('#lineage-table');
+    check(!await page.$('#file-dialog[open]') && !errors.length, 'The championship leads to its lineage in the Books ' + errors);
+    await ctx.close();
+  }
+
+  // 1471. Old weeks on file by year and in full, at all three phone widths with the largest text.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.click('#load-game');
+    await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures', 'promo-w415.json'));
+    await page.waitForSelector('#load-notice', { timeout: 120000 });
+    const slot = await pickSave(page, /promo-w415|Port Quinlan/);
+    await page.click('#load-' + slot);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-roster');
+    await page.locator('#roster-board .phone-row.pickable .pr-line').first().tap();
+    await page.click('#talent-open-file');
+    const file = page.locator('#card-career');
+    const season = file.locator('[aria-label="Season"]');
+    const full = await file.innerText();
+    const years = await season.locator('option').allTextContents();
+    const total = async () => Number((await file.innerText()).match(/([\d,]+) bouts?\b/)?.[1].replaceAll(',', '') ?? 0);
+    check(/1,949 bouts/.test(full) && /1,073\s+won\s+778\s+lost\s+98\s+drawn/.test(full)
+      && !/\b0 (title matches|at 5★|no contests)|\d\.\d\d★/.test(full),
+      'The full file leads with the record, uses commas and leaves out empty figures ' + full);
+    const all = await total();
+    let sum = 0;
+    for (let i = 1; i <= 8; i++) {
+      await season.selectOption(String(i));
+      sum += await total();
+    }
+    await season.selectOption('');
+    check(all === 1949 && sum === all && full === await file.innerText() && years[1] === '1959' && years.at(-1) === '1952',
+      'Eight seasons add back to the full record ' + JSON.stringify({ years, all, sum }));
+    const crowd = file.locator('summary').filter({ hasText: 'Biggest crowd' });
+    await crowd.tap();
+    await file.locator('.tf-card strong').first().waitFor();
+    check(/4,000/.test(await crowd.innerText()), 'The biggest house names the crowd and opens its full card');
+    await crowd.tap();
+    const recent = page.locator('#card-results');
+    const top = recent.locator('.tf-row').first();
+    check(/5 wins/.test(await top.innerText()) && /all clean/.test(await top.innerText()) && /2–2¾★/.test(await top.innerText())
+      && await recent.locator('#card-all-results .tf-row').count() === 0, 'The loop keeps its words and quarter stars. Older rows wait.');
+    await top.locator('.tf-when').first().tap();
+    await top.locator('.tf-nights summary').first().tap();
+    await top.locator('strong').waitFor();
+    await file.locator('[aria-label="Head to head"]').selectOption({ label: 'Russ Jansen' });
+    const loop = file.locator('#card-pair .tf-row:has(.tf-nights)').first();
+    await loop.locator('.tf-when').first().tap();
+    await loop.locator('.tf-nights summary').first().tap();
+    await loop.locator('strong').waitFor();
+    check(await loop.locator('.tf-nights li').count() === 5 && /1959/.test(await file.locator('#card-pair .tf-year').first().innerText())
+      && await top.locator('.tf-card').innerText() === await loop.locator('.tf-card').innerText(),
+      'A year groups the five nights and each night opens its card');
+    const failures = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+      if (!await loop.locator('strong').isVisible()) {
+        await file.locator('[aria-label="Head to head"]').selectOption({ label: 'Russ Jansen' });
+        await loop.locator('.tf-when').first().tap();
+        await loop.locator('.tf-nights summary').first().tap();
+      }
+      await loop.locator('strong').waitFor();
+      const clips = await file.evaluate(section => {
+        const dlg = section.closest('dialog');
+        return [dlg, ...dlg.querySelectorAll('#card-results li,#card-career :is(li,select,summary,[data-corner])')].filter(x =>
+          x.clientWidth && (x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > window.innerWidth + 1))
+          .map(x => [x.tagName, x.clientWidth, x.scrollWidth]).slice(0, 4);
+      });
+      if (clips.length) failures.push({ width, clips });
+    }
+    check(!failures.length && !errors.length, 'The record and a full card fit on the phone ' + JSON.stringify({ failures, errors }));
+    await ctx.close();
+  }
+
+  // 1472. Two reigns in the same file, with a defense by draw, a vacancy and an intervening non-title date.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await crownNight(page);
+    await page.waitForSelector('#week-review');
+    const g = await saved(page), t = g.world.promotion.title;
+    const win = g.reports.at(-1).nights.find(n => n.matches.some(m => m.belt));
+    const m = win.matches.find(m => m.belt);
+    // Keep Saturday's second win. Put the same pair on earlier Saturdays and leave all loop results alone.
+    const opening = { ...m, critic: 5, official: null };
+    const defense = { ...m, winner: null, finish: 'draw', critic: null, official: 4, belt: { ...m.belt, from: t.holder, first: false } };
+    delete defense.winnerId;
+    delete defense.scene;
+    // These extra nights have no forecasts.
+    delete g.reports[0].forecast;
+    delete g.reports[1].forecast;
+    g.reports[0].nights.push({ ...win, matches: [opening] });
+    g.reports[1].nights.push({ ...win, matches: [defense] });
+    t.lineage.unshift({ ...t.lineage[0], won: 1, defenses: 1, ended: 3, endedBy: 'released' });
+    m.belt = { ...m.belt, first: false };
+    await page.evaluate(s => localStorage.setItem('payoff-road-to-december', JSON.stringify(s)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-roster');
+    await page.click('#roster-board button.name[data-wrestler="' + t.holder + '"]');
+    const book = page.locator('#card-reigns');
+    const rows = book.locator(':scope > details');
+    await rows.first().locator('summary').click();
+    await rows.nth(1).locator('summary').click();
+    await rows.nth(1).locator('div').first().waitFor();
+    const text = await book.innerText();
+    const first = await rows.first().innerText();
+    check(await rows.count() === 2 && /Held twice, for 2 weeks in all\./.test(text)
+      && /^Won Jan\. 5, 1952 · 2 weeks · 1 defense · vacant after he was released/.test(first) && /draw/.test(first) && /still champion/.test(first)
+      && await rows.first().locator('details').count() === 2 && await rows.nth(1).locator('details').count() === 1
+      && /still champion/.test(await rows.nth(1).locator('summary').first().innerText()) && !/unrated|\. ·/.test(text) && (text.match(/2 rated/g) ?? []).length === 2 && !errors.length,
+      'Each reign keeps its own win, defense and end. The title ratings exclude missing scores ' + JSON.stringify({ text, errors }));
+    const narrow = [];
+    for (const width of [1656, 760, 390, 320]) {
+      await page.setViewportSize({ width, height: 930 });
+      await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+      const fit = await page.locator('#card-career').evaluate(section => {
+        const pick = section.querySelector('select').getBoundingClientRect();
+        const heading = section.querySelector('h4').getBoundingClientRect();
+        const wide = window.innerWidth > 700;
+        const controls = [...section.querySelectorAll('select')].every(x =>
+          wide ? x.offsetWidth < section.clientWidth : x.offsetWidth === section.clientWidth);
+        const row = document.querySelector('#card-results .tf-row.big');
+        return controls && (!wide || (pick.top <= heading.top && pick.bottom >= heading.bottom))
+          && ['.tf-when', '.tf-opp'].every(sel => row.querySelector(sel).offsetWidth >= 80);
+      });
+      if (!fit) narrow.push(width);
+    }
+    check(!narrow.length, 'The season sits beside the heading on a desk. Title details leave room for the date and opponent ' + narrow);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
