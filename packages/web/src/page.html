@@ -543,8 +543,8 @@ details.more-details > p { margin: 2px 0; }
 .save-step { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .save-row:not(.ok):not(.rebuild) .save-step { color: var(--warn); }
 .save-poster { display: grid; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; background: var(--surface); box-shadow: var(--p-shadow); margin: 8px 0 14px; min-width: 0; }
-.sp-art { display: flex; align-items: flex-end; gap: 12px; min-height: 150px; padding: 14px 18px; background: #1b1d24 center 40% / cover no-repeat; position: relative; color: #f3efe6; }
-.sp-art::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,12,18,.15), rgba(10,12,18,.8)); }
+.sp-art { display: flex; align-items: flex-end; gap: 12px; min-height: 150px; padding: 14px 18px; background: #1b1d24 center 62% / cover no-repeat; position: relative; color: #f3efe6; }
+.sp-art::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,12,18,0) 25%, rgba(10,12,18,.8)); }
 .sp-art > * { position: relative; }
 .sp-art .crest { align-self: flex-end; margin-bottom: 2px; }
 .sp-promo { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 20px; line-height: 1.1; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
@@ -2084,7 +2084,7 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 /* Settings (BACKLOG 94 pass 1): the system's own screen in the title's navy, tabs down the side (a row on a phone),
    Sound and Motion as switches. The same navy in either theme. */
 body:has(.settings) { background: #142337; }
-.settings { --ink: #f3ead8; --ink-2: #e6dcc6; --muted: #aab6c8; --line: rgba(243, 234, 216, .16); --line-2: rgba(243, 234, 216, .32); --surface: #1b2d45; --sunken: #20354f; --accent-text: #f0b9a3; --focus: #f0b9a3; --raised: #20354f; --hover: #2b4363; --pressed: #101c2e; --ink-line: #8794a8;
+.settings { color-scheme: dark; --ink: #f3ead8; --ink-2: #e6dcc6; --muted: #aab6c8; --line: rgba(243, 234, 216, .16); --line-2: rgba(243, 234, 216, .32); --surface: #1b2d45; --sunken: #20354f; --accent-text: #f0b9a3; --focus: #f0b9a3; --raised: #20354f; --hover: #2b4363; --pressed: #101c2e; --ink-line: #8794a8;
   color: var(--ink); max-width: 880px; margin: 0 auto; padding-top: 18px; display: grid; gap: 18px; }
 .settings-head { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
 .settings-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; line-height: 1; }
@@ -2322,6 +2322,9 @@ body:has(.settings) { background: #142337; }
 /* The shared feud row (D209): wherever a feud is chosen, the pair, its heat and built bars, and its status. */
 .feud-share { display: grid; grid-template-columns: auto minmax(200px, 320px) 140px 140px 150px auto; justify-content: start; gap: 6px 14px; align-items: center; }
 .feud-share > :first-child:not(.share-pair) { min-width: 84px; }
+/* With nothing before the names, they take the whole line (I542). */
+@media (min-width: 941px) { .feud-share:has(> .share-pair:first-child) { grid-template-columns: 140px 140px auto; } }
+.feud-share > .share-pair:first-child { grid-column: 1 / -1; font-size: 15px; }
 .feud-ask-list { list-style: none; padding-left: 0; margin: 0; }
 .feud-ask-list li { padding: 6px 0; border-bottom: 1px solid var(--line-2); }
 /* Its six columns need about 900 px of page: narrower, it stacks (hub T4a: it overflowed 641–900 px, now the frame's phone and narrow desktop). */
@@ -3329,7 +3332,7 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .fk > .win-over .win-over-list { flex: 1 0 100%; }
 /* Always the dark of the finished card on Home (I467), in either theme. */
 .fk-card {
-  --ink: #f6ecd6; --ink-2: #d6dced; --muted: #b9c1d6; --line: #33406b; --line-2: #56648f; --ink-line: #8794bf; --bg: #0f162b; --surface: #17203a; --sunken: #1c2747;
+  color-scheme: dark; --ink: #f6ecd6; --ink-2: #d6dced; --muted: #b9c1d6; --line: #33406b; --line-2: #56648f; --ink-line: #8794bf; --bg: #0f162b; --surface: #17203a; --sunken: #1c2747;
   --raised: #26324f; --hover: #33436d; --pressed: #101930; --accent: #e0ae4d; --accent-ink: #1b1407; --accent-text: #f0c774; --accent-soft: #33301f; --focus: #f0bf58;
   --ok: #8fd3a5; --warn: #f2b25c; --bad: #ff9f8b; --help: #8a84dc; --help-bg: #242a52; --fk-tab: #9e3026; --edge-top: rgba(255, 255, 255, .09); --edge-bottom: rgba(0, 0, 0, .6); --field-inset: inset 0 1px 3px rgba(0, 0, 0, .55);
   container: fk / inline-size; color: var(--ink); background: var(--bg); padding: clamp(8px, 1.1vw, 16px); font-size: 15px;
@@ -3783,7 +3786,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .ib-tag { position: absolute; left: 28px; top: -9px; width: 128px; height: 78px; padding: 30px 10px 0; background: #f8efc2; font-size: 24px; text-align: left; transform: rotate(-4deg); box-shadow: 0 2px 5px #0006; } .ib-clip { position: absolute; z-index: 3; left: 62px; top: -20px; width: 15px; height: 44px; border: 3px solid #c7ccd4; border-radius: 9px; box-shadow: 1px 1px 1px #0006; }
 .ib-pink { width: 186px; height: 226px; padding: 16px; background: #f0b4b8; font-size: 14px; } .ib-pink b { display: block; margin-bottom: 10px; font: 900 20px/1 var(--display); text-transform: uppercase; text-align: center; } .ib-pink .hand { display: block; margin-bottom: 9px; font-size: 29px; border-bottom: 1.5px solid #0004; } .ib-pink em { font-style: normal; font-weight: 600; }
 .ib-wire { width: 290px; min-height: 150px; padding: 15px 16px; background: #ecc85d; font: 15px/1.2 var(--courier); } .ib-wire b { display: block; margin-bottom: 12px; padding-bottom: 7px; border-bottom: 2px solid; font: 900 29px/1 var(--display); letter-spacing: .05em; text-transform: uppercase; } .ib-wire i { display: table; margin-top: 6px; padding: 3px 7px; background: #fbf2d2; font-style: normal; }
-.ib-news { width: 206px; min-height: 206px; padding: 18px 17px; background: #d9d3c2; clip-path: polygon(0 3%, 8% 0, 30% 2%, 55% 0, 80% 2%, 100% 0, 98% 30%, 100% 60%, 98% 100%, 70% 98%, 40% 100%, 12% 98%, 0 100%, 2% 60%); } .ib-news b { font: 700 25px/1.02 var(--press); }
+.ib-news { width: 206px; min-height: 206px; padding: 18px 17px; background: #d9d3c2; clip-path: polygon(0 3%, 8% 0, 30% 2%, 55% 0, 80% 2%, 100% 0, 98% 30%, 100% 60%, 98% 100%, 70% 98%, 40% 100%, 12% 98%, 0 100%, 2% 60%); } .ib-news b { font: 700 25px/1.02 var(--press); font-size: min(25px, calc(170px / var(--em))); }
 /* Reading: the open paper on the blotter, the rest pushed to one side. */
 .ib-open:not(:has(> :not([hidden]))) { display: none; }
 .reading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 26px; align-content: start; } @container desk (min-width: 62.01em) { .reading:has(.ib-piece:not([hidden])) { grid-template-columns: 11em minmax(0, 1fr); } } .reading > h2 { grid-column: 1 / -1; margin-bottom: 14px; }

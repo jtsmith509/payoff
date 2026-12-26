@@ -27,6 +27,16 @@ for (const name of ['air', 'car', ...Object.values(halls).flatMap(t => ['m-' + t
   writeFileSync(join(out, file), data);
   route[name] = file;
 }
+// The hall on Home before a big show and on Load Game (I542): the matches' own drawn house and ropes, with nobody in the
+// ring. One full, one for a town that last drew a thin house.
+for (const [name, house] of [['night', 'nearfall'], ['night-thin', 'nearfall-thin']] as const) {
+  const flash = (file: string) => join(here, '../flashes', file + '.webp');
+  const whole = await sharp(flash(house)).composite([{ input: flash('nearfall-ropes') }]).flatten().png().toBuffer();
+  const data = await sharp(whole).resize({ width: 1680 }).webp({ quality: 76 }).toBuffer();
+  const file = name + '.' + createHash('sha256').update(data).digest('hex').slice(0, 8) + '.webp';
+  writeFileSync(join(out, file), data);
+  route[name] = file;
+}
 writeFileSync(join(out, 'route.json'), JSON.stringify(route, null, 2) + '\n');
 const live = new Set([...Object.values(index), ...Object.values(route)]);
 for (const file of readdirSync(out)) if (file.endsWith('.webp') && !live.has(file)) rmSync(join(out, file));

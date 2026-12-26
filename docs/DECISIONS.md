@@ -6654,6 +6654,32 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I542 (2026-12-26). WHAT THE SECOND SAFARI PLAYTEST FOUND, AND THE HALL ON HOME (Version 408, backlogs 241 and 234).** Page only. The
+report is [play-392](queue/reports/play-392.md) (Q130). The owner, on Home's empty arena: "This looks like older animation."
+- **One call for the booker's pick.** His card said a plain match at 15 minutes while the panel under it called two out of three falls at
+  20. Pressing his pick, or leaving it pressed, now settles the kind of match and the length everywhere on the page (`hisPick`).
+- **Safari keeps its place.** Its engine goes back to the top when the part of the page with the pressed button is swapped for a new
+  drawing; Chrome's doesn't. `Legacy` now puts back the scroll of the page and of any panel around it. Found by logging every change to the
+  page in WebKitGTK, which runs in our own container; the call panel had the same jump as the Office.
+- **A feud four to eight weeks old has "room to grow".** It used to be "fresh now", beside a line that takes stars off the match for being
+  on again too soon. Only a match that hasn't been on lately is called fresh.
+- **Names stay whole in the headliner chooser.** The pair has its own line on a desktop. It broke into eight lines at the standard size
+  too, not only at Largest.
+- **Boxes on dark panels are dark in Safari.** `color-scheme: dark` on Settings and the full card: Safari draws a choice box itself, and
+  wrote cream on white.
+- **The gap in one tune is closed.** The band stopped, six seconds of nothing, one last chord. Three bars are cut, so the chord lands on the
+  beat about two seconds after the last hit. `derive-music` now refuses a tune that is silent for more than four seconds.
+- **On a tie, the win screen leads with the bout higher on the card,** so the main event before the opener.
+- **One voice at a time.** A show beginning stops Channel 6 in the middle of a line, or while the line is still loading, and takes its words
+  off the screen.
+- **A clipping's headline is set to fit its paper.** "CHAMPIONSHIP" in capitals was wider than the clipping and was cut in every browser. The
+  type now goes by the headline's longest word.
+- **The hall on Home and on Load Game is the matches' own.** The ink house and ropes with nobody in the ring, made from the match masters at
+  1,680 pixels (the old file had 800). It has empty seats when the town's last big show filled less than two thirds of its hall, and a crowd
+  otherwise. It's a fact, so every level sees it. The files are in `halls/`: the scenes folder has no room for them. The older painting
+  is left only on the `?arena` preview.
+- **Checks:** 2170–2177, each seen failing on the build before. Checks 501 and 737 wait for the new file; 1451 refuses "fresh now" anywhere.
+
 **I541 (2026-12-26). EVERY DATE A FEUD COULD BE SETTLED ON STAYS THERE TO PRESS (Version 407, backlog 240).** Page only. Found on
 the live site right after I529 went out: with a later date picked on Start a feud, an earlier one could lose its button, and
 getting back to it meant opening *Change how it goes*.

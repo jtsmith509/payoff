@@ -93,11 +93,12 @@ import { mountIntro } from './intro-view';
 import { guardedPlay, guardedShow, mainCard, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
-import { anyFailed, finishBase, loadFinishImages, readyFinishImages, loadDrawing, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
+import { artBase, anyFailed, finishBase, loadFinishImages, readyFinishImages, loadDrawing, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
 import { millbrookStubs } from './keepsakes';
 import ticketFile from '../art/streets/derived/ticket.json';
 import streetIndex from '../art/streets/derived/index.json';
 import hallIndex from '../art/halls/derived/index.json';
+import hallRoute from '../art/halls/derived/route.json';
 import { PER_FIGURE, columnPrices, dollarCut, hallWords, saturdaySaid } from './office-picture';
 import { crowdKey, freshly, hallCard, moneyCut, roadColumns, said, saturdayHall, type HallView } from './screens/office';
 import { dressingRoom, rosterChanges } from './screens/dressing-room';
@@ -122,7 +123,7 @@ import { handoffLabel, lengthLine, lockTarget, type LockKey, type LockWhy, type 
 import { afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, marketOpen, type BidsDraft } from './bids';
 import { asMail, awayWords, backWeek, biggestPromo, buzzLine, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv, type WeekAir } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
-import { DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type StipulationKind } from '@payoff/engine';
+import { DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type BoutIdea, type StipulationKind } from '@payoff/engine';
 import { type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
@@ -148,7 +149,7 @@ import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupWarning } from './matchup-warnings';
 import { bookersMarks, bookersSuggestion, decemberReasons, proposalLines } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
-import { callShortfall, applyCall, asBlowoff, callSlot, keepCall, finishOptions, minutesFloor, notBlowoff, pickFinish, pickStip, planStipNote } from './finishes';
+import { callShortfall, applyCall, asBlowoff, callSlot, hisPick, keepCall, finishOptions, minutesFloor, notBlowoff, pickFinish, pickStip, planStipNote } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { officeName } from './free-agents';
@@ -855,7 +856,7 @@ function lengthAdvice(f: BoutForecast, minutes: number): string | null {
   if (f.length === 'short') return `Rushed: a ${minutes}-minute bout in this slot feels cut short. ${Cap(against)}`;
   return null;
 }
-const FRESHNESS_WORDS = { building: 'Building', ready: 'Fresh now', peaking: 'Peaking', stale: 'Going stale' } as const;
+const FRESHNESS_WORDS = { building: 'Building', ready: 'Room to grow', peaking: 'Peaking', stale: 'Going stale' } as const;
 
 /** Forget a card's flagged length fields: its lineup is being rebuilt or replaced. */
 function clearBadMinutes(which: 'loop' | 'big'): void { for (const k of [...badMinutes.keys()]) if (k.startsWith(`${which}-`)) badMinutes.delete(k); }
@@ -1872,7 +1873,11 @@ setSceneSource(id => scenes.get(id) ?? null, sceneReady);
 /** A stable CSS reference while the file loads. A late arrival cannot put the road on a Saturday poster. */
 function sceneBackground(id: string, property = `--scene-${id}`): string {
   const url = sceneOf(id)?.base;
-  if (!url) return 'none';
+  return url ? background(url, property) : 'none';
+}
+/** The matches' own hall with nobody in the ring yet (I542): its crowd, or a thin one. */
+const hallAtNight = (thin = false): string => background(`${artBase(location, 'halls')}${hallRoute[thin ? 'night-thin' : 'night']}`, thin ? '--hall-thin' : '--hall-night');
+function background(url: string, property: string): string {
   const ready = sceneReady(url);
   if (ready) {
     backgrounds.delete(property);
@@ -4424,7 +4429,7 @@ function loadScreen(): HTMLElement[] {
     const bix = backups.indexOf(r.id);
     const backupNote = r.kind !== 'backup' ? null : heldBackups.has(r.id) ? 'Kept when you switched games, so it isn\'t dropped while this page is open.'
       : bix >= BACKUPS ? 'The oldest backup: it\'s dropped when the next new week is saved.' : 'The game as it stood when a new week began.';
-    const art = sceneBackground('arena-inside');
+    const art = hallAtNight();
     return h('div', { class: 'save-poster', id: 'save-poster', role: 'region', 'aria-label': what },
       h('div', { class: 'sp-art', style: `background-image: ${art}` },
         h('span', { class: 'crest big' }, seal(prof)),
@@ -6519,10 +6524,15 @@ function bustOf(id: string): Node {
   return withBust(id, (url, waiting) => url ? h('img', { src: url, alt: '' })
     : waiting ? h('span', { class: 'fo-ground', style: 'display:block;height:100%;background:inherit' }) : raw(portraitSvg(id, 150, portraitOpts(id)), 'fo-drawn'));
 }
-/** The big panel's arena (spec §2): the hall's painting on a Saturday or the Classic, the road's on a loop week. */
+/** The big panel's arena (spec §2): the hall on a Saturday or the Classic, as full as the town last left it (I542); the road's on a loop week. */
 function homeArt(big: boolean, pair: boolean): string | HTMLElement | null {
-  if (big) return sceneBackground('arena-inside');
-  const week = game!.world.week + 1, stop = firstStop(week);
+  const week = game!.world.week + 1;
+  if (big) {
+    const night = weekNights(calendarWeek(week)).find((n) => n.card === 'big'), town = night && townAtIndex(game!.world, night.townIndex)?.name;
+    const last = game!.reports.flatMap((r) => r.nights).findLast((n) => n.kind !== 'loop' && n.town === town);
+    return hallAtNight(!!last && venueState(last.attendance, last.capacity) === 'light');
+  }
+  const stop = firstStop(week);
   if (!stop) return null;
   const date = nightDate(week, stop.day), day = dayName(date);
   const road = sceneSvg(() => roadSceneSvg({
@@ -7817,6 +7827,7 @@ const music = officeMusic(() => { showMixer(); return showAudio?.ctx ?? null; },
 /** A show takes the office music away. It comes back when the show is over and the band has finished (backlog 170). */
 let musicBack: number | undefined;
 function holdMusic(on: boolean): void {
+  if (on) stationQuiet();
   window.clearTimeout(musicBack);
   musicBack = undefined;
   const left = on ? 0 : showAudio?.mixer.bandLeft() ?? 0;
@@ -7874,8 +7885,15 @@ function radioNext(): OnAir | null {
   let shut = () => {};
   return { url: `${soundBase(location)}${line.id}.mp3`, start: () => { rememberAir(line.id); shut = airWords('Radio', line.words); }, end: () => shut() };
 }
-/** Set while Channel 6 is speaking: the timer that ends it. */
-let stationTalks = 0;
+/** Set while Channel 6 is speaking: the timer that ends it, and how its words leave the screen. */
+let stationTalks = 0, stationShut = () => {};
+/** A show begins: Channel 6 gives way, and so does a line still loading (I542). One voice at a time. */
+function stationQuiet(): void {
+  showAudio?.mixer.stop(300);
+  window.clearTimeout(stationTalks);
+  stationTalks = 0;
+  stationShut();
+}
 /** The broadcasts Channel 6 has spoken for in this page life, by game, week and moment. */
 const stationSpoke = new Set<string>();
 /** Channel 6 says one line a broadcast (I535): only the station the recordings name, under the Sound switch, and after a press. */
@@ -7891,8 +7909,8 @@ async function stationSays(at: StationMoment, week: number, f: StationFacts): Pr
     m.play(line.id);
     music?.under(ms);
     rememberAir(line.id);
-    const shut = airWords('Channel 6', line.words);
-    stationTalks = window.setTimeout(() => { stationTalks = 0; shut(); }, ms);
+    stationShut = airWords('Channel 6', line.words);
+    stationTalks = window.setTimeout(() => { stationTalks = 0; stationShut(); }, ms);
   } catch { /* silent */ }
 }
 /** Whether this broadcast is Channel 6's to speak for at this moment. */
@@ -14170,7 +14188,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const advice = markedAdvice(mark, ideas, name, pro, level() as IdeaLevel, !!planned,
         fit === 'nopayoff' || fit === 'stall' ? fit : undefined, ...voice, [...namesOn(base), ...pair.map(name)]);
       // His recommendation runs as long as the card has room for (his call); the other idea is shortened by as much.
-      return { ideas, advice, planned, squeeze: Math.max(0, ideas[0].minutes - (call?.minutes ?? ideas[0].minutes)) };
+      // On the call, his call is the match on his own card.
+      return { ideas, advice, planned, his: b.call && main ? main : call, squeeze: Math.max(0, ideas[0].minutes - (call?.minutes ?? ideas[0].minutes)) };
     };
     // Several parts of the same view ask for the same pitch. A typed edit creates a fresh slot.
     const pitched = new WeakMap<BoutPlan, ReturnType<typeof planIdeas>>();
@@ -14182,11 +14201,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       return ideas;
     };
     /** An idea's length on this card: cut by the squeeze, never under a bout's least or its stipulation's (2 out of 3 falls needs 20, D228). */
-    const ideaMinutes = (m: number, squeeze: number): number => Math.max(MATCH_MINUTES_MIN, live().stip ? STIPULATION_RULES[live().stip!].minMinutes : 0, m - squeeze);
+    const ideaMinutes = (x: BoutIdea, { squeeze, his }: ReturnType<typeof planIdeas>): number => hisPick(his, x, live().stip)?.minutes
+      ?? Math.max(MATCH_MINUTES_MIN, live().stip ? STIPULATION_RULES[live().stip!].minMinutes : 0, x.minutes - squeeze);
     const ideasBlock = (): HTMLElement | null => {
       const s = live(), pair = s.wrestlers;
       if (!pair?.[0] || !pair[1]) return null;
-      const { ideas, squeeze, advice, planned } = ideasOf(pair);
+      const pitch = ideasOf(pair), { ideas, advice, planned, his } = pitch;
       const lvl = level() as IdeaLevel;
       return h('div', { class: 'booker-ideas', id: 'booker-ideas' },
         h('div', { class: 'ideas-head' }, bookerFace(), h('p', { id: 'booker-reason' }, h('b', {}, planned ? 'Your plan · ' : `${bookerShort(bookerName())} · `), advice.reason || advice.finWhy || "The booker's ideas",
@@ -14194,12 +14214,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           !planned && advice.winner && advice.finish && !s.blowoff && topTwo && game!.world.townMemory && againWords(roadOf(pair, s, advice.winner, advice.finish)) ? ' They’ve seen that ending, and I’d still run it once more.' : null)),
         choiceLines(which, pair),
         h('div', { class: 'idea-options' }, ideas.map((x, k) => {
-          const minutes = ideaMinutes(x.minutes, squeeze);
+          const minutes = ideaMinutes(x, pitch), kind = live().stip === undefined ? hisPick(his, x, undefined) : null;
           const read = mentions([...namesOn(base), ...pair.map(name)]);
           const decision = ideaLine(x, minutes, shortName);
           const on = s.plannedWinner === x.winner && s.finish === x.finish && s.minutes === minutes;
           const blocked = finishOptions(s, game!.world.finishes).find(f => f.finish === x.finish && !f.enabled);
-          return h('button', { class: `step-opt idea${on ? ' on' : ''}`, id: `idea-${k}`, 'aria-pressed': String(on), disabled: !!blocked, onclick: () => { focusAfter = `idea-${k}`; set(pickFinish({ ...live(), plannedWinner: x.winner, minutes, minutesBy: 'booker' }, x.finish), { clearMinutes: true }); } },
+          return h('button', { class: `step-opt idea${on ? ' on' : ''}`, id: `idea-${k}`, 'aria-pressed': String(on), disabled: !!blocked, onclick: () => { focusAfter = `idea-${k}`; set(pickFinish({ ...live(), ...kind, plannedWinner: x.winner, minutes, minutesBy: 'booker' }, x.finish), { clearMinutes: true }); } },
             // One line per idea (the copy deck §5): the decision itself; the booker's own pick badged; the reason only when it adds, and never twice: his pick's is at the head of the box.
             h('span', { class: 'so-top' }, h('b', { class: 'num' }, decision), k === advice.pick ? h('span', { class: 'badge booker-call' }, `${bookerShort(bookerName())}'s pick`) : null),
             blocked ? h('span', { class: 'note idea-why' }, blocked.why) : reasonAdds(x.why) && !(k === advice.pick && advice.reason) ? h('span', { class: 'note idea-why' }, read(ideaReason(x.why, x.finish, name, pro, lvl, ...voice))) : null);
@@ -14209,8 +14229,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const pitchLength = (minutes: number, rec: number): PitchNote | null => {
       const s = live(), pair = s.wrestlers;
       if (!pair?.[0] || !pair[1] || minutes === rec) return null;
-      const { ideas, squeeze, advice } = ideasOf(pair);
-      const k = ideas.findIndex((x) => ideaMinutes(x.minutes, squeeze) === minutes && x.winner === s.plannedWinner && x.finish === s.finish);
+      const pitch = ideasOf(pair), { ideas, squeeze, advice } = pitch;
+      const k = ideas.findIndex((x) => ideaMinutes(x, pitch) === minutes && x.winner === s.plannedWinner && x.finish === s.finish);
       if (k < 0) return null;
       const why = minutes > rec ? 'a big night gives its bouts more time' : squeeze > 0 ? 'cut to fit the time left on the card' : 'he plays this story shorter';
       return { booker: bookerShort(bookerName()), first: k === advice.pick, minutes, why };

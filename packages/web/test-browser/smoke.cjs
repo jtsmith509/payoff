@@ -26855,17 +26855,17 @@ async function webkitOffice(browser) {
     const body = await waitingBackground(page, 'body', 'card-stock', off);
     stock.release();
     await body();
-    const hall = await delayPictures(page, '**/scenes/arena-inside.*');
+    const hall = await delayPictures(page, '**/halls/night.*');
     await page.waitForSelector('#confirm-owner');
     await playTo(page, 43);
     await toWeek(page);
-    const home = await waitingBackground(page, '#home .big-panel', 'arena-inside', off);
+    const home = await waitingBackground(page, '#home .big-panel', 'night', off);
     hall.release();
     await home();
     await page.reload();
-    const poster = await delayPictures(page, '**/scenes/arena-inside.*');
+    const poster = await delayPictures(page, '**/halls/night.*');
     await page.raw.click('#load-game');
-    const load = await waitingBackground(page, '#save-poster .sp-art', 'arena-inside', off);
+    const load = await waitingBackground(page, '#save-poster .sp-art', 'night', off);
     poster.release();
     await load();
     check(!errors.length, 'Backgrounds settle with Motion ' + (off ? 'off' : 'on'));
@@ -27018,7 +27018,7 @@ async function webkitOffice(browser) {
   for (const blocked of [false, true]) {
     const { ctx, page, errors } = await fresh(browser);
     const attempts = [], cache = new Set();
-    if (blocked) await page.route('**/scenes/*', route => { attempts.push(route.request().url()); return route.abort(); });
+    if (blocked) await page.route(/\/(scenes|halls)\//, route => { attempts.push(route.request().url()); return route.abort(); });
     page.on('response', r => { if (r.url().includes('/scenes/')) cache.add(r.headers()['cache-control']); });
     await page.reload();
     await newRun(page);
@@ -27044,8 +27044,8 @@ async function webkitOffice(browser) {
     await page.raw.click('#tab-home');
     await page.raw.waitForSelector('#home .big-panel');
     const hall = () => page.evaluate(() => getComputedStyle(document.querySelector('#home .big-panel')).backgroundImage);
-    if (!blocked) await page.waitForFunction(() => getComputedStyle(document.querySelector('#home .big-panel')).backgroundImage.includes('/scenes/arena-inside.'), null, { timeout: 8000 }).catch(() => {});
-    const crowd = blocked ? !(await hall()).includes('/scenes/') : (await hall()).includes('/scenes/arena-inside.');
+    if (!blocked) await page.waitForFunction(() => getComputedStyle(document.querySelector('#home .big-panel')).backgroundImage.includes('/halls/night.'), null, { timeout: 8000 }).catch(() => {});
+    const crowd = blocked ? (await hall()) === 'none' : (await hall()).includes('/halls/night.');
     await page.click('#confirm-owner');
     await page.click('#delegate-run');
     await page.waitForSelector('#front-page', { timeout: 120000 });
@@ -36943,7 +36943,7 @@ async function webkitOffice(browser) {
     const faces = await wordsAt(page, '.ww-ring');
     for (const [where, text] of [['matchups', ring], ['faces', faces]]) {
       if (!/Settled/.test(text) || !/Tired feud: /.test(text) || !/same match again/i.test(text) || !/\d+ nights?: /.test(text)) issues.push([where, text]);
-      if (/Fresh now/.test(text) && !/feud[^.]*Fresh now/i.test(text)) issues.push([where, 'fresh and worn read as one claim', text]);
+      if (/\bfresh now/i.test(text)) issues.push([where, 'fresh and worn read as one claim', text]);
     }
     await page.raw.click('#wall-book');
     await page.click('#winner-' + a);
@@ -40022,6 +40022,239 @@ async function webkitOffice(browser) {
     check(file.under <= 0 && / vs /.test(file.best) && file.best.length < 40 && said.length >= 30 && !bare.length && lines.every((l) => l.length === 2 && l[0] === l[1]) && !errors.length,
       `The company's file shows its foot, a hall names the right man and its page buttons share a line — ${JSON.stringify({ file, twice, bare: bare.slice(0, 3), said: said.slice(0, 4), lines, errors })}`);
     await ctx.close();
+  }
+  // 2170. The booker's own pick is one call (I542): the pitch, the kind of match and the length further down agree before
+  // it's taken and after, on the call and in the builder, where two out of three falls used to be dropped by taking it.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], out = [];
+    const read = () => page.evaluate(() => { const t = (s) => document.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+      const his = [...document.querySelectorAll('.idea')].find((x) => x.querySelector('.booker-call')), kind = [...document.querySelectorAll('summary')].map((x) => x.textContent).find((x) => x.includes('What kind')) ?? '';
+      return { pick: his?.id ?? null, pitch: Number(/· (\d+) min/.exec(his?.textContent ?? '')?.[1] ?? NaN), call: Number(/call: (\d+) min/.exec(t('#minutes-booker'))?.[1] ?? NaN),
+        box: document.querySelector('#step-minutes input[type="number"]')?.value ?? null, kind: kind.replace(/^.*What kind\? (· )?/, '').replace(/^the booker's call: /, '') }; });
+    const both = async (where) => { await raw.waitForTimeout(300); const before = await read(); if (!before.pick) return; await raw.waitForTimeout(650); await page.raw.click(`#${before.pick}`); await raw.waitForTimeout(300); out.push({ where, before, after: await read() }); };
+    for (const seed of [1, 3]) {
+      await scratchRun(page, { seed }); await page.click('#confirm-owner'); await toWeek(page); await raw.waitForTimeout(700);
+      await page.click('#week-call'); await page.raw.waitForSelector('#booker-ideas'); await both(`the call, ${seed}`);
+      if (seed === 3) {
+        await page.click('#call-book-all'); await page.waitForSelector('#bout-title');
+        for (let k = 0; k < 8; k++) {
+          if (await page.raw.$('#change-feud')) { await raw.waitForTimeout(650); await page.raw.click('#change-feud'); }
+          await openList(page);
+          const id = await page.evaluate((n) => document.querySelectorAll('.mu-tile')[n]?.id ?? null, k); if (!id) break;
+          await bookMatch(page, `#${id}`); await page.raw.waitForSelector('#booker-ideas'); await both(id);
+        }
+      }
+      await page.reload();
+    }
+    const bad = out.filter(({ before: b, after: a }) => !(b.pitch === b.call && b.kind === a.kind && a.pitch === b.pitch && a.box === String(b.pitch) && a.call === b.pitch) || (b.box && b.box !== String(b.pitch)));
+    check(out.length >= 8 && !bad.length && out.some((x) => x.before.kind === 'None') && out.some((x) => /falls/.test(x.before.kind) && !x.where.startsWith('the call')) && !errors.length,
+      `the booker's pick, the kind and the length are one call, before and after it's taken (${out.length} matches; ${JSON.stringify({ bad: bad.slice(0, 4), kinds: out.map((x) => x.before.kind.slice(0, 5)), errors })})`);
+    await ctx.close();
+  }
+  // 2171. A redraw keeps the page where it was (I542): Safari goes back to the top when the part of the page with the pressed
+  // button is swapped for a new one, and a panel loses its place too. Chrome doesn't, so the swap is made to do it here.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true }), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 }); await playAheadTo(page, 'Week 4 ', '#recap'); await page.click('#recap-close, #recap-accept').catch(() => {});
+    await page.waitForSelector('#confirm-owner'); await page.waitForSelector('#sat-price');
+    await raw.setViewportSize({ width: 390, height: 844 }); await raw.waitForTimeout(600);
+    await page.evaluate(() => {
+      const swap = window.Element.prototype.replaceChildren;
+      window.Element.prototype.replaceChildren = function (...nodes) { const pressed = this.contains(document.activeElement); swap.apply(this, nodes); if (pressed && this.isConnected) { window.__swaps = (window.__swaps ?? 0) + 1; for (let at = this.parentElement; at; at = at.parentElement) if (at.scrollTop) at.scrollTo({ top: 0, behavior: 'instant' }); } };
+      document.querySelector('#sat-price').scrollIntoView({ block: 'center' });
+    });
+    await raw.waitForTimeout(700);
+    const at = () => page.evaluate(() => ({ y: Math.round(window.scrollY), top: Math.round(document.querySelector('#sat-price').getBoundingClientRect().top), price: document.querySelector('#sat-price').getAttribute('aria-valuenow'), swaps: window.__swaps ?? 0 }));
+    const before = await at(); await page.raw.click('#sat-up'); await raw.waitForTimeout(500);
+    const after = await at();
+    await page.click('#confirm-owner'); await toWeek(page); await raw.waitForTimeout(700); await page.raw.click('#week-call'); await page.raw.waitForSelector('#step-finish'); await raw.waitForTimeout(500);
+    const inPanel = () => page.evaluate(() => ({ top: Math.round(document.querySelector('#step-finish').getBoundingClientRect().top), down: Math.round(document.querySelector('#step-finish').closest('.panel-body')?.scrollTop ?? -1), on: document.querySelector('#finish-dirty')?.getAttribute('aria-pressed'), swaps: window.__swaps ?? 0 }));
+    await page.evaluate(() => document.querySelector('#step-finish').scrollIntoView({ block: 'center' })); await raw.waitForTimeout(700);
+    const panel = await inPanel(); await page.raw.click('#finish-dirty'); await raw.waitForTimeout(500);
+    const chosen = await inPanel();
+    check(before.y > 400 && after.swaps > 0 && after.price !== before.price && Math.abs(after.top - before.top) <= 4, `Saturday's price stays under the thumb when it's changed (${JSON.stringify({ before, after })})`);
+    check(panel.down > 200 && chosen.swaps > panel.swaps && chosen.on === 'true' && Math.abs(chosen.top - panel.top) <= 4 && !errors.length, `the call's finishes stay under the thumb when one is chosen (${JSON.stringify({ panel, chosen, errors })})`);
+    await ctx.close();
+  }
+  // 2172. A feud with room to grow isn't called fresh beside the cost of putting the same match on again (I542).
+  {
+    const { ctx, page, errors } = await fresh(browser), seen = [];
+    await scratchRun(page, { seed: 3 });
+    await playOfficeWeek(page);
+    const g = await saved(page), main = g.reports.at(-1).nights[0].matches.find((m) => m.slot === 'main'), [a, b] = main.ids;
+    const rel = g.world.relationships.find((r) => [r.a, r.b].every((id) => main.ids.includes(id))), other = g.world.relationships.find((r) => r.program);
+    rel.program = { ...other.program, weeks: 5, loopMeetings: 4, by: 'owner' };
+    delete rel.program.premise;
+    await promotionRun(page, g);
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await openList(page);
+    await page.locator(`#match-${a}-${b}, #match-${b}-${a}`).first().click();
+    seen.push(await wordsAt(page, '#mu-ring'));
+    await page.click('#pick-wrestlers');
+    await wallPick(page, 'a', a);
+    await page.raw.click('#wall-face-' + b);
+    seen.push(await wordsAt(page, '.ww-ring'));
+    await page.raw.click('#wall-book');
+    seen.push(await wordsAt(page, '#bout-feud'));
+    check([0, 2].every((k) => /week 5 · Room to grow/i.test(seen[k])) && !seen.some((x) => /fresh/i.test(x)) && /same match again/i.test(seen[0]) && !errors.length,
+      'A feud five weeks in has room to grow, and only a new match is fresh ' + JSON.stringify({ seen, errors }));
+    await ctx.close();
+  }
+  // 2173. The names in the headliner chooser keep whole words at every size of page and text (I542).
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], broken = [];
+    await newRun(page, 1);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.raw.click('#tab-home');
+    await page.raw.click('#call-open-headliner');
+    await page.raw.waitForSelector('dialog.panel[open] #headliner-list');
+    let pairs = 0;
+    for (const text of ['standard', 'largest']) for (const [width, height] of [[1656, 930], [1280, 720], [1000, 720], [930, 720], [760, 900], [390, 844], [320, 740]]) {
+      await raw.setViewportSize({ width, height });
+      const got = await raw.evaluate(async (t) => {
+        document.documentElement.dataset.text = t;
+        await new Promise((r) => setTimeout(r, 400));
+        const names = [...document.querySelectorAll('dialog.panel[open] .feud-share .share-pair b')], cut = [];
+        for (const el of names) {
+          const node = el.firstChild, words = node.textContent.matchAll(/\S+/g);
+          for (const w of words) {
+            const r = document.createRange(); r.setStart(node, w.index); r.setEnd(node, w.index + w[0].length);
+            if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) cut.push(w[0]);
+          }
+        }
+        const panel = document.querySelector('dialog.panel[open]');
+        return { names: names.filter((x) => x.checkVisibility()).length, cut, wide: panel.scrollWidth > panel.clientWidth + 1, lines: Math.max(...names.map((x) => Math.round(x.getBoundingClientRect().height / parseFloat(window.getComputedStyle(x).lineHeight || '20')))) };
+      }, text);
+      pairs = Math.max(pairs, got.names);
+      if (got.cut.length || got.wide || !got.names || (width >= 1000 && got.lines > 1)) broken.push([text, width, got]);
+    }
+    check(pairs > 1 && !broken.length && !errors.length, 'Every pair in the headliner chooser is written in whole words ' + JSON.stringify({ pairs, broken, errors }).slice(0, 1200));
+    await ctx.close();
+  }
+  // 2174. A choice box on a panel that's dark in both themes tells the browser so (I542): Safari paints the box itself, and drew cream words on white.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], bad = [];
+    const boxes = (where) => page.evaluate((w) => {
+      const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return (.299 * r + .587 * g + .114 * b) > 150; };
+      const all = [...document.querySelectorAll('select, input:not([type="checkbox"], [type="radio"], [type="range"]), textarea')].filter((x) => x.checkVisibility());
+      return { where: w, count: all.length, bad: all.filter((x) => { const s = window.getComputedStyle(x); return light(s.color) !== /dark/.test(s.colorScheme); }).map((x) => x.id || x.tagName) };
+    }, where);
+    const note = async (where) => { const got = await boxes(where); if (!got.count || got.bad.length) bad.push(got); return got.count; };
+    await page.evaluate(() => localStorage.setItem('payoff-theme', 'light'));
+    await page.reload();
+    await titleInfo(page);
+    let count = await note('settings');
+    await page.click('#tab-feedback');
+    const wrote = await boxes('feedback');
+    if (wrote.bad.length) bad.push(wrote);
+    await settingsBack(page);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#confirm-owner');
+    await toWeek(page);
+    await takeCall(page);
+    await page.raw.click('#tab-card');
+    await raw.waitForTimeout(700);
+    await page.raw.click('#loop-hero [id$="-change"]');
+    await page.raw.waitForSelector('.fk-card select');
+    count += await note('card');
+    check(count > 3 && !bad.length && !errors.length, 'Every box you choose or write in is read on its own ground in the light theme ' + JSON.stringify({ count, bad, errors }));
+    await ctx.close();
+  }
+  // 2175. One voice at a time (I542): when the hall's show begins, Channel 6 stops talking and its words leave the screen.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => {
+      window.__soundLog = []; window.__long = [];
+      const start = window.AudioBufferSourceNode.prototype.start, stop = window.AudioBufferSourceNode.prototype.stop;
+      window.AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer?.duration > 60) window.__long.push(this); return start.apply(this, a); };
+      window.AudioBufferSourceNode.prototype.stop = function (...a) { this.cutAt = a[0] ?? 0; return stop.apply(this, a); };
+    }, { show: true }), raw = ctx.pages()[0];
+    await toBroadcast(page);
+    const bigNow = async () => !!(await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december')); return [17, 21, 25].includes(g.world.week + 1); }));
+    for (let k = 0; k < 8 && !(await bigNow()); k++) {
+      await airWeek(page);
+      // The next desk line is held on the air far longer than it takes to run the week.
+      const file = path.join(__dirname, '..', 'art', 'music', 'derived');
+      if (k === 2) await page.waitForFunction(() => !document.getElementById('on-air'), null, { timeout: 20000 });
+      if (k === 2) await raw.route('**/sounds/tv-*.mp3', (r) => r.fulfill({ contentType: 'audio/mpeg', body: fs.readFileSync(path.join(file, fs.readdirSync(file).find((x) => x.endsWith('.mp3')))) }));
+      await nextAir(page);
+    }
+    const said = await page.waitForFunction(() => document.getElementById('on-air')?.textContent, null, { timeout: 15000 }).then((x) => x.jsonValue()).catch(() => null);
+    const talking = await page.evaluate(() => window.__long.length === 1 && window.__long[0].cutAt === undefined);
+    await page.click('#broadcast-air');
+    await page.waitForSelector('#moment-safe, #run-week');
+    if (await page.$('#moment-safe')) await page.click('#moment-safe');
+    await page.waitForSelector('#run-week');
+    const still = await page.evaluate(() => !!document.getElementById('on-air'));
+    await page.raw.click('#run-week');
+    await page.raw.waitForSelector('#ms-next', { timeout: 120000 });
+    const show = await page.evaluate(() => ({ words: document.getElementById('on-air')?.textContent ?? null, cut: window.__long[0]?.cutAt !== undefined }));
+    await page.waitForFunction(() => window.__soundLog.some((x) => x.id.startsWith('say-')), null, { timeout: 20000 }).catch(() => {});
+    const hall = await page.evaluate(() => window.__soundLog.map((x) => x.id).filter((x) => x.startsWith('say-')).length);
+    check(/^Channel 6 /.test(said ?? '') && talking && still && show.words === null && show.cut && hall > 0 && !errors.length,
+      'Channel 6 gives way to the hall: its voice stops and its words go when the show begins ' + JSON.stringify({ said, talking, still, show, hall, errors }));
+    await ctx.close();
+  }
+  // 2176. A clipping's headline fits its paper (I542): a new champion's capitals on the desk and beside an open letter, whole words, at each size.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    const { contract } = await fullDesk(page);
+    const g = await saved(page), headline = '"SNEAKY" DALE VRONSKY NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER', body = 'He won the vacant belt.';
+    g.reports.at(-1).items.push({ id: 'crowned', channel: 'sports_page', subjects: [], masthead: 'The Port Quinlan Courier · October 20, 1952', headline, body, paper: { kind: 'clipping', date: 'October 20, 1952', subject: headline, from: 'The Courier', paper: 'The Courier', headline, story: [body] } });
+    await saveTradeState(page, g); await continueRun(page);
+    const rows = await mailRows(page), row = rows.find((r) => /CHAMPIONSHIP/i.test(r.name));
+    const seen = [];
+    for (const [width, height, text] of [[1656, 930, ''], [1100, 900, 'largest'], [820, 900, ''], [390, 844, ''], [320, 700, 'largest']]) {
+      await raw.setViewportSize({ width, height });
+      await raw.evaluate((t) => { if (t) document.documentElement.dataset.text = t; else delete document.documentElement.dataset.text; }, text);
+      for (const open of [false, true]) {
+        if (open) await openMail(page, contract); else { await raw.click('#tab-home').catch(() => {}); await raw.evaluate(() => document.querySelector('#tab-inbox').click()); }
+        await raw.waitForTimeout(500);
+        seen.push(await raw.evaluate(([w, open]) => {
+          const news = [...document.querySelectorAll('.ib-news')].find((x) => /CHAMPIONSHIP/.test(x.textContent)), b = news?.querySelector('b');
+          if (!b?.checkVisibility()) return { w, open, drawn: false };
+          // Unturned, the paper's own box and the type's can be compared edge to edge.
+          const turned = news.closest('.ib-obj'); turned.style.transition = turned.style.transform = 'none';
+          const box = news.getBoundingClientRect(), r = document.createRange(), node = b.firstChild, words = [...node.data.matchAll(/\S+/g)];
+          const at = words.map((m) => { r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); return [...r.getClientRects()]; });
+          const over = Math.max(...at.flat().map((x) => x.right)) - box.right, broken = at.filter((x) => new Set(x.map((y) => Math.round(y.top))).size > 1).length;
+          turned.style.transform = '';
+          return { w, open, drawn: true, over: Math.round(over * 10) / 10, broken, room: Math.round(box.width) };
+        }, [width, open]));
+      }
+    }
+    const shown = seen.filter((x) => x.drawn);
+    check(!!row && shown.length >= 8 && shown.every((x) => x.over <= -0.04 * x.room && !x.broken) && !errors.length, 'a new champion\'s headline fits its clipping ' + JSON.stringify({ seen, errors }));
+    await ctx.close();
+  }
+  // 2177. The hall on Home before a big show and on Load Game is the matches' own (I542), sharp on a wide screen, and as full
+  // as the town last left it.
+  {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0];
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 4 ', '#recap').catch(() => {});
+    const g = await careerNow(page), seen = {};
+    const picture = (sel) => page.evaluate(async (s) => {
+      const el = document.querySelector(s), url = /url\("([^"]+)"\)/.exec(getComputedStyle(el).backgroundImage)?.[1] ?? '', img = new window.Image();
+      img.src = url; await img.decode().catch(() => {});
+      return [url.split('/').slice(-2).join('/').replace(/\.[0-9a-f]+\.webp$/, ''), img.naturalWidth >= 1600, el.checkVisibility()].join(' ');
+    }, sel);
+    for (const [name, paid] of [['first', null], ['full', 3900], ['thin', 900]]) {
+      const x = globalThis.structuredClone(g);
+      if (paid) { Object.assign(x.reports.at(-1).nights.at(-1), { kind: 'big', town: 'Port Quinlan', capacity: 4000, attendance: paid }); delete x.reports.at(-1).forecast.causes; }
+      await saveTradeState(page, x); await continueRun(page);
+      await page.raw.click('#tab-home');
+      await page.waitForFunction(() => /url/.test(getComputedStyle(document.querySelector('.big-panel')).backgroundImage), null, { timeout: 8000 }).catch(() => {});
+      seen[name] = await picture('.big-panel');
+    }
+    await page.reload();
+    await raw.click('#load-game');
+    await page.waitForFunction(() => /url/.test(getComputedStyle(document.querySelector('.sp-art')).backgroundImage), null, { timeout: 8000 }).catch(() => {});
+    seen.load = await picture('.sp-art');
+    await ctx.close();
+    check(seen.first === 'halls/night true true' && seen.full === seen.first && seen.thin === 'halls/night-thin true true' && seen.load === seen.first && !errors.length,
+      'Home and Load Game show the matches\' own hall, as full as the town last left it ' + JSON.stringify({ seen, errors }));
   }
 
   await browser.close();

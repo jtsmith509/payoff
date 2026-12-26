@@ -776,6 +776,10 @@ One small thing on the page at the same time: on a phone, "SATURDAY · PORT QUIN
 - **One tune goes silent for 7.5 seconds** before its last chord (measured, 2:03 to 2:10 of the file). Close the gap.
 - **The win screen names the wrong feud.** With two payoffs at four stars the headline took the opener, and the main event the player had built for ten weeks was folded under "Other". On a tie, the main event leads.
 - **Two voices at once.** Channel 6's manager was still talking when the hall announcer began. The caption also stayed on the paper after the show was skipped. Seen once.
+- **A cut headline** (the owner's picture of the Inbox, week 9): a new champion's clipping lost the ends of its longest words.
+- **Home's arena** (the owner, 2026-12-26): "This looks like older animation." The matches' own hall goes there and on Load Game.
+
+Left for a clean-up: the older arena painting, its layers and its drawing code are now used only by the `?arena` preview and checks 96, 506 and 729.
 
 ### 242. Two openers, one show (raised 2026-12-26)
 
@@ -4028,7 +4032,7 @@ The empty hall was redrawn in ink on 23 December (I421), but the people laid ove
 
 **The fix needs no new painting.** The match drawings already have the same hall drawn empty, with a full house, a thin house, the front rows on their feet and the ropes. The show opens on that: the same ink, size and light as the first match. A thin night looks thin and a sellout stands up.
 
-Home's big-night panel and Load Game keep the older painting behind their words, where it's dim and small. A wider view of the same hall would be a painting job, if the owner wants one.
+Home's big-night panel and Load Game kept the older painting. The owner saw it on Home on 2026-12-26: "This looks like older animation." Version 408 (I542) puts the match drawings' hall there too, so nothing had to be painted.
 
 ### 235. The referee looks like he's from another picture (raised 2026-12-25)
 
