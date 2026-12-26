@@ -647,16 +647,6 @@ Shows went out live then, so the page's words stay live: no tape (`era-words.tes
 
 It changes the engine, so new careers only, with a full calibration (Version 380, I514, checks 1830–1839).
 
-### 212. Salary talks that hold up (raised 2026-12-25)
-
-**Status:** studied ([Q120's report](PAY-TRICKS-REPORT.md), 738 careers, and 80 fresh territories played for the review). The owner approved [the proposal](SALARY-TALKS-PROPOSAL.md) on 2026-12-25 (D253): he names his last price, and haggling costs goodwill. Being built as Version 389 (I523). The owner: "We need to really make sure the logic and AI for negotiating salaries is really, really good. This is a massive problem in games like Madden, where developing algorithms for rational behavior by AI athletes and AI management is very challenging."
-
-**Already visible in the rules, before any study:**
-
-- One offer, one answer. A refusal ends the talks and he leaves.
-- By the formula, an average man refuses a counter a dollar under his ask about 12 times in 100.
-- His ask is his Drawing Power, the town gates and his temper. It doesn't know about his place on the card, a title, a rival office or what the man beside him earns.
-
 ### 216. The promotion's file and the circuit's, in pictures (raised 2026-12-25)
 
 **Status:** drawn as page 7 of `design/next-pages/`, beside 203's map; **approved** (D254): Version 393, with the map (I527, checks 2010–2029). The owner, with a screenshot of the promotion's file: "The circuit info also needs a UI/UX/visual upgrade, and we need to introduce the logo." Briefed as [Q123](queue/Q123-map-and-company.md).
@@ -786,16 +776,6 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 - **Announcements:** the advertisement in the Courier, a title match called as one, a telegram from a visiting star, a *Change of bill* slip when somebody can't appear.
 - **Not the same as the Card tab.** That page (200, Version 394) is where you change the card. This is where you see what you've made before you run it.
 - **Keep:** *Approve & Run* as the one main button, *Change the card*, *Undo*, Saturday and the road apart, every figure from a forecast the game already makes, and nothing hidden from Champion showing on it. Reads at 320 px. It reuses the printed pieces the game has, so the page barely grows.
-
-### 236. Reject a raise, or counter it (raised 2026-12-25)
-
-**Status:** approved (D257), to be built with the salary talks (212, Version 389). The owner, on a wrestler's letter asking for a raise: *"We need to keep the "leave it for now" option, but also add "reject" and "counter" as options."*
-
-- **Send it back signed** and **Leave it for now** stay as they are.
-- **Reject:** he stays on his deal and stops asking for a while. He likes you less for it, and he asks for more when the deal is up.
-- **Counter:** you name a smaller raise. He takes it, or he names his last price, the same however you got there, as in the new talks. Then you pay it or leave him on his deal.
-- The letter says what each answer costs before it's sent. The office has the same three answers when it's writing the letters.
-- Engine change, new careers only, measured with 212's study: no way of answering these letters may beat paying what's fair.
 
 ### 237. The paper, the radio and Channel 6 as places with people in them (raised 2026-12-25)
 
@@ -3886,6 +3866,16 @@ It should share its parts with *Pick wrestlers* and Matchups, which already work
 
 **Found while drawing:** counting the wrestlers' share and the money at the stands, the road price hardly matters between $1.00 and $2.00 (about 4% in week 13). That is a question for the rules, and it goes with Review 25.
 
+### 212. Salary talks that hold up (raised 2026-12-25)
+
+**Shipped:** in Version 389 (I523), on 2026-12-26.
+
+**Already visible in the rules, before any study:**
+
+- One offer, one answer. A refusal ends the talks and he leaves.
+- By the formula, an average man refuses a counter a dollar under his ask about 12 times in 100.
+- His ask is his Drawing Power, the town gates and his temper. It doesn't know about his place on the card, a title, a rival office or what the man beside him earns.
+
 ### 213. What the game says is what happened (raised 2026-12-25)
 
 **Shipped:** in Version 382 (I516), on 2026-12-25. First of three sets from the cold review.
@@ -4047,6 +4037,16 @@ Home's big-night panel and Load Game keep the older painting behind their words,
 **Shipped:** in Version 402 (I536), on 2026-12-25.
 
 The game tints each wrestler to his portrait's skin color. Nothing tints the referee: he's painted in gold with highlights close to white, in all eighteen drawings. The bodies have the opposite fault, highlights too faint to see. The build gives the referee a skin color from the same set as everybody else, leaves his shirt and buckle alone, and puts one light on all three men.
+
+### 236. Reject a raise, or counter it (raised 2026-12-25)
+
+**Shipped:** in Version 389 (I523), on 2026-12-26.
+
+- **Send it back signed** and **Leave it for now** stay as they are.
+- **Reject:** he stays on his deal and stops asking for a while. He likes you less for it, and he asks for more when the deal is up.
+- **Counter:** you name a smaller raise. He takes it, or he names his last price, the same however you got there, as in the new talks. Then you pay it or leave him on his deal.
+- The letter says what each answer costs before it's sent. The office has the same three answers when it's writing the letters.
+- Engine change, new careers only, measured with 212's study: no way of answering these letters may beat paying what's fair.
 
 ### 238. Room on the page for the approved builds (raised 2026-12-26)
 

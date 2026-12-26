@@ -35,6 +35,7 @@ function groupPayLine(people: readonly Short[]): string {
   const raised = people.filter((x) => x.state === 'raised').length;
   if (raised === people.length) return fixLine('raised');
   if (raised) return `${cap(countWord(raised))} raise${raised === 1 ? '' : 's'} approved`;
+  if (people.every((x) => x.state === 'answered')) return fixLine('answered');
   const first = people[0]!;
   if ((first.state === 'next-week' || first.state === 'before-office') && people.every((x) => x.state === first.state)) return fixLine(first.state);
   if (people.every((x) => x.state === 'renewal' && x.renewalWeek === first.renewalWeek)) return fixLine('renewal', first.renewalWeek);
@@ -108,14 +109,14 @@ export function callsFor(f: WeekFacts): Call[] {
     if (rest.length === 1) {
       const st = state(p);
       if (st === 'none') continue;
-      const line = st !== 'raise' ? fixLine(st, p.renewalWeek)
+      const line = st !== 'raise' ? fixLine(st, p.renewalWeek) : p.named ? 'Named a last price'
         : p.champ ? (p.sore ? 'The champion is sore about the pay' : 'The champion is short on pay') : p.sore ? 'Sore about the pay' : 'Short on pay';
-      const title = st === 'raised' ? p.name : grp.people.length === 1 ? `${p.name} wants a raise` : `${p.name} · Below market rate`;
-      optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title, line, panel: 'office', who: p.name, letter: grp.key, act: st === 'raise' ? 'Offer raise' : 'Read letter' });
+      const title = st === 'raised' || st === 'answered' ? p.name : grp.people.length === 1 ? `${p.name} wants a raise` : `${p.name} · Below market rate`;
+      optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title, line, panel: 'office', who: p.name, letter: grp.key, act: st === 'raise' ? (p.talks ? 'Answer letter' : 'Offer raise') : 'Read letter' });
       continue;
     }
     const line = groupPayLine(rest);
-    optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title: `${cap(countWord(rest.length))} wrestlers below market rate`, line, panel: 'office', letter: grp.key, act: rest.some((x) => state(x) === 'raise') ? 'Offer raises' : 'Read letter' });
+    optional.push({ key: grp.key, kind: 'underpaid', stamp: 'optional', title: `${cap(countWord(rest.length))} wrestlers below market rate`, line, panel: 'office', letter: grp.key, act: rest.some((x) => state(x) === 'raise') ? (p.talks ? 'Answer letter' : 'Offer raises') : 'Read letter' });
   }
   if (f.pricesDiffer && !f.pricesKept) {
     optional.push({ key: 'prices', kind: 'prices', stamp: 'optional', title: 'Ticket prices', line: `${f.bookerName} suggests a different price`, panel: 'office', letter: 'prices' });

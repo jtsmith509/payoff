@@ -17,6 +17,7 @@ import { cooling } from '../rel/feuds';
 import { freshnessTable } from '../sim/stipulation';
 import { presenceRead, type PresenceRead } from '../sim/presence';
 import type { Television } from '../sim/tv';
+import { firstSpotOwed } from '../econ/talks';
 
 /**
  * AI views (brief §3.9): what each AI may see. Its own estimates (spec §1.6),
@@ -57,6 +58,8 @@ export interface BookerRosterEntry {
   readonly ringStyle?: RingStyle;
   /** Under the promo rules (D211): the weeks in a row he's talked himself up (his self-push streak); absent: none. */
   readonly selfPromos?: number;
+  /** Under salary talks (D253): signed in the last few weeks and not on a card yet, so his first spot is owed him. */
+  readonly fresh?: true;
 }
 
 /** A Special Attraction as the booker sees him (D164 step 5). */
@@ -208,6 +211,8 @@ export interface OwnerRosterEntry {
     readonly worth: Cents;
     /** Weeks running his guarantee has been materially under his worth (D157); 0 when he isn't short. */
     readonly weeksShort: number;
+    /** Salary talks (D257): the dollars he's gone without past the grace period, and the week he was last told no, both under this deal. */
+    readonly owed?: number; readonly saidNo?: number;
   };
   /** A prospect's ask under personal deals (D157): the deal he would sign for this week. */
   readonly ask?: { readonly guarantee: Cents; readonly points: number };
@@ -303,7 +308,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const est: Partial<Record<(typeof GRADES)[number], number>> = {};
     for (const gr of GRADES) { const r = idx.get(estimateKey(bookerId, id, gr)); if (r) est[gr] = estimateValue(x.grades[gr].value, r, skill); }
     if (GRADES.some((gr) => est[gr] === undefined)) continue;
-    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}), ...(att ? { attraction: att } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, world.characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: ringStyleOf(world.identity.seed, world.characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.promos && x.selfPromos ? { selfPromos: x.selfPromos } : {}) });
+    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}), ...(att ? { attraction: att } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, world.characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: ringStyleOf(world.identity.seed, world.characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.promos && x.selfPromos ? { selfPromos: x.selfPromos } : {}), ...(world.economy?.talks && firstSpotOwed(world.history, id, x.deal, cal.week) ? { fresh: true as const } : {}) });
   }
   const here = new Set(roster.map((r) => r.id));
   const pairs = new Map<string, BookerPair>();

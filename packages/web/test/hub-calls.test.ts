@@ -99,6 +99,12 @@ describe('callsFor', () => {
     expect(c[0]!.title).toContain('Sid Tully');
   });
 
+  it('a raise that can be answered three ways asks for an answer, and says when a last price is waiting (D257)', () => {
+    const one = (more: object) => callsFor(f({ step: 'run', call: 'called', underpaid: [{ id: 'a', name: 'Al Vance', sore: false, champ: false, state: 'raise', talks: true, ...more }] })).find((c) => c.kind === 'underpaid')!;
+    expect(one({})).toMatchObject({ title: 'Al Vance wants a raise', act: 'Answer letter' });
+    expect(one({ named: true })).toMatchObject({ line: 'Named a last price', act: 'Answer letter' });
+    expect(one({ state: 'answered' })).toMatchObject({ title: 'Al Vance', act: 'Read letter' });
+  });
   it('the underpaid come as one call, the champion apart (the 0.66.0 playtest)', () => {
     const p = (id: string, sore = false, champ = false) => ({ id, name: id.toUpperCase(), sore, champ });
     const c = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a', true), p('b'), p('c'), p('d', true), p('e'), p('f'), p('g', false, true)] }));

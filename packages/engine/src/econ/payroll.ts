@@ -6,6 +6,7 @@ import { RngStream, seedKeyedStream } from '../core/rng';
 import { traitValue } from '../rel/relationships';
 import type { Character, Deal, WeekRecord, WrestlerState } from '../model/types';
 import type { Economy, World } from '../model/world';
+import type { Offer, TalkFacts } from './talks';
 
 /**
  * Personal deals (D156, D157; docs/SALARY-PLAN.md). In an economy-1 world each roster wrestler holds a deal: a weekly
@@ -230,6 +231,7 @@ export function nextSigning(prev: Deal | undefined): number {
   return prev ? Number(prev.key.slice(prev.key.lastIndexOf('/') + 1)) + 1 : 1;
 }
 
+const marked = (e: Economy): Economy => Object.freeze({ version: e.version, ...(e.talks ? { talks: e.talks } : {}) });
 /**
  * Give a world its economy (D156): marks it, and gives every roster wrestler the opening offer or ordinary worth, the terms
  * spread through the next TERM weeks by roster order (FIRST_TERM_MIN at the earliest) so renewals don't all fall at once.
@@ -239,7 +241,7 @@ export function withEconomy(world: World, economy: Economy | undefined, c?: Cons
   if (!economy || world.economy) return world;
   const t = payrollOf(economy, c);
   const promo = world.promotion;
-  if (!promo) return Object.freeze({ ...world, economy: Object.freeze({ version: economy.version }) });
+  if (!promo) return Object.freeze({ ...world, economy: marked(economy) });
   const market = marketOf(world, t);
   // A visiting star already has separate terms for the booked dates.
   const roster = promo.roster.filter((id) => economy.version === 1 || !world.wrestlers[id]!.attraction?.deal).sort();
@@ -249,9 +251,9 @@ export function withEconomy(world: World, economy: Economy | undefined, c?: Cons
     const w = world.wrestlers[id]!;
     const ends = world.week + t.FIRST_TERM_MIN + Math.round((span * (i + 1)) / roster.length);
     const terms = offers ? offers[id]! : worthOf(world.identity.seed, w, world.characters[id]!, market, t);
-    wrestlers[id] = Object.freeze({ ...w, deal: signDeal(id, terms, world.week, ends, 1) });
+    wrestlers[id] = Object.freeze({ ...w, deal: Object.freeze({ ...signDeal(id, terms, world.week, ends, 1), ...(economy.talks ? { power: w.starPower, since: world.week } : {}) }) });
   });
-  return Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers), economy: Object.freeze({ version: economy.version }) });
+  return Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers), economy: marked(economy) });
 }
 
 // ---- renewals (D156, D157; the plan's step 2) ------------------------------------------------------------------------
@@ -265,7 +267,11 @@ export interface DealTerms { readonly guarantee: Cents; readonly points: number 
  */
 export type RenewalAnswer =
   | { readonly kind: 'accept' }
-  | { readonly kind: 'counter'; readonly guarantee: Cents; readonly points: number }
+  /**
+   * Less than he asks. Under salary talks (D253) it can be for half a year, and `last` answers the last price he names if
+   * it isn't enough: pay it, or let him go. Without one, he's still waiting for that answer.
+   */
+  | { readonly kind: 'counter'; readonly guarantee: Cents; readonly points: number; readonly weeks?: 26; readonly last?: 'pay' | 'let_go' }
   | { readonly kind: 'let_go' };
 
 /** A deal that ends this week, as the owner sees it. */
@@ -281,6 +287,10 @@ export interface RenewalSituation {
   readonly committed: number;
   /** How he seems about the promotion, as the office can tell: a band of his Promoter Loyalty (the number stays hidden). */
   readonly mood: Mood;
+  /** Salary talks (D253): what the ask rests on, and how he weighs an answer. Absent under the older rule. */
+  readonly talk?: TalkFacts;
+  /** The offer wasn't enough: the least he'd sign for, and what he was offered. The answer is his price (`accept`) or `let_go`. */
+  readonly last?: { readonly price: Offer; readonly offer: Offer };
 }
 
 export type Mood = 'content' | 'steady' | 'sour';
@@ -393,6 +403,23 @@ export function shortfall(worthGuarantee: number, guarantee: number): number {
 
 /** Whether a shortfall is material: above U0. */
 export const isShort = (u: number, t: PayrollTable): boolean => u > t.UNDERPAY_U0;
+
+/** A raise is for a deal with more than this many weeks left: one ending sooner comes up for renewal instead (D163). */
+export const RAISE_CLEAR_WEEKS = 4;
+
+/** The last four weeks as the office reads them: what came in at the door, and what went out in pay, a week. Null before there are four. */
+export function lastMonth(history: readonly WeekRecord[]): { revenue: number; pay: number } | null {
+  const recent = history.slice(-4), mean = (f: (wk: WeekRecord) => number) => recent.reduce((s, wk) => s + f(wk), 0) / recent.length;
+  if (recent.length < 4) return null;
+  const revenue = mean((wk) => wk.shows.reduce((x, sh) => x + sh.gate + sh.concessions, 0));
+  return revenue > 0 ? { revenue, pay: mean((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0)) } : null;
+}
+
+/** Whether that month would carry `more` cents of pay a week, by the measure the office gives raises on (D163). */
+export function canCarry(history: readonly WeekRecord[], more: number, t: PayrollTable): boolean {
+  const m = lastMonth(history);
+  return m !== null && (m.pay + more) / m.revenue <= t.AI_AFFORD_SHARE;
+}
 
 /**
  * This week's pull on his Promoter Loyalty from pay (D157): nothing until he has been short for more than the grace

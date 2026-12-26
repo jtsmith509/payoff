@@ -231,7 +231,7 @@ The release owner edits this table. Everyone else reads it.
 | The Books as a ledger (BACKLOG 218) · **shipped** | 386 | I520 | 1900–1919 |
 | The Inbox as a desk (BACKLOG 219) · **shipped** | 387 | I521 | 1920–1939 |
 | The paper remembers: the approved stories in the game (BACKLOG 129), with whole crowds (BACKLOG 221) · **shipped** | 388 | I522 | 1940–1959 |
-| Salary talks: he names his last price (BACKLOG 212) | 389 | I523 | 1960–1979 |
+| Salary talks: he names his last price, and three answers to a raise (BACKLOG 212 and 236) · **shipped** | 389 | I523 | 1960–1979 |
 | The Office as a page, buttons on paper, the Roster's names (BACKLOG 222) · **shipped** | 390 | I524 | 1980–1989 |
 | Your own cap on points (BACKLOG 224) · **shipped** | 391 | I525 | 1990–1999 |
 | The ticket logo in the game (BACKLOG 217) · **shipped** | 392 | I526 | 2000–2009 |

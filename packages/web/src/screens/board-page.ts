@@ -10,6 +10,7 @@ import type { RosterMoves } from '../contracts';
 import type { MarkKind, markDetail } from '../marks';
 import type { Potential } from '../potential';
 import type { UnderpayFix } from '../underpay-copy';
+import type { RaiseSaid } from '../raise-desk';
 import type { OwnerDraft } from './television-bids';
 import type { Build, FeudPage } from './feud-actions';
 import type { BookerView, BoutForecast, Card, Decision, Division, FeudRoute, HeatForecast, PremiseKind, ProgramPremise, RoutePick, StepResult, WeekAnswers, WeekCards, World } from '@payoff/engine';
@@ -200,6 +201,11 @@ interface TalentPage {
   detailsBox(id: string, summary: string, children: Child[]): HTMLElement;
   sheetNow(): boolean;
   underpaidNow(r: OwnerRosterEntry, wk: number): { state: NonNullable<UnderpayFix> | 'none'; renewalWeek: string | undefined };
+  /** How closely a raise's cost is told: to the dollar under salary talks, where he names his figure (D257). */
+  payLevel(): Difficulty;
+  /** How a man's own answer on a raise stands, under salary talks. */
+  raiseSaidOf(id: string): RaiseSaid;
+  openRaiseLetter(id: string): (() => void) | null;
 }
 
 export let board: BoardPage;

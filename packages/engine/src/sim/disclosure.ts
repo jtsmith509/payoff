@@ -185,7 +185,7 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   left_town: (e, p) => [{ claim: 'left_town', audience: 'public', inCharacter: true, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['matchId', 'winnerId', 'weeks', 'returnWeek']) }],
   returned: (e) => [{ claim: 'returned', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
   // A deal is the office's own record (D156): its terms are known to the office, not the crowd.
-  deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['kind', 'how', 'key', 'signedWeek', 'newKey', 'guarantee', 'points', 'endsWeek', 'from', 'fromPoints', 'ask', 'askPoints', 'offer', 'holdsTitle', 'trend']), wrestlerId: e.participants.at(-1) } }],
+  deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['kind', 'how', 'key', 'signedWeek', 'newKey', 'guarantee', 'points', 'endsWeek', 'from', 'fromPoints', 'ask', 'askPoints', 'offer', 'last', 'insult', 'holdsTitle', 'trend']), wrestlerId: e.participants.at(-1) } }],
   // A visiting star's terms and his manager's answers are the office's (D192); a date moved is advertised with the next poster.
   visitor: (e, p) => [{ claim: 'visitor', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['wrestlerId', 'towns', 'counter', 'deal', 'local', 'agreed', 'reason', 'fee']) }],
   // Signature moves (D196): a switch is the office's word to the man; a town catching on is what the road reports back.

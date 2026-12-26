@@ -25,6 +25,8 @@ export * from './sim/injury';
 export * from './sim/tick';
 export * from './econ/settlement';
 export * from './econ/payroll';
+export * from './econ/talks';
+export * from './econ/raise-talks';
 export * from './econ/points-cap';
 export * from './econ/halls';
 export * from './core/belief';
