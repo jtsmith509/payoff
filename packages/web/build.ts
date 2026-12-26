@@ -39,7 +39,7 @@ const out = await build({
   jsx: 'automatic',
   jsxImportSource: 'preact',
 });
-const js = out.outputFiles[0]!.text.replace(/<\/script/gi, '<\\/script');
+const js = `${out.outputFiles[0]!.text}//# sourceURL=payoff.js\n`;
 /**
  * The typefaces, from Fontsource's packages (SIL Open Font License 1.1; credited in the game and in LICENSE): the Latin
  * subset of each weight the page uses, inlined as WOFF2. Characters outside it fall back to the system's fonts.
@@ -108,7 +108,9 @@ const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)
     + `<script type="text/plain" id="portrait-data">${packPageData(portraits.json)}</script>\n`
     + `<script>${preload}</script>\n<style>${fontFaces}\n${base}</style>`;
 });
-const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes.json}</script>\n<script>${js}</script>`)
+// The game's own code is the page's largest part, and it squeezes to under half (I538): a few lines open it and run it in place.
+const start = await script('start-page.ts');
+const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes.json}</script>\n<script type="text/plain" id="game-data">${packPageData(js)}</script>\n<script>${start}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
   // Compress the flash index (repeated layer names and source rectangles). Only hashed WebPs ship beside it.
   + `<script type="text/plain" id="flash-data">${packText(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8'))}</script>\n`

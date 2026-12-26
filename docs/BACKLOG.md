@@ -819,6 +819,12 @@ The page (347) has the right facts and good portraits, in the same dark panels a
 
 It joins three things already planned: the television studio's page (204, Version 397), the voices to be recorded again in January (229) and the sounds that belong to a place (223). The writing rules hold: every line rests on something that happened.
 
+### 238. Room on the page for the approved builds (raised 2026-12-26)
+
+**Status:** built as Version 404 (I538), waiting for GitHub's checks and the owner's yes.
+
+The page may be no bigger than 3 MiB, and the salary talks put it 12,438 bytes over. Eight more approved builds follow them. The game's code is now packed like the page's styles and lists, which leaves about 1.2 MB free. The download stays the same size.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
